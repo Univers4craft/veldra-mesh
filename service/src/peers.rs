@@ -156,11 +156,21 @@ fn serve(
 ) {
     let json = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
     // Un relais se signale (anonymement) pour figurer dans le Maillage des autres.
-    let relay = crate::relais::active()
-        .then(|| crate::relais_vus::own_id(messaging.node_hex()))
-        .and_then(|id| Header::from_bytes(crate::relais_vus::HEADER, id).ok());
+    let own = crate::relais::active().then(|| crate::relais_vus::own_id(messaging.node_hex()));
+    if let Some(id) = &own {
+        crate::relais_vus::set_own(id.clone());
+    }
+    let relay = own.and_then(|id| Header::from_bytes(crate::relais_vus::HEADER, id).ok());
     for request in server.incoming_requests() {
         note_inbound(request.remote_addr());
+        // Un relais venu relever nos fiches se signale par le même en-tête.
+        if let Some(h) = request
+            .headers()
+            .iter()
+            .find(|h| h.field.equiv(crate::relais_vus::HEADER))
+        {
+            crate::relais_vus::seen(h.value.as_str(), crate::import::text::now());
+        }
         let Some(request) = crate::update::public::handle(&updater, request) else {
             continue;
         };
@@ -410,7 +420,11 @@ async fn pull(
 
 /// Une page de fiches, avec l'identifiant de relais du pair s'il en est un.
 async fn fetch_page(client: &reqwest::Client, url: &str) -> anyhow::Result<(Page, Option<String>)> {
-    let mut resp = client.get(url).send().await?.error_for_status()?;
+    let mut request = client.get(url);
+    if let Some(id) = crate::relais_vus::own() {
+        request = request.header(crate::relais_vus::HEADER, id);
+    }
+    let mut resp = request.send().await?.error_for_status()?;
     let relay = resp
         .headers()
         .get(crate::relais_vus::HEADER)

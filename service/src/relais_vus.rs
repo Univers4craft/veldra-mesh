@@ -3,10 +3,13 @@
 //! Un relais (voir `relais`) signale qu'il en est un par l'en-tête
 //! `X-Veldra-Relais` de son serveur de fiches, avec un identifiant anonyme
 //! tiré de sa clé de nœud : ni pseudo, ni adresse. Chaque Veldra retient
-//! les relais dont il a reçu une page de fiches récemment.
+//! les relais dont il a reçu une page de fiches récemment, et ceux qui
+//! viennent lui demander les siennes (le relais joint le même en-tête à ses
+//! demandes) : un relais apparaît ainsi dès son premier relevé, sans
+//! attendre que chaque PC le trouve au rendez-vous.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use sha2::{Digest, Sha256};
 
@@ -16,6 +19,17 @@ const FRESH: u64 = 30 * 60;
 const MAX: usize = 2000;
 
 static SEEN: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+static OWN: OnceLock<String> = OnceLock::new();
+
+/// Retient l'identifiant de ce relais (mode relais seulement).
+pub fn set_own(id: String) {
+    let _ = OWN.set(id);
+}
+
+/// Identifiant de ce relais, s'il en est un.
+pub fn own() -> Option<&'static str> {
+    OWN.get().map(String::as_str)
+}
 
 /// Identifiant anonyme d'un relais, tiré de sa clé de nœud.
 pub fn own_id(node_hex: &str) -> String {

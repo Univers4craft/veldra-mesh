@@ -144,6 +144,7 @@ export const en = {
     'net.upnp.recherche': 'Looking for the router…',
     'net.upnp.ouvert': 'Ports opened by the router',
     'net.upnp.echec': 'The router refused: enable UPnP on it or switch to manual mode',
+    'net.upnp.direct': 'Not needed: direct public address',
     'set.upnpState': 'Router port opening',
     'set.portsTitle': 'Port opening',
     'set.portsText': 'For others to reach you (and fetch your shares), your router must let connections in to this PC.',

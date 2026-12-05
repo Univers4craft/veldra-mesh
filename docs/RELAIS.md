@@ -41,3 +41,12 @@ VELDRA_TEST_SSH=hôte:port:utilisateur VELDRA_TEST_SSH_PASSWORD=… \
 VELDRA_TEST_BINAIRE=target/release/veldrad \
 cargo test -p veldrad -- --ignored vrai_serveur --nocapture
 ```
+
+## Maillage et réseau
+
+Un relais se signale par l'en-tête `X-Veldra-Relais` (identifiant anonyme tiré
+de sa clé de nœud, ni adresse ni pseudo), à la fois sur les pages de fiches
+qu'il sert et sur les demandes qu'il fait aux autres Veldra. Chaque Veldra
+retient les relais vus depuis moins de 30 minutes (`GET /v1/maillage/relais`)
+et le Maillage les dessine en losanges verts. Sur une machine qui porte
+elle-même une adresse publique (VPS), l'UPnP n'est pas tenté : état « direct ».

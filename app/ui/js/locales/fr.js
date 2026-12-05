@@ -114,6 +114,7 @@ export const fr = {
     'net.upnp.recherche': 'Recherche de la box…',
     'net.upnp.ouvert': 'Ports ouverts par la box',
     'net.upnp.echec': "La box n'a pas accepté : activez l'UPnP dans la box ou passez en mode manuel",
+    'net.upnp.direct': 'Inutile : adresse publique directe',
     'set.kindRss': 'Flux RSS de torrents',
     'set.kindArchive': 'Collection Archive.org',
     'set.kindFolder': 'Dossier de .torrent (publié comme mes partages)',

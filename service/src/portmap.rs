@@ -52,6 +52,14 @@ fn run(settings: Arc<RwLock<Settings>>, status: SharedStatus) {
             set(&status, "desactive");
             last = Instant::now() - RENEW_EVERY;
         } else if mapped.is_none() || last.elapsed() >= RENEW_EVERY {
+            if mapped.is_none() && direct() {
+                // Adresse publique sur la carte réseau (VPS, serveur) : aucune
+                // box à qui demander, les ports sont déjà joignables.
+                set(&status, "direct");
+                last = Instant::now();
+                thread::sleep(CHECK_EVERY);
+                continue;
+            }
             if mapped.is_none() {
                 set(&status, "recherche");
             }
@@ -118,6 +126,14 @@ fn find_gateway() -> Result<Gateway, String> {
             Err("aucune box ne répond en UPnP IGD : activez « UPnP IGD » dans son interface".into())
         }
     }
+}
+
+/// Vrai si la machine porte elle-même une adresse publique (pas de NAT).
+fn direct() -> bool {
+    let probe = default_gateway()
+        .map(IpAddr::V4)
+        .unwrap_or(IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 1)));
+    local_ip(SocketAddr::new(probe, 1900)).is_some_and(veldra_core::network::is_public_ip)
 }
 
 /// Adresse de ce PC vue depuis la box (aucun paquet n'est envoyé).
