@@ -88,7 +88,7 @@ Veldra Mesh utilise BitTorrent pour les fichiers. Comme dans tout client BitTorr
 | Votre compte (clé privée) | ✅ Sur le disque | Chiffré par votre mot de passe (Argon2id + XChaCha20-Poly1305). Un mot de passe oublié ne peut pas être récupéré. |
 | Clés d'API (TMDB, IGDB…) | ✅ | Rangées dans le trousseau du système, jamais dans un fichier. |
 | Mises à jour | ✅ Signées | Fiche de version signée (Ed25519) sur GitHub après validation manuelle, vérifiée de la même façon qu'elle vienne de GitHub ou d'un autre Veldra, avec l'empreinte SHA-256 de chaque fichier. |
-| Fiches du catalogue | ⚠️ Signées, pas chiffrées | L'auteur est vérifié, mais le contenu des fiches est public par nature. Elles passeront bientôt par un canal chiffré (Iroh). |
+| Fiches du catalogue | ✅ Signées, chiffrées en transit | L'auteur est vérifié, et les fiches passent par Iroh (QUIC chiffré). Seuls les échanges avec les anciennes versions passent encore en HTTP non chiffré. |
 | Téléchargements BitTorrent | ❌ Non | Le trafic torrent n'est pas chiffré, comme la plupart des clients. |
 | DHT BitTorrent | ❌ Non | Standard BitTorrent, public par nature. |
 
@@ -119,11 +119,11 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
-- [Réseau social sur Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4) : voir et joindre les pairs derrière un CGNAT (4G/5G), sans serveur externe obligatoire
 - [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : Mac Apple Silicon et Intel, compilée et signée sur GitHub comme les autres
 
 Déjà fait :
 
+- [Réseau social sur Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4) : voir et joindre les pairs derrière un CGNAT (4G/5G), sans serveur externe obligatoire
 - [Mises à jour signées sur GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) après validation manuelle, pair à pair en secours
 - [Refus des torrents privés](https://github.com/Veldra-opensource/veldra-mesh/issues/6) au lieu de retirer leur drapeau « privé »
 - [Quotas et preuve de travail plus forte](https://github.com/Veldra-opensource/veldra-mesh/issues/7) pour le courrier stocké

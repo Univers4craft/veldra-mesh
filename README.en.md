@@ -88,7 +88,7 @@ Veldra Mesh uses BitTorrent for files. As with any BitTorrent client, **your IP 
 | Your account (private key) | ✅ On disk | Encrypted with your password (Argon2id + XChaCha20-Poly1305). A forgotten password cannot be recovered. |
 | API keys (TMDB, IGDB…) | ✅ | Stored in the system keyring, never in a file. |
 | Updates | ✅ Signed | Release manifest signed (Ed25519) on GitHub after manual approval, checked the same way whether it comes from GitHub or another peer, with each file's SHA-256 checksum. |
-| Catalogue listings | ⚠️ Signed, not encrypted | The author is verified, but listings are public by nature. They will soon travel over an encrypted channel (Iroh). |
+| Catalogue listings | ✅ Signed, encrypted in transit | The author is verified, and listings travel over Iroh (encrypted QUIC). Only exchanges with older versions still use unencrypted HTTP. |
 | BitTorrent downloads | ❌ No | Torrent traffic is not encrypted, like most clients. |
 | BitTorrent DHT | ❌ No | Standard BitTorrent, public by nature. |
 
@@ -119,11 +119,11 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
-- [Social layer on Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4): see and reach peers behind CGNAT (4G/5G), with no mandatory external server
 - [macOS version](https://github.com/Veldra-opensource/veldra-mesh/issues/39): Apple Silicon and Intel Macs, built and signed on GitHub like the others
 
 Already done:
 
+- [Social layer on Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4): see and reach peers behind CGNAT (4G/5G), with no mandatory external server
 - [Updates signed on GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) after manual approval, peer to peer as fallback
 - [Refuse private torrents](https://github.com/Veldra-opensource/veldra-mesh/issues/6) instead of stripping their private flag
 - [Quotas and stronger proof of work](https://github.com/Veldra-opensource/veldra-mesh/issues/7) for stored mail
