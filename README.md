@@ -1,317 +1,159 @@
+<div align="center">
+
 # Veldra Mesh
 
-Logiciel de partage de fichiers pair-à-pair, sans serveur central, pour Windows et Linux.
-Les pairs et les fiches (images, descriptions) circulent par le DHT BitTorrent ;
-les fichiers se téléchargent en torrent public.
+**Partage de fichiers pair à pair, 100 % décentralisé. Aucun serveur central, aucun compte à créer chez qui que ce soit.**
 
-Cette version contient :
+Windows · Linux · logiciel libre (GPL-3.0)
 
-- le **service d'arrière-plan** `veldrad`, qui démarre avec le PC et reste allumé
-  même fenêtre fermée : il rejoint le DHT mainline de BitTorrent et s'annonce au
-  point de rendez-vous du jour pour trouver les autres logiciels Veldra ;
-- le **client torrent intégré** (librqbit, dans le service) : aucun autre logiciel
-  n'est nécessaire pour télécharger, et les téléchargements continuent fenêtre fermée ;
-- le **catalogue local** (SQLite + recherche plein texte) : fiches signées, triées par
-  catégorie, alimentées par les sources du catalogue (voir plus bas) ;
-- **Mes partages** : chaque dossier choisi devient un torrent partagé par le moteur
-  intégré, avec une fiche signée envoyée aux autres utilisateurs ;
-- le **client graphique** : choix du continent et de la langue au premier lancement,
-  inscription, connexion (« Se souvenir de moi »), catalogue, téléchargements,
-  réglages complets, et panneau « Réseau et activité » alimenté en direct.
+[![Dernière version](https://img.shields.io/github/v/release/Veldra-opensource/veldra-mesh?label=version&color=2ea44f)](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)
+[![État : en développement](https://img.shields.io/badge/%C3%A9tat-en%20d%C3%A9veloppement-orange)](#état-du-projet)
+[![Testeurs recherchés](https://img.shields.io/badge/testeurs-recherch%C3%A9s-blueviolet)](#tester-et-contribuer)
+[![Feuille de route](https://img.shields.io/github/issues/Veldra-opensource/veldra-mesh/feuille%20de%20route?label=feuille%20de%20route&color=5319e7)](https://github.com/users/Veldra-opensource/projects/1)
+[![En cours](https://img.shields.io/github/issues/Veldra-opensource/veldra-mesh/en%20cours?label=en%20cours&color=fbca04)](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22en%20cours%22)
+[![Licence](https://img.shields.io/github/license/Veldra-opensource/veldra-mesh?label=licence)](LICENSE)
 
-## Organisation
+**Français** · [English](README.en.md)
 
-| Dossier | Rôle |
-| --- | --- |
-| `crates/veldra-core` | Cœur sans interface : identité Ed25519, profils chiffrés, règles des pseudos. Testé seul. |
-| `service` | Service `veldrad` : nœud DHT, API locale, démarrage automatique. |
-| `app/src-tauri` | Client graphique Tauri 2 : commandes appelées par l'interface. |
-| `app/ui` | Interface HTML/CSS/JS sans framework ni étape de build. |
-| `vendor/librqbit-tracker-comms` | Correctif d'une dépendance (voir `vendor/README.md`). |
+[Télécharger](https://site.veldra.cc/mesh/) · [Feuille de route](https://github.com/users/Veldra-opensource/projects/1) · [Signaler un problème](https://github.com/Veldra-opensource/veldra-mesh/issues/new) · [Fonctionnement détaillé](docs/FONCTIONNEMENT.md)
 
-## Inscription et connexion sans serveur
+</div>
 
-- S'inscrire crée une paire de clés Ed25519. La clé publique est l'identité ;
-  le pseudo est une étiquette, affichée avec une empreinte courte (`alice·40DF`).
-- La clé privée est chiffrée par le mot de passe (Argon2id 64 Mo / 3 passes, puis
-  XChaCha20-Poly1305) et stockée dans le dossier de données de l'application
-  (`~/.local/share/org.veldra.app/profiles` sous Linux, `%APPDATA%\org.veldra.app\profiles`
-  sous Windows), en lecture seule pour l'utilisateur.
-- Se connecter déchiffre ce fichier. Un mot de passe oublié ne peut pas être récupéré.
-- Les pseudos « sosies » (`Alice`, `Al1ce`, `al_ice`, `аlice` cyrillique) sont
-  refusés. Pour l'instant la vérification se limite aux profils du PC ; la
-  réservation dans le DHT remplacera `OfflineRegistry` (`crates/veldra-core/src/registry.rs`).
+---
 
-## Compte
+## Qu'est-ce que Veldra Mesh ?
 
-Dans les réglages : changer de pseudo (s'il est libre, sosies compris ; la clé ne
-change pas), changer de mot de passe, supprimer le compte de ce PC. « Se souvenir
-de moi » confie la clé au trousseau du système (Secret Service sous Linux,
-Gestionnaire d'identification sous Windows) ; le fichier `remembered` ne contient
-que la clé publique. Se déconnecter oublie la session.
+Veldra Mesh est une application de bureau pour partager et trouver des fichiers directement entre utilisateurs. Il n'y a **aucun serveur central** : pas de site à faire tourner, pas de base de données à pirater, rien qu'on puisse éteindre. Chaque Veldra est un pair parmi les autres, et le réseau existe tant que des utilisateurs sont en ligne.
 
-## Langues
+- **Catalogue partagé** : films, séries, musique, livres, jeux, logiciels… Chaque partage est décrit par une fiche signée par son auteur, qui circule de pair en pair. Les affiches et résumés peuvent être complétés automatiquement (TMDB, MusicBrainz, IGDB, avec vos propres clés).
+- **Moteur torrent intégré** : rien d'autre à installer. Les téléchargements continuent fenêtre fermée, grâce au service d'arrière-plan.
+- **Mes partages** : choisissez un dossier, il devient un torrent public avec sa fiche, visible par les autres.
+- **Identité sans serveur** : votre compte est une paire de clés créée sur votre PC et protégée par votre mot de passe. Personne d'autre ne la détient.
+- **Chat et messages privés** : un salon par langue, et des messages privés chiffrés de bout en bout.
+- **Multilingue** : français et anglais complets, d'autres langues à venir.
+- **Sources libres par défaut** : le catalogue démarre avec les collections du domaine public et sous licence libre d'Archive.org.
 
-Au premier lancement, l'onglet « Région et langue » demande le continent, puis la
-langue. L'interface existe en français (texte de référence dans `index.html`) et
-en anglais (`app/ui/js/locales/en.js`) ; les autres langues s'affichent en anglais
-en attendant leur traduction. Le salon de discussion dépend de la langue seule :
-français de France, de Belgique ou du Canada ensemble, anglais britannique et
-américain ensemble (`chat_room` dans `crates/veldra-core/src/interface.rs`).
-
-```sh
-node app/ui/tests/i18n-check.mjs   # vérifie qu'aucun texte ne manque
-```
-
-## Clés d'API
-
-TMDB (films, séries), AcoustID (musique) et IGDB (jeux) : chaque utilisateur saisit
-ses propres clés dans les réglages ; elles vont dans le trousseau du système, jamais
-dans un fichier ni dans ce dépôt. Le bouton « Tester » n'envoie la clé qu'au service
-concerné.
-
-Avec une clé TMDB, le service complète tout seul les films et séries sans affiche ni
-résumé (affiche, résumé en français, année, genres, durée) : les partages de
-l'utilisateur d'abord, puis les fiches sans aucune info. Chaque fiche n'est cherchée
-qu'une fois ; une correspondance n'est retenue que si le titre ou l'année concorde
-(`service/src/enrich.rs`, `service/src/tmdb.rs`). Les fiches reçues d'autres
-utilisateurs ne sont pas modifiées : c'est à leur auteur de les compléter.
-
-## Sources du catalogue
-
-Réglables dans Réglages > Sources du catalogue, toutes lues en parallèle chaque jour,
-chaque semaine (par défaut) ou chaque mois (`service/src/import`). Entre deux
-lectures, le catalogue enregistré est gardé tel quel, redémarrage compris ; une
-lecture ajoute les nouveautés sans rien effacer. Couper une source retire ses fiches.
-
-- **Archive.org** (activée par défaut) : films, séries, concerts et livres du domaine
-  public ou sous licence libre, avec le torrent officiel d'Archive.org (lien magnet +
-  adresse du .torrent en `xs`, pour avoir les métadonnées tout de suite).
-- **Autres utilisateurs de Veldra Mesh** : chaque service ouvre un serveur public en
-  lecture seule (`0.0.0.0:47812`, route `/v1/fiches?apres=N`) et annonce ce port au
-  rendez-vous du jour ; il récupère toutes les 10 minutes les fiches des autres, vérifie
-  leur signature et les range avec l'origine « pair » (`service/src/peers.rs`).
-- **Mes sources** : collection Archive.org ou flux RSS/Atom de torrents ajoutés par
-  l'utilisateur. Ces fiches restent sur le PC : elles ne sont jamais transmises.
-- **Sources proposées** : une source cochée « Proposer aux autres » est servie, signée,
-  sur la route publique `/v1/sources` et récupérée par les pairs avec les fiches
-  (`service/src/proposals.rs`). Seules les adresses https d'un site public, sans clé
-  personnelle (passkey…), peuvent sortir du PC (`crates/veldra-core/src/proposal.rs`).
-  Chez les autres, elle s'affiche dans Sources et n'est ajoutée que d'un clic. La liste
-  propose aussi des collections libres d'Archive.org choisies à la main, pour les
-  catégories les moins fournies (`service/src/import/suggest.rs`).
-
-Sous-catégories : genres des films et séries, styles de musique, types de livres, de
-documents, de jeux et de logiciels, déduits des étiquettes des fiches
-(`crates/veldra-core/src/genres.rs`).
-
-Mes partages : fiches signées par la clé `share-key` du PC, avec le pseudo de
-l'utilisateur. Les torrents de partage n'apparaissent pas dans Téléchargements, pour
-qu'on ne puisse pas effacer les originaux par erreur.
-
-Source « dossier de .torrent » (`service/src/import/folder.rs`) : les torrents
-publics d'un dossier choisi apparaissent dans le catalogue de l'utilisateur
-seulement s'ils ont encore des pairs sur le DHT (vérifiés par petits lots, retirés
-quand ils n'en ont plus). Comme les autres sources personnelles, rien n'est transmis.
-
-Détails techniques des fiches de partage (`service/src/mediainfo.rs`) : résolution,
-codec, HDR, audio, langues, sous-titres, durée et débit lus par `ffprobe` s'il est
-installé (en-tête du fichier vidéo seulement), complétés par le nom de la release
-(source Blu-ray/WEB, Multi/VFF…) et le nombre de fichiers.
-
-Un dossier qui a déjà son .torrent (`service/src/torrent/existing.rs`) : la fenêtre
-d'ajout propose le .torrent du même nom trouvé dans le dossier, son parent,
-Téléchargements ou le Bureau. Le moteur travaille sur une copie sans tracker ni
-drapeau « privé » (`service/src/bencode.rs`), vérifie seulement les pièces avec leurs
-empreintes, puis publie la fiche. Le partage est toujours public ; un torrent privé
-change donc d'empreinte.
-
-Demandes de partage (`service/src/wants.rs`) : un téléchargement sans personne pour
-l'envoyer est annoncé sur le DHT à l'adresse SHA-1 de `veldra:demande:v1:<empreinte>`.
-Chaque service consulte ces adresses pour ses propres partages et prévient son
-utilisateur (« quelqu'un attend ce fichier ») ; le téléchargement reprend seul dès
-qu'un partageur est en ligne.
-
-## Chat et messages privés
-
-- **Chat** : un salon par langue (francophones ensemble, anglophones ensemble…).
-  Tous les utilisateurs en ligne y lisent et écrivent, et peuvent répondre à un
-  message. Chaque message est signé par l'identité Ed25519 de son auteur, puis
-  scellé de service à service : sur le réseau, on ne voit que des octets chiffrés.
-  Le salon n'est gardé qu'en mémoire (300 messages, 24 heures) ; en arrivant, le
-  service relève les derniers messages auprès des autres.
-- **Messages privés** : chiffrés de bout en bout. L'application scelle chaque
-  message pour la clé du destinataire (X25519 tirée de son identité Ed25519,
-  HKDF-SHA256, XChaCha20-Poly1305) et en garde un exemplaire scellé pour
-  l'expéditeur. Les services transportent et rangent ces enveloppes sans pouvoir
-  les lire (`crates/veldra-core/src/seal.rs`, `messaging.rs`).
-- **Pièces jointes** : un fichier .torrent (500 Ko au plus) ou une image voyage
-  dans le message, donc chiffré avec lui. L'image est redessinée et recompressée
-  par l'application (WebP ou JPEG, 400 Ko au plus), ce qui efface ses
-  métadonnées (lieu de la prise de vue…). La signature couvre l'empreinte
-  SHA-256 du fichier : un service peut retirer les octets d'un vieux message
-  (16 Mo de pièces jointes gardés par salon) sans casser la signature
-  (`crates/veldra-core/src/attachment.rs`). Un .torrent reçu s'ajoute aux
-  téléchargements d'un clic, par son lien magnet.
-- **Acheminement** (`service/src/messaging`) : chaque service a une clé de nœud
-  (`node-key`) et annonce, signée, la présence de ses utilisateurs. Un message
-  pour quelqu'un d'éteint attend jusqu'à 30 jours ; un service derrière une box
-  fermée vient lui-même relever son courrier. Routes publiques sur le port des
-  fiches : `/v1/presence`, `/v1/courrier`, `/v1/attente`, `/v1/salon`.
-
-## Sécurité réseau
-
-- Le service n'appelle que des adresses publiques : un pair annoncé par le DHT
-  avec une adresse locale, privée ou réservée est ignoré
-  (`veldra_core::network::is_public_ip`).
-- Un flux RSS en https sur un nom de domaine public (le seul genre qu'on peut
-  proposer aux autres) est lu par `service/src/safe_http.rs` : l'adresse est
-  vérifiée après la résolution DNS et à chaque redirection.
-- Les fiches reçues sont bornées champ par champ (étiquettes, détails,
-  identifiants, licence, magnet) ; les paramètres Argon2 d'un profil sont
-  plafonnés avant tout calcul.
-- Les clés d'API ne sont jamais mises dans une adresse quand le service permet
-  autrement (AcoustID et IGDB en POST) ; la clé v3 de TMDB, qui n'existe qu'en
-  paramètre, est retirée des messages d'erreur.
-
-## Fiabilité des téléchargements
-
-Le moteur torrent (`service/src/torrent/`) est surveillé toutes les 5 secondes
-par un superviseur (`supervisor.rs`) :
-
-- **Pairs vus ≠ téléchargement vérifié.** Chaque téléchargement indique les
-  pairs *vus* (DHT, trackers), les pairs *connectés*, ceux qui ont le fichier
-  complet, et si des données *reçues et vérifiées* (empreinte SHA-1 de chaque
-  morceau) arrivent vraiment. Les fiches de dossier de .torrent parlent de
-  « pairs annoncés », jamais de pairs vérifiés.
-- **Messages clairs.** Les problèmes ont un code stable (`diagnose.rs`) traduit
-  par l'interface, avec l'action utile : aucun pair, pairs vus mais
-  injoignables, port fermé, pairs connectés sans données, métadonnées
-  introuvables, espace disque insuffisant, dossier inaccessible, torrent privé,
-  fichier .torrent introuvable.
-- **Place disque.** Chaque téléchargement doit pouvoir finir en laissant la
-  réserve choisie libre (Réglages > Téléchargements, 2 Go par défaut) ; sinon
-  il attend, sans échouer, et reprend tout seul quand la place revient.
-- **File d'attente.** Au plus 4 téléchargements en même temps (réglable de 1 à
-  20). Un téléchargement sans aucune donnée vérifiée depuis 15 minutes ne
-  compte pas, pour ne pas bloquer les autres. 60 pairs au plus par torrent ;
-  la limite de fichiers ouverts du service est relevée sous Linux.
-- **Reprise après un arrêt brutal** (`recovery.rs`). Une liste des torrents
-  illisible est mise de côté (`session.json.illisible`) et reconstruite à partir
-  des `.torrent`, avec vérification complète des fichiers partiels ; les
-  restes d'écritures interrompues sont effacés. Une erreur (disque débranché,
-  réseau) est retentée de plus en plus espacée (30 s à 1 h).
-- **Place du moteur.** Réglages > Téléchargements affiche la place prise par
-  l'état du moteur et par les téléchargements en cours, à part du cache des
-  fiches.
-
-`cargo test -p veldrad torrent::endurance` lance deux moteurs reliés en local :
-arrêt brutal en plein téléchargement, liste tronquée et morceau abîmé sur le
-disque (le fichier final doit être identique à l'original), puis file
-d'attente et disque plein.
-
-## Ports
-
-Réglages > Réseau : ouverture automatique par la box (UPnP, renouvelée toutes les
-20 minutes) ou redirection manuelle. Ports par défaut, modifiables : TCP 47813
-(torrents), TCP 47812 (fiches), UDP 47814 (DHT). Un changement de port s'applique au
-redémarrage du service (bouton dans les réglages).
-
-## Service d'arrière-plan
-
-```sh
-veldrad install     # démarrage automatique + lancement immédiat
-veldrad start       # lancement immédiat seulement
-veldrad disable     # retire le démarrage automatique, sans arrêter le service
-veldrad status      # état du nœud (JSON)
-veldrad uninstall   # retire le démarrage automatique et arrête le service
-```
-
-- **Linux** : service systemd de l'utilisateur (`~/.config/systemd/user/veldrad.service`),
-  relancé 5 s après un arrêt, et démarré avec le PC grâce à `loginctl enable-linger`.
-  Sans systemd : fichier `~/.config/autostart/veldrad.desktop`.
-- **Windows** : entrée `Veldra` dans `HKCU\…\CurrentVersion\Run` (pas besoin d'être
-  administrateur). Le client relance le service s'il ne répond plus.
-- Le client lance `veldrad install` (ou `start` si le démarrage automatique est
-  désactivé dans les réglages) s'il ne trouve pas le service ; `veldrad` doit être
-  à côté de l'exécutable `veldra`.
-- API locale : `127.0.0.1:47811`, jeton aléatoire dans `api-token` (dossier de données,
-  lisible par le seul utilisateur). Aucune journalisation d'activité. Routes :
-  `/v1/status`, `/v1/catalogue/…`, `/v1/torrents…`, `/v1/shares`, `/v1/settings`,
-  `/v1/messagerie/…`.
-- Réseau : UDP sortant vers le DHT (port local aléatoire) ; le client torrent a son
-  propre nœud DHT et retombe sur IPv4 si IPv6 est désactivé. Rendez-vous du jour :
-  SHA-1 de `veldra:rendez-vous:v1:AAAA-MM-JJ` (UTC).
+Chaque utilisateur est responsable de ce qu'il partage.
 
 ## Installer
 
-Les paquets sont dans les **Releases** du dépôt, compilés par GitHub
-(`.github/workflows/paquets.yml`) à chaque étiquette `vX.Y.Z` :
+La page **[site.veldra.cc/mesh](https://site.veldra.cc/mesh/)** propose la bonne version pour votre système. Tous les fichiers sont aussi dans la **[dernière Release](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)**, compilés par GitHub à partir de ce dépôt.
 
-| Système | Fichier | Mises à jour |
-|---|---|---|
-| Windows 10/11 64 bits | `Veldra-Mesh-…-Windows-installateur.exe` (sans droits admin, menu Démarrer) | automatiques, de pair à pair |
-| Windows 32 bits | `Veldra-Mesh-…-Windows-32bits-installateur.exe` | automatiques, de pair à pair |
-| Windows sur ARM (Snapdragon…) | `Veldra-Mesh-…-Windows-ARM64-installateur.exe` | automatiques, de pair à pair |
-| Windows portable (sans installation) | `Veldra-Mesh-…-Windows-portable.zip` (aussi `-32bits-portable`, `-ARM64-portable`) | automatiques, de pair à pair |
-| Linux portable | `veldra-mesh-…-linux-x86_64-portable.tar.gz`, puis `./veldra` | automatiques, de pair à pair |
-| Linux, toutes distributions | `veldra-mesh-…-linux-x86_64.tar.gz`, puis `./installer.sh` (menu des applications) | automatiques, de pair à pair |
-| Debian, Ubuntu, Mint | `sudo apt install ./veldra-mesh_…_amd64.deb` | nouvelle Release |
-| Fedora, openSUSE | `sudo dnf install ./veldra-mesh-….x86_64.rpm` | nouvelle Release |
-| Linux, sans installation | `Veldra-Mesh-…-x86_64.AppImage` | nouvelle Release |
+### Windows 10 et 11
 
-Linux demande WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` sous Debian/Ubuntu,
-`webkit2gtk4.1` sous Fedora). `~/.local/share/veldra-mesh/desinstaller.sh`
-retire l'installation pour l'utilisateur ; les données restent.
+| Votre PC | Fichier |
+| --- | --- |
+| 64 bits (la plupart des PC) | `Veldra-Mesh-…-Windows-installateur.exe` |
+| 32 bits | `Veldra-Mesh-…-Windows-32bits-installateur.exe` |
+| ARM64 (Snapdragon, Surface Pro X…) | `Veldra-Mesh-…-Windows-ARM64-installateur.exe` |
+| Sans installation (clé USB…) | `Veldra-Mesh-…-Windows-portable.zip`, `-32bits-portable.zip` ou `-ARM64-portable.zip` |
 
-Version portable : un fichier `portable` à côté de l'exécutable range toutes
-les données dans le dossier `donnees` à côté (voir `crates/veldra-core/src/paths.rs`),
-et le démarrage avec le PC est désactivé par défaut.
+L'installateur ne demande pas de droits administrateur et ajoute Veldra Mesh au menu Démarrer. Il vérifie votre processeur et vous indique la bonne version si ce n'est pas la sienne. Les installateurs ne sont pas encore signés : si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires** puis **Exécuter quand même**.
 
-L'installateur Windows vérifie le processeur et indique la bonne version
-si ce n'est pas la sienne (sans cela, Windows affichait « Cette application
-ne peut pas s'exécuter sur votre PC » au lancement).
+### Linux (x86_64)
 
-Le PC du créateur publie chaque version aux autres pairs (voir
-`service/src/update`) : la version Linux qu'il exécute, et la version
-Windows (64 bits, 32 bits et ARM64) de la même compilation, récupérée dans la Release par
-`outils/maj-dev/paquet-windows.sh`.
+| Distribution | Commande ou fichier |
+| --- | --- |
+| Debian, Ubuntu, Mint | `sudo apt install ./veldra-mesh_…_amd64.deb` |
+| Fedora, openSUSE, RHEL | `sudo dnf install ./veldra-mesh-….x86_64.rpm` |
+| Toutes, sans installation | `Veldra-Mesh-…-x86_64.AppImage` (le rendre exécutable, puis le lancer) |
+| Toutes, installation dans votre compte | `veldra-mesh-…-linux-x86_64.tar.gz`, puis `./installer.sh` |
+| Toutes, portable | `veldra-mesh-…-linux-x86_64-portable.tar.gz`, puis `./veldra` |
 
-## Compiler et lancer
+Linux demande WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` sous Debian/Ubuntu, `webkit2gtk4.1` sous Fedora), déjà présent sur la plupart des bureaux.
 
-Prérequis : Rust stable (1.80 ou plus).
+### Mises à jour
 
-- **Windows** : WebView2 (déjà présent sur Windows 10/11) et les outils de build C++ de Visual Studio.
-- **Linux (Debian/Ubuntu)** : `sudo apt install libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev build-essential`
+Les versions Windows, l'archive Linux `installer.sh` et les versions portables se mettent à jour toutes seules ; le choix de la source (pair à pair, GitHub ou désactivées) est dans **Réglages › Mises à jour**. Les paquets `.deb`, `.rpm` et AppImage se mettent à jour en installant la nouvelle Release.
+
+## Sécurité et vie privée
+
+Veldra Mesh utilise BitTorrent pour les fichiers. Comme dans tout client BitTorrent, **votre adresse IP est visible des pairs avec qui vous échangez**. Voici précisément ce qui est chiffré et ce qui ne l'est pas.
+
+| Échange | Chiffré ? | Détail |
+| --- | --- | --- |
+| Messages privés | ✅ De bout en bout | Seul le destinataire peut les lire (X25519 + XChaCha20-Poly1305). Les pairs qui les relaient ne voient que des octets chiffrés. |
+| Chat (salons par langue) | ✅ En transit | Chiffré de service à service, mais un salon est public : tout Veldra peut le lire. |
+| Votre compte (clé privée) | ✅ Sur le disque | Chiffré par votre mot de passe (Argon2id + XChaCha20-Poly1305). Un mot de passe oublié ne peut pas être récupéré. |
+| Clés d'API (TMDB, IGDB…) | ✅ | Rangées dans le trousseau du système, jamais dans un fichier. |
+| Mises à jour | ✅ Signées | Pair à pair : signature Ed25519. Depuis GitHub : HTTPS et empreinte SHA-256 (signature en cours d'ajout, voir la feuille de route). |
+| Fiches du catalogue | ⚠️ Signées, pas chiffrées | L'auteur est vérifié, mais le contenu des fiches est public par nature. Elles passeront bientôt par un canal chiffré (Iroh). |
+| Téléchargements BitTorrent | ❌ Non | Le trafic torrent n'est pas chiffré, comme la plupart des clients. |
+| DHT BitTorrent | ❌ Non | Standard BitTorrent, public par nature. |
+
+### Un VPN est recommandé
+
+Pour cacher votre adresse IP et votre trafic, utilisez un VPN. Dans **Réglages › VPN**, choisissez la carte réseau de votre VPN : Veldra Mesh ne passera que par elle, et **coupe tout** (DHT, pairs, trackers) si le VPN se déconnecte, puis reprend tout seul à son retour. Sans VPN choisi, un avertissement rappelle que votre IP publique est visible.
+
+### Autres protections
+
+- Les pairs annoncés avec une adresse locale ou privée sont ignorés, pour qu'un pair malveillant ne puisse pas viser votre réseau local.
+- Les fiches reçues sont vérifiées (signature) et bornées champ par champ.
+- Le code ne contient aucune clé, aucun compte, aucune adresse IP : tout ce qui est personnel reste sur votre PC.
+
+Vous avez trouvé une faille ? Merci de ne pas la publier dans une issue : utilisez **[Signaler une vulnérabilité](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/new)** (onglet Security du dépôt).
+
+## Feuille de route
+
+👉 **[Voir la feuille de route en temps réel](https://github.com/users/Veldra-opensource/projects/1)**
+
+Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aissue%20label%3A%22feuille%20de%20route%22), rangée sur le tableau en **Idées**, **Prévu**, **En cours** ou **Fait**. Le tableau avance au fil du développement, et une issue se ferme toute seule (colonne Fait) quand le travail est livré.
+
+**Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
+
+- [Réseau social sur Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4) : voir et joindre les pairs derrière un CGNAT (4G/5G), sans serveur externe obligatoire
+- [Mises à jour signées dans la CI GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5), validées à la main, pair à pair en secours
+- [Refus des torrents privés](https://github.com/Veldra-opensource/veldra-mesh/issues/6) au lieu de retirer leur drapeau « privé »
+- [Quotas et preuve de travail plus forte](https://github.com/Veldra-opensource/veldra-mesh/issues/7) pour le courrier stocké
+- [UPnP désactivé par défaut](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
+- [Bouton « Générer un .torrent »](https://github.com/Veldra-opensource/veldra-mesh/issues/9) sur la fiche
+
+Idée à l'étude : [une version NAS (Docker)](https://github.com/Veldra-opensource/veldra-mesh/issues/10). Votre avis compte, commentez l'issue.
+
+## État du projet
+
+Veldra Mesh est **en développement actif**. Il fonctionne au quotidien, mais attendez-vous à des bugs et à des changements entre deux versions. **Nous cherchons des testeurs**, sous Windows comme sous Linux, en particulier :
+
+- derrière une box 4G/5G ou un CGNAT ;
+- sur Windows 32 bits ou ARM64 ;
+- sur des distributions Linux variées.
+
+## Tester et contribuer
+
+- **Tester** : installez la dernière version et racontez-nous ce qui marche ou non dans une [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new). Précisez votre système, la version de Veldra Mesh et ce que vous faisiez.
+- **Donner votre avis** : commentez les issues de la [feuille de route](https://github.com/users/Veldra-opensource/projects/1).
+- **Écrire du code** : les pull requests sont les bienvenues. Pour un changement important, ouvrez d'abord une issue pour en discuter. Le dépôt suit quelques règles :
+  - aucun secret, aucune adresse IP, aucun compte personnel dans le code ni dans l'historique ;
+  - pas de CSS ni de JavaScript en ligne dans l'interface (la CSP de la fenêtre l'interdit) ;
+  - `cargo test --workspace` doit passer.
+- **Traduire** : l'interface existe en français et en anglais (`app/ui/js/locales/`). Les autres langues sont bienvenues.
+
+### Compiler depuis les sources
+
+Prérequis : Rust stable (1.80 ou plus). Sous Windows, WebView2 et les outils de build C++ de Visual Studio. Sous Debian/Ubuntu :
 
 ```sh
-cargo test --workspace      # tests du cœur
-cargo build --workspace     # construit veldra et veldrad côte à côte
-./target/debug/veldra       # lance l'application (elle démarre le service)
+sudo apt install libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev build-essential
 ```
-
-Pour un installeur : `cargo install tauri-cli --version "^2"` puis `cargo tauri build`
-dans `app/src-tauri`.
-
-### Aperçu de l'interface dans un navigateur
-
-`app/ui` s'ouvre aussi dans un navigateur, avec un faux service en mémoire
-(`app/ui/js/preview.js`) qui ne chiffre ni ne garde rien :
 
 ```sh
-cd app/ui && python3 -m http.server 8765   # puis http://localhost:8765
+cargo test --workspace      # tests
+cargo build --workspace     # construit l'application (veldra) et le service (veldrad)
+./target/debug/veldra       # lance l'application, qui démarre le service
 ```
 
-Ajouter `?langue=en-GB&continent=europe` à l'adresse simule une langue déjà choisie.
+L'interface s'ouvre aussi dans un navigateur, avec un faux service en mémoire : `cd app/ui && python3 -m http.server 8765`, puis `http://localhost:8765`.
 
-## Règles du dépôt (open source)
+### Organisation du code
 
-- Aucun secret, aucune adresse IP, aucun compte personnel dans le code ni dans l'historique.
-- Les clés des utilisateurs restent sur leur PC ; la clé de signature des mises à jour
-  ne sera jamais dans ce dépôt (seule sa clé publique y sera).
-- Pas de CSS ni de JavaScript en ligne : tout est dans `app/ui/css` et `app/ui/js`,
-  et la politique de sécurité du contenu (CSP) de la fenêtre l'interdit de toute façon.
+| Dossier | Rôle |
+| --- | --- |
+| `crates/veldra-core` | Cœur sans interface : identité, chiffrement, fiches, règles. |
+| `service` | Service d'arrière-plan `veldrad` : DHT, moteur torrent, catalogue, messagerie, API locale. |
+| `app/src-tauri` | Application Tauri 2. |
+| `app/ui` | Interface HTML/CSS/JS, sans framework. |
+| `docs` | [Fonctionnement détaillé](docs/FONCTIONNEMENT.md), [relais serveur](docs/RELAIS.md), [Boutique](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
 
 ## Licence
 
-Veldra Mesh est un logiciel libre sous licence GNU GPL version 3 (voir [LICENSE](LICENSE)).
+Veldra Mesh est un logiciel libre sous licence **GNU GPL version 3**. Voir [LICENSE](LICENSE).

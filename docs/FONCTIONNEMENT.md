@@ -1,0 +1,319 @@
+# Veldra Mesh : fonctionnement détaillé
+
+Ce document décrit le fonctionnement interne de Veldra Mesh pour les développeurs et les curieux. Pour une présentation, l'installation et la feuille de route, voir le [README](../README.md).
+
+Logiciel de partage de fichiers pair-à-pair, sans serveur central, pour Windows et Linux.
+Les pairs et les fiches (images, descriptions) circulent par le DHT BitTorrent ;
+les fichiers se téléchargent en torrent public.
+
+Cette version contient :
+
+- le **service d'arrière-plan** `veldrad`, qui démarre avec le PC et reste allumé
+  même fenêtre fermée : il rejoint le DHT mainline de BitTorrent et s'annonce au
+  point de rendez-vous du jour pour trouver les autres logiciels Veldra ;
+- le **client torrent intégré** (librqbit, dans le service) : aucun autre logiciel
+  n'est nécessaire pour télécharger, et les téléchargements continuent fenêtre fermée ;
+- le **catalogue local** (SQLite + recherche plein texte) : fiches signées, triées par
+  catégorie, alimentées par les sources du catalogue (voir plus bas) ;
+- **Mes partages** : chaque dossier choisi devient un torrent partagé par le moteur
+  intégré, avec une fiche signée envoyée aux autres utilisateurs ;
+- le **client graphique** : choix du continent et de la langue au premier lancement,
+  inscription, connexion (« Se souvenir de moi »), catalogue, téléchargements,
+  réglages complets, et panneau « Réseau et activité » alimenté en direct.
+
+## Organisation
+
+| Dossier | Rôle |
+| --- | --- |
+| `crates/veldra-core` | Cœur sans interface : identité Ed25519, profils chiffrés, règles des pseudos. Testé seul. |
+| `service` | Service `veldrad` : nœud DHT, API locale, démarrage automatique. |
+| `app/src-tauri` | Client graphique Tauri 2 : commandes appelées par l'interface. |
+| `app/ui` | Interface HTML/CSS/JS sans framework ni étape de build. |
+| `vendor/librqbit-tracker-comms` | Correctif d'une dépendance (voir `vendor/README.md`). |
+
+## Inscription et connexion sans serveur
+
+- S'inscrire crée une paire de clés Ed25519. La clé publique est l'identité ;
+  le pseudo est une étiquette, affichée avec une empreinte courte (`alice·40DF`).
+- La clé privée est chiffrée par le mot de passe (Argon2id 64 Mo / 3 passes, puis
+  XChaCha20-Poly1305) et stockée dans le dossier de données de l'application
+  (`~/.local/share/org.veldra.app/profiles` sous Linux, `%APPDATA%\org.veldra.app\profiles`
+  sous Windows), en lecture seule pour l'utilisateur.
+- Se connecter déchiffre ce fichier. Un mot de passe oublié ne peut pas être récupéré.
+- Les pseudos « sosies » (`Alice`, `Al1ce`, `al_ice`, `аlice` cyrillique) sont
+  refusés. Pour l'instant la vérification se limite aux profils du PC ; la
+  réservation dans le DHT remplacera `OfflineRegistry` (`crates/veldra-core/src/registry.rs`).
+
+## Compte
+
+Dans les réglages : changer de pseudo (s'il est libre, sosies compris ; la clé ne
+change pas), changer de mot de passe, supprimer le compte de ce PC. « Se souvenir
+de moi » confie la clé au trousseau du système (Secret Service sous Linux,
+Gestionnaire d'identification sous Windows) ; le fichier `remembered` ne contient
+que la clé publique. Se déconnecter oublie la session.
+
+## Langues
+
+Au premier lancement, l'onglet « Région et langue » demande le continent, puis la
+langue. L'interface existe en français (texte de référence dans `index.html`) et
+en anglais (`app/ui/js/locales/en.js`) ; les autres langues s'affichent en anglais
+en attendant leur traduction. Le salon de discussion dépend de la langue seule :
+français de France, de Belgique ou du Canada ensemble, anglais britannique et
+américain ensemble (`chat_room` dans `crates/veldra-core/src/interface.rs`).
+
+```sh
+node app/ui/tests/i18n-check.mjs   # vérifie qu'aucun texte ne manque
+```
+
+## Clés d'API
+
+TMDB (films, séries), AcoustID (musique) et IGDB (jeux) : chaque utilisateur saisit
+ses propres clés dans les réglages ; elles vont dans le trousseau du système, jamais
+dans un fichier ni dans ce dépôt. Le bouton « Tester » n'envoie la clé qu'au service
+concerné.
+
+Avec une clé TMDB, le service complète tout seul les films et séries sans affiche ni
+résumé (affiche, résumé en français, année, genres, durée) : les partages de
+l'utilisateur d'abord, puis les fiches sans aucune info. Chaque fiche n'est cherchée
+qu'une fois ; une correspondance n'est retenue que si le titre ou l'année concorde
+(`service/src/enrich.rs`, `service/src/tmdb.rs`). Les fiches reçues d'autres
+utilisateurs ne sont pas modifiées : c'est à leur auteur de les compléter.
+
+## Sources du catalogue
+
+Réglables dans Réglages > Sources du catalogue, toutes lues en parallèle chaque jour,
+chaque semaine (par défaut) ou chaque mois (`service/src/import`). Entre deux
+lectures, le catalogue enregistré est gardé tel quel, redémarrage compris ; une
+lecture ajoute les nouveautés sans rien effacer. Couper une source retire ses fiches.
+
+- **Archive.org** (activée par défaut) : films, séries, concerts et livres du domaine
+  public ou sous licence libre, avec le torrent officiel d'Archive.org (lien magnet +
+  adresse du .torrent en `xs`, pour avoir les métadonnées tout de suite).
+- **Autres utilisateurs de Veldra Mesh** : chaque service ouvre un serveur public en
+  lecture seule (`0.0.0.0:47812`, route `/v1/fiches?apres=N`) et annonce ce port au
+  rendez-vous du jour ; il récupère toutes les 10 minutes les fiches des autres, vérifie
+  leur signature et les range avec l'origine « pair » (`service/src/peers.rs`).
+- **Mes sources** : collection Archive.org ou flux RSS/Atom de torrents ajoutés par
+  l'utilisateur. Ces fiches restent sur le PC : elles ne sont jamais transmises.
+- **Sources proposées** : une source cochée « Proposer aux autres » est servie, signée,
+  sur la route publique `/v1/sources` et récupérée par les pairs avec les fiches
+  (`service/src/proposals.rs`). Seules les adresses https d'un site public, sans clé
+  personnelle (passkey…), peuvent sortir du PC (`crates/veldra-core/src/proposal.rs`).
+  Chez les autres, elle s'affiche dans Sources et n'est ajoutée que d'un clic. La liste
+  propose aussi des collections libres d'Archive.org choisies à la main, pour les
+  catégories les moins fournies (`service/src/import/suggest.rs`).
+
+Sous-catégories : genres des films et séries, styles de musique, types de livres, de
+documents, de jeux et de logiciels, déduits des étiquettes des fiches
+(`crates/veldra-core/src/genres.rs`).
+
+Mes partages : fiches signées par la clé `share-key` du PC, avec le pseudo de
+l'utilisateur. Les torrents de partage n'apparaissent pas dans Téléchargements, pour
+qu'on ne puisse pas effacer les originaux par erreur.
+
+Source « dossier de .torrent » (`service/src/import/folder.rs`) : les torrents
+publics d'un dossier choisi apparaissent dans le catalogue de l'utilisateur
+seulement s'ils ont encore des pairs sur le DHT (vérifiés par petits lots, retirés
+quand ils n'en ont plus). Comme les autres sources personnelles, rien n'est transmis.
+
+Détails techniques des fiches de partage (`service/src/mediainfo.rs`) : résolution,
+codec, HDR, audio, langues, sous-titres, durée et débit lus par `ffprobe` s'il est
+installé (en-tête du fichier vidéo seulement), complétés par le nom de la release
+(source Blu-ray/WEB, Multi/VFF…) et le nombre de fichiers.
+
+Un dossier qui a déjà son .torrent (`service/src/torrent/existing.rs`) : la fenêtre
+d'ajout propose le .torrent du même nom trouvé dans le dossier, son parent,
+Téléchargements ou le Bureau. Le moteur travaille sur une copie sans tracker ni
+drapeau « privé » (`service/src/bencode.rs`), vérifie seulement les pièces avec leurs
+empreintes, puis publie la fiche. Le partage est toujours public ; un torrent privé
+change donc d'empreinte.
+
+Demandes de partage (`service/src/wants.rs`) : un téléchargement sans personne pour
+l'envoyer est annoncé sur le DHT à l'adresse SHA-1 de `veldra:demande:v1:<empreinte>`.
+Chaque service consulte ces adresses pour ses propres partages et prévient son
+utilisateur (« quelqu'un attend ce fichier ») ; le téléchargement reprend seul dès
+qu'un partageur est en ligne.
+
+## Chat et messages privés
+
+- **Chat** : un salon par langue (francophones ensemble, anglophones ensemble…).
+  Tous les utilisateurs en ligne y lisent et écrivent, et peuvent répondre à un
+  message. Chaque message est signé par l'identité Ed25519 de son auteur, puis
+  scellé de service à service : sur le réseau, on ne voit que des octets chiffrés.
+  Le salon n'est gardé qu'en mémoire (300 messages, 24 heures) ; en arrivant, le
+  service relève les derniers messages auprès des autres.
+- **Messages privés** : chiffrés de bout en bout. L'application scelle chaque
+  message pour la clé du destinataire (X25519 tirée de son identité Ed25519,
+  HKDF-SHA256, XChaCha20-Poly1305) et en garde un exemplaire scellé pour
+  l'expéditeur. Les services transportent et rangent ces enveloppes sans pouvoir
+  les lire (`crates/veldra-core/src/seal.rs`, `messaging.rs`).
+- **Pièces jointes** : un fichier .torrent (500 Ko au plus) ou une image voyage
+  dans le message, donc chiffré avec lui. L'image est redessinée et recompressée
+  par l'application (WebP ou JPEG, 400 Ko au plus), ce qui efface ses
+  métadonnées (lieu de la prise de vue…). La signature couvre l'empreinte
+  SHA-256 du fichier : un service peut retirer les octets d'un vieux message
+  (16 Mo de pièces jointes gardés par salon) sans casser la signature
+  (`crates/veldra-core/src/attachment.rs`). Un .torrent reçu s'ajoute aux
+  téléchargements d'un clic, par son lien magnet.
+- **Acheminement** (`service/src/messaging`) : chaque service a une clé de nœud
+  (`node-key`) et annonce, signée, la présence de ses utilisateurs. Un message
+  pour quelqu'un d'éteint attend jusqu'à 30 jours ; un service derrière une box
+  fermée vient lui-même relever son courrier. Routes publiques sur le port des
+  fiches : `/v1/presence`, `/v1/courrier`, `/v1/attente`, `/v1/salon`.
+
+## Sécurité réseau
+
+- Le service n'appelle que des adresses publiques : un pair annoncé par le DHT
+  avec une adresse locale, privée ou réservée est ignoré
+  (`veldra_core::network::is_public_ip`).
+- Un flux RSS en https sur un nom de domaine public (le seul genre qu'on peut
+  proposer aux autres) est lu par `service/src/safe_http.rs` : l'adresse est
+  vérifiée après la résolution DNS et à chaque redirection.
+- Les fiches reçues sont bornées champ par champ (étiquettes, détails,
+  identifiants, licence, magnet) ; les paramètres Argon2 d'un profil sont
+  plafonnés avant tout calcul.
+- Les clés d'API ne sont jamais mises dans une adresse quand le service permet
+  autrement (AcoustID et IGDB en POST) ; la clé v3 de TMDB, qui n'existe qu'en
+  paramètre, est retirée des messages d'erreur.
+
+## Fiabilité des téléchargements
+
+Le moteur torrent (`service/src/torrent/`) est surveillé toutes les 5 secondes
+par un superviseur (`supervisor.rs`) :
+
+- **Pairs vus ≠ téléchargement vérifié.** Chaque téléchargement indique les
+  pairs *vus* (DHT, trackers), les pairs *connectés*, ceux qui ont le fichier
+  complet, et si des données *reçues et vérifiées* (empreinte SHA-1 de chaque
+  morceau) arrivent vraiment. Les fiches de dossier de .torrent parlent de
+  « pairs annoncés », jamais de pairs vérifiés.
+- **Messages clairs.** Les problèmes ont un code stable (`diagnose.rs`) traduit
+  par l'interface, avec l'action utile : aucun pair, pairs vus mais
+  injoignables, port fermé, pairs connectés sans données, métadonnées
+  introuvables, espace disque insuffisant, dossier inaccessible, torrent privé,
+  fichier .torrent introuvable.
+- **Place disque.** Chaque téléchargement doit pouvoir finir en laissant la
+  réserve choisie libre (Réglages > Téléchargements, 2 Go par défaut) ; sinon
+  il attend, sans échouer, et reprend tout seul quand la place revient.
+- **File d'attente.** Au plus 4 téléchargements en même temps (réglable de 1 à
+  20). Un téléchargement sans aucune donnée vérifiée depuis 15 minutes ne
+  compte pas, pour ne pas bloquer les autres. 60 pairs au plus par torrent ;
+  la limite de fichiers ouverts du service est relevée sous Linux.
+- **Reprise après un arrêt brutal** (`recovery.rs`). Une liste des torrents
+  illisible est mise de côté (`session.json.illisible`) et reconstruite à partir
+  des `.torrent`, avec vérification complète des fichiers partiels ; les
+  restes d'écritures interrompues sont effacés. Une erreur (disque débranché,
+  réseau) est retentée de plus en plus espacée (30 s à 1 h).
+- **Place du moteur.** Réglages > Téléchargements affiche la place prise par
+  l'état du moteur et par les téléchargements en cours, à part du cache des
+  fiches.
+
+`cargo test -p veldrad torrent::endurance` lance deux moteurs reliés en local :
+arrêt brutal en plein téléchargement, liste tronquée et morceau abîmé sur le
+disque (le fichier final doit être identique à l'original), puis file
+d'attente et disque plein.
+
+## Ports
+
+Réglages > Réseau : ouverture automatique par la box (UPnP, renouvelée toutes les
+20 minutes) ou redirection manuelle. Ports par défaut, modifiables : TCP 47813
+(torrents), TCP 47812 (fiches), UDP 47814 (DHT). Un changement de port s'applique au
+redémarrage du service (bouton dans les réglages).
+
+## Service d'arrière-plan
+
+```sh
+veldrad install     # démarrage automatique + lancement immédiat
+veldrad start       # lancement immédiat seulement
+veldrad disable     # retire le démarrage automatique, sans arrêter le service
+veldrad status      # état du nœud (JSON)
+veldrad uninstall   # retire le démarrage automatique et arrête le service
+```
+
+- **Linux** : service systemd de l'utilisateur (`~/.config/systemd/user/veldrad.service`),
+  relancé 5 s après un arrêt, et démarré avec le PC grâce à `loginctl enable-linger`.
+  Sans systemd : fichier `~/.config/autostart/veldrad.desktop`.
+- **Windows** : entrée `Veldra` dans `HKCU\…\CurrentVersion\Run` (pas besoin d'être
+  administrateur). Le client relance le service s'il ne répond plus.
+- Le client lance `veldrad install` (ou `start` si le démarrage automatique est
+  désactivé dans les réglages) s'il ne trouve pas le service ; `veldrad` doit être
+  à côté de l'exécutable `veldra`.
+- API locale : `127.0.0.1:47811`, jeton aléatoire dans `api-token` (dossier de données,
+  lisible par le seul utilisateur). Aucune journalisation d'activité. Routes :
+  `/v1/status`, `/v1/catalogue/…`, `/v1/torrents…`, `/v1/shares`, `/v1/settings`,
+  `/v1/messagerie/…`.
+- Réseau : UDP sortant vers le DHT (port local aléatoire) ; le client torrent a son
+  propre nœud DHT et retombe sur IPv4 si IPv6 est désactivé. Rendez-vous du jour :
+  SHA-1 de `veldra:rendez-vous:v1:AAAA-MM-JJ` (UTC).
+
+## Installer
+
+Les paquets sont dans les **Releases** du dépôt, compilés par GitHub
+(`.github/workflows/paquets.yml`) à chaque étiquette `vX.Y.Z` :
+
+| Système | Fichier | Mises à jour |
+|---|---|---|
+| Windows 10/11 64 bits | `Veldra-Mesh-…-Windows-installateur.exe` (sans droits admin, menu Démarrer) | automatiques, de pair à pair |
+| Windows 32 bits | `Veldra-Mesh-…-Windows-32bits-installateur.exe` | automatiques, de pair à pair |
+| Windows sur ARM (Snapdragon…) | `Veldra-Mesh-…-Windows-ARM64-installateur.exe` | automatiques, de pair à pair |
+| Windows portable (sans installation) | `Veldra-Mesh-…-Windows-portable.zip` (aussi `-32bits-portable`, `-ARM64-portable`) | automatiques, de pair à pair |
+| Linux portable | `veldra-mesh-…-linux-x86_64-portable.tar.gz`, puis `./veldra` | automatiques, de pair à pair |
+| Linux, toutes distributions | `veldra-mesh-…-linux-x86_64.tar.gz`, puis `./installer.sh` (menu des applications) | automatiques, de pair à pair |
+| Debian, Ubuntu, Mint | `sudo apt install ./veldra-mesh_…_amd64.deb` | nouvelle Release |
+| Fedora, openSUSE | `sudo dnf install ./veldra-mesh-….x86_64.rpm` | nouvelle Release |
+| Linux, sans installation | `Veldra-Mesh-…-x86_64.AppImage` | nouvelle Release |
+
+Linux demande WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` sous Debian/Ubuntu,
+`webkit2gtk4.1` sous Fedora). `~/.local/share/veldra-mesh/desinstaller.sh`
+retire l'installation pour l'utilisateur ; les données restent.
+
+Version portable : un fichier `portable` à côté de l'exécutable range toutes
+les données dans le dossier `donnees` à côté (voir `crates/veldra-core/src/paths.rs`),
+et le démarrage avec le PC est désactivé par défaut.
+
+L'installateur Windows vérifie le processeur et indique la bonne version
+si ce n'est pas la sienne (sans cela, Windows affichait « Cette application
+ne peut pas s'exécuter sur votre PC » au lancement).
+
+Le PC du créateur publie chaque version aux autres pairs (voir
+`service/src/update`) : la version Linux qu'il exécute, et la version
+Windows (64 bits, 32 bits et ARM64) de la même compilation, récupérée dans la Release par
+`outils/maj-dev/paquet-windows.sh`.
+
+## Compiler et lancer
+
+Prérequis : Rust stable (1.80 ou plus).
+
+- **Windows** : WebView2 (déjà présent sur Windows 10/11) et les outils de build C++ de Visual Studio.
+- **Linux (Debian/Ubuntu)** : `sudo apt install libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev build-essential`
+
+```sh
+cargo test --workspace      # tests du cœur
+cargo build --workspace     # construit veldra et veldrad côte à côte
+./target/debug/veldra       # lance l'application (elle démarre le service)
+```
+
+Pour un installeur : `cargo install tauri-cli --version "^2"` puis `cargo tauri build`
+dans `app/src-tauri`.
+
+### Aperçu de l'interface dans un navigateur
+
+`app/ui` s'ouvre aussi dans un navigateur, avec un faux service en mémoire
+(`app/ui/js/preview.js`) qui ne chiffre ni ne garde rien :
+
+```sh
+cd app/ui && python3 -m http.server 8765   # puis http://localhost:8765
+```
+
+Ajouter `?langue=en-GB&continent=europe` à l'adresse simule une langue déjà choisie.
+
+## Règles du dépôt (open source)
+
+- Aucun secret, aucune adresse IP, aucun compte personnel dans le code ni dans l'historique.
+- Les clés des utilisateurs restent sur leur PC ; la clé de signature des mises à jour
+  ne sera jamais dans ce dépôt (seule sa clé publique y sera).
+- Pas de CSS ni de JavaScript en ligne : tout est dans `app/ui/css` et `app/ui/js`,
+  et la politique de sécurité du contenu (CSP) de la fenêtre l'interdit de toute façon.
+
+## Licence
+
+Veldra Mesh est un logiciel libre sous licence GNU GPL version 3 (voir [LICENSE](../LICENSE)).

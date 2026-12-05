@@ -1,0 +1,159 @@
+<div align="center">
+
+# Veldra Mesh
+
+**Peer-to-peer file sharing, 100% decentralized. No central server, no account to create anywhere.**
+
+Windows · Linux · free software (GPL-3.0)
+
+[![Latest release](https://img.shields.io/github/v/release/Veldra-opensource/veldra-mesh?label=release&color=2ea44f)](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)
+[![Status: in development](https://img.shields.io/badge/status-in%20development-orange)](#project-status)
+[![Testers wanted](https://img.shields.io/badge/testers-wanted-blueviolet)](#testing-and-contributing)
+[![Roadmap](https://img.shields.io/github/issues/Veldra-opensource/veldra-mesh/feuille%20de%20route?label=roadmap&color=5319e7)](https://github.com/users/Veldra-opensource/projects/1)
+[![In progress](https://img.shields.io/github/issues/Veldra-opensource/veldra-mesh/en%20cours?label=in%20progress&color=fbca04)](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22en%20cours%22)
+[![License](https://img.shields.io/github/license/Veldra-opensource/veldra-mesh)](LICENSE)
+
+[Français](README.md) · **English**
+
+[Download](https://site.veldra.cc/mesh/) · [Roadmap](https://github.com/users/Veldra-opensource/projects/1) · [Report a problem](https://github.com/Veldra-opensource/veldra-mesh/issues/new) · [How it works (French)](docs/FONCTIONNEMENT.md)
+
+</div>
+
+---
+
+## What is Veldra Mesh?
+
+Veldra Mesh is a desktop app to share and find files directly between users. There is **no central server**: no website to run, no database to breach, nothing anyone can switch off. Every Veldra is one peer among others, and the network exists as long as users are online.
+
+- **Shared catalogue**: movies, series, music, books, games, software… Each share comes with a listing signed by its author that travels from peer to peer. Posters and summaries can be filled in automatically (TMDB, MusicBrainz, IGDB, with your own keys).
+- **Built-in torrent engine**: nothing else to install. Downloads keep going with the window closed, thanks to the background service.
+- **My shares**: pick a folder and it becomes a public torrent with its listing, visible to others.
+- **Serverless identity**: your account is a key pair created on your PC and protected by your password. Nobody else holds it.
+- **Chat and private messages**: one room per language, and end-to-end encrypted private messages.
+- **Multilingual**: full French and English, more languages to come.
+- **Free sources by default**: the catalogue starts with Archive.org's public-domain and openly licensed collections.
+
+Each user is responsible for what they share.
+
+## Install
+
+The **[site.veldra.cc/mesh](https://site.veldra.cc/mesh/)** page offers the right build for your system. Every file is also in the **[latest Release](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)**, built by GitHub from this repository.
+
+### Windows 10 and 11
+
+| Your PC | File |
+| --- | --- |
+| 64-bit (most PCs) | `Veldra-Mesh-…-Windows-installateur.exe` |
+| 32-bit | `Veldra-Mesh-…-Windows-32bits-installateur.exe` |
+| ARM64 (Snapdragon, Surface Pro X…) | `Veldra-Mesh-…-Windows-ARM64-installateur.exe` |
+| No installation (USB stick…) | `Veldra-Mesh-…-Windows-portable.zip`, `-32bits-portable.zip` or `-ARM64-portable.zip` |
+
+The installer needs no administrator rights and adds Veldra Mesh to the Start menu. It checks your processor and points you to the right build if needed. Installers are not code-signed yet: if Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+
+### Linux (x86_64)
+
+| Distribution | Command or file |
+| --- | --- |
+| Debian, Ubuntu, Mint | `sudo apt install ./veldra-mesh_…_amd64.deb` |
+| Fedora, openSUSE, RHEL | `sudo dnf install ./veldra-mesh-….x86_64.rpm` |
+| Any, no installation | `Veldra-Mesh-…-x86_64.AppImage` (make it executable, then run it) |
+| Any, installed in your account | `veldra-mesh-…-linux-x86_64.tar.gz`, then `./installer.sh` |
+| Any, portable | `veldra-mesh-…-linux-x86_64-portable.tar.gz`, then `./veldra` |
+
+Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu, `webkit2gtk4.1` on Fedora), already present on most desktops.
+
+### Updates
+
+Windows builds, the Linux `installer.sh` archive and portable builds update themselves; the source (peer to peer, GitHub or off) is chosen in **Settings › Updates**. The `.deb`, `.rpm` and AppImage packages update by installing the new Release.
+
+## Security and privacy
+
+Veldra Mesh uses BitTorrent for files. As with any BitTorrent client, **your IP address is visible to the peers you exchange with**. Here is exactly what is encrypted and what is not.
+
+| Exchange | Encrypted? | Details |
+| --- | --- | --- |
+| Private messages | ✅ End to end | Only the recipient can read them (X25519 + XChaCha20-Poly1305). Relaying peers only see encrypted bytes. |
+| Chat (language rooms) | ✅ In transit | Encrypted service to service, but a room is public: any Veldra can read it. |
+| Your account (private key) | ✅ On disk | Encrypted with your password (Argon2id + XChaCha20-Poly1305). A forgotten password cannot be recovered. |
+| API keys (TMDB, IGDB…) | ✅ | Stored in the system keyring, never in a file. |
+| Updates | ✅ Signed | Peer to peer: Ed25519 signature. From GitHub: HTTPS and SHA-256 checksum (signing in progress, see the roadmap). |
+| Catalogue listings | ⚠️ Signed, not encrypted | The author is verified, but listings are public by nature. They will soon travel over an encrypted channel (Iroh). |
+| BitTorrent downloads | ❌ No | Torrent traffic is not encrypted, like most clients. |
+| BitTorrent DHT | ❌ No | Standard BitTorrent, public by nature. |
+
+### A VPN is recommended
+
+To hide your IP address and traffic, use a VPN. In **Settings › VPN**, pick your VPN's network adapter: Veldra Mesh will only use it, and **cuts everything** (DHT, peers, trackers) if the VPN drops, then resumes on its own when it comes back. With no VPN selected, a warning reminds you that your public IP is visible.
+
+### Other protections
+
+- Peers announced with a local or private address are ignored, so a malicious peer cannot target your local network.
+- Received listings are verified (signature) and bounded field by field.
+- The code contains no keys, no accounts and no IP addresses: everything personal stays on your PC.
+
+Found a vulnerability? Please don't post it in an issue: use **[Report a vulnerability](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/new)** (the repository's Security tab).
+
+## Roadmap
+
+👉 **[See the live roadmap](https://github.com/users/Veldra-opensource/projects/1)**
+
+Each piece of work is an issue labelled [`feuille de route`](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aissue%20label%3A%22feuille%20de%20route%22) (roadmap) and sits on the board under **Idées** (ideas), **Prévu** (planned), **En cours** (in progress) or **Fait** (done). The board moves as development goes, and an issue closes itself (Done column) when the work ships.
+
+**Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
+
+- [Social layer on Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4): see and reach peers behind CGNAT (4G/5G), with no mandatory external server
+- [Updates signed in GitHub CI](https://github.com/Veldra-opensource/veldra-mesh/issues/5), manually approved, peer to peer as fallback
+- [Refuse private torrents](https://github.com/Veldra-opensource/veldra-mesh/issues/6) instead of stripping their private flag
+- [Quotas and stronger proof of work](https://github.com/Veldra-opensource/veldra-mesh/issues/7) for stored mail
+- [UPnP off by default](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
+- ["Generate a .torrent" button](https://github.com/Veldra-opensource/veldra-mesh/issues/9) on listings
+
+Idea under consideration: [a NAS (Docker) build](https://github.com/Veldra-opensource/veldra-mesh/issues/10). Your opinion matters, comment on the issue.
+
+## Project status
+
+Veldra Mesh is **in active development**. It works day to day, but expect bugs and changes between releases. **We are looking for testers** on Windows and Linux, especially:
+
+- behind a 4G/5G box or CGNAT;
+- on 32-bit or ARM64 Windows;
+- on a variety of Linux distributions.
+
+## Testing and contributing
+
+- **Test**: install the latest release and tell us what works or not in an [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new). Include your system, the Veldra Mesh version and what you were doing. Issues in English are welcome.
+- **Give feedback**: comment on the [roadmap](https://github.com/users/Veldra-opensource/projects/1) issues.
+- **Write code**: pull requests are welcome. For a large change, open an issue first to discuss it. The repository follows a few rules:
+  - no secrets, IP addresses or personal accounts in the code or its history;
+  - no inline CSS or JavaScript in the UI (the window's CSP forbids it);
+  - `cargo test --workspace` must pass.
+- **Translate**: the UI exists in French and English (`app/ui/js/locales/`). Other languages are welcome.
+
+### Building from source
+
+Requirements: stable Rust (1.80 or later). On Windows, WebView2 and the Visual Studio C++ build tools. On Debian/Ubuntu:
+
+```sh
+sudo apt install libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev build-essential
+```
+
+```sh
+cargo test --workspace      # tests
+cargo build --workspace     # builds the app (veldra) and the service (veldrad)
+./target/debug/veldra       # runs the app, which starts the service
+```
+
+The UI also opens in a browser with an in-memory fake service: `cd app/ui && python3 -m http.server 8765`, then `http://localhost:8765`.
+
+### Code layout
+
+| Folder | Role |
+| --- | --- |
+| `crates/veldra-core` | UI-less core: identity, encryption, listings, rules. |
+| `service` | `veldrad` background service: DHT, torrent engine, catalogue, messaging, local API. |
+| `app/src-tauri` | Tauri 2 app. |
+| `app/ui` | HTML/CSS/JS UI, no framework. |
+| `docs` | Detailed docs (in French): [how it works](docs/FONCTIONNEMENT.md), [server relay](docs/RELAIS.md), [Shop](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
+
+## License
+
+Veldra Mesh is free software under the **GNU GPL version 3**. See [LICENSE](LICENSE).
