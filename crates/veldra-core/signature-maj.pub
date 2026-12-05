@@ -4,3 +4,4 @@
 # (validation manuelle du créateur avant chaque publication).
 # Pour changer de clé : ajouter la nouvelle ligne, publier une version signée
 # par l'ancienne, puis retirer l'ancienne ligne à la version suivante.
+202e10cf582258939d935adb91544c7b924dbeefb2dfd3b1b5f120bb4d02eef4  # clé GitHub (environnement publication), créée le 05/12/2026
