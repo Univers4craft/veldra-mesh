@@ -5,7 +5,7 @@ members = ["crates/veldra-core", "app/src-tauri", "service"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.91"
 
 [workspace.dependencies]
 veldra-core = { path = "crates/veldra-core" }

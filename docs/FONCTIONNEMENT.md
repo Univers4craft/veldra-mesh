@@ -90,9 +90,12 @@ lecture ajoute les nouveautés sans rien effacer. Couper une source retire ses f
   public ou sous licence libre, avec le torrent officiel d'Archive.org (lien magnet +
   adresse du .torrent en `xs`, pour avoir les métadonnées tout de suite).
 - **Autres utilisateurs de Veldra Mesh** : chaque service ouvre un serveur public en
-  lecture seule (`0.0.0.0:47812`, route `/v1/fiches?apres=N`) et annonce ce port au
-  rendez-vous du jour ; il récupère toutes les 10 minutes les fiches des autres, vérifie
-  leur signature et les range avec l'origine « pair » (`service/src/peers.rs`).
+  lecture seule (route `/v1/fiches?apres=N`) et annonce son port au rendez-vous du jour ;
+  il récupère toutes les 10 minutes les fiches des autres, vérifie leur signature et les
+  range avec l'origine « pair » (`service/src/peers.rs`). Ces échanges passent d'abord
+  par Iroh (QUIC chiffré, hole punching, relais Veldra annoncés dans le DHT), ce qui
+  atteint aussi les pairs derrière un CGNAT ; le HTTP en clair sur TCP 47812 reste
+  seulement pour les anciennes versions. Détails : [IROH.md](IROH.md).
   Chaque clé de publication est tenue à un quota (`service/src/quotas.rs`) :
   sans preuve de travail, 2 000 fiches au total et 500 par jour ; avec un tampon
   (`crates/veldra-core/src/key_work.rs`, SHA-256 de la clé et d'un nonce commençant
@@ -252,8 +255,10 @@ d'attente et disque plein.
 
 Réglages > Réseau : redirection manuelle (par défaut) ou ouverture automatique par la
 box (UPnP, renouvelée toutes les 20 minutes, à activer soi-même). Ports par défaut, modifiables : TCP 47813
-(torrents), TCP 47812 (fiches), UDP 47814 (DHT). Un changement de port s'applique au
-redémarrage du service (bouton dans les réglages).
+(torrents), TCP 47812 (fiches et relais Iroh), UDP 47814 (DHT). Iroh utilise en plus
+UDP 47812 (connexions directes) et UDP 47817 (découverte d'adresse du relais) : ouverts
+par UPnP s'il est activé, sinon Iroh passe par le hole punching ou un relais. Un
+changement de port s'applique au redémarrage du service (bouton dans les réglages).
 
 ## Service d'arrière-plan
 

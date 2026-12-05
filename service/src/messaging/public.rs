@@ -93,8 +93,21 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
 }
 
 fn announce(m: &Messaging, request: &mut Request) -> Result<serde_json::Value, ()> {
-    let ip = match request.remote_addr() {
-        Some(SocketAddr::V4(a)) if m.may_call(*a.ip()) => *a.ip(),
+    // Venue par Iroh : on lui répondra par l'alias de son pair, qui passe
+    // même derrière un CGNAT.
+    if let Some(alias) = crate::quic::route_of(request.remote_addr()) {
+        let p: Presences = body(request)?;
+        m.merge(alias, p);
+        return Ok(json!({}));
+    }
+    let from = match crate::quic::front::origin(request.remote_addr()) {
+        Some(crate::quic::front::Origin::Direct(from)) => Some(from),
+        // Tests : appel direct du serveur, sans porte d'entrée.
+        None if m.allow_local => request.remote_addr().copied(),
+        _ => None,
+    };
+    let ip = match from {
+        Some(SocketAddr::V4(a)) if m.may_call(a) => *a.ip(),
         _ => return Err(()),
     };
     let p: Presences = body(request)?;

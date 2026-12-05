@@ -27,6 +27,18 @@ fn ports(n: &NetworkSettings) -> [(PortMappingProtocol, u16); 3] {
     ]
 }
 
+/// Ports d'Iroh (voir `quic`) : le point QUIC et la découverte d'adresse
+/// du relais. Ouverts si la box veut bien, sans faire échouer le reste.
+fn extra_ports(n: &NetworkSettings) -> [(PortMappingProtocol, u16); 2] {
+    [
+        (PortMappingProtocol::UDP, n.fiche_port),
+        (
+            PortMappingProtocol::UDP,
+            n.fiche_port.saturating_add(crate::quic::relay::QAD_OFFSET),
+        ),
+    ]
+}
+
 pub fn start(settings: Arc<RwLock<Settings>>, status: SharedStatus) {
     let _ = thread::Builder::new()
         .name("upnp".into())
@@ -45,7 +57,7 @@ fn run(settings: Arc<RwLock<Settings>>, status: SharedStatus) {
         let wanted = settings.read().map(|s| s.network.upnp).unwrap_or(false);
         if !wanted {
             if let Some(gw) = mapped.take() {
-                for (proto, port) in ports(&network) {
+                for (proto, port) in ports(&network).into_iter().chain(extra_ports(&network)) {
                     let _ = gw.remove_port(proto, port);
                 }
             }
@@ -95,6 +107,15 @@ fn open(network: &NetworkSettings) -> Result<Gateway, String> {
             DESCRIPTION,
         )
         .map_err(|e| format!("la box refuse d'ouvrir le port {port} ({e})"))?;
+    }
+    for (proto, port) in extra_ports(network) {
+        let _ = gw.add_port(
+            proto,
+            port,
+            SocketAddr::new(local, port),
+            LEASE_SECS,
+            DESCRIPTION,
+        );
     }
     Ok(gw)
 }

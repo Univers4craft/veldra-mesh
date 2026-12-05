@@ -35,6 +35,11 @@ pub fn start(
 ) -> std::io::Result<(SharedStatus, Dht)> {
     let mut builder = Dht::builder();
     builder.port(dht_port);
+    // Laboratoire réseau (tests) : un DHT privé au lieu du DHT mondial.
+    if let Ok(list) = std::env::var("VELDRA_DHT_AMORCE") {
+        let nodes: Vec<String> = list.split(',').map(|s| s.trim().to_owned()).collect();
+        builder.bootstrap(&nodes);
+    }
     match crate::vpn::bind_ip() {
         // VPN coupé : le nœud reste sur ce PC, sans contacter personne.
         Some(_) if crate::vpn::is_cut() => {
@@ -83,14 +88,17 @@ fn run(dht: Dht, status: SharedStatus, found: PeerList, fiche_port: u16) {
             // Un pair annoncé avec une adresse locale ou réservée n'est jamais
             // appelé : on ne laisse pas le DHT diriger le service vers la box,
             // le réseau local ou le PC lui-même.
+            // Un pair déjà joint par Iroh n'est plus appelé par l'ancienne
+            // voie HTTP (voir `quic`).
             let others: Vec<SocketAddrV4> = meet_others_on(&dht, fiche_port)
                 .into_iter()
                 .filter(|p| veldra_core::network::is_public_ipv4(*p.ip()) && p.port() != 0)
+                .filter(|p| !crate::quic::covered(*p))
                 .collect();
             if let Ok(mut f) = found.write() {
                 // Les pairs du réseau local (adresses privées) viennent de
-                // `lan` : on les garde.
-                f.retain(|p| p.ip().is_private());
+                // `lan`, les alias Iroh de `quic` : on les garde.
+                f.retain(|p| p.ip().is_private() || crate::quic::is_alias(*p));
                 f.extend(others);
             }
             next_announce = Instant::now() + ANNOUNCE_EVERY;

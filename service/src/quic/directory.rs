@@ -1,0 +1,365 @@
+//! Annuaire des pairs Iroh, partagé de proche en proche.
+//!
+//! Chaque Veldra donne sa « carte » (identifiant Iroh, relais d'attache,
+//! adresses directes), la liste des pairs qu'il a joints récemment et les
+//! relais qu'il connaît (route publique `GET /v1/iroh`). Ainsi un PC derrière
+//! un CGNAT, absent du rendez-vous DHT (personne ne peut l'appeler), est
+//! connu des autres dès qu'il a joint un seul Veldra.
+//!
+//! Une carte reçue n'est qu'une piste : elle n'est redonnée aux autres
+//! qu'après une connexion réussie, dont la poignée de main QUIC prouve
+//! l'identifiant. Rien n'est écrit sur le disque.
+
+use std::collections::HashMap;
+use std::net::{SocketAddr, SocketAddrV4};
+
+use iroh::{EndpointAddr, EndpointId, RelayUrl, TransportAddr};
+use serde::{Deserialize, Serialize};
+
+/// Un pair joint depuis ce délai est redonné aux autres.
+pub const FRESH: u64 = 30 * 60;
+/// Une piste jamais jointe est oubliée après ce délai.
+const FORGET: u64 = 2 * 60 * 60;
+const MAX_ENTRIES: usize = 2000;
+pub const MAX_LISTED: usize = 200;
+pub const MAX_RELAYS: usize = 32;
+const MAX_ADDRS: usize = 8;
+/// Premier délai avant de réessayer un pair injoignable (doublé à chaque échec).
+const RETRY: u64 = 60;
+const MAX_RETRY: u64 = 30 * 60;
+
+/// Comment joindre un pair Iroh.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Card {
+    /// Identifiant Iroh (clé publique Ed25519), en hexadécimal.
+    pub id: String,
+    /// Relais où il est inscrit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<String>,
+    /// Adresses UDP directes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub addrs: Vec<SocketAddr>,
+}
+
+/// Ce que donne `GET /v1/iroh`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Listing {
+    pub moi: Card,
+    #[serde(default)]
+    pub pairs: Vec<Card>,
+    #[serde(default)]
+    pub relais: Vec<String>,
+}
+
+impl Card {
+    pub fn from_addr(addr: &EndpointAddr) -> Self {
+        Self {
+            id: hex::encode(addr.id.as_bytes()),
+            relay: addr.relay_urls().next().map(|u| u.to_string()),
+            addrs: addr.ip_addrs().copied().take(MAX_ADDRS).collect(),
+        }
+    }
+
+    pub fn endpoint_id(&self) -> Option<EndpointId> {
+        let raw: [u8; 32] = hex::decode(&self.id).ok()?.try_into().ok()?;
+        EndpointId::from_bytes(&raw).ok()
+    }
+
+    pub fn to_addr(&self) -> Option<EndpointAddr> {
+        let id = self.endpoint_id()?;
+        let mut addrs: Vec<TransportAddr> =
+            self.addrs.iter().map(|a| TransportAddr::Ip(*a)).collect();
+        if let Some(url) = self
+            .relay
+            .as_deref()
+            .and_then(|r| r.parse::<RelayUrl>().ok())
+        {
+            addrs.push(TransportAddr::Relay(url));
+        }
+        Some(EndpointAddr::from_parts(id, addrs))
+    }
+
+    /// Garde ce qui est sûr à essayer. Les adresses privées ne sont admises
+    /// que sur la carte qu'un pair donne de lui-même (même réseau local).
+    pub fn sanitized(mut self, own_card: bool, allow_local: bool) -> Option<Self> {
+        self.endpoint_id()?;
+        self.id = self.id.to_ascii_lowercase();
+        self.relay = self
+            .relay
+            .as_deref()
+            .and_then(|r| super::relay::parse_url(r, allow_local))
+            .map(|u| u.to_string());
+        self.addrs.retain(|a| match a {
+            SocketAddr::V4(v4) => {
+                v4.port() != 0
+                    && (allow_local
+                        || veldra_core::network::is_public_ipv4(*v4.ip())
+                        || (own_card && v4.ip().is_private()))
+            }
+            SocketAddr::V6(v6) => {
+                v6.port() != 0
+                    && (allow_local || veldra_core::network::is_public_ip((*v6.ip()).into()))
+            }
+        });
+        self.addrs.truncate(MAX_ADDRS);
+        (self.relay.is_some() || !self.addrs.is_empty()).then_some(self)
+    }
+}
+
+struct Entry {
+    card: Card,
+    /// Dernière connexion réussie (0 : jamais).
+    verified: u64,
+    learned: u64,
+    next_try: u64,
+    fails: u32,
+}
+
+#[derive(Default)]
+pub struct Directory {
+    entries: HashMap<String, Entry>,
+    /// Relais connus (adresse → dernière fois vus).
+    relays: HashMap<String, u64>,
+    /// Pairs HTTP (ancienne voie) déjà interrogés : adresse → date.
+    asked: HashMap<SocketAddrV4, u64>,
+    /// Adresse HTTP d'un pair → son identifiant Iroh.
+    direct: HashMap<SocketAddrV4, String>,
+}
+
+impl Directory {
+    /// Retient une piste (sans écraser une carte déjà vérifiée plus riche).
+    pub fn learn(&mut self, card: Card, now: u64) {
+        if self.entries.len() >= MAX_ENTRIES && !self.entries.contains_key(&card.id) {
+            return;
+        }
+        match self.entries.get_mut(&card.id) {
+            Some(e) => {
+                if e.verified == 0 || card.relay.is_some() {
+                    e.card = card;
+                }
+                e.learned = now;
+            }
+            None => {
+                self.entries.insert(
+                    card.id.clone(),
+                    Entry {
+                        card,
+                        verified: 0,
+                        learned: now,
+                        next_try: 0,
+                        fails: 0,
+                    },
+                );
+            }
+        }
+    }
+
+    /// Connexion réussie avec ce pair (carte fraîche si on l'a).
+    pub fn verified(&mut self, id: &str, card: Option<Card>, now: u64) {
+        let entry = self.entries.entry(id.to_owned()).or_insert_with(|| Entry {
+            card: Card {
+                id: id.to_owned(),
+                relay: None,
+                addrs: Vec::new(),
+            },
+            verified: 0,
+            learned: now,
+            next_try: 0,
+            fails: 0,
+        });
+        if let Some(card) = card {
+            entry.card = card;
+        }
+        entry.verified = now;
+        entry.fails = 0;
+        entry.next_try = 0;
+    }
+
+    /// Échec de connexion : on réessaiera plus tard, de plus en plus tard.
+    pub fn failed(&mut self, id: &str, now: u64) {
+        if let Some(e) = self.entries.get_mut(id) {
+            e.fails = e.fails.saturating_add(1);
+            let wait = RETRY.saturating_mul(1 << e.fails.min(5)).min(MAX_RETRY);
+            e.next_try = now + wait;
+        }
+    }
+
+    /// Pistes à tenter maintenant (hors `skip`).
+    pub fn due(&self, now: u64, skip: &dyn Fn(&str) -> bool, limit: usize) -> Vec<Card> {
+        let mut list: Vec<&Entry> = self
+            .entries
+            .values()
+            .filter(|e| e.next_try <= now && !skip(&e.card.id))
+            .collect();
+        // Les pairs déjà joints d'abord, puis les pistes les plus récentes.
+        list.sort_by_key(|e| (std::cmp::Reverse(e.verified), std::cmp::Reverse(e.learned)));
+        list.into_iter()
+            .take(limit)
+            .map(|e| e.card.clone())
+            .collect()
+    }
+
+    pub fn card(&self, id: &str) -> Option<Card> {
+        self.entries.get(id).map(|e| e.card.clone())
+    }
+
+    pub fn is_fresh(&self, id: &str, now: u64) -> bool {
+        self.entries
+            .get(id)
+            .is_some_and(|e| e.verified > 0 && now.saturating_sub(e.verified) < FRESH)
+    }
+
+    /// Ce qu'on donne aux autres : sa carte, les pairs joints récemment et
+    /// les relais connus.
+    pub fn listing(&self, me: Card, now: u64) -> Listing {
+        let mut pairs: Vec<&Entry> = self
+            .entries
+            .values()
+            .filter(|e| {
+                e.verified > 0 && now.saturating_sub(e.verified) < FRESH && e.card.id != me.id
+            })
+            .collect();
+        pairs.sort_by_key(|e| std::cmp::Reverse(e.verified));
+        Listing {
+            moi: me,
+            pairs: pairs
+                .into_iter()
+                .take(MAX_LISTED)
+                .map(|e| e.card.clone())
+                .filter(|c| c.relay.is_some() || !c.addrs.is_empty())
+                .collect(),
+            relais: self.relays(now),
+        }
+    }
+
+    pub fn add_relay(&mut self, url: &str, now: u64) {
+        if self.relays.len() < MAX_RELAYS * 4 || self.relays.contains_key(url) {
+            self.relays.insert(url.to_owned(), now);
+        }
+    }
+
+    /// Relais vus depuis moins d'une heure, les plus récents d'abord.
+    pub fn relays(&self, now: u64) -> Vec<String> {
+        let mut list: Vec<(&String, &u64)> = self
+            .relays
+            .iter()
+            .filter(|(_, at)| now.saturating_sub(**at) < 60 * 60)
+            .collect();
+        list.sort_by_key(|(url, at)| (std::cmp::Reverse(**at), (*url).clone()));
+        list.into_iter()
+            .take(MAX_RELAYS)
+            .map(|(u, _)| u.clone())
+            .collect()
+    }
+
+    /// Vrai si ce pair HTTP doit être (re)interrogé.
+    pub fn should_ask(&self, peer: SocketAddrV4, now: u64, every: u64) -> bool {
+        self.asked
+            .get(&peer)
+            .is_none_or(|at| now.saturating_sub(*at) >= every)
+    }
+
+    pub fn asked(&mut self, peer: SocketAddrV4, id: Option<&str>, now: u64) {
+        self.asked.insert(peer, now);
+        match id {
+            Some(id) => {
+                self.direct.insert(peer, id.to_owned());
+            }
+            None => {
+                self.direct.remove(&peer);
+            }
+        }
+    }
+
+    /// Adresses HTTP connues de ce pair Iroh.
+    pub fn direct_of(&self, id: &str) -> Vec<SocketAddrV4> {
+        self.direct
+            .iter()
+            .filter(|(_, i)| *i == id)
+            .map(|(a, _)| *a)
+            .collect()
+    }
+
+    /// Oublie les vieilles pistes.
+    pub fn prune(&mut self, now: u64) {
+        self.entries.retain(|_, e| {
+            let last = e.verified.max(e.learned);
+            now.saturating_sub(last) < FORGET
+        });
+        self.relays
+            .retain(|_, at| now.saturating_sub(*at) < 6 * 60 * 60);
+        self.asked.retain(|_, at| now.saturating_sub(*at) < FORGET);
+        let asked = &self.asked;
+        self.direct.retain(|a, _| asked.contains_key(a));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn card(n: u8, relay: Option<&str>) -> Card {
+        let id = iroh::SecretKey::from_bytes(&[n; 32]).public();
+        Card {
+            id: hex::encode(id.as_bytes()),
+            relay: relay.map(str::to_owned),
+            addrs: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn une_carte_n_est_redonnee_qu_une_fois_verifiee() {
+        let mut d = Directory::default();
+        let me = card(1, Some("http://8.8.8.8:47812/"));
+        let other = card(2, Some("http://8.8.4.4:47812/"));
+        d.learn(other.clone(), 100);
+        assert!(d.listing(me.clone(), 100).pairs.is_empty());
+        d.verified(&other.id, None, 110);
+        assert_eq!(d.listing(me.clone(), 120).pairs, vec![other.clone()]);
+        // Trop vieux : plus redonné.
+        assert!(d.listing(me, 110 + FRESH).pairs.is_empty());
+    }
+
+    #[test]
+    fn les_echecs_espacent_les_essais() {
+        let mut d = Directory::default();
+        let other = card(3, Some("http://8.8.4.4:47812/"));
+        d.learn(other.clone(), 0);
+        let none = |_: &str| false;
+        assert_eq!(d.due(0, &none, 10).len(), 1);
+        d.failed(&other.id, 0);
+        assert!(d.due(10, &none, 10).is_empty());
+        assert_eq!(d.due(10_000, &none, 10).len(), 1);
+    }
+
+    #[test]
+    fn cartes_nettoyees() {
+        let mut c = card(4, Some("http://192.168.1.5:47812/"));
+        c.addrs = vec![
+            "192.168.1.5:47812".parse().unwrap(),
+            "8.8.8.8:5000".parse().unwrap(),
+        ];
+        // Relayée par un autre : ni relais ni adresse privés.
+        let relayed = c.clone().sanitized(false, false).unwrap();
+        assert_eq!(relayed.relay, None);
+        assert_eq!(
+            relayed.addrs,
+            vec!["8.8.8.8:5000".parse::<SocketAddr>().unwrap()]
+        );
+        // Donnée par le pair lui-même : l'adresse du réseau local passe.
+        assert_eq!(c.clone().sanitized(true, false).unwrap().addrs.len(), 2);
+        // Identifiant invalide : refusée.
+        c.id = "zz".into();
+        assert!(c.sanitized(true, false).is_none());
+    }
+
+    #[test]
+    fn carte_vers_adresse_iroh() {
+        let c = card(5, Some("http://8.8.8.8:47812/"));
+        let addr = c.to_addr().unwrap();
+        assert_eq!(
+            Card::from_addr(&addr).relay.as_deref(),
+            Some("http://8.8.8.8:47812/")
+        );
+    }
+}

@@ -97,9 +97,9 @@ fn merge(found: &PeerList, heard: &HashMap<SocketAddrV4, Instant>) {
     let Ok(mut list) = found.write() else {
         return;
     };
-    list.retain(|p| !p.ip().is_private() || heard.contains_key(p));
+    list.retain(|p| !p.ip().is_private() || (heard.contains_key(p) && !crate::quic::covered(*p)));
     for peer in heard.keys() {
-        if !list.contains(peer) {
+        if !list.contains(peer) && !crate::quic::covered(*peer) {
             list.push(*peer);
         }
     }

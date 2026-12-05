@@ -77,6 +77,12 @@ export function initShell({ onLogout, onViewChange }) {
             setText('[data-version]', net.version, shell);
             const upnp = net.upnp ? t(`net.upnp.${net.upnp}`) : '—';
             setText('[data-net="upnp"]', net.upnp_detail ? `${upnp} (${net.upnp_detail})` : upnp, shell);
+            // Iroh : chat, présences, fiches et mises à jour (chiffré, passe les box fermées).
+            const iroh = net.state === 'connecte'
+                ? t('net.irohPeers', { n: n(net.iroh_peers ?? 0), relayed: n(net.iroh_relayed ?? 0) })
+                    + (net.iroh_relay ? ` · ${t('net.irohRelay')}` : '')
+                : '—';
+            setText('[data-net="iroh"]', iroh, shell);
             showWanted(net.wanted_shares ?? 0);
         } catch {
             misses += 1;

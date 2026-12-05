@@ -46,6 +46,9 @@ export const fr = {
     'net.note.service_arrete': "Le service d'arrière-plan ne répond pas : relance en cours.",
     'net.firewalled': 'Votre box ne laisse pas entrer les connexions : tout fonctionne, mais les autres vous joignent moins bien.',
     'net.uptime': 'Service actif depuis {time}',
+    'net.iroh': 'Liaisons Iroh',
+    'net.irohPeers': '{n} Veldra, dont {relayed} par un relais',
+    'net.irohRelay': 'ce PC sert de relais',
 
     'unit.bytes': 'o,Kio,Mio,Gio,Tio',
     'unit.gb': '{n} Go',

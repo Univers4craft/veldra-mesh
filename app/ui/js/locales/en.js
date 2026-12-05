@@ -1021,6 +1021,9 @@ export const en = {
     'net.note.service_arrete': 'The background service is not responding: restarting.',
     'net.firewalled': "Your router doesn't let incoming connections in: everything works, but others reach you less easily.",
     'net.uptime': 'Service running for {time}',
+    'net.iroh': 'Iroh links',
+    'net.irohPeers': '{n} Veldra, {relayed} of them through a relay',
+    'net.irohRelay': 'this PC acts as a relay',
 
     // Units
     'unit.bytes': 'B,KiB,MiB,GiB,TiB',

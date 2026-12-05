@@ -3,6 +3,8 @@
  * Rien d'identifiant n'est affiché : chaque personne n'est qu'un point.
  * Les relais (Veldra installés sur un serveur, sans personne derrière) sont
  * des losanges, identifiés seulement par un numéro anonyme.
+ * Un Veldra joint seulement par un relais Iroh (box fermée, CGNAT) est un
+ * anneau : il est bien là, mais on ne le joint pas en direct.
  * Les liens relient chaque point à ses voisins les plus proches au sens de la
  * DHT (distance XOR des identifiants), comme le réseau le fait lui-même.
  * Disposition par d3-force (licence ISC) ; dessin sur un canvas.
@@ -88,7 +90,7 @@ export function initMesh() {
         return out;
     }
 
-    function update(ids, me, relays = new Set()) {
+    function update(ids, me, relays = new Set(), behind = new Set()) {
         const next = [];
         for (const id of ids) {
             let node = byId.get(id);
@@ -99,6 +101,7 @@ export function initMesh() {
             }
             node.me = id === me;
             node.relay = relays.has(id);
+            node.behind = behind.has(id);
             next.push(node);
         }
         const keep = new Set(ids);
@@ -120,11 +123,13 @@ export function initMesh() {
     async function refresh() {
         try {
             const me = (await api.messagingHeartbeat(true))?.me ?? 'me';
-            const ids = (await api.messagingPeople()).filter((p) => p.online && p.user !== me).map((p) => p.user);
+            const people = (await api.messagingPeople()).filter((p) => p.online && p.user !== me);
+            const ids = people.map((p) => p.user);
+            const behind = new Set(people.filter((p) => p.relayed).map((p) => p.user));
             // Relais : identifiants anonymes à part (préfixés pour ne jamais croiser un utilisateur).
             const relays = ((await api.meshRelays().catch(() => null))?.relais ?? []).map((id) => `r${id}`);
             readColors();
-            update([me, ...new Set(ids), ...relays], me, new Set(relays));
+            update([me, ...new Set(ids), ...relays], me, new Set(relays), behind);
         } catch {
             /* service indisponible : nouvel essai au prochain tour */
         }
@@ -160,7 +165,8 @@ export function initMesh() {
             ctx.globalAlpha = 0.18;
             shape(n.x, n.y, r * 2.4);
             ctx.globalAlpha = 1;
-            shape(n.x, n.y, r);
+            if (n.behind && !n.me && !n.relay) ring(n.x, n.y, r);
+            else shape(n.x, n.y, r);
         }
         ctx.globalAlpha = 1;
         frame = requestAnimationFrame(draw);
@@ -170,6 +176,15 @@ export function initMesh() {
         ctx.beginPath();
         ctx.arc(x, y, Math.max(r, 0), 0, Math.PI * 2);
         ctx.fill();
+    }
+
+    function ring(x, y, r) {
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(r - 1, 0), 0, Math.PI * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.stroke();
+        ctx.lineWidth = 1;
     }
 
     function diamond(x, y, r) {

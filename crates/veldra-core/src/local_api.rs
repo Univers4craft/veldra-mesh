@@ -53,6 +53,15 @@ pub struct NetStatus {
     /// Nombre de vos partages qu'un autre utilisateur attend.
     #[serde(default)]
     pub wanted_shares: u32,
+    /// Pairs joints par Iroh en ce moment.
+    #[serde(default)]
+    pub iroh_peers: u32,
+    /// Dont ceux qui ne passent que par un relais (box fermée, CGNAT).
+    #[serde(default)]
+    pub iroh_relayed: u32,
+    /// Ce PC sert de relais Iroh aux autres.
+    #[serde(default)]
+    pub iroh_relay: bool,
 }
 
 /// Lit le jeton, ou le crée au premier lancement du service.

@@ -99,7 +99,8 @@ struct ComplementPage {
     more: bool,
 }
 
-/// Démarre le serveur de fiches et la récupération chez les pairs.
+/// Démarre le serveur de fiches et la récupération chez les pairs. Renvoie
+/// l'adresse locale du serveur (à brancher derrière le port public).
 #[allow(clippy::too_many_arguments)]
 pub fn start(
     port: u16,
@@ -112,9 +113,16 @@ pub fn start(
     updater: Arc<crate::update::Updater>,
     creator_mail: Arc<crate::creator_mail::CreatorMail>,
     boutique: Arc<crate::boutique::Boutique>,
-) {
-    match Server::http((Ipv4Addr::UNSPECIFIED, port)) {
+) -> Option<std::net::SocketAddr> {
+    // Le serveur n'écoute que sur ce PC : la porte d'entrée du port public
+    // (`quic::front`) et les flux Iroh lui passent les requêtes.
+    let _ = port;
+    let mut internal = None;
+    match Server::http((Ipv4Addr::LOCALHOST, 0)) {
         Ok(server) => {
+            if let tiny_http::ListenAddr::IP(addr) = server.server_addr() {
+                internal = Some(addr);
+            }
             let server = Arc::new(server);
             for i in 0..SERVER_WORKERS {
                 let (server, c, s, p) = (
@@ -134,9 +142,10 @@ pub fn start(
                     .spawn(move || serve(server, c, s, p, m, u, mail, b));
             }
         }
-        Err(e) => eprintln!("serveur de fiches impossible sur le port {port} : {e}"),
+        Err(e) => eprintln!("serveur de fiches impossible : {e}"),
     }
     rt.spawn(pull_loop(catalogue, settings, peers, proposals, boutique));
+    internal
 }
 
 fn enabled(settings: &RwLock<Settings>) -> bool {
@@ -162,7 +171,11 @@ fn serve(
     }
     let relay = own.and_then(|id| Header::from_bytes(crate::relais_vus::HEADER, id).ok());
     for request in server.incoming_requests() {
-        note_inbound(request.remote_addr());
+        let direct = match crate::quic::front::origin(request.remote_addr()) {
+            Some(crate::quic::front::Origin::Direct(from)) => Some(from),
+            _ => None,
+        };
+        note_inbound(direct.as_ref());
         // Un relais venu relever nos fiches se signale par le même en-tête
         // (lu seulement sur la route des fiches ; un seul relais par adresse).
         if request.url().starts_with("/v1/fiches?") {
@@ -170,10 +183,13 @@ fn serve(
                 .headers()
                 .iter()
                 .find(|h| h.field.equiv(crate::relais_vus::HEADER));
-            if let (Some(h), Some(from)) = (header, request.remote_addr()) {
+            if let (Some(h), Some(from)) = (header, direct) {
                 crate::relais_vus::seen(h.value.as_str(), from.ip(), crate::import::text::now());
             }
         }
+        let Some(request) = crate::quic::handle(request) else {
+            continue;
+        };
         let Some(request) = crate::update::public::handle(&updater, request) else {
             continue;
         };
@@ -319,7 +335,8 @@ async fn pull_loop(
     }
 }
 
-/// Pairs qu'on peut joindre : adresses publiques ou du réseau local.
+/// Pairs qu'on peut joindre : adresses publiques, du réseau local, ou
+/// alias d'un pair joint par Iroh.
 pub fn usable(peers: &PeerList) -> Vec<SocketAddrV4> {
     peers
         .read()
@@ -327,7 +344,9 @@ pub fn usable(peers: &PeerList) -> Vec<SocketAddrV4> {
         .unwrap_or_default()
         .into_iter()
         .filter(|p| {
-            veldra_core::network::is_public_ipv4(*p.ip()) || crate::lan::is_lan_peer(*p.ip())
+            veldra_core::network::is_public_ipv4(*p.ip())
+                || crate::lan::is_lan_peer(*p.ip())
+                || crate::quic::is_alias(*p)
         })
         .collect()
 }

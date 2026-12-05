@@ -73,6 +73,10 @@ ouvrir_ports() {
     [ $# -eq 3 ] || return 0
     ufw allow "$1/tcp" > /dev/null && ufw allow "$2/tcp" > /dev/null && ufw allow "$3/udp" > /dev/null \
         && etape "Ports $1/tcp, $2/tcp et $3/udp ouverts dans ufw"
+    # Iroh : connexions directes (UDP du port de fiches) et découverte
+    # d'adresse du relais (port de fiches + 5).
+    ufw allow "$1/udp" > /dev/null && ufw allow "$(($1 + 5))/udp" > /dev/null \
+        && etape "Ports Iroh $1/udp et $(($1 + 5))/udp ouverts dans ufw"
 }
 
 # Garde le service utilisateur allumé après la déconnexion SSH. Le mot de

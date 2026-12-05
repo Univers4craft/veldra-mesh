@@ -38,6 +38,8 @@ pub struct Person {
     pub room: String,
     pub online: bool,
     pub local: bool,
+    /// Joint seulement par un relais Iroh (box fermée, CGNAT).
+    pub relayed: bool,
 }
 
 #[derive(Default)]
@@ -113,6 +115,10 @@ impl Directory {
                 room: e.presence.room.clone(),
                 online: e.online,
                 local: e.route == Route::Local,
+                relayed: match e.route {
+                    Route::Direct(addr) => crate::quic::is_relayed(addr),
+                    Route::Local => false,
+                },
             })
             .collect();
         list.sort_by_key(|p| p.pseudo.to_lowercase());

@@ -37,6 +37,7 @@ mod peers;
 mod portmap;
 mod proposals;
 mod pseudos;
+mod quic;
 mod quotas;
 mod relais;
 mod relais_vus;
@@ -223,7 +224,8 @@ fn run() -> std::io::Result<()> {
         .map_err(std::io::Error::other)?;
     creator_mail::start(&rt, creator_mail.clone(), found.clone());
     startup::step("pairs");
-    peers::start(
+    let relay_local = Arc::new(quic::relay::Local::default());
+    let internal = peers::start(
         network.fiche_port,
         rt.clone(),
         catalogue.clone(),
@@ -235,11 +237,37 @@ fn run() -> std::io::Result<()> {
         creator_mail.clone(),
         boutique.clone(),
     );
+    if let Some(internal) = internal {
+        let relay = relay_local.clone();
+        if let Err(e) = quic::front::start(
+            &rt,
+            network.fiche_port,
+            internal,
+            Arc::new(move || relay.http()),
+        ) {
+            eprintln!("port de fiches {} indisponible : {e}", network.fiche_port);
+        }
+    }
     messaging::start(&rt, messaging.clone(), found.clone(), network.fiche_port);
     refresh_sources(importer.clone(), settings.clone());
     lan::start(found.clone(), network.fiche_port);
     startup::step("DHT");
+    let found_for_quic = found.clone();
     let (status, dht) = node::start(found, network.dht_port, network.fiche_port)?;
+    if let Some(internal) = internal {
+        quic::start(
+            &rt,
+            quic::Start {
+                data_dir: data.clone(),
+                fiche_port: network.fiche_port,
+                internal,
+                peers: found_for_quic,
+                status: status.clone(),
+                dht: dht.clone(),
+                relay: relay_local,
+            },
+        );
+    }
     importer.set_dht(dht.clone());
     let pseudos = pseudos::Pseudos::start(dht.clone(), data.join("pseudos.json"));
     wants::start(

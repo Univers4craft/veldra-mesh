@@ -18,7 +18,14 @@ rusqlite = { version = "0.32", features = ["bundled", "functions"] }
 hex = "0.4"
 librqbit = { version = "9", default-features = false, features = ["rust-tls"] }
 futures = "0.3"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "net", "io-util"] }
+# Couche sociale (présences, chat, MP, fiches, MAJ) : QUIC chiffré, hole
+# punching et relais. Aucun relais de n0 : les relais sont les Veldra
+# joignables, annoncés dans le DHT (voir `quic`).
+iroh = { version = "1.6", default-features = false, features = ["tls-ring", "portmapper"] }
+iroh-relay = { version = "1.6", default-features = false, features = ["server", "tls-ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 anyhow = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "query", "form"] }
 roxmltree = "0.20"

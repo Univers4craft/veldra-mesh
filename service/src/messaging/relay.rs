@@ -84,7 +84,7 @@ async fn push(
     node: &str,
     letter: &Letter,
 ) -> bool {
-    if !m.may_call(*addr.ip()) {
+    if !m.may_call(addr) {
         return false;
     }
     let Some(sealed) = m.seal_for(node, letter) else {
@@ -122,7 +122,7 @@ async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerLi
                     .map(|d| d.remote_routes())
                     .unwrap_or_default(),
             );
-            targets.retain(|t| m.may_call(*t.ip()) && t.port() != 0);
+            targets.retain(|t| m.may_call(*t) && t.port() != 0);
             targets.sort();
             targets.dedup();
             let mut tasks = tokio::task::JoinSet::new();

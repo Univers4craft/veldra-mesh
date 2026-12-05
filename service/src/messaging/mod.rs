@@ -177,9 +177,14 @@ impl Messaging {
     }
 
     /// Seules les adresses publiques sont appelées (voir `is_public_ipv4`),
-    /// plus les Veldra entendus sur le réseau local (voir `crate::lan`).
-    fn may_call(&self, ip: std::net::Ipv4Addr) -> bool {
-        self.allow_local || veldra_core::network::is_public_ipv4(ip) || crate::lan::is_lan_peer(ip)
+    /// plus les Veldra entendus sur le réseau local (voir `crate::lan`) et
+    /// les alias des pairs joints par Iroh (voir `crate::quic`).
+    fn may_call(&self, addr: std::net::SocketAddrV4) -> bool {
+        let ip = *addr.ip();
+        self.allow_local
+            || veldra_core::network::is_public_ipv4(ip)
+            || crate::lan::is_lan_peer(ip)
+            || crate::quic::is_alias(addr)
     }
 
     pub fn node_hex(&self) -> &str {

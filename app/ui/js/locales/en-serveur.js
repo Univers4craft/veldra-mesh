@@ -101,5 +101,6 @@ export const enServeur = {
     'srv.journal': "Relay log",
     'srv.journalEmpty': "Empty log.",
     'mesh.relay': "Relay (server)",
+    'mesh.behind': "Reached through a relay (closed router, CGNAT)",
     'mesh.countRelays': "{n}, including {relays} relays",
 };

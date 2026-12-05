@@ -21,11 +21,20 @@ pub fn today_info_hash() -> [u8; 20] {
 
 /// Date du jour au format AAAA-MM-JJ, en UTC.
 pub fn today_utc() -> String {
+    day_utc(0)
+}
+
+/// Date de la veille (UTC), pour qui s'est annoncé juste avant minuit.
+pub fn yesterday_utc() -> String {
+    day_utc(1)
+}
+
+fn day_utc(days_ago: u64) -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let (y, m, d) = civil_from_days((secs / 86_400) as i64);
+    let (y, m, d) = civil_from_days((secs / 86_400).saturating_sub(days_ago) as i64);
     format!("{y:04}-{m:02}-{d:02}")
 }
 
