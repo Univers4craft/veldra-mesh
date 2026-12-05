@@ -51,11 +51,7 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
         (Method::Get, "/v1/presence") => Ok(json!(m.presences(0))),
         (Method::Post, "/v1/presence") => announce(m, request),
         (Method::Post, "/v1/courrier") => {
-            let from = match request.remote_addr() {
-                Some(SocketAddr::V4(a)) => super::quota::source_of(*a.ip()),
-                Some(SocketAddr::V6(a)) => a.ip().to_string(),
-                None => "inconnue".into(),
-            };
+            let from = crate::quic::provenance(request.remote_addr());
             body::<Envelope>(request)
                 .and_then(|e| m.open_from::<Letter>(&e.sealed).ok_or(()))
                 .map(|letter| {

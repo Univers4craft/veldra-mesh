@@ -109,6 +109,36 @@ pub fn route_of(remote: Option<&SocketAddr>) -> Option<SocketAddrV4> {
     }
 }
 
+/// Provenance d'une requête reçue, pour les quotas : le bloc /24 pour
+/// l'ancienne voie HTTP, l'identifiant Iroh (prouvé) pour un pair Iroh.
+pub fn provenance(remote: Option<&SocketAddr>) -> String {
+    match front::origin(remote) {
+        Some(Origin::Iroh(id)) => format!("iroh:{}", hex::encode(id)),
+        Some(Origin::Direct(SocketAddr::V4(a))) => crate::messaging::quota::source_of(*a.ip()),
+        Some(Origin::Direct(SocketAddr::V6(a))) => a.ip().to_string(),
+        // Tests : appel direct du serveur, sans porte d'entrée.
+        None => match remote {
+            Some(SocketAddr::V4(a)) if !a.ip().is_loopback() => {
+                crate::messaging::quota::source_of(*a.ip())
+            }
+            _ => "inconnue".into(),
+        },
+    }
+}
+
+/// Provenance d'un pair qu'on appelle : son identifiant Iroh s'il est joint
+/// par Iroh (alias local), sinon le bloc /24 de son adresse.
+pub fn provenance_of_peer(peer: SocketAddrV4) -> String {
+    match aliases()
+        .read()
+        .ok()
+        .and_then(|a| a.by_addr.get(&peer).cloned())
+    {
+        Some(id) => format!("iroh:{id}"),
+        None => crate::messaging::quota::source_of(*peer.ip()),
+    }
+}
+
 static QUIC: OnceLock<Arc<Quic>> = OnceLock::new();
 
 pub struct Quic {

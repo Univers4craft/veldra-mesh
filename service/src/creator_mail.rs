@@ -196,7 +196,8 @@ fn prune(db: &Connection, now: u64) -> rusqlite::Result<()> {
     }
 }
 
-pub use crate::messaging::quota::source_of;
+#[cfg(test)]
+use crate::messaging::quota::source_of;
 
 /// Routes publiques `/v1/createur…` ; rend la requête si elle n'en est pas une.
 pub fn handle(mail: &CreatorMail, request: Request) -> Option<Request> {
@@ -256,7 +257,7 @@ async fn pull(
         let url = format!("http://{peer}/v1/createur/lettre?id={id}");
         if let Ok(letter) = get::<Letter>(client, &url, 4 * 1024 * 1024).await {
             if letter.id() == id {
-                mail.add(&letter, &source_of(*peer.ip()));
+                mail.add(&letter, &crate::quic::provenance_of_peer(peer));
             }
         }
     }

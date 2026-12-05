@@ -169,7 +169,7 @@ async fn exchange(
     if let Ok(env) = get::<Envelope>(client, &format!("http://{peer}/v1/attente?noeud={me}")).await
     {
         for letter in m.open_from::<Vec<Letter>>(&env.sealed).unwrap_or_default() {
-            m.receive_from(letter, Some(&super::quota::source_of(*peer.ip())));
+            m.receive_from(letter, Some(&crate::quic::provenance_of_peer(peer)));
         }
     }
     for room in rooms {
