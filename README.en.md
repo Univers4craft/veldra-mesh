@@ -104,11 +104,14 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
 - [Social layer on Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4): see and reach peers behind CGNAT (4G/5G), with no mandatory external server
+
+Already done:
+
+- [Updates signed on GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) after manual approval, peer to peer as fallback
 - [Refuse private torrents](https://github.com/Veldra-opensource/veldra-mesh/issues/6) instead of stripping their private flag
 - [Quotas and stronger proof of work](https://github.com/Veldra-opensource/veldra-mesh/issues/7) for stored mail
 - [UPnP off by default](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
-
-Already done: [updates signed on GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) after manual approval, and a ["Generate a .torrent" button](https://github.com/Veldra-opensource/veldra-mesh/issues/9) on listings.
+- ["Generate a .torrent" button](https://github.com/Veldra-opensource/veldra-mesh/issues/9) on listings
 
 Ideas under consideration (NAS build, search across peers, per-listing reviews…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
 
