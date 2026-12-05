@@ -1,0 +1,42 @@
+{
+  "body": {
+    "build": 1796482526,
+    "commit": "abcdef123456",
+    "published_at": 1796482600,
+    "notes": "Nouveautés : « guillemets » \"échappés\"\\ et\nretour\tà la ligne \u0001 é 😀 / fin",
+    "packages": [
+      {
+        "platform": "linux-x86_64",
+        "files": [
+          {
+            "name": "veldrad",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 10
+          },
+          {
+            "name": "veldra",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "size": 20
+          }
+        ]
+      },
+      {
+        "platform": "windows-x86_64",
+        "files": [
+          {
+            "name": "veldrad.exe",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "size": 30
+          }
+        ]
+      }
+    ]
+  },
+  "signature": "",
+  "signatures": [
+    {
+      "cle": "6114dda1b91648e9bea94aeb9521a3019470026addd3f5d38de80f1366bffc1f",
+      "sig": "c9f1602852a27a3abafb0d2616ca801cb0a34bc25f0cea8f0e2d1c1fb21557b89bd87caecb09e93e3488c38c77be8b15e1e8a1aab1839087335e0f2ab913b90f"
+    }
+  ]
+}

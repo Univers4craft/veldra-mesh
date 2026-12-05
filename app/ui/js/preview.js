@@ -87,8 +87,10 @@ function tick() {
 
 const maj = {
     build: 1764868800, commit: '3614893a1b2c', platform: 'linux-x86_64', enabled: true, creator: false,
-    self_update: true, state: 'a_jour', message: '', checked_at: 0, source: 'pair', github: null,
-    latest: { build: 1764868800, commit: '3614893a1b2c', published_at: 1764868800, notes: 'TMDB : une fiche refaite est de nouveau complétée' },
+    self_update: true, state: 'prete', message: 'Version 7c43686 prête : vérifiée, en attente de votre accord.', checked_at: 0, source: 'github', auto: false,
+    latest: { build: 1764955200, commit: '7c43686d2e1f', published_at: 1764955200, notes: 'TMDB : une fiche refaite est de nouveau complétée', legacy: false },
+    github: { build: 1764955200, commit: '7c43686d2e1f', published_at: 1764955200, notes: 'TMDB : une fiche refaite est de nouveau complétée', legacy: false },
+    pending: { build: 1764955200, commit: '7c43686d2e1f', published_at: 1764955200, notes: 'TMDB : une fiche refaite est de nouveau complétée', legacy: false },
 };
 
 const commands = {
@@ -300,17 +302,17 @@ const commands = {
         };
     },
     maj_status: () => ({ ...maj, app_build: 1764868800 }),
-    maj_notes_get: () => ({ notes: 'Catalogue : mode Vitrine' }),
-    maj_notes_set: ({ notes }) => ({ notes }),
     maj_check: () => maj,
     maj_set_source: ({ source }) => Object.assign(maj, {
         source,
         state: source === 'aucune' ? 'desactivees' : 'a_jour',
-        github: source === 'github' ? { build: 1764868800, commit: '3614893a1b2c', published_at: 1764868800, notes: '' } : null,
+        github: source === 'github' ? maj.latest : null,
     }),
-    maj_set_creator: () => Object.assign(maj, { creator: true, state: 'publiee', message: 'Version 3614893 publiée.' }),
+    maj_set_auto: ({ auto }) => Object.assign(maj, { auto }),
+    maj_install: () => Object.assign(maj, { pending: null, state: 'installee', message: 'Version 7c43686 installée, redémarrage…' }),
+    maj_set_creator: () => Object.assign(maj, { creator: true }),
     maj_forget_creator: () => Object.assign(maj, { creator: false }),
-    maj_publish: () => maj,
+    maj_countersign: () => Object.assign(maj, { latest: { ...maj.latest, legacy: true } }),
     app_restart: () => null,
     interface_set: ({ prefs }) => { interfacePrefs = prefs; return prefs; },
     api_keys: () => ['tmdb', 'acoustid', 'igdb_client_id', 'igdb_client_secret', 'google_books'].map((id) => ({ id, hint: keys[id]?.slice(-4) ?? null })),

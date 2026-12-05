@@ -14,7 +14,7 @@ Installation :
     systemctl --user daemon-reload
     systemctl --user enable --now veldra-maj-dev.timer
 
-Ce mécanisme ne sert qu'au PC de développement. La mise à jour des utilisateurs passera par le réseau, avec un manifeste signé.
+Ce mécanisme ne sert qu'au PC de développement, et il ne publie rien. Les mises à jour des utilisateurs sont compilées et signées sur GitHub, après validation du créateur : voir `docs/MISES-A-JOUR.md`.
 
 ## Quand installer
 

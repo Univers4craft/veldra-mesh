@@ -1,15 +1,14 @@
 /**
- * Mises à jour : source choisie (pair à pair, GitHub ou désactivées), état
- * de la version, recherche, et partie « Créateur »
- * (la clé du créateur rend ce PC capable de signer et diffuser les versions).
+ * Mises à jour : source choisie (GitHub avec secours pair à pair, pair à pair
+ * seul, ou désactivées), installation automatique ou non, état de la
+ * version, bouton « Installer » quand une version vérifiée attend l'accord
+ * de l'utilisateur, et partie « Créateur » (clé des lettres, contre-signature
+ * de transition ; elle ne permet pas de publier).
  * Un bandeau propose de redémarrer quand le service a déjà été mis à jour.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, setLoading, toast } from './ui.js';
-
-/** Taille des nouveautés d'une version, en octets (voir `release::MAX_NOTES`). */
-const NOTES_MAX = 2000;
 
 const POLL = 5 * 60_000;
 /** Vérification d'une nouvelle version installée, et délai après « Plus tard ». */
@@ -65,15 +64,17 @@ export function initUpdates() {
     }
 
     function render(s) {
-        const source = s.source ?? 'pair';
-        const latest = source === 'github' ? s.github : s.latest;
+        const source = s.source ?? 'github';
+        const latest = s.latest ?? s.github;
         box.replaceChildren(
             sourcePart(source),
+            source === 'aucune' ? null : autoPart(s.auto),
+            s.pending ? pendingPart(s.pending) : null,
             el('dl', { class: 'kv' },
                 el('dt', { text: t('maj.current') }), el('dd', { text: versionLabel(s.build, s.commit) }),
-                el('dt', { text: t(source === 'github' ? 'maj.latestGithub' : 'maj.latest') }), el('dd', { text: latest ? versionLabel(latest.build, latest.commit) : '—' }),
-                latest?.notes ? el('dt', { text: t('maj.notes') }) : null,
-                latest?.notes ? el('dd', { class: 'maj__latest-notes', text: latest.notes }) : null,
+                el('dt', { text: t('maj.latest') }), el('dd', { text: latest ? versionLabel(latest.build, latest.commit) : '—' }),
+                !s.pending && latest?.notes ? el('dt', { text: t('maj.notes') }) : null,
+                !s.pending && latest?.notes ? el('dd', { class: 'maj__latest-notes', text: latest.notes }) : null,
                 el('dt', { text: t('maj.state') }), el('dd', { text: stateText(s) })),
             source === 'aucune' ? null : el('div', { class: 'row' }, button(t('maj.check'), async () => {
                 await api.updateCheck();
@@ -83,9 +84,9 @@ export function initUpdates() {
             creatorPart(s));
     }
 
-    /** Choix de la source : pair à pair (par défaut), GitHub ou désactivées. */
+    /** Choix de la source : GitHub (par défaut, pair à pair en secours), pair à pair ou désactivées. */
     function sourcePart(current) {
-        const choices = ['pair', 'github', 'aucune'].map((value) => {
+        const choices = ['github', 'pair', 'aucune'].map((value) => {
             const input = el('input', { type: 'radio', name: 'maj-source', value });
             input.checked = value === current;
             input.addEventListener('change', async () => {
@@ -106,31 +107,47 @@ export function initUpdates() {
             el('p', { class: 'section__text', text: t(`maj.srcHelp.${current}`) }));
     }
 
+    /** Installer sans demander : non par défaut. */
+    function autoPart(auto) {
+        const input = el('input', { type: 'checkbox' });
+        input.checked = !!auto;
+        input.addEventListener('change', async () => {
+            try {
+                render(await api.updateSetAuto(input.checked));
+            } catch (err) {
+                toast(errorMessage(err), 'error');
+                refresh();
+            }
+        });
+        return el('label', { class: 'field maj__auto' },
+            el('span', { class: 'row' }, input, el('span', { class: 'field__label', text: t('maj.auto') })),
+            el('span', { class: 'field__help', text: t('maj.autoHelp') }));
+    }
+
+    /** Version téléchargée et vérifiée qui attend le clic « Installer ». */
+    function pendingPart(p) {
+        return el('div', { class: 'card maj__pending' },
+            el('h3', { class: 'section__title maj__title', text: t('maj.pendingTitle', { version: versionLabel(p.build, p.commit) }) }),
+            p.notes ? el('p', { class: 'maj__latest-notes', text: p.notes }) : null,
+            el('p', { class: 'section__text', text: t('maj.pendingHelp') }),
+            el('div', { class: 'row' }, button(t('maj.install'), async () => {
+                render(await api.updateInstall());
+            }, 'btn--primary')));
+    }
+
     function creatorPart(s) {
         const title = el('h3', { class: 'section__title maj__title', text: t('maj.creator') });
-        if (!s.enabled) return el('div', { class: 'maj__creator' }, title, el('p', { class: 'section__text', text: t('maj.noKeyInCode') }));
         if (s.creator) {
-            const notes = el('textarea', {
-                class: 'input textarea maj__notes', rows: 12, maxlength: NOTES_MAX, spellcheck: 'true',
-                placeholder: t('maj.notesPlaceholder'), 'aria-label': t('maj.notesTitle'),
-            });
-            const count = el('span', { class: 'field__help maj__count' });
-            const showCount = () => { count.textContent = t('maj.notesCount', { n: new TextEncoder().encode(notes.value).length, max: NOTES_MAX }); };
-            notes.addEventListener('input', showCount);
-            api.updateNotes().then((r) => { notes.value = r.notes ?? ''; showCount(); }).catch(() => {});
-            const publish = async () => {
-                await api.updateSetNotes(notes.value);
-                render(await api.updatePublish());
-                toast(t('maj.published'));
-            };
+            const latest = s.latest;
             return el('div', { class: 'maj__creator' }, title,
                 el('p', { class: 'section__text maj__ok', text: t('maj.youAreCreator') }),
-                el('label', { class: 'field' },
-                    el('span', { class: 'field__label', text: t('maj.notesTitle') }),
-                    el('span', { class: 'field__help', text: t('maj.notesHelp') }),
-                    notes, count),
+                latest && !latest.legacy ? el('p', { class: 'section__text', text: t('maj.countersignHelp') }) : null,
+                latest?.legacy ? el('p', { class: 'section__text', text: t('maj.countersigned') }) : null,
                 el('div', { class: 'row' },
-                    button(t('maj.publish'), publish),
+                    latest && !latest.legacy ? button(t('maj.countersign'), async () => {
+                        render(await api.updateCountersign());
+                        toast(t('maj.countersigned'));
+                    }) : null,
                     button(t('maj.forget'), async () => { render(await api.updateForgetCreator()); })));
         }
         const input = el('input', { class: 'input', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: t('maj.keyPlaceholder'), 'aria-label': t('maj.creator') });
@@ -152,8 +169,8 @@ export function initUpdates() {
     };
 }
 
-function button(label, action) {
-    const b = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: label });
+function button(label, action, kind = 'btn--ghost') {
+    const b = el('button', { class: `btn ${kind} btn--sm`, type: 'button', text: label });
     b.addEventListener('click', async () => {
         setLoading(b, true);
         try {
@@ -177,7 +194,7 @@ function stateText(s) {
     if (s.source === 'aucune') return t('maj.disabled');
     if (!s.enabled) return t('maj.off');
     if (s.state === 'erreur') return `${t('maj.error')} ${s.message}`;
-    if (s.state === 'telechargement' || s.state === 'installee' || s.state === 'publiee') return s.message;
-    if (!s.self_update && !s.creator) return t('maj.manual');
+    if (s.state === 'telechargement' || s.state === 'installee' || s.state === 'prete') return s.message;
+    if (!s.self_update) return t('maj.manual');
     return t('maj.upToDate');
 }

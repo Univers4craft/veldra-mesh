@@ -166,9 +166,9 @@ export const api = {
     updateSetSource: (source) => call('maj_set_source', { source }),
     updateSetCreator: (key) => call('maj_set_creator', { key }),
     updateForgetCreator: () => call('maj_forget_creator'),
-    updatePublish: () => call('maj_publish'),
-    updateNotes: () => call('maj_notes_get'),
-    updateSetNotes: (notes) => call('maj_notes_set', { notes }),
+    updateSetAuto: (auto) => call('maj_set_auto', { auto }),
+    updateInstall: () => call('maj_install'),
+    updateCountersign: () => call('maj_countersign'),
     appRestart: () => call('app_restart'),
 
     notifications: () => call('notifications'),

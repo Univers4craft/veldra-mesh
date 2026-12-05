@@ -271,7 +271,7 @@ pub async fn maj_check() -> CommandResult<Value> {
     service("POST", "/v1/maj/verifier".into(), None).await
 }
 
-/// Réglages › Mises à jour : « pair », « github » ou « aucune ».
+/// Réglages › Mises à jour : « github », « pair » ou « aucune ».
 #[tauri::command]
 pub async fn maj_set_source(source: String) -> CommandResult<Value> {
     service(
@@ -282,6 +282,24 @@ pub async fn maj_set_source(source: String) -> CommandResult<Value> {
     .await
 }
 
+/// Installer les mises à jour sans demander (faux par défaut).
+#[tauri::command]
+pub async fn maj_set_auto(auto: bool) -> CommandResult<Value> {
+    service(
+        "PUT",
+        "/v1/maj/source".into(),
+        Some(json!({ "auto": auto })),
+    )
+    .await
+}
+
+/// « Installer » : la version téléchargée et vérifiée remplace l'actuelle.
+#[tauri::command]
+pub async fn maj_install() -> CommandResult<Value> {
+    service("POST", "/v1/maj/installer".into(), None).await
+}
+
+/// Clé du créateur (lettres « Un mot au créateur »).
 #[tauri::command]
 pub async fn maj_set_creator(key: String) -> CommandResult<Value> {
     service(
@@ -297,25 +315,11 @@ pub async fn maj_forget_creator() -> CommandResult<Value> {
     service("DELETE", "/v1/maj/createur".into(), None).await
 }
 
-/// Nouveautés de la version en cours (brouillon du créateur).
+/// Transition : contre-signe la dernière version validée sur GitHub avec
+/// l'ancienne clé, pour les versions d'avant.
 #[tauri::command]
-pub async fn maj_notes_get() -> CommandResult<Value> {
-    service("GET", "/v1/maj/nouveautes".into(), None).await
-}
-
-#[tauri::command]
-pub async fn maj_notes_set(notes: String) -> CommandResult<Value> {
-    service(
-        "PUT",
-        "/v1/maj/nouveautes".into(),
-        Some(json!({ "notes": notes })),
-    )
-    .await
-}
-
-#[tauri::command]
-pub async fn maj_publish() -> CommandResult<Value> {
-    service("POST", "/v1/maj/publier".into(), None).await
+pub async fn maj_countersign() -> CommandResult<Value> {
+    service("POST", "/v1/maj/contresigner".into(), None).await
 }
 
 /// Relance la fenêtre sur ses fichiers mis à jour.

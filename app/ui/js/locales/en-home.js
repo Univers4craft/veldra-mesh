@@ -11,6 +11,7 @@ export const enHome = {
     'notif.demande_dispo': "Your request is available: {title}",
     'notif.objectif': "Sharing goal reached: {name}",
     'notif.objectif_pause': "Sharing goal reached, paused: {name}",
+    'notif.maj_prete': "Update ready to install: version {version}",
     'notif.maj_github_off': "GitHub updates turned off because the repository is unreachable",
     'notif.plugin': "{name}: {text}",
 

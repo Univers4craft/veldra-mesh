@@ -4,6 +4,12 @@
 # dossier à part, puis seulement si tout passe, l'installe et relance le
 # service et l'application. Une version qui échoue n'est jamais installée.
 #
+# Ce script n'installe que sur CE PC. Il ne publie rien : les mises à jour
+# des autres utilisateurs sont compilées et signées sur GitHub, après
+# validation du créateur (voir docs/MISES-A-JOUR.md). L'ancien envoi
+# automatique du paquet Windows (paquet-windows.sh) est supprimé, et le
+# dossier maj/a-publier qu'il remplissait est vidé.
+#
 # Réglages (variables d'environnement, voir veldra-maj-dev.service) :
 #   VELDRA_CODE    dossier du code (clone git)
 #   VELDRA_REMOTE  nom du dépôt distant (défaut : origin)
@@ -62,8 +68,7 @@ reporter_si_ouverte() {
 }
 
 cd "$CODE"
-# Paquet Windows de la version installée, compilé sur GitHub (si `gh` est là).
-"$CODE/outils/maj-dev/paquet-windows.sh" >>"$LOG_DIR/paquet-windows.log" 2>&1 || true
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/org.veldra.app/maj/a-publier"
 git fetch --quiet "$REMOTE" "$BRANCH"
 NEW="$(git rev-parse FETCH_HEAD)"
 OLD="$(git rev-parse HEAD)"

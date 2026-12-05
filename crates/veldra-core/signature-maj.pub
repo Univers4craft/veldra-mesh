@@ -1,0 +1,6 @@
+# Clés publiques Ed25519 qui peuvent signer une mise à jour de Veldra Mesh,
+# une par ligne (64 caractères hexadécimaux). Les clés privées n'existent que
+# dans le secret CLE_SIGNATURE_MAJ de l'environnement GitHub « publication »
+# (validation manuelle du créateur avant chaque publication).
+# Pour changer de clé : ajouter la nouvelle ligne, publier une version signée
+# par l'ancienne, puis retirer l'ancienne ligne à la version suivante.

@@ -250,12 +250,12 @@ Les paquets sont dans les **Releases** du dépôt, compilés par GitHub
 
 | Système | Fichier | Mises à jour |
 |---|---|---|
-| Windows 10/11 64 bits | `Veldra-Mesh-…-Windows-installateur.exe` (sans droits admin, menu Démarrer) | automatiques, de pair à pair |
-| Windows 32 bits | `Veldra-Mesh-…-Windows-32bits-installateur.exe` | automatiques, de pair à pair |
-| Windows sur ARM (Snapdragon…) | `Veldra-Mesh-…-Windows-ARM64-installateur.exe` | automatiques, de pair à pair |
-| Windows portable (sans installation) | `Veldra-Mesh-…-Windows-portable.zip` (aussi `-32bits-portable`, `-ARM64-portable`) | automatiques, de pair à pair |
-| Linux portable | `veldra-mesh-…-linux-x86_64-portable.tar.gz`, puis `./veldra` | automatiques, de pair à pair |
-| Linux, toutes distributions | `veldra-mesh-…-linux-x86_64.tar.gz`, puis `./installer.sh` (menu des applications) | automatiques, de pair à pair |
+| Windows 10/11 64 bits | `Veldra-Mesh-…-Windows-installateur.exe` (sans droits admin, menu Démarrer) | proposées (GitHub, pair à pair en secours) |
+| Windows 32 bits | `Veldra-Mesh-…-Windows-32bits-installateur.exe` | proposées (GitHub, pair à pair en secours) |
+| Windows sur ARM (Snapdragon…) | `Veldra-Mesh-…-Windows-ARM64-installateur.exe` | proposées (GitHub, pair à pair en secours) |
+| Windows portable (sans installation) | `Veldra-Mesh-…-Windows-portable.zip` (aussi `-32bits-portable`, `-ARM64-portable`) | proposées (GitHub, pair à pair en secours) |
+| Linux portable | `veldra-mesh-…-linux-x86_64-portable.tar.gz`, puis `./veldra` | proposées (GitHub, pair à pair en secours) |
+| Linux, toutes distributions | `veldra-mesh-…-linux-x86_64.tar.gz`, puis `./installer.sh` (menu des applications) | proposées (GitHub, pair à pair en secours) |
 | Debian, Ubuntu, Mint | `sudo apt install ./veldra-mesh_…_amd64.deb` | nouvelle Release |
 | Fedora, openSUSE | `sudo dnf install ./veldra-mesh-….x86_64.rpm` | nouvelle Release |
 | Linux, sans installation | `Veldra-Mesh-…-x86_64.AppImage` | nouvelle Release |
@@ -272,10 +272,12 @@ L'installateur Windows vérifie le processeur et indique la bonne version
 si ce n'est pas la sienne (sans cela, Windows affichait « Cette application
 ne peut pas s'exécuter sur votre PC » au lancement).
 
-Le PC du créateur publie chaque version aux autres pairs (voir
-`service/src/update`) : la version Linux qu'il exécute, et la version
-Windows (64 bits, 32 bits et ARM64) de la même compilation, récupérée dans la Release par
-`outils/maj-dev/paquet-windows.sh`.
+Mises à jour : chaque version est compilée sur GitHub de façon reproductible,
+puis sa fiche de version est signée sur GitHub après validation manuelle du
+créateur. Aucun PC ne publie. Les utilisateurs la reçoivent de GitHub (ou des
+autres Veldra si GitHub ne répond pas, avec la même signature exigée) et
+l'installent quand ils cliquent sur « Installer ». Détails, et comment
+vérifier soi-même un binaire : [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md).
 
 ## Compiler et lancer
 

@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use sha2::{Digest, Sha256};
 use veldra_core::release::{is_sha256, Release, MAX_FILE_BYTES};
@@ -38,15 +38,6 @@ impl Store {
         path.is_file().then_some(path)
     }
 
-    /// Range une copie de `source` sous son empreinte ; renvoie (empreinte, taille).
-    pub fn add_file(&self, source: &Path) -> std::io::Result<(String, u64)> {
-        let tmp = self.dir.join("fichiers").join("ajout.tmp");
-        fs::copy(source, &tmp)?;
-        let (sha, size) = hash_file(&tmp)?;
-        fs::rename(&tmp, self.dir.join("fichiers").join(&sha))?;
-        Ok((sha, size))
-    }
-
     /// Écrit un fichier reçu d'un pair, seulement s'il a l'empreinte et la
     /// taille attendues.
     pub fn receive(&self, sha256: &str, size: u64, mut source: impl Read) -> std::io::Result<()> {
@@ -79,34 +70,19 @@ impl Store {
         fs::rename(tmp, self.dir.join("fichiers").join(sha256))
     }
 
-    /// Garde seulement les fichiers de la version connue.
+    /// Garde seulement les fichiers de la version connue (et les
+    /// téléchargements en cours, `.part`).
     pub fn prune(&self, keep: &[String]) {
         let Ok(entries) = fs::read_dir(self.dir.join("fichiers")) else {
             return;
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if !keep.contains(&name) {
+            if !keep.contains(&name) && !name.ends_with(".part") {
                 let _ = fs::remove_file(entry.path());
             }
         }
     }
-}
-
-pub fn hash_file(path: &Path) -> std::io::Result<(String, u64)> {
-    let mut file = fs::File::open(path)?;
-    let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; 64 * 1024];
-    let mut total = 0u64;
-    loop {
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        total += n as u64;
-        hasher.update(&buf[..n]);
-    }
-    Ok((hex::encode(hasher.finalize()), total))
 }
 
 #[cfg(test)]

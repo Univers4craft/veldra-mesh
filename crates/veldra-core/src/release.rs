@@ -1,9 +1,14 @@
-//! Mises à jour du logiciel, sans serveur : le créateur signe chaque version
-//! avec sa clé (Ed25519), les pairs se passent la fiche de version et les
-//! fichiers, et chacun vérifie avant d'installer.
+//! Mises à jour du logiciel : chaque version est compilée et signée (Ed25519)
+//! sur GitHub, après validation manuelle du créateur ; la fiche de version
+//! signée circule ensuite par GitHub ou de pair à pair, et chacun vérifie
+//! avant d'installer.
 //!
-//! - La clé publique du créateur est écrite dans le code (`createur.pub`) :
-//!   seule une version signée par la clé privée correspondante est acceptée.
+//! - Les clés publiques de publication sont écrites dans le code
+//!   (`signature-maj.pub`, une par ligne). Leurs clés privées n'existent que
+//!   dans un secret GitHub : aucun PC ne peut publier une version.
+//! - La clé du créateur (`createur.pub`) ne sert plus aux mises à jour que
+//!   pour la transition : les versions d'avant ne connaissent qu'elle et
+//!   lisent le champ `signature` ; les nouvelles l'ignorent.
 //! - Chaque fichier est désigné par son empreinte SHA-256, inscrite dans la
 //!   fiche signée : un pair ne peut pas glisser un autre contenu.
 //! - Une version n'est acceptée que si elle est plus récente (numéro de
@@ -15,8 +20,12 @@ use sha2::{Digest, Sha256};
 use crate::identity::{verify_hex, Identity};
 use crate::secrets::{SecretError, SecretStore};
 
-/// Clé publique du créateur, en hexadécimal (vide : mises à jour coupées).
+/// Clé publique du créateur, en hexadécimal (lettres « Un mot au créateur »,
+/// et signature de transition pour les anciennes versions).
 const CREATOR_FILE: &str = include_str!("../createur.pub");
+/// Clés publiques de publication des mises à jour, une par ligne (`#` :
+/// commentaire). Aucune : mises à jour coupées.
+const RELEASE_KEYS_FILE: &str = include_str!("../signature-maj.pub");
 /// Numéro de cette compilation (date du commit), 0 sans git.
 pub const BUILD: &str = env!("VELDRA_BUILD");
 pub const COMMIT: &str = env!("VELDRA_COMMIT");
@@ -32,6 +41,18 @@ const SECRET_ENTRY: &str = "createur";
 pub fn creator_key() -> Option<&'static str> {
     let key = CREATOR_FILE.trim();
     (key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())).then_some(key)
+}
+
+/// Clés qui peuvent signer une mise à jour.
+pub fn release_keys() -> Vec<&'static str> {
+    parse_keys(RELEASE_KEYS_FILE)
+}
+
+fn parse_keys(text: &str) -> Vec<&str> {
+    text.lines()
+        .map(|l| l.split('#').next().unwrap_or("").trim())
+        .filter(|k| k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit()))
+        .collect()
 }
 
 pub fn current_build() -> u64 {
@@ -69,7 +90,20 @@ pub struct ReleaseBody {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Release {
     pub body: ReleaseBody,
+    /// Signature par l'ancienne clé du créateur, lue seulement par les
+    /// versions d'avant la signature sur GitHub (vide sinon).
+    #[serde(default)]
     pub signature: String,
+    /// Signatures par les clés de publication (`signature-maj.pub`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signatures: Vec<KeySignature>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeySignature {
+    /// Clé publique, en hexadécimal.
+    pub cle: String,
+    pub sig: String,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -82,10 +116,15 @@ pub enum ReleaseError {
     Invalid(&'static str),
     #[error("cette clé n'est pas celle du créateur")]
     NotCreator,
+    #[error("aucune clé de publication dans cette version du logiciel")]
+    NoReleaseKey,
 }
 
 impl ReleaseBody {
-    fn signed_bytes(&self) -> Vec<u8> {
+    /// Octets signés : la fiche en JSON compact, champs dans l'ordre de la
+    /// structure (le script de signature de GitHub, `outils/github/signer-maj.mjs`,
+    /// produit exactement les mêmes).
+    pub fn signed_bytes(&self) -> Vec<u8> {
         serde_json::to_vec(self).expect("une fiche de version se sérialise toujours")
     }
 
@@ -114,29 +153,56 @@ impl ReleaseBody {
         Ok(())
     }
 
-    pub fn sign(self, creator: &Identity) -> Result<Release, ReleaseError> {
+    /// Signe avec une clé de publication (tests ; en vrai, c'est GitHub qui signe).
+    pub fn sign(self, key: &Identity) -> Result<Release, ReleaseError> {
         self.validate()?;
-        let signature = hex::encode(creator.sign(&self.signed_bytes()).to_bytes());
+        let sig = hex::encode(key.sign(&self.signed_bytes()).to_bytes());
         Ok(Release {
             body: self,
-            signature,
+            signature: String::new(),
+            signatures: vec![KeySignature {
+                cle: key.public_key_hex(),
+                sig,
+            }],
         })
     }
 }
 
 impl Release {
-    /// Vérifie la forme et la signature du créateur. À appeler sur toute
-    /// fiche reçue d'un pair.
+    /// Vérifie la forme et la signature d'une clé de publication. À appeler
+    /// sur toute fiche reçue, de GitHub comme d'un pair.
     pub fn verify(&self) -> Result<(), ReleaseError> {
-        let key = creator_key().ok_or(ReleaseError::NoCreator)?;
-        self.verify_with(key)
+        let keys = release_keys();
+        if keys.is_empty() {
+            return Err(ReleaseError::NoReleaseKey);
+        }
+        self.verify_with(&keys)
     }
 
-    fn verify_with(&self, key: &str) -> Result<(), ReleaseError> {
+    fn verify_with(&self, keys: &[&str]) -> Result<(), ReleaseError> {
         self.body.validate()?;
-        verify_hex(key, &self.body.signed_bytes(), &self.signature)
+        let bytes = self.body.signed_bytes();
+        self.signatures
+            .iter()
+            .any(|s| {
+                keys.iter().any(|k| k.eq_ignore_ascii_case(&s.cle))
+                    && verify_hex(&s.cle, &bytes, &s.sig)
+            })
             .then_some(())
             .ok_or(ReleaseError::Signature)
+    }
+
+    /// Transition : ajoute la signature de l'ancienne clé du créateur, pour
+    /// que les versions d'avant acceptent cette fiche. Refusé si la fiche
+    /// n'est pas déjà signée par GitHub : le PC du créateur ne peut que
+    /// relayer une version validée, jamais en fabriquer une.
+    pub fn countersign_legacy(&mut self, creator: &Identity) -> Result<(), ReleaseError> {
+        self.verify()?;
+        if creator_key() != Some(creator.public_key_hex().as_str()) {
+            return Err(ReleaseError::NotCreator);
+        }
+        self.signature = hex::encode(creator.sign(&self.body.signed_bytes()).to_bytes());
+        Ok(())
     }
 
     pub fn package(&self, platform: &str) -> Option<&Package> {
@@ -227,16 +293,56 @@ mod tests {
     }
 
     #[test]
-    fn signee_par_le_createur_seulement() {
-        let creator = Identity::generate();
-        let key = creator.public_key_hex();
-        let release = body().sign(&creator).unwrap();
-        assert!(release.verify_with(&key).is_ok());
+    fn signee_par_une_cle_de_publication_seulement() {
+        let signer = Identity::generate();
+        let key = signer.public_key_hex();
+        let release = body().sign(&signer).unwrap();
+        assert!(release.verify_with(&[&key]).is_ok());
         let other = body().sign(&Identity::generate()).unwrap();
-        assert_eq!(other.verify_with(&key), Err(ReleaseError::Signature));
+        assert_eq!(other.verify_with(&[&key]), Err(ReleaseError::Signature));
         let mut changed = release.clone();
         changed.body.build += 1;
-        assert_eq!(changed.verify_with(&key), Err(ReleaseError::Signature));
+        assert_eq!(changed.verify_with(&[&key]), Err(ReleaseError::Signature));
+        // L'ancienne signature seule (champ `signature`) ne suffit plus.
+        let mut legacy = release.clone();
+        legacy.signature = legacy.signatures[0].sig.clone();
+        legacy.signatures.clear();
+        assert_eq!(legacy.verify_with(&[&key]), Err(ReleaseError::Signature));
+    }
+
+    #[test]
+    fn anciennes_versions_lisent_toujours_la_fiche() {
+        // Format d'avant : { body, signature } sans `signatures`.
+        #[derive(Deserialize)]
+        struct Old {
+            body: ReleaseBody,
+            signature: String,
+        }
+        let mut r = body().sign(&Identity::generate()).unwrap();
+        r.signature = "ab".repeat(64);
+        let old: Old = serde_json::from_slice(&serde_json::to_vec(&r).unwrap()).unwrap();
+        assert_eq!(old.body, r.body);
+        assert_eq!(old.signature, r.signature);
+        let back: Release = serde_json::from_str(r#"{"body":{"build":1,"commit":"a","published_at":1,"notes":"","packages":[]},"signature":"x"}"#).unwrap();
+        assert!(back.signatures.is_empty());
+    }
+
+    /// Fiche signée par `outils/github/signer-maj.mjs` (Node) avec une clé
+    /// de test : les octets signés doivent être identiques des deux côtés.
+    #[test]
+    fn signature_du_script_github() {
+        let raw = include_str!("../tests/maj-signee-test.json");
+        let r: Release = serde_json::from_str(raw).unwrap();
+        let key = r.signatures[0].cle.clone();
+        assert!(r.verify_with(&[&key]).is_ok());
+    }
+
+    #[test]
+    fn cles_de_publication_lues_ligne_par_ligne() {
+        let a = "a".repeat(64);
+        let text = format!("# commentaire\n{a}  # clé GitHub\n\ncourte\n");
+        assert_eq!(parse_keys(&text), [a.as_str()]);
+        assert!(parse_keys("").is_empty());
     }
 
     #[test]
