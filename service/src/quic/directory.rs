@@ -23,7 +23,7 @@ const FORGET: u64 = 2 * 60 * 60;
 const MAX_ENTRIES: usize = 2000;
 pub const MAX_LISTED: usize = 200;
 pub const MAX_RELAYS: usize = 32;
-const MAX_ADDRS: usize = 8;
+pub const MAX_ADDRS: usize = 8;
 /// Premier délai avant de réessayer un pair injoignable (doublé à chaque échec).
 const RETRY: u64 = 60;
 const MAX_RETRY: u64 = 30 * 60;
@@ -115,13 +115,17 @@ struct Entry {
     fails: u32,
 }
 
+/// Premier nouvel essai d'un pair HTTP qui n'a pas donné sa carte Iroh.
+const ASK_RETRY: u64 = 90;
+
 #[derive(Default)]
 pub struct Directory {
     entries: HashMap<String, Entry>,
     /// Relais connus (adresse → dernière fois vus).
     relays: HashMap<String, u64>,
-    /// Pairs HTTP (ancienne voie) déjà interrogés : adresse → date.
-    asked: HashMap<SocketAddrV4, u64>,
+    /// Pairs HTTP (ancienne voie) déjà interrogés : adresse → (date, échecs
+    /// de suite).
+    asked: HashMap<SocketAddrV4, (u64, u32)>,
     /// Adresse HTTP d'un pair → son identifiant Iroh.
     direct: HashMap<SocketAddrV4, String>,
 }
@@ -252,15 +256,29 @@ impl Directory {
             .collect()
     }
 
-    /// Vrai si ce pair HTTP doit être (re)interrogé.
+    /// Vrai si ce pair HTTP doit être (re)interrogé : tous les `every` s'il
+    /// a répondu, plus tôt s'il n'a pas répondu (pas encore à jour, pas
+    /// prêt) : 90 s, puis 3 min, 6 min… sans dépasser `every`.
     pub fn should_ask(&self, peer: SocketAddrV4, now: u64, every: u64) -> bool {
-        self.asked
-            .get(&peer)
-            .is_none_or(|at| now.saturating_sub(*at) >= every)
+        self.asked.get(&peer).is_none_or(|(at, misses)| {
+            let wait = match misses {
+                0 => every,
+                n => (ASK_RETRY << (n - 1).min(8)).min(every),
+            };
+            now.saturating_sub(*at) >= wait
+        })
     }
 
     pub fn asked(&mut self, peer: SocketAddrV4, id: Option<&str>, now: u64) {
-        self.asked.insert(peer, now);
+        let misses = match id {
+            Some(_) => 0,
+            None => self
+                .asked
+                .get(&peer)
+                .map_or(0, |(_, m)| *m)
+                .saturating_add(1),
+        };
+        self.asked.insert(peer, (now, misses));
         match id {
             Some(id) => {
                 self.direct.insert(peer, id.to_owned());
@@ -288,7 +306,8 @@ impl Directory {
         });
         self.relays
             .retain(|_, at| now.saturating_sub(*at) < 6 * 60 * 60);
-        self.asked.retain(|_, at| now.saturating_sub(*at) < FORGET);
+        self.asked
+            .retain(|_, (at, _)| now.saturating_sub(*at) < FORGET);
         let asked = &self.asked;
         self.direct.retain(|a, _| asked.contains_key(a));
     }
@@ -297,6 +316,27 @@ impl Directory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_pair_http_muet_est_reinterroge_vite() {
+        let mut d = Directory::default();
+        let p: SocketAddrV4 = "8.8.8.8:47812".parse().unwrap();
+        let every = 15 * 60;
+        assert!(d.should_ask(p, 0, every));
+        d.asked(p, None, 0);
+        assert!(!d.should_ask(p, 89, every));
+        assert!(d.should_ask(p, 90, every));
+        d.asked(p, None, 90);
+        assert!(!d.should_ask(p, 90 + 179, every));
+        assert!(d.should_ask(p, 90 + 180, every));
+        for i in 0..20 {
+            d.asked(p, None, 1000 + i);
+        }
+        assert!(d.should_ask(p, 1019 + every, every));
+        d.asked(p, Some("abc"), 5000);
+        assert!(!d.should_ask(p, 5000 + every - 1, every));
+        assert!(d.should_ask(p, 5000 + every, every));
+    }
 
     fn card(n: u8, relay: Option<&str>) -> Card {
         let id = iroh::SecretKey::from_bytes(&[n; 32]).public();

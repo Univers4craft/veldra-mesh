@@ -51,6 +51,8 @@ const RELAYS_RETRY: u64 = 2 * 60;
 const ASK_HTTP_EVERY: u64 = 15 * 60;
 const GOSSIP_EVERY: u64 = 2 * 60;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+/// Durée maximale d'une étape d'un tour.
+const PHASE: Duration = Duration::from_secs(60);
 const MAX_CONNS: usize = 96;
 const TRIES_PER_ROUND: usize = 16;
 const MAX_RELAYS_IN_MAP: usize = 8;
@@ -281,7 +283,31 @@ impl Quic {
             }
             SocketAddr::V6(v6) => lan || veldra_core::network::is_public_ip((*v6.ip()).into()),
         });
+        // Un PC relais est joignable depuis Internet : son adresse publique
+        // (vue par le DHT) va en tête. Iroh ne la découvre pas toujours seul,
+        // car il passerait par son propre relais, donc par l'adresse publique
+        // de sa box vue de l'intérieur, que beaucoup de box ne renvoient pas.
+        if let Some(public) = self.public_udp() {
+            if !card.addrs.contains(&public) {
+                card.addrs.insert(0, public);
+                card.addrs.truncate(directory::MAX_ADDRS);
+            }
+        }
         card
+    }
+
+    /// Adresse UDP publique d'Iroh quand ce PC est relais (même IP que son
+    /// relais, port UDP de l'endpoint).
+    fn public_udp(&self) -> Option<SocketAddr> {
+        let own = self.state.lock().ok()?.own_relay.clone()?;
+        let ip: Ipv4Addr = own.host_str()?.parse().ok()?;
+        let port = self
+            .endpoint
+            .bound_sockets()
+            .into_iter()
+            .find(|a| a.is_ipv4())?
+            .port();
+        Some(SocketAddr::V4(SocketAddrV4::new(ip, port)))
     }
 
     /// Réponse à `GET /v1/iroh`.
@@ -391,10 +417,12 @@ impl Quic {
                 return None;
             }
         }
+        let pending = Connecting {
+            q: self,
+            id: card.id.clone(),
+        };
         let result = tokio::time::timeout(CONNECT_TIMEOUT, self.endpoint.connect(addr, ALPN)).await;
-        if let Ok(mut st) = self.state.lock() {
-            st.connecting.remove(&card.id);
-        }
+        drop(pending);
         match result {
             Ok(Ok(conn)) => {
                 debug(format_args!("joint {}", &card.id[..10]));
@@ -573,10 +601,13 @@ impl Quic {
     async fn round(self: &Arc<Self>, started: u64, next_relays: &mut u64) {
         let now = now();
         if now >= *next_relays && now.saturating_sub(started) >= FIRST_RELAYS_AFTER {
-            let found = self.refresh_relays().await;
+            // Bornés : un tour ne doit jamais rester bloqué.
+            let found = tokio::time::timeout(PHASE, self.refresh_relays())
+                .await
+                .unwrap_or(false);
             *next_relays = now + if found { RELAYS_EVERY } else { RELAYS_RETRY };
         }
-        self.sync_relay_map().await;
+        let _ = tokio::time::timeout(PHASE, self.sync_relay_map()).await;
 
         // Pairs de l'ancienne voie (rendez-vous DHT, réseau local) : parlent-ils Iroh ?
         let direct: Vec<SocketAddrV4> = self
@@ -617,7 +648,7 @@ impl Quic {
                 }
             });
         }
-        while tasks.join_next().await.is_some() {}
+        finish(&mut tasks).await;
 
         // Pistes à joindre.
         let due = {
@@ -636,7 +667,7 @@ impl Quic {
                 q.connect(card).await;
             });
         }
-        while tasks.join_next().await.is_some() {}
+        finish(&mut tasks).await;
 
         // Échanges avec les pairs joints : sa carte une fois, leurs listes
         // de temps en temps.
@@ -703,7 +734,7 @@ impl Quic {
                 }
             });
         }
-        while tasks.join_next().await.is_some() {}
+        finish(&mut tasks).await;
 
         self.tidy(now);
     }
@@ -868,8 +899,38 @@ async fn round_loop(q: Arc<Quic>) {
     let mut next_relays = 0;
     tokio::time::sleep(FIRST_ROUND_AFTER).await;
     loop {
+        let t = std::time::Instant::now();
         q.round(started, &mut next_relays).await;
+        debug(format_args!("tour fini en {} ms", t.elapsed().as_millis()));
         tokio::time::sleep(ROUND).await;
+    }
+}
+
+/// Attend les tâches d'une étape, au plus [`PHASE`], puis abandonne les
+/// retardataires (un pair qui ne répond pas ne bloque pas les tours).
+async fn finish(tasks: &mut tokio::task::JoinSet<()>) {
+    let all = async { while tasks.join_next().await.is_some() {} };
+    if tokio::time::timeout(PHASE, all).await.is_err() {
+        debug(format_args!(
+            "étape trop longue, {} tâches abandonnées",
+            tasks.len()
+        ));
+        tasks.abort_all();
+        while tasks.join_next().await.is_some() {}
+    }
+}
+
+/// Marque « connexion en cours » ; l'efface même si la tentative est abandonnée.
+struct Connecting<'a> {
+    q: &'a Quic,
+    id: String,
+}
+
+impl Drop for Connecting<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut st) = self.q.state.lock() {
+            st.connecting.remove(&self.id);
+        }
     }
 }
 
