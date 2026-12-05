@@ -87,7 +87,7 @@ impl Engine {
 }
 
 /// Adresse http(s) du fichier .torrent donnée en `xs` dans un lien magnet.
-fn torrent_url(magnet: &str) -> Option<String> {
+pub(super) fn torrent_url(magnet: &str) -> Option<String> {
     let query = magnet.split_once('?')?.1;
     query
         .split('&')

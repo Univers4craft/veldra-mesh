@@ -265,6 +265,48 @@ async function openFiche(dialog, id) {
     }
 }
 
+/** Attente entre deux questions au service pendant la récupération. */
+const TORRENT_FILE_POLL_MS = 1500;
+const TORRENT_FILE_ERRORS = ['aucun_pair', 'prive', 'lien'];
+
+/**
+ * « Générer un .torrent » : le service récupère les métadonnées (fichier
+ * local, moteur, ou pairs du DHT), puis « Enregistrer sous » s'ouvre.
+ */
+function torrentFileButton(f) {
+    const label = el('span', { text: t('cat.torrentFile') });
+    const button = el('button', { class: 'btn btn--ghost btn--block', type: 'button' }, icon('magnet', 'icon--sm'), label);
+    if (!f.magnet) button.disabled = true;
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        label.textContent = t('cat.torrentFileFetching');
+        try {
+            for (;;) {
+                const r = await api.torrentFile(f.magnet);
+                if (r.state === 'recherche') {
+                    if (!button.isConnected) return;
+                    await new Promise((resolve) => { setTimeout(resolve, TORRENT_FILE_POLL_MS); });
+                    continue;
+                }
+                if (r.state === 'enregistre') toast(t('cat.torrentFileSaved', { path: r.path }));
+                else if (r.state === 'erreur') {
+                    const known = TORRENT_FILE_ERRORS.includes(r.code);
+                    toast(known ? t(`cat.torrentFileError.${r.code}`) : t('cat.torrentFileError.moteur', { detail: r.detail || '' }), 'error');
+                }
+                return;
+            }
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        } finally {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+            label.textContent = t('cat.torrentFile');
+        }
+    });
+    return button;
+}
+
 function ficheView(f) {
     const rows = [];
     const row = (label, value) => {
@@ -291,6 +333,8 @@ function ficheView(f) {
         }
     });
 
+    const torrentFile = torrentFileButton(f);
+
     const trailer = ['film', 'serie'].includes(f.category) && el('button', {
         class: 'btn btn--ghost btn--block', type: 'button',
         onclick: async () => {
@@ -316,6 +360,7 @@ function ficheView(f) {
         el('div', { class: 'fiche__side' },
             poster(f.category, f.title, f.image_hex),
             download,
+            torrentFile,
             seedboxButton(f),
             trailer,
             allOfWork,

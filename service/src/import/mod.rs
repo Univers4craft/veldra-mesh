@@ -784,7 +784,7 @@ pub fn public_magnet(magnet: &str) -> (String, bool) {
 
 /// Tracker ouvert : UDP, ou HTTP(S) sur « /announce » sans paramètre ni
 /// segment de chemin qui ressemble à une passkey.
-fn is_open_tracker(url: &str) -> bool {
+pub(crate) fn is_open_tracker(url: &str) -> bool {
     let Ok(parsed) = reqwest::Url::parse(url) else {
         return false;
     };

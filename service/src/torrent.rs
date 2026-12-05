@@ -25,6 +25,7 @@ pub mod disk;
 #[cfg(test)]
 mod endurance;
 pub mod existing;
+pub mod export;
 pub mod files;
 pub mod health;
 pub mod info;
@@ -63,6 +64,8 @@ pub struct Engine {
     /// ne peut se connecter à nous.
     listening: bool,
     torrents_dir: PathBuf,
+    /// Fichiers .torrent générés depuis une fiche (voir `export`).
+    exports: Arc<Mutex<export::Exports>>,
 }
 
 struct Pending {
@@ -156,6 +159,7 @@ impl Engine {
             folders,
             watch: Arc::new(Mutex::new(Watch::load(watch::holds_file(&torrents_dir)))),
             torrents_dir,
+            exports: Arc::default(),
         })
     }
 

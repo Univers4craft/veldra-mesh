@@ -556,6 +556,15 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .map_err(bad)?;
             Ok(json!({ "id": id }))
         }
+        // « Générer un .torrent » : à reposer tant que la réponse est « recherche ».
+        (Method::Post, ["v1", "torrents", "fichier"]) => {
+            #[derive(Deserialize)]
+            struct Export {
+                magnet: String,
+            }
+            let export: Export = body(request)?;
+            to_json(s.engine.export_torrent(export.magnet.trim()))
+        }
         (Method::Post, ["v1", "torrents", id, action]) => {
             match *action {
                 "pause" => s.engine.pause(id),

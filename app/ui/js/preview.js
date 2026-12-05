@@ -66,6 +66,8 @@ FICHES.splice(1, 0, { ...FICHES[0], id: 'a1b'.padEnd(32, '0') });
 FICHES.splice(3, 0, { ...FICHES[0], id: 'a1c'.padEnd(32, '0') });
 
 
+/** Aperçu de « Générer un .torrent » : début de la fausse récupération. */
+const previewExports = {};
 const torrents = [
     { id: 'dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c', name: 'Big Buck Bunny', state: 'actif', progress: 0.42, downloaded_bytes: 116 * MB, uploaded_bytes: 54 * MB, total_bytes: 276 * MB, download_bps: 2.4 * MB, upload_bps: 310 * 1024, eta_secs: 0, error: null, folder: settings.download_dir, peers: 4, peers_seen: 11, seeders: 2, availability: 'verifie', problem: null, missing_bytes: null },
     { id: 'c9e15763f722f23e98a29decdfae341b98d53056', name: 'Cosmos Laundromat', state: 'actif', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 900 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 6, seeders: 0, availability: 'vus', problem: 'pairs_injoignables', missing_bytes: null },
@@ -211,6 +213,14 @@ const commands = {
         const name = new URLSearchParams(magnet.split('?')[1]).get('dn') ?? 'Récupération des informations…';
         if (!torrents.some((t) => t.id === hash)) torrents.unshift({ id: hash, name, state: 'metadonnees', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 0, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: '' });
         return { id: hash };
+    },
+    // Aperçu : une seconde de « récupération », puis enregistré.
+    torrent_file: ({ magnet }) => {
+        if (!/xt=urn:btih:[0-9a-f]{40}/i.test(magnet)) return { state: 'erreur', code: 'lien', detail: '' };
+        previewExports[magnet] ??= Date.now();
+        if (Date.now() - previewExports[magnet] < 1000) return { state: 'recherche' };
+        delete previewExports[magnet];
+        return { state: 'enregistre', path: '~/Téléchargements/apercu.torrent' };
     },
     torrent_action: ({ id, action }) => {
         const i = torrents.findIndex((t) => t.id === id);
