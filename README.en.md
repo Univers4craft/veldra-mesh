@@ -64,7 +64,9 @@ Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu, `webkit2gtk4.
 
 ### Updates
 
-Windows builds, the Linux `installer.sh` archive and portable builds update themselves; the source (peer to peer, GitHub or off) is chosen in **Settings › Updates**. The `.deb`, `.rpm` and AppImage packages update by installing the new Release.
+Windows builds, the Linux `installer.sh` archive and portable builds find new releases on their own: on GitHub first, from other Veldra peers if GitHub does not answer. A new release is downloaded and verified, then waits for you to click **Install** (Settings › Updates, where automatic installation can also be chosen). The `.deb`, `.rpm` and AppImage packages update by installing the new Release.
+
+Every release is built reproducibly on GitHub, then signed on GitHub after manual approval. No PC publishes releases. Details and how to verify a binary (French): [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md).
 
 ## Security and privacy
 
@@ -76,7 +78,7 @@ Veldra Mesh uses BitTorrent for files. As with any BitTorrent client, **your IP 
 | Chat (language rooms) | ✅ In transit | Encrypted service to service, but a room is public: any Veldra can read it. |
 | Your account (private key) | ✅ On disk | Encrypted with your password (Argon2id + XChaCha20-Poly1305). A forgotten password cannot be recovered. |
 | API keys (TMDB, IGDB…) | ✅ | Stored in the system keyring, never in a file. |
-| Updates | ✅ Signed | Peer to peer: Ed25519 signature. From GitHub: HTTPS and SHA-256 checksum (signing in progress, see the roadmap). |
+| Updates | ✅ Signed | Release manifest signed (Ed25519) on GitHub after manual approval, checked the same way whether it comes from GitHub or another peer, with each file's SHA-256 checksum. |
 | Catalogue listings | ⚠️ Signed, not encrypted | The author is verified, but listings are public by nature. They will soon travel over an encrypted channel (Iroh). |
 | BitTorrent downloads | ❌ No | Torrent traffic is not encrypted, like most clients. |
 | BitTorrent DHT | ❌ No | Standard BitTorrent, public by nature. |
@@ -102,13 +104,13 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
 - [Social layer on Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4): see and reach peers behind CGNAT (4G/5G), with no mandatory external server
-- [Updates signed in GitHub CI](https://github.com/Veldra-opensource/veldra-mesh/issues/5), manually approved, peer to peer as fallback
 - [Refuse private torrents](https://github.com/Veldra-opensource/veldra-mesh/issues/6) instead of stripping their private flag
 - [Quotas and stronger proof of work](https://github.com/Veldra-opensource/veldra-mesh/issues/7) for stored mail
 - [UPnP off by default](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
-- ["Generate a .torrent" button](https://github.com/Veldra-opensource/veldra-mesh/issues/9) on listings
 
-Idea under consideration: [a NAS (Docker) build](https://github.com/Veldra-opensource/veldra-mesh/issues/10). Your opinion matters, comment on the issue.
+Already done: [updates signed on GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) after manual approval, and a ["Generate a .torrent" button](https://github.com/Veldra-opensource/veldra-mesh/issues/9) on listings.
+
+Ideas under consideration (NAS build, search across peers, per-listing reviews…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
 
 ## Project status
 
@@ -152,7 +154,7 @@ The UI also opens in a browser with an in-memory fake service: `cd app/ui && pyt
 | `service` | `veldrad` background service: DHT, torrent engine, catalogue, messaging, local API. |
 | `app/src-tauri` | Tauri 2 app. |
 | `app/ui` | HTML/CSS/JS UI, no framework. |
-| `docs` | Detailed docs (in French): [how it works](docs/FONCTIONNEMENT.md), [server relay](docs/RELAIS.md), [Shop](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
+| `docs` | Detailed docs (in French): [how it works](docs/FONCTIONNEMENT.md), [updates](docs/MISES-A-JOUR.md), [server relay](docs/RELAIS.md), [Shop](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
 
 ## License
 
