@@ -68,7 +68,14 @@ export function initShares() {
     dialog.querySelector('[data-share-torrent]').addEventListener('click', async () => {
         try {
             const file = await api.pickTorrentFile();
-            if (file) form.elements.torrent.value = file;
+            if (!file) return;
+            // Un torrent privé appartient à son tracker : il n'est pas partagé.
+            const { private: isPrivate } = await api.shareTorrentPrivate(file);
+            if (isPrivate) {
+                toast(t('shares.torrentPrivate'), 'error');
+                return;
+            }
+            form.elements.torrent.value = file;
         } catch (err) {
             toast(errorMessage(err), 'error');
         }
@@ -186,7 +193,10 @@ export function initShares() {
                 class: 'progress share__progress', max: '100', value: String(pct), 'aria-label': t('shares.status.preparation'),
             }),
             state?.wanted && el('span', { class: 'share__meta share__wanted', text: t('shares.wanted') }),
-            state?.error && el('span', { class: 'share__meta field__error', text: state.error }),
+            state?.error && el('span', {
+                class: 'share__meta field__error',
+                text: state.error_code === 'prive' ? t('shares.torrentPrivate') : state.error,
+            }),
             el('span', { class: 'share__actions' },
                 button('folder', t('shares.open'), () => api.openFolder(share.path).catch((err) => toast(errorMessage(err), 'error'))),
                 button('edit', t('shares.edit'), () => openDialog(share)),

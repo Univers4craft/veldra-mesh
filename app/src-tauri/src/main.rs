@@ -132,6 +132,7 @@ fn main() {
             proxy::catalogue_proposals,
             proxy::shares_list,
             proxy::shares_torrents,
+            proxy::shares_torrent_private,
             seedbox::seedbox_get,
             seedbox::seedbox_save,
             seedbox::seedbox_forget,

@@ -50,12 +50,19 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
     let reply = match (method, path) {
         (Method::Get, "/v1/presence") => Ok(json!(m.presences(0))),
         (Method::Post, "/v1/presence") => announce(m, request),
-        (Method::Post, "/v1/courrier") => body::<Envelope>(request)
-            .and_then(|e| m.open_from::<Letter>(&e.sealed).ok_or(()))
-            .map(|letter| {
-                m.receive(letter);
-                json!({})
-            }),
+        (Method::Post, "/v1/courrier") => {
+            let from = match request.remote_addr() {
+                Some(SocketAddr::V4(a)) => super::quota::source_of(*a.ip()),
+                Some(SocketAddr::V6(a)) => a.ip().to_string(),
+                None => "inconnue".into(),
+            };
+            body::<Envelope>(request)
+                .and_then(|e| m.open_from::<Letter>(&e.sealed).ok_or(()))
+                .map(|letter| {
+                    m.receive_from(letter, Some(&from));
+                    json!({})
+                })
+        }
         (Method::Get, "/v1/attente") => param(query, "noeud")
             .filter(|n| is_hex_key(n))
             .and_then(|node| m.pending_for(&node))

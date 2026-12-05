@@ -21,6 +21,8 @@ use crate::tmdb::{Found, Info};
 use crate::torrent::Engine;
 
 pub const ORIGIN: &str = "moi";
+/// Code d'erreur d'un .torrent privé refusé.
+const PRIVATE: &str = "prive";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ShareState {
@@ -34,6 +36,10 @@ pub struct ShareState {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub done_bytes: u64,
     pub error: Option<String>,
+    /// Erreur connue, traduite par l'interface : « prive » pour un .torrent
+    /// marqué privé (refusé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
     /// Fiche telle que publiée : un changement la fait republier.
     #[serde(default)]
     published: Option<SharedFolder>,
@@ -186,6 +192,31 @@ impl Shares {
             }
         }
         for share in wanted {
+            // .torrent privé (choisi avant que Veldra Mesh les refuse) : le
+            // partage public qui en venait est retiré.
+            if share
+                .torrent
+                .as_deref()
+                .is_some_and(crate::torrent::existing::file_is_private)
+            {
+                if let Some(old) = state.get(&share.path) {
+                    if old.error_code.as_deref() == Some(PRIVATE) {
+                        continue;
+                    }
+                    self.withdraw(old);
+                }
+                state.insert(
+                    share.path.clone(),
+                    ShareState {
+                        path: share.path.clone(),
+                        status: "erreur".into(),
+                        error: Some(crate::torrent::existing::PrivateTorrent.to_string()),
+                        error_code: Some(PRIVATE.into()),
+                        ..Default::default()
+                    },
+                );
+                continue;
+            }
             match state.get(&share.path) {
                 Some(s) if s.status == "preparation" => {}
                 Some(s)
@@ -280,6 +311,7 @@ impl Shares {
                 entry.magnet = seeded.magnet;
                 entry.total_bytes = seeded.total_bytes;
                 entry.error = None;
+                entry.error_code = None;
                 entry.media_tried = false;
                 let mut copy = entry.clone();
                 self.publish(&mut copy, share);
@@ -289,6 +321,9 @@ impl Shares {
             }
             Err(e) => {
                 entry.status = "erreur".into();
+                entry.error_code = e
+                    .downcast_ref::<crate::torrent::existing::PrivateTorrent>()
+                    .map(|_| PRIVATE.into());
                 entry.error = Some(format!("{e:#}"));
             }
         }

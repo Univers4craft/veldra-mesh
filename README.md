@@ -104,11 +104,14 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
 - [Réseau social sur Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4) : voir et joindre les pairs derrière un CGNAT (4G/5G), sans serveur externe obligatoire
+
+Déjà fait :
+
+- [Mises à jour signées sur GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) après validation manuelle, pair à pair en secours
 - [Refus des torrents privés](https://github.com/Veldra-opensource/veldra-mesh/issues/6) au lieu de retirer leur drapeau « privé »
 - [Quotas et preuve de travail plus forte](https://github.com/Veldra-opensource/veldra-mesh/issues/7) pour le courrier stocké
 - [UPnP désactivé par défaut](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
-
-Déjà fait : [mises à jour signées sur GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) après validation manuelle, et [bouton « Générer un .torrent »](https://github.com/Veldra-opensource/veldra-mesh/issues/9) sur la fiche.
+- [Bouton « Générer un .torrent »](https://github.com/Veldra-opensource/veldra-mesh/issues/9) sur la fiche
 
 Les idées à l'étude (version NAS, recherche chez les autres Veldra, avis par fiche…) sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.
 

@@ -11,6 +11,10 @@ use serde::Serialize;
 
 /// Au-delà, les plus anciens messages d'une boîte sont effacés.
 const MAX_PER_BOX: i64 = 20_000;
+const MAX_BOX_BYTES: i64 = 256 * 1024 * 1024;
+/// Toutes boîtes confondues : au-delà, la boîte la plus lourde perd ses plus
+/// anciens messages (celui qu'on inonde ne fait pas perdre ceux des autres).
+const MAX_TOTAL_BYTES: i64 = 1024 * 1024 * 1024;
 const PAGE: i64 = 500;
 const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
 
@@ -87,8 +91,38 @@ impl Store {
                     SELECT row FROM boite WHERE owner = ?1 ORDER BY row DESC LIMIT 1 OFFSET ?2)",
                 params![owner, MAX_PER_BOX],
             )?;
+            self.trim(Some(owner), MAX_BOX_BYTES)?;
+            self.trim(None, MAX_TOTAL_BYTES)?;
         }
         Ok(added)
+    }
+
+    /// Ramène sous `max` octets une boîte (`owner`) ou l'ensemble (`None`),
+    /// en effaçant les plus anciens messages de la boîte la plus lourde.
+    fn trim(&self, owner: Option<&str>, max: i64) -> rusqlite::Result<()> {
+        let total: i64 = self.db.query_row(
+            "SELECT COALESCE(SUM(length(sealed)), 0) FROM boite WHERE ?1 IS NULL OR owner = ?1",
+            [owner],
+            |r| r.get(0),
+        )?;
+        let mut excess = total - max;
+        while excess > 0 {
+            let victim: Option<(i64, i64)> = self
+                .db
+                .query_row(
+                    "SELECT row, length(sealed) FROM boite WHERE owner = COALESCE(?1, (
+                         SELECT owner FROM boite GROUP BY owner
+                         ORDER BY SUM(length(sealed)) DESC LIMIT 1))
+                     ORDER BY row LIMIT 1",
+                    [owner],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .ok();
+            let Some((row, size)) = victim else { break };
+            self.db.execute("DELETE FROM boite WHERE row = ?1", [row])?;
+            excess -= size.max(1);
+        }
+        Ok(())
     }
 
     pub fn mailbox(&self, owner: &str, after: i64) -> rusqlite::Result<Vec<Sealed>> {
@@ -199,6 +233,25 @@ mod tests {
         assert_eq!(a.len(), 1);
         assert_eq!(a[0].sealed, hex::encode(b"abc"));
         assert!(s.mailbox("alice", a[0].row).unwrap().is_empty());
+    }
+
+    #[test]
+    fn boite_la_plus_lourde_videe_d_abord() {
+        let s = Store::in_memory().unwrap();
+        for n in 0..10u8 {
+            s.deposit("alice", &[n; 100]).unwrap();
+        }
+        s.deposit("bob", &[201; 100]).unwrap();
+        s.deposit("bob", &[202; 100]).unwrap();
+        // Plafond de 700 octets : seule la boîte d'alice perd ses plus anciens.
+        s.trim(None, 700).unwrap();
+        let alice = s.mailbox("alice", 0).unwrap();
+        assert_eq!(alice.len(), 5);
+        assert_eq!(alice[0].sealed, hex::encode([5u8; 100]));
+        assert_eq!(s.mailbox("bob", 0).unwrap().len(), 2);
+        // Plafond d'une boîte.
+        s.trim(Some("bob"), 150).unwrap();
+        assert_eq!(s.mailbox("bob", 0).unwrap().len(), 1);
     }
 
     #[test]

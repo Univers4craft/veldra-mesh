@@ -38,7 +38,7 @@ pub async fn creator_write(text: String, images: Vec<NewAttachment>) -> CommandR
             version: release::current_build().to_string(),
             at: now(),
         };
-        // La preuve de travail prend une fraction de seconde : hors du fil principal.
+        // La preuve de travail prend quelques secondes : hors du fil principal.
         note.send().map_err(|e| e.to_string())
     })
     .await?;

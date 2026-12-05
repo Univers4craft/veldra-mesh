@@ -16,6 +16,8 @@ pub const CAST_PORT: u16 = 47_816;
 #[serde(default)]
 pub struct NetworkSettings {
     /// Vrai : ouverture automatique par UPnP ; faux : redirection manuelle.
+    /// Désactivé par défaut : demander à la box d'ouvrir des ports vers ce
+    /// PC est un choix que l'utilisateur fait lui-même (Réglages › Réseau).
     pub upnp: bool,
     /// Torrents (TCP).
     pub torrent_port: u16,
@@ -32,7 +34,7 @@ pub struct NetworkSettings {
 impl Default for NetworkSettings {
     fn default() -> Self {
         Self {
-            upnp: true,
+            upnp: false,
             torrent_port: DEFAULT_TORRENT_PORT,
             fiche_port: DEFAULT_FICHE_PORT,
             dht_port: DEFAULT_DHT_PORT,

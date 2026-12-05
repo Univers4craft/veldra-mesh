@@ -378,6 +378,15 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let ask: Ask = body(request)?;
             to_json(crate::torrent::existing::guess(&ask.path))
         }
+        // Un .torrent choisi à la main : l'interface refuse un torrent privé.
+        (Method::Post, ["v1", "shares", "torrent-prive"]) => {
+            #[derive(serde::Deserialize)]
+            struct Ask {
+                path: std::path::PathBuf,
+            }
+            let ask: Ask = body(request)?;
+            Ok(json!({ "private": crate::torrent::existing::file_is_private(&ask.path) }))
+        }
         (Method::Post, ["v1", "restart"]) => {
             // Le démarrage automatique (systemd) ou le client relance le
             // service, qui relit alors ses ports.
@@ -422,7 +431,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         }
         (Method::Post, ["v1", "createur"]) => {
             let letter: veldra_core::creator_mail::Letter = body_up_to(request, 4 * 1024 * 1024)?;
-            if !s.creator_mail.add(&letter) {
+            if !s.creator_mail.add(&letter, crate::creator_mail::HERE) {
                 return Err((400, "Lettre refusée.".into()));
             }
             Ok(serde_json::json!({}))

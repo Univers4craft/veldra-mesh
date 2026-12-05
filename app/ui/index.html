@@ -800,7 +800,7 @@
                                         <label><input type="radio" name="mode" value="upnp"><span data-i18n="set.portsAuto">Automatique (UPnP)</span></label>
                                         <label><input type="radio" name="mode" value="manuel"><span data-i18n="set.portsManual">Manuelle</span></label>
                                     </div>
-                                    <span class="setting__help" data-i18n="set.portsModeHelp">Automatique : Veldra Mesh demande à la box d'ouvrir ses ports (l'UPnP doit être activé dans la box). Manuelle : vous les redirigez vous-même dans l'interface de la box.</span>
+                                    <span class="setting__help" data-i18n="set.portsModeHelp">Manuelle (par défaut) : vous redirigez vous-même les ports dans l'interface de la box, ou rien n'est ouvert. Automatique : Veldra Mesh demande à la box d'ouvrir ses ports par UPnP (il doit être activé dans la box) ; ce PC devient alors joignable depuis Internet.</span>
                                 </div>
                                 <div class="form form--inline">
                                     <label class="field">
@@ -1275,7 +1275,7 @@
                     <button class="btn btn--ghost" type="button" data-share-torrent data-i18n="set.choose">Choisir…</button>
                     <button class="icon-btn" type="button" data-share-torrent-clear data-i18n-title="shares.torrentClear" title="Ne pas utiliser ce .torrent" aria-label="Ne pas utiliser ce .torrent"><svg class="icon icon--sm"><use href="#i-close"/></svg></button>
                 </div>
-                <p class="field__help" data-i18n="shares.torrentHelp">Si ce dossier a déjà un .torrent, Veldra Mesh vérifie seulement les fichiers et le partage en public : il en garde une copie sans tracker ni mode privé, l'original n'est pas modifié.</p>
+                <p class="field__help" data-i18n="shares.torrentHelp">Si ce dossier a déjà un .torrent public, Veldra Mesh vérifie seulement les fichiers et le partage sans son tracker, l'original n'est pas modifié. Un .torrent privé (tracker privé) est refusé.</p>
             </div>
             <label class="field">
                 <span class="field__label" data-i18n="shares.titleLabel">Titre affiché</span>

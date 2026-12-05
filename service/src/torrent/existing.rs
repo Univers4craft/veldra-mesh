@@ -3,8 +3,10 @@
 //! morceaux du dossier avec les empreintes de ce .torrent.
 //!
 //! Le partage est toujours public : le moteur travaille sur une copie sans
-//! tracker ni drapeau « privé » (l'original n'est pas modifié). Un torrent
-//! privé change donc d'empreinte ; un torrent public garde la sienne.
+//! tracker (l'original n'est pas modifié), avec la même empreinte. Un
+//! torrent marqué privé est refusé (voir `PrivateTorrent`) : lui retirer ce
+//! drapeau enfreindrait les règles de son tracker et exposerait l'adresse IP
+//! de l'utilisateur sur le DHT.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -20,6 +22,27 @@ use crate::maketorrent::Progress;
 /// Taille maximale d'un .torrent lu sur le disque.
 const MAX_TORRENT_BYTES: u64 = 10 * 1024 * 1024;
 
+/// Le .torrent choisi est marqué privé : il n'est pas partagé. L'interface
+/// traduit ce refus grâce au code « prive » (voir `ShareState::error_code`).
+#[derive(Debug)]
+pub struct PrivateTorrent;
+
+impl std::fmt::Display for PrivateTorrent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ce .torrent est marqué privé (tracker privé) : Veldra Mesh ne le partage pas. Laissez le champ vide pour que Veldra Mesh crée un torrent public de ce dossier.")
+    }
+}
+
+impl std::error::Error for PrivateTorrent {}
+
+/// Vrai si ce fichier est un .torrent marqué privé.
+pub fn file_is_private(file: &Path) -> bool {
+    read_torrent(file)
+        .ok()
+        .and_then(|b| crate::bencode::is_private(&b).ok())
+        .unwrap_or(false)
+}
+
 impl Engine {
     /// Vérifie `path` avec le .torrent `torrent_file` puis le partage.
     /// Échoue si le .torrent ne décrit pas ce dossier ou si des morceaux
@@ -30,7 +53,13 @@ impl Engine {
         torrent_file: &Path,
         progress: Arc<Progress>,
     ) -> anyhow::Result<Seeded> {
-        let bytes = crate::bencode::make_public(&read_torrent(torrent_file)?)
+        let raw = read_torrent(torrent_file)?;
+        if crate::bencode::is_private(&raw)
+            .map_err(|_| anyhow::anyhow!("ce fichier n'est pas un .torrent valide"))?
+        {
+            return Err(PrivateTorrent.into());
+        }
+        let bytes = crate::bencode::strip_trackers(&raw)
             .map_err(|_| anyhow::anyhow!("ce fichier n'est pas un .torrent valide"))?;
         let meta = librqbit::torrent_from_bytes(&bytes)
             .map_err(|_| anyhow::anyhow!("ce fichier n'est pas un .torrent valide"))?;
@@ -142,8 +171,10 @@ pub fn guess(path: &Path) -> Vec<PathBuf> {
                 return found;
             }
             let Ok(bytes) = read_torrent(p) else { continue };
+            // Un torrent privé n'est jamais proposé : il serait refusé.
             let same = librqbit::torrent_from_bytes(&bytes).is_ok_and(|m| {
                 m.info.data.name.as_ref().map(|n| n.as_ref()) == Some(folder.as_bytes())
+                    && !m.info.data.private
             });
             if same && !found.iter().any(|f| f == p) {
                 found.push(p.to_owned());
@@ -166,9 +197,19 @@ mod tests {
         let created = crate::maketorrent::create(&dir, &Progress::default()).unwrap();
         std::fs::write(root.join("Mon film.torrent"), &created.torrent).unwrap();
         std::fs::write(root.join("autre.torrent"), b"pas un torrent").unwrap();
+        let mut private = crate::bencode::decode(&created.torrent).unwrap();
+        if let crate::bencode::Value::Dict(d) = &mut private {
+            if let Some(crate::bencode::Value::Dict(i)) = d.get_mut(b"info".as_slice()) {
+                i.insert(b"private".to_vec(), crate::bencode::Value::Int(1));
+            }
+        }
+        std::fs::write(root.join("prive.torrent"), crate::bencode::encode(&private)).unwrap();
         let found = guess(&dir);
         assert!(found.contains(&root.join("Mon film.torrent")));
         assert!(!found.contains(&root.join("autre.torrent")));
+        assert!(!found.contains(&root.join("prive.torrent")));
+        assert!(file_is_private(&root.join("prive.torrent")));
+        assert!(!file_is_private(&root.join("Mon film.torrent")));
         std::fs::remove_dir_all(root).unwrap();
     }
 }
@@ -178,10 +219,11 @@ mod moteur {
     use super::*;
     use crate::bencode::{decode, encode, Value};
 
-    /// Un torrent privé d'un dossier existant : vérifié sans rien
-    /// télécharger, puis partagé en public (nouvelle empreinte).
+    /// Un torrent public d'un dossier existant : vérifié sans rien
+    /// télécharger, partagé sans son tracker avec la même empreinte. Le même
+    /// torrent marqué privé est refusé.
     #[test]
-    fn partage_un_torrent_prive_en_public() {
+    fn partage_un_torrent_public_et_refuse_un_prive() {
         let root = std::env::temp_dir().join(format!("veldra-seed-{}", std::process::id()));
         std::env::set_var("XDG_DATA_HOME", root.join("data"));
         let dir = root.join("Mon film (2002)");
@@ -192,12 +234,16 @@ mod moteur {
         let mut torrent = decode(&created.torrent).unwrap();
         if let Value::Dict(d) = &mut torrent {
             d.insert(b"announce".to_vec(), Value::Bytes(b"http://t/cle".to_vec()));
+        }
+        let file = root.join("public.torrent");
+        std::fs::write(&file, encode(&torrent)).unwrap();
+        if let Value::Dict(d) = &mut torrent {
             if let Some(Value::Dict(info)) = d.get_mut(b"info".as_slice()) {
                 info.insert(b"private".to_vec(), Value::Int(1));
             }
         }
-        let file = root.join("prive.torrent");
-        std::fs::write(&file, encode(&torrent)).unwrap();
+        let private = root.join("prive.torrent");
+        std::fs::write(&private, encode(&torrent)).unwrap();
 
         let rt = tokio::runtime::Runtime::new().unwrap();
         let mut settings = veldra_core::settings::Settings {
@@ -206,10 +252,14 @@ mod moteur {
         };
         settings.network.torrent_port = 0;
         let engine = Engine::start(rt.handle().clone(), &settings, Vec::new()).unwrap();
+        let refused = rt
+            .block_on(engine.seed_existing(&dir, &private, Arc::new(Progress::default())))
+            .err()
+            .expect("torrent privé refusé");
+        assert!(refused.downcast_ref::<PrivateTorrent>().is_some());
         let seeded = rt
             .block_on(engine.seed_existing(&dir, &file, Arc::new(Progress::default())))
             .unwrap();
-        // Sans le drapeau privé, on retombe sur le torrent d'origine.
         assert_eq!(seeded.info_hash, hex::encode(created.info_hash));
         assert!(!seeded.magnet.contains("tr="));
 

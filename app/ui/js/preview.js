@@ -29,7 +29,7 @@ let settings = {
     hide_adult: true,
     sources: { archive_org: true, peers: true, custom: [], refresh: 'semaine' },
     shares: [],
-    network: { upnp: true, torrent_port: 47813, fiche_port: 47812, dht_port: 47814 },
+    network: { upnp: false, torrent_port: 47813, fiche_port: 47812, dht_port: 47814 },
     appearance: { theme: 'sombre', accent: 'bleu', density: 'confortable', text_size: 'normal', animations: true },
 };
 
@@ -231,6 +231,7 @@ const commands = {
     fullscreen_leave: () => null,
     pick_folder: () => '/home/alice/Vidéos',
     pick_torrent_file: () => '/home/alice/Téléchargements/Vidéos.torrent',
+    shares_torrent_private: ({ path }) => ({ private: /priv/i.test(path) }),
     shares_torrents: ({ path }) => (path.endsWith('Vidéos') ? ['/home/alice/Téléchargements/Vidéos.torrent'] : []),
     open_folder: () => null,
     open_wireguard_download: () => null,
