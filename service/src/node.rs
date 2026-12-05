@@ -28,10 +28,13 @@ pub type SharedStatus = Arc<RwLock<NetStatus>>;
 ///
 /// Le nœud écoute sur `dht_port` (UDP) pour pouvoir être ouvert dans la box ;
 /// si ce port est pris, il prend un port libre au hasard.
+///
+/// `rendezvous_key` : voir `rendezvous` ; vide par défaut (réseau public).
 pub fn start(
     found: PeerList,
     dht_port: u16,
     fiche_port: u16,
+    rendezvous_key: String,
 ) -> std::io::Result<(SharedStatus, Dht)> {
     let mut builder = Dht::builder();
     builder.port(dht_port);
@@ -60,11 +63,16 @@ pub fn start(
             builder.build()?
         }
     };
-    let status = start_with(dht.clone(), found, fiche_port)?;
+    let status = start_with(dht.clone(), found, fiche_port, rendezvous_key)?;
     Ok((status, dht))
 }
 
-fn start_with(dht: Dht, found: PeerList, fiche_port: u16) -> std::io::Result<SharedStatus> {
+fn start_with(
+    dht: Dht,
+    found: PeerList,
+    fiche_port: u16,
+    rendezvous_key: String,
+) -> std::io::Result<SharedStatus> {
     let status: SharedStatus = Arc::new(RwLock::new(NetStatus {
         state: "connexion".into(),
         version: env!("CARGO_PKG_VERSION").into(),
@@ -74,11 +82,11 @@ fn start_with(dht: Dht, found: PeerList, fiche_port: u16) -> std::io::Result<Sha
     let shared = Arc::clone(&status);
     thread::Builder::new()
         .name("noeud-dht".into())
-        .spawn(move || run(dht, shared, found, fiche_port))?;
+        .spawn(move || run(dht, shared, found, fiche_port, &rendezvous_key))?;
     Ok(status)
 }
 
-fn run(dht: Dht, status: SharedStatus, found: PeerList, fiche_port: u16) {
+fn run(dht: Dht, status: SharedStatus, found: PeerList, fiche_port: u16, rendezvous_key: &str) {
     let started = Instant::now();
     let mut next_announce = Instant::now() + FIRST_ANNOUNCE_AFTER;
 
@@ -90,7 +98,7 @@ fn run(dht: Dht, status: SharedStatus, found: PeerList, fiche_port: u16) {
             // le réseau local ou le PC lui-même.
             // Un pair déjà joint par Iroh n'est plus appelé par l'ancienne
             // voie HTTP (voir `quic`).
-            let others: Vec<SocketAddrV4> = meet_others_on(&dht, fiche_port)
+            let others: Vec<SocketAddrV4> = meet_others_on(&dht, fiche_port, rendezvous_key)
                 .into_iter()
                 .filter(|p| veldra_core::network::is_public_ipv4(*p.ip()) && p.port() != 0)
                 .filter(|p| !crate::quic::covered(*p))
@@ -130,8 +138,8 @@ fn run(dht: Dht, status: SharedStatus, found: PeerList, fiche_port: u16) {
 
 /// S'annonce au rendez-vous du jour (avec le port du serveur de fiches) et
 /// renvoie les autres logiciels présents.
-fn meet_others_on(dht: &Dht, port: u16) -> Vec<SocketAddrV4> {
-    let target = Id::from(rendezvous::today_info_hash());
+fn meet_others_on(dht: &Dht, port: u16, rendezvous_key: &str) -> Vec<SocketAddrV4> {
+    let target = Id::from(rendezvous::today_info_hash(rendezvous_key));
     if let Err(e) = dht.announce_peer(target, Some(port)) {
         eprintln!("annonce au rendez-vous impossible : {e}");
     }
@@ -177,8 +185,28 @@ mod tests {
                 .unwrap()
         };
         let (a, b) = (node(0), node(1));
-        meet_others_on(&a, 1001);
-        assert_eq!(meet_others_on(&b, 1002).len(), 1, "b doit voir a");
-        assert_eq!(meet_others_on(&a, 1001).len(), 1, "a doit voir b");
+        meet_others_on(&a, 1001, "");
+        assert_eq!(meet_others_on(&b, 1002, "").len(), 1, "b doit voir a");
+        assert_eq!(meet_others_on(&a, 1001, "").len(), 1, "a doit voir b");
+    }
+
+    /// Avec un mot de réseau différent, deux Veldra ne se trouvent pas : ils
+    /// ne sont plus au même rendez-vous.
+    #[test]
+    fn mots_de_reseau_differents_ne_se_trouvent_pas() {
+        let testnet = Testnet::new(10).unwrap();
+        let node = |_: u8| {
+            Dht::builder()
+                .bootstrap(&testnet.bootstrap)
+                .build()
+                .unwrap()
+        };
+        let (a, b) = (node(0), node(1));
+        meet_others_on(&a, 1001, "mot-a");
+        assert_eq!(
+            meet_others_on(&b, 1002, "mot-b").len(),
+            0,
+            "mots différents"
+        );
     }
 }

@@ -2,21 +2,31 @@
 //! Veldra s'annonce, et où il trouve donc les autres.
 //!
 //! L'adresse change chaque jour (UTC) pour qu'on ne puisse pas surveiller
-//! indéfiniment une adresse fixe.
+//! indéfiniment une adresse fixe. Sans mot de réseau (le cas par défaut),
+//! cette adresse se calcule depuis le seul code source public : n'importe
+//! qui peut donc interroger le même point sur le DHT mainline public et
+//! obtenir la liste des utilisateurs d'aujourd'hui. Réglages › Réseau
+//! permet de donner un mot de réseau partagé seulement avec des personnes
+//! de confiance : le rendez-vous ne devient plus calculable par qui ne le
+//! connaît pas, au prix de ne plus rejoindre le réseau public par défaut.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const PREFIX: &str = "veldra:rendez-vous:v1:";
 
-/// Adresse DHT (SHA-1, 20 octets) du rendez-vous pour la date donnée.
-pub fn info_hash_for(date: &str) -> [u8; 20] {
-    sha1_smol::Sha1::from(format!("{PREFIX}{date}"))
-        .digest()
-        .bytes()
+/// Adresse DHT (SHA-1, 20 octets) du rendez-vous pour la date et le mot de
+/// réseau donnés. Mot vide : réseau public habituel, comme avant ce réglage.
+pub fn info_hash_for(date: &str, network_key: &str) -> [u8; 20] {
+    let value = if network_key.is_empty() {
+        format!("{PREFIX}{date}")
+    } else {
+        format!("{PREFIX}mot:{network_key}:{date}")
+    };
+    sha1_smol::Sha1::from(value).digest().bytes()
 }
 
-pub fn today_info_hash() -> [u8; 20] {
-    info_hash_for(&today_utc())
+pub fn today_info_hash(network_key: &str) -> [u8; 20] {
+    info_hash_for(&today_utc(), network_key)
 }
 
 /// Date du jour au format AAAA-MM-JJ, en UTC.
@@ -64,7 +74,37 @@ mod tests {
 
     #[test]
     fn une_adresse_par_jour() {
-        assert_ne!(info_hash_for("2026-12-03"), info_hash_for("2026-12-04"));
-        assert_eq!(info_hash_for("2026-12-03"), info_hash_for("2026-12-03"));
+        assert_ne!(
+            info_hash_for("2026-12-03", ""),
+            info_hash_for("2026-12-04", "")
+        );
+        assert_eq!(
+            info_hash_for("2026-12-03", ""),
+            info_hash_for("2026-12-03", "")
+        );
+    }
+
+    /// Sans mot de réseau, le comportement (et donc le réseau public
+    /// existant) ne change pas.
+    #[test]
+    fn mot_vide_inchange() {
+        assert_eq!(
+            info_hash_for("2026-12-03", ""),
+            sha1_smol::Sha1::from("veldra:rendez-vous:v1:2026-12-03")
+                .digest()
+                .bytes()
+        );
+    }
+
+    /// Un mot de réseau déplace le rendez-vous, et un mot différent donne
+    /// une autre adresse : il ne suffit pas de connaître le format.
+    #[test]
+    fn mot_de_reseau_deplace_le_rendez_vous() {
+        let sans_mot = info_hash_for("2026-12-03", "");
+        let mot_a = info_hash_for("2026-12-03", "famille-dupont");
+        let mot_b = info_hash_for("2026-12-03", "autre-mot");
+        assert_ne!(sans_mot, mot_a);
+        assert_ne!(mot_a, mot_b);
+        assert_eq!(mot_a, info_hash_for("2026-12-03", "famille-dupont"));
     }
 }

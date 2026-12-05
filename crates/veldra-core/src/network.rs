@@ -29,6 +29,13 @@ pub struct NetworkSettings {
     /// Si elle disparaît, le service coupe son trafic au lieu de passer par
     /// la connexion normale.
     pub vpn_interface: String,
+    /// Mot de réseau (facultatif). Vide : le point de rendez-vous DHT du
+    /// jour se calcule depuis le seul code source, public et identique pour
+    /// tout le monde — n'importe qui peut donc l'interroger et obtenir la
+    /// liste de tous les utilisateurs actifs ce jour-là. Avec un mot connu
+    /// seulement des personnes de confiance, le rendez-vous devient
+    /// introuvable sans lui ; ce PC ne rejoint alors plus le réseau public.
+    pub rendezvous_key: String,
 }
 
 impl Default for NetworkSettings {
@@ -39,6 +46,7 @@ impl Default for NetworkSettings {
             fiche_port: DEFAULT_FICHE_PORT,
             dht_port: DEFAULT_DHT_PORT,
             vpn_interface: String::new(),
+            rendezvous_key: String::new(),
         }
     }
 }
@@ -65,6 +73,13 @@ impl NetworkSettings {
             .filter(|c| !c.is_control())
             .take(64)
             .collect();
+        self.rendezvous_key = self
+            .rendezvous_key
+            .trim()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(128)
+            .collect();
         // Le DHT est en UDP : il peut partager un numéro avec un port TCP.
         if self.torrent_port == self.fiche_port {
             self.torrent_port = d.torrent_port;
@@ -78,6 +93,7 @@ impl NetworkSettings {
         (self.torrent_port, self.fiche_port, self.dht_port)
             != (other.torrent_port, other.fiche_port, other.dht_port)
             || self.vpn_interface != other.vpn_interface
+            || self.rendezvous_key != other.rendezvous_key
     }
 }
 
@@ -132,6 +148,7 @@ mod tests {
             dht_port: 50_000,
             upnp: false,
             vpn_interface: String::new(),
+            rendezvous_key: String::new(),
         }
         .sanitized();
         assert_eq!(

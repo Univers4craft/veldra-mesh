@@ -90,6 +90,7 @@ impl RelayConfig {
             torrent_port: self.torrent_port,
             dht_port: self.dht_port,
             vpn_interface: String::new(),
+            rendezvous_key: s.network.rendezvous_key,
         };
         s.start_with_pc = true;
         s.sanitized()

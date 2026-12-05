@@ -9,8 +9,8 @@ import { errorMessage, toast } from './ui.js';
  */
 export function bindPorts(form, save, settings) {
     const f = form.elements;
-    let running = null; // ports du service en cours
-    const portsOf = (n) => [n.torrent_port, n.fiche_port, n.dht_port].join();
+    let running = null; // ports (et mot de réseau) du service en cours
+    const portsOf = (n) => [n.torrent_port, n.fiche_port, n.dht_port, n.rendezvous_key].join();
 
     const show = (n) => {
         form.querySelector('[data-ports-manual]').hidden = n.upnp;
@@ -30,6 +30,7 @@ export function bindPorts(form, save, settings) {
                 torrent_port: port('torrent_port'),
                 fiche_port: port('fiche_port'),
                 dht_port: port('dht_port'),
+                rendezvous_key: f.rendezvous_key.value,
             },
         });
         show(settings().network);
@@ -83,6 +84,7 @@ export function bindPorts(form, save, settings) {
             f.torrent_port.value = s.network.torrent_port;
             f.fiche_port.value = s.network.fiche_port;
             f.dht_port.value = s.network.dht_port;
+            f.rendezvous_key.value = s.network.rendezvous_key;
             show(s.network);
         },
     };

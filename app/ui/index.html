@@ -823,6 +823,11 @@
                                         <input class="input" type="number" name="dht_port" min="1024" max="65535" inputmode="numeric">
                                     </label>
                                 </div>
+                                <label class="field">
+                                    <span class="field__label" data-i18n="set.rendezvousKey">Mot de réseau (facultatif)</span>
+                                    <input class="input" type="text" name="rendezvous_key" maxlength="128" autocomplete="off" data-i18n-placeholder="set.rendezvousKeyPlaceholder" placeholder="Aucun : réseau public" aria-label="Mot de réseau">
+                                    <span class="field__help" data-i18n="set.rendezvousKeyHelp">Vide : réseau public habituel. Rempli, seules les personnes qui connaissent exactement le même mot vous trouveront sur le DHT — vous ne rejoignez alors plus le réseau public. À partager uniquement avec des personnes de confiance, jamais en public.</span>
+                                </label>
                                 <div class="alert alert--info" data-ports-manual hidden>
                                     <p data-i18n="set.portsManualText">Dans l'interface de votre box, redirigez ces ports vers l'adresse locale de ce PC :</p>
                                     <p class="code break" data-ports-list></p>
