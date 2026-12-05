@@ -30,5 +30,6 @@ fn main() {
         println!("cargo:rerun-if-changed={common}/packed-refs");
     }
     println!("cargo:rerun-if-changed=createur.pub");
+    println!("cargo:rerun-if-changed=signature-maj.pub");
     println!("cargo:rerun-if-changed=build.rs");
 }

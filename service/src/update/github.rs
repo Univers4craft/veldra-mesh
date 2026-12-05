@@ -1,91 +1,52 @@
 //! Mises à jour par GitHub : la dernière Release publique du dépôt
 //! `veldra-opensource/veldra-mesh`.
 //!
-//! Chaque Release contient, pour chaque système, un petit fichier
-//! `maj-<plateforme>.json` (numéro de version, empreinte SHA-256 et taille
-//! de chaque binaire) et les binaires eux-mêmes (`maj-<plateforme>-<nom>`),
-//! ajoutés par le workflow « Paquets ». Chaque fichier téléchargé est vérifié
-//! contre ce manifeste avant d'être installé.
+//! Chaque Release contient la fiche de version signée `maj-signee.json`
+//! (même format et même vérification que de pair à pair : signature d'une
+//! clé de publication, empreinte SHA-256 et taille de chaque binaire) et
+//! les binaires eux-mêmes (`maj-<plateforme>-<nom>`), ajoutés par le
+//! workflow « Paquets » après validation du créateur. HTTPS et le compte
+//! GitHub ne suffisent pas : une Release sans signature valide est ignorée.
 //!
-//! Contrairement au pair à pair, ce manifeste n'est pas signé par la clé du
-//! créateur : la confiance repose sur HTTPS et sur le compte GitHub du dépôt.
+//! Les anciens manifestes non signés (`maj-<plateforme>.json`) restent dans
+//! les Releases pour les versions d'avant, mais ne sont plus lus.
 
 use std::collections::HashMap;
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
-use veldra_core::release::{is_sha256, Package, ReleaseFile, MAX_FILES, MAX_FILE_BYTES};
+use serde::Deserialize;
+use veldra_core::release::{Package, Release};
 
 /// Dépôt public d'où viennent les versions.
 pub const REPO: &str = "veldra-opensource/veldra-mesh";
-const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
+/// Fiche de version signée jointe à chaque Release.
+pub const SIGNED: &str = "maj-signee.json";
+const MAX_RELEASE_BYTES: u64 = 256 * 1024;
 const MAX_API_BYTES: u64 = 2 * 1024 * 1024;
-/// Seuls ces fichiers peuvent être remplacés par une mise à jour GitHub.
-const ALLOWED: [&str; 4] = ["veldra", "veldrad", "veldra.exe", "veldrad.exe"];
+/// Seuls ces fichiers peuvent être remplacés par une mise à jour.
+pub const ALLOWED: [&str; 4] = ["veldra", "veldrad", "veldra.exe", "veldrad.exe"];
 
-/// Manifeste `maj-<plateforme>.json` d'une Release.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Manifest {
-    pub build: u64,
-    #[serde(default)]
-    pub commit: String,
-    #[serde(default)]
-    pub notes: String,
-    pub files: Vec<ManifestFile>,
+/// Nom du fichier joint à la Release pour un binaire d'une plateforme.
+pub fn asset_name(platform: &str, name: &str) -> String {
+    format!("maj-{platform}-{name}")
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ManifestFile {
-    /// Nom dans le dossier d'installation.
-    pub name: String,
-    pub sha256: String,
-    pub size: u64,
-    /// Nom du fichier joint à la Release.
-    pub asset: String,
-}
-
-impl Manifest {
-    /// Refuse un manifeste mal formé : trop de fichiers, nom inattendu,
-    /// empreinte invalide, fichier trop lourd.
-    pub fn check(&self) -> Result<(), String> {
-        if self.files.is_empty() || self.files.len() > MAX_FILES {
-            return Err("manifeste GitHub : nombre de fichiers invalide".into());
-        }
-        for f in &self.files {
-            if !ALLOWED.contains(&f.name.as_str())
-                || !is_sha256(&f.sha256)
-                || f.size == 0
-                || f.size > MAX_FILE_BYTES
-                || f.asset.is_empty()
-                || f.asset.contains(['/', '\\'])
-            {
-                return Err(format!("manifeste GitHub : fichier refusé ({})", f.name));
-            }
-        }
-        Ok(())
-    }
-
-    pub fn package(&self, platform: &str) -> Package {
-        Package {
-            platform: platform.to_owned(),
-            files: self
-                .files
-                .iter()
-                .map(|f| ReleaseFile {
-                    name: f.name.clone(),
-                    sha256: f.sha256.clone(),
-                    size: f.size,
-                })
-                .collect(),
-        }
+/// Refuse un paquet qui remplacerait autre chose que les deux programmes.
+pub fn check_package(package: &Package) -> Result<(), String> {
+    match package
+        .files
+        .iter()
+        .find(|f| !ALLOWED.contains(&f.name.as_str()))
+    {
+        Some(f) => Err(format!("mise à jour : fichier refusé ({})", f.name)),
+        None => Ok(()),
     }
 }
 
 /// Dernière Release trouvée pour ce système.
 pub struct Found {
-    pub tag: String,
-    pub published_at: u64,
-    pub manifest: Manifest,
+    /// Fiche de version, signature vérifiée.
+    pub release: Release,
     /// Nom du fichier joint → adresse de téléchargement.
     pub assets: HashMap<String, String>,
 }
@@ -113,9 +74,6 @@ impl std::fmt::Display for Failure {
 
 #[derive(Deserialize)]
 struct ApiRelease {
-    tag_name: String,
-    #[serde(default)]
-    published_at: Option<String>,
     #[serde(default)]
     assets: Vec<ApiAsset>,
 }
@@ -134,12 +92,8 @@ pub fn client() -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-pub fn manifest_name(platform: &str) -> String {
-    format!("maj-{platform}.json")
-}
-
 /// Lit la dernière Release du dépôt. `Ok(None)` : le dépôt répond mais n'a
-/// pas encore de version pour ce système.
+/// pas encore de version signée pour ce système.
 pub async fn latest(client: &reqwest::Client, platform: &str) -> Result<Option<Found>, Failure> {
     let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
     let resp = client
@@ -164,40 +118,41 @@ pub async fn latest(client: &reqwest::Client, platform: &str) -> Result<Option<F
     let raw = read_limited(resp, MAX_API_BYTES)
         .await
         .map_err(Failure::Unreachable)?;
-    let release: ApiRelease = serde_json::from_slice(&raw)
+    let api: ApiRelease = serde_json::from_slice(&raw)
         .map_err(|e| Failure::Other(format!("réponse GitHub illisible : {e}")))?;
     let prefix = format!("https://github.com/{REPO}/releases/download/");
-    let assets: HashMap<String, String> = release
+    let assets: HashMap<String, String> = api
         .assets
         .into_iter()
         .filter(|a| a.browser_download_url.starts_with(&prefix))
         .map(|a| (a.name, a.browser_download_url))
         .collect();
-    let Some(manifest_url) = assets.get(&manifest_name(platform)) else {
+    let Some(url) = assets.get(SIGNED) else {
         return Ok(None);
     };
-    let raw = download(client, manifest_url, MAX_MANIFEST_BYTES)
+    let raw = download(client, url, MAX_RELEASE_BYTES)
         .await
         .map_err(Failure::Unreachable)?;
-    let manifest: Manifest = serde_json::from_slice(&raw)
-        .map_err(|e| Failure::Other(format!("manifeste GitHub illisible : {e}")))?;
-    manifest.check().map_err(Failure::Other)?;
-    if let Some(missing) = manifest
+    let release: Release = serde_json::from_slice(&raw)
+        .map_err(|e| Failure::Other(format!("fiche de version GitHub illisible : {e}")))?;
+    release
+        .verify()
+        .map_err(|e| Failure::Other(format!("Release GitHub refusée : {e}")))?;
+    let Some(package) = release.package(platform) else {
+        return Ok(None);
+    };
+    check_package(package).map_err(Failure::Other)?;
+    if let Some(missing) = package
         .files
         .iter()
-        .find(|f| !assets.contains_key(&f.asset))
+        .map(|f| asset_name(platform, &f.name))
+        .find(|a| !assets.contains_key(a))
     {
         return Err(Failure::Other(format!(
-            "Release GitHub incomplète : {} manquant",
-            missing.asset
+            "Release GitHub incomplète : {missing} manquant"
         )));
     }
-    Ok(Some(Found {
-        tag: release.tag_name,
-        published_at: release.published_at.as_deref().map(parse_date).unwrap_or(0),
-        manifest,
-        assets,
-    }))
+    Ok(Some(Found { release, assets }))
 }
 
 async fn repo_exists(client: &reqwest::Client) -> Result<(), Failure> {
@@ -238,60 +193,28 @@ async fn read_limited(mut resp: reqwest::Response, max: u64) -> Result<Vec<u8>, 
     Ok(raw)
 }
 
-/// « 2026-12-05T14:55:26Z » → secondes depuis 1970 (0 si illisible).
-fn parse_date(text: &str) -> u64 {
-    let parse = || -> Option<u64> {
-        let (date, time) = text.trim_end_matches('Z').split_once('T')?;
-        let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
-        let (y, m, day) = (d.next()??, d.next()??, d.next()??);
-        let mut t = time.split(':').map(|p| p.parse::<i64>().ok());
-        let (h, min, s) = (t.next()??, t.next()??, t.next()??);
-        // Jours depuis 1970 (algorithme de Howard Hinnant).
-        let y = if m <= 2 { y - 1 } else { y };
-        let era = y.div_euclid(400);
-        let yoe = y - era * 400;
-        let mp = (m + 9) % 12;
-        let doy = (153 * mp + 2) / 5 + day - 1;
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        let days = era * 146_097 + doe - 719_468;
-        u64::try_from(days * 86_400 + h * 3600 + min * 60 + s).ok()
-    };
-    parse().unwrap_or(0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use veldra_core::release::ReleaseFile;
 
-    fn file(name: &str) -> ManifestFile {
-        ManifestFile {
+    #[test]
+    fn seuls_les_deux_programmes() {
+        let file = |name: &str| ReleaseFile {
             name: name.into(),
             sha256: "a".repeat(64),
-            size: 10,
-            asset: format!("maj-linux-x86_64-{name}"),
-        }
-    }
-
-    #[test]
-    fn manifeste_verifie() {
-        let mut m = Manifest {
-            build: 1,
-            commit: "abc".into(),
-            notes: String::new(),
+            size: 1,
+        };
+        let mut p = Package {
+            platform: "linux-x86_64".into(),
             files: vec![file("veldra"), file("veldrad")],
         };
-        assert!(m.check().is_ok());
-        m.files.push(file("../etc/passwd"));
-        assert!(m.check().is_err());
-        m.files.pop();
-        m.files[0].sha256 = "zz".into();
-        assert!(m.check().is_err());
-    }
-
-    #[test]
-    fn date_github() {
-        assert_eq!(parse_date("1970-01-01T00:00:00Z"), 0);
-        assert_eq!(parse_date("2026-12-05T14:55:26Z"), 1_796_482_526);
-        assert_eq!(parse_date("n'importe quoi"), 0);
+        assert!(check_package(&p).is_ok());
+        p.files.push(file("libc.so.6"));
+        assert!(check_package(&p).is_err());
+        assert_eq!(
+            asset_name("windows-x86", "veldra.exe"),
+            "maj-windows-x86-veldra.exe"
+        );
     }
 }

@@ -64,7 +64,9 @@ Linux demande WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` sous Debian/Ubuntu, `webkit2g
 
 ### Mises à jour
 
-Les versions Windows, l'archive Linux `installer.sh` et les versions portables se mettent à jour toutes seules ; le choix de la source (pair à pair, GitHub ou désactivées) est dans **Réglages › Mises à jour**. Les paquets `.deb`, `.rpm` et AppImage se mettent à jour en installant la nouvelle Release.
+Les versions Windows, l'archive Linux `installer.sh` et les versions portables trouvent les nouvelles versions toutes seules : sur GitHub d'abord, auprès des autres Veldra si GitHub ne répond pas. Une nouvelle version est téléchargée et vérifiée, puis attend votre clic sur **Installer** (Réglages › Mises à jour, où l'installation automatique peut aussi être choisie). Les paquets `.deb`, `.rpm` et AppImage se mettent à jour en installant la nouvelle Release.
+
+Chaque version est compilée sur GitHub de façon reproductible, puis signée sur GitHub après validation manuelle. Aucun PC ne publie de version. Détails et vérification d'un binaire : [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md).
 
 ## Sécurité et vie privée
 
@@ -76,7 +78,7 @@ Veldra Mesh utilise BitTorrent pour les fichiers. Comme dans tout client BitTorr
 | Chat (salons par langue) | ✅ En transit | Chiffré de service à service, mais un salon est public : tout Veldra peut le lire. |
 | Votre compte (clé privée) | ✅ Sur le disque | Chiffré par votre mot de passe (Argon2id + XChaCha20-Poly1305). Un mot de passe oublié ne peut pas être récupéré. |
 | Clés d'API (TMDB, IGDB…) | ✅ | Rangées dans le trousseau du système, jamais dans un fichier. |
-| Mises à jour | ✅ Signées | Pair à pair : signature Ed25519. Depuis GitHub : HTTPS et empreinte SHA-256 (signature en cours d'ajout, voir la feuille de route). |
+| Mises à jour | ✅ Signées | Fiche de version signée (Ed25519) sur GitHub après validation manuelle, vérifiée de la même façon qu'elle vienne de GitHub ou d'un autre Veldra, avec l'empreinte SHA-256 de chaque fichier. |
 | Fiches du catalogue | ⚠️ Signées, pas chiffrées | L'auteur est vérifié, mais le contenu des fiches est public par nature. Elles passeront bientôt par un canal chiffré (Iroh). |
 | Téléchargements BitTorrent | ❌ Non | Le trafic torrent n'est pas chiffré, comme la plupart des clients. |
 | DHT BitTorrent | ❌ Non | Standard BitTorrent, public par nature. |
@@ -102,13 +104,13 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
 - [Réseau social sur Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4) : voir et joindre les pairs derrière un CGNAT (4G/5G), sans serveur externe obligatoire
-- [Mises à jour signées dans la CI GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5), validées à la main, pair à pair en secours
 - [Refus des torrents privés](https://github.com/Veldra-opensource/veldra-mesh/issues/6) au lieu de retirer leur drapeau « privé »
 - [Quotas et preuve de travail plus forte](https://github.com/Veldra-opensource/veldra-mesh/issues/7) pour le courrier stocké
 - [UPnP désactivé par défaut](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
-- [Bouton « Générer un .torrent »](https://github.com/Veldra-opensource/veldra-mesh/issues/9) sur la fiche
 
-Idée à l'étude : [une version NAS (Docker)](https://github.com/Veldra-opensource/veldra-mesh/issues/10). Votre avis compte, commentez l'issue.
+Déjà fait : [mises à jour signées sur GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) après validation manuelle, et [bouton « Générer un .torrent »](https://github.com/Veldra-opensource/veldra-mesh/issues/9) sur la fiche.
+
+Les idées à l'étude (version NAS, recherche chez les autres Veldra, avis par fiche…) sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.
 
 ## État du projet
 
@@ -152,7 +154,7 @@ L'interface s'ouvre aussi dans un navigateur, avec un faux service en mémoire :
 | `service` | Service d'arrière-plan `veldrad` : DHT, moteur torrent, catalogue, messagerie, API locale. |
 | `app/src-tauri` | Application Tauri 2. |
 | `app/ui` | Interface HTML/CSS/JS, sans framework. |
-| `docs` | [Fonctionnement détaillé](docs/FONCTIONNEMENT.md), [relais serveur](docs/RELAIS.md), [Boutique](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
+| `docs` | [Fonctionnement détaillé](docs/FONCTIONNEMENT.md), [mises à jour](docs/MISES-A-JOUR.md), [relais serveur](docs/RELAIS.md), [Boutique](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
 
 ## Licence
 

@@ -7,6 +7,16 @@
 #   l'utilisateur (seule forme Linux qui se met à jour toute seule).
 # Lancé par une étiquette vX.Y.Z, ou à la main : avec un numéro de version,
 # la Release est publiée (et son étiquette créée) ; sans, c'est un brouillon.
+#
+# Mises à jour (voir docs/MISES-A-JOUR.md) :
+# - les binaires sont compilés ici, jamais sur un PC, de façon reproductible
+#   (chemins neutres, compilateur fixé, Cargo.lock imposé) ; le job
+#   « reproductible » recompile le service Linux ailleurs et exige les mêmes
+#   octets avant toute publication ;
+# - la fiche de version (maj-signee.json) n'est signée que dans le job
+#   « publication », lié à l'environnement GitHub « publication » : il attend
+#   la validation manuelle du créateur, et lui seul voit le secret
+#   CLE_SIGNATURE_MAJ.
 name: Paquets
 
 on:
@@ -24,6 +34,9 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Compilateur fixé : même version = mêmes binaires (à monter de temps en temps).
+  RUST_VERSION: "1.97.0"
 
 jobs:
   paquets:
@@ -75,8 +88,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_VERSION }}
           targets: ${{ matrix.triple }}
       # aws-lc (chiffrement de russh) demande NASM pour Windows 32 bits.
       - uses: ilammy/setup-nasm@v1
@@ -90,21 +104,29 @@ jobs:
 
       # Windows : compilation pour une cible explicite (x64, 32 bits, ARM64),
       # rangée dans target/<cible>/release. Linux : target/release.
+      # Compilation reproductible : les chemins de la machine sont remplacés
+      # par des chemins neutres, et Windows n'inscrit pas l'heure dans l'exe
+      # (/Brepro). RUSTFLAGS remplace .cargo/config.toml : le CRT statique
+      # de Windows est donc redonné ici.
       - name: Dossier de compilation
         shell: bash
         run: |
+          CH="${CARGO_HOME:-$HOME/.cargo}"
+          FLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=/veldra --remap-path-prefix=$CH=/cargo"
           if [ "$RUNNER_OS" = "Windows" ]; then
             echo "CIBLE=--target ${{ matrix.triple }}" >> "$GITHUB_ENV"
             echo "R=target/${{ matrix.triple }}/release" >> "$GITHUB_ENV"
+            FLAGS="$FLAGS -C target-feature=+crt-static -C link-arg=/Brepro -C link-arg=/PDBALTPATH:%_PDB%"
           else
             echo "CIBLE=" >> "$GITHUB_ENV"
             echo "R=target/release" >> "$GITHUB_ENV"
           fi
+          echo "RUSTFLAGS=$FLAGS" >> "$GITHUB_ENV"
 
       - name: Service veldrad
         shell: bash
         run: |
-          cargo build --release -p veldrad $CIBLE
+          cargo build --release --locked -p veldrad $CIBLE
           mkdir -p app/src-tauri/binaries
           EXT=""; [ "$RUNNER_OS" = "Windows" ] && EXT=".exe"
           cp "$R/veldrad$EXT" "app/src-tauri/binaries/veldrad-${{ matrix.triple }}$EXT"
@@ -127,10 +149,6 @@ jobs:
             # on vérifie l'en-tête PE avant de publier quoi que ce soit.
             node outils/github/verifier-pe.mjs ${{ matrix.platform }} $R/veldra.exe $R/veldrad.exe
             cp $B/nsis/*-setup.exe "sortie/Veldra-Mesh-${VERSION}-${{ matrix.installer }}.exe"
-            # Paquet pour les mises à jour de pair à pair (publié par le créateur).
-            mkdir -p p2p
-            cp $R/veldra.exe $R/veldrad.exe p2p/
-            ./$R/veldrad.exe build-id > p2p/build-id.txt
             zipper() { # dossier archive.zip
               if command -v 7z >/dev/null; then
                 (cd "$1" && 7z a -tzip "../sortie/$2" . >/dev/null)
@@ -138,7 +156,6 @@ jobs:
                 pwsh -NoProfile -Command "Compress-Archive -Path $1/* -DestinationPath sortie/$2"
               fi
             }
-            zipper p2p "veldra-mesh-${VERSION}-maj-${{ matrix.platform }}.zip"
             # Version portable : les deux exe et le fichier « portable », qui
             # range les données dans « donnees » à côté (crates/veldra-core/src/paths.rs).
             P="Veldra-Mesh-${VERSION}-${{ matrix.installer }}"
@@ -147,7 +164,7 @@ jobs:
             cp $R/veldra.exe $R/veldrad.exe portable/
             cp outils/portable/portable outils/portable/LISEZMOI.txt portable/
             zipper portable "$P.zip"
-            # Mises à jour par GitHub : binaires nus et leur manifeste.
+            # Mises à jour : binaires nus et leur manifeste (signé plus loin).
             node outils/github/manifeste-maj.mjs ${{ matrix.platform }} sortie $R/veldrad.exe $R/veldra.exe $R/veldrad.exe
           else
             cp $B/deb/*.deb "sortie/veldra-mesh_${VERSION}_amd64.deb"
@@ -166,7 +183,7 @@ jobs:
             cp target/release/veldra target/release/veldrad app/src-tauri/icons/128x128.png "$PD/"
             cp outils/portable/portable outils/portable/LISEZMOI.txt "$PD/"
             tar -czf "sortie/$PD.tar.gz" "$PD"
-            # Mises à jour par GitHub : binaires nus et leur manifeste.
+            # Mises à jour : binaires nus et leur manifeste (signé plus loin).
             node outils/github/manifeste-maj.mjs ${{ matrix.platform }} sortie target/release/veldrad target/release/veldra target/release/veldrad
           fi
           ls -l sortie
@@ -176,38 +193,114 @@ jobs:
           name: paquets-${{ matrix.platform }}
           path: sortie/*
 
-  release:
+  # Recompile le service Linux sur une autre machine, dans un autre dossier,
+  # sans cache : il doit donner exactement les mêmes octets que le job
+  # « paquets ». Sinon, rien n'est publié.
+  reproductible:
     needs: paquets
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          path: autre-dossier/veldra
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquets-linux-x86_64
+          path: officiel
+      - name: Comparer
+        working-directory: autre-dossier/veldra
+        run: |
+          W="$PWD"
+          export RUSTFLAGS="--remap-path-prefix=$W=/veldra --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+          cargo build --release --locked -p veldrad
+          A=$(sha256sum target/release/veldrad | cut -d' ' -f1)
+          B=$(sha256sum "$GITHUB_WORKSPACE/officiel/maj-linux-x86_64-veldrad" | cut -d' ' -f1)
+          echo "recompilé : $A"; echo "publié    : $B"
+          if [ "$A" != "$B" ]; then
+            echo "::error::Le service Linux n'est pas reproductible : publication bloquée."
+            exit 1
+          fi
+
+  # Essai (lancement à la main sans numéro) : brouillon, rien n'est signé.
+  brouillon:
+    needs: [paquets, reproductible]
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') && inputs.version == '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: sortie
           merge-multiple: true
+      - name: Release brouillon
+        uses: softprops/action-gh-release@v2
+        with:
+          files: sortie/*
+          draft: true
+          tag_name: essai-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Veldra Mesh essai-${{ github.run_number }}
+
+  # Publication : attend la validation du créateur (environnement protégé),
+  # signe la fiche de version, puis publie la Release.
+  publication:
+    needs: [paquets, reproductible]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.version != '' }}
+    runs-on: ubuntu-latest
+    environment: publication
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            outils/github
+            crates/veldra-core/signature-maj.pub
+      - uses: actions/download-artifact@v4
+        with:
+          path: sortie
+          merge-multiple: true
+      # Sans relecteur obligatoire, GitHub crée l'environnement sans
+      # protection : on refuse de signer dans ce cas.
+      - name: Environnement protégé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/publication" > env.json
+          jq -e '[.protection_rules[]? | select(.type == "required_reviewers")] | length > 0' env.json \
+            || { echo "::error::L'environnement « publication » n'exige pas de validation : signature refusée."; exit 1; }
       - name: Nom de la Release
         id: nom
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; echo "draft=false" >> "$GITHUB_OUTPUT"
-          elif [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "tag=v$INPUT_VERSION" >> "$GITHUB_OUTPUT"; echo "draft=false" >> "$GITHUB_OUTPUT"
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=essai-$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"; echo "draft=true" >> "$GITHUB_OUTPUT"
+            echo "tag=v$INPUT_VERSION" >> "$GITHUB_OUTPUT"
           fi
+      - name: Signer la fiche de version
+        env:
+          CLE_SIGNATURE_MAJ: ${{ secrets.CLE_SIGNATURE_MAJ }}
+        run: node outils/github/signer-maj.mjs sortie crates/veldra-core/signature-maj.pub
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           files: sortie/*
-          draft: ${{ steps.nom.outputs.draft }}
+          draft: false
           tag_name: ${{ steps.nom.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Veldra Mesh ${{ steps.nom.outputs.tag }}
           body: |
             ## Installer Veldra Mesh
 
-            **Windows** (10 ou 11) : téléchargez `Veldra-Mesh-…-Windows-installateur.exe` (64 bits, la plupart des PC) et lancez-le. Pas besoin de droits administrateur ; Veldra Mesh apparaît dans le menu Démarrer et se met à jour tout seul.
+            **Windows** (10 ou 11) : téléchargez `Veldra-Mesh-…-Windows-installateur.exe` (64 bits, la plupart des PC) et lancez-le. Pas besoin de droits administrateur ; Veldra Mesh apparaît dans le menu Démarrer et vous propose ses mises à jour.
             - Windows 32 bits : `Veldra-Mesh-…-Windows-32bits-installateur.exe`
             - PC à processeur ARM (Snapdragon, Surface Pro X…) : `Veldra-Mesh-…-Windows-ARM64-installateur.exe`
 
@@ -223,4 +316,4 @@ jobs:
             - **Portable** : décompressez `veldra-mesh-…-linux-x86_64-portable.tar.gz` et lancez `./veldra` ; les données restent dans le dossier `donnees` à côté.
 
             Les paquets .deb, .rpm et AppImage se mettent à jour en téléchargeant la nouvelle version ici.
-            Les fichiers `veldra-mesh-…-maj-windows-….zip` et `maj-…` servent aux mises à jour automatiques (pair à pair ou GitHub) : inutile de les télécharger.
+            Les fichiers `maj-…` servent aux mises à jour : `maj-signee.json` est la fiche de version signée (empreinte SHA-256 de chaque binaire) ; ces binaires sont recompilables à l'identique (voir docs/MISES-A-JOUR.md). Inutile de les télécharger.

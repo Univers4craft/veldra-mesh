@@ -11,6 +11,7 @@ export const frHome = {
     'notif.demande_dispo': "Votre demande est disponible : {title}",
     'notif.objectif': "Objectif de partage atteint : {name}",
     'notif.objectif_pause': "Objectif de partage atteint, mis en pause : {name}",
+    'notif.maj_prete': "Mise à jour prête à installer : version {version}",
     'notif.maj_github_off': "Mise à jour via GitHub désactivée car dépôt inaccessible",
     'notif.plugin': "{name} : {text}",
 

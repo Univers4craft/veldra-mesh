@@ -458,16 +458,30 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         (Method::Put, ["v1", "maj", "source"]) => {
             #[derive(Deserialize)]
             struct Chosen {
-                source: String,
+                #[serde(default)]
+                source: Option<String>,
+                #[serde(default)]
+                auto: Option<bool>,
             }
             let chosen: Chosen = body(request)?;
-            let source = crate::update::source::Source::parse(&chosen.source)
-                .ok_or((400, "source inconnue".to_string()))?;
-            s.updater.set_source(source).map_err(internal)?;
+            let source = match chosen.source.as_deref() {
+                None => None,
+                Some(text) => Some(
+                    crate::update::source::Source::parse(text)
+                        .ok_or((400, "source inconnue".to_string()))?,
+                ),
+            };
+            s.updater
+                .set_choice(source, chosen.auto)
+                .map_err(internal)?;
             // Nouvelle source : on la consulte tout de suite.
-            if source != crate::update::source::Source::Aucune {
+            if source.is_some_and(|x| x != crate::update::source::Source::Aucune) {
                 crate::update::check_now(&s.rt, s.updater.clone(), s.peers.clone());
             }
+            to_json(s.updater.status())
+        }
+        (Method::Post, ["v1", "maj", "installer"]) => {
+            s.updater.install_ready().map_err(|e| (409, e))?;
             to_json(s.updater.status())
         }
         (Method::Put, ["v1", "maj", "createur"]) => {
@@ -477,30 +491,14 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             }
             let key: Key = body(request)?;
             s.updater.set_creator(&key.cle).map_err(|e| (400, e))?;
-            // Reconnu : la version en cours est publiée aussitôt.
-            if let Err(e) = s.updater.publish_if_new() {
-                return Err((409, e));
-            }
             to_json(s.updater.status())
         }
         (Method::Delete, ["v1", "maj", "createur"]) => {
             s.updater.forget_creator().map_err(internal)?;
             to_json(s.updater.status())
         }
-        (Method::Get, ["v1", "maj", "nouveautes"]) => {
-            Ok(json!({ "notes": crate::update::notes::current() }))
-        }
-        (Method::Put, ["v1", "maj", "nouveautes"]) => {
-            #[derive(serde::Deserialize)]
-            struct Notes {
-                notes: String,
-            }
-            let n: Notes = body(request)?;
-            let notes = crate::update::notes::save(&n.notes).map_err(internal)?;
-            Ok(json!({ "notes": notes }))
-        }
-        (Method::Post, ["v1", "maj", "publier"]) => {
-            s.updater.publish_if_new().map_err(|e| (409, e))?;
+        (Method::Post, ["v1", "maj", "contresigner"]) => {
+            s.updater.countersign().map_err(|e| (409, e))?;
             to_json(s.updater.status())
         }
         (Method::Get, ["v1", "settings"]) => to_json(s.settings.read().map_err(internal)?.clone()),
