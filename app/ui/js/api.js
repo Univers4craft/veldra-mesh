@@ -80,6 +80,7 @@ export const api = {
     catalogueProposals: () => call('catalogue_proposals'),
     shares: () => call('shares_list'),
     shareTorrents: (path) => call('shares_torrents', { path }),
+    shareTorrentPrivate: (path) => call('shares_torrent_private', { path }),
     seedbox: () => call('seedbox_get'),
     seedboxSave: (config) => call('seedbox_save', config),
     seedboxForget: () => call('seedbox_forget'),

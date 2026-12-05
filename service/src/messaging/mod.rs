@@ -6,6 +6,10 @@
 //! - Les messages privés sont en plus scellés, par l'application, pour la clé
 //!   d'identité du destinataire : son service les range sans pouvoir les lire.
 //! - Le chat est gardé en mémoire seulement (300 messages par salon, 24 h).
+//! - Le courrier privé venu d'ailleurs est limité par provenance (bloc /24
+//!   du service qui l'apporte) et par destinataire, à l'heure (voir
+//!   `quota`) ; les boîtes ont un plafond chacune et un plafond commun
+//!   (voir `store`).
 //!
 //! Voir `public` (routes entre services), `relay` (envois et relèves) et
 //! `local` (API de l'application).
@@ -13,6 +17,7 @@
 mod directory;
 pub mod local;
 pub mod public;
+pub mod quota;
 mod relay;
 mod rooms;
 mod store;
@@ -57,6 +62,8 @@ pub struct Messaging {
     directory: Mutex<Directory>,
     rooms: Mutex<Rooms>,
     store: Mutex<Store>,
+    /// Courrier privé reçu des autres services, par heure.
+    quota: Mutex<quota::Quota>,
     /// Réveille la boucle d'envoi dès qu'une lettre attend.
     wake: tokio::sync::Notify,
     /// Tests seulement : autorise les adresses locales (127.0.0.1).
@@ -84,6 +91,7 @@ impl Messaging {
             directory: Mutex::default(),
             rooms: Mutex::default(),
             store: Mutex::new(store),
+            quota: Mutex::default(),
             wake: tokio::sync::Notify::new(),
             allow_local: false,
         }
@@ -119,8 +127,14 @@ impl Messaging {
         serde_json::from_slice(&self.node.open(&raw)?).ok()
     }
 
-    /// Lettre reçue d'un autre service (ou déposée sur ce PC).
+    /// Lettre écrite sur ce PC, pour un utilisateur de ce PC.
     fn receive(&self, letter: Letter) -> bool {
+        self.receive_from(letter, None)
+    }
+
+    /// Lettre reçue d'un autre service (`from` : sa provenance, voir
+    /// `quota::source_of`), ou de ce PC (`None`).
+    fn receive_from(&self, letter: Letter, from: Option<&str>) -> bool {
         match letter {
             Letter::Chat { message } => self.rooms.lock().is_ok_and(|mut r| r.add(*message, now())),
             Letter::Direct { to, sealed } => {
@@ -128,7 +142,19 @@ impl Messaging {
                 let Ok(raw) = hex::decode(&sealed) else {
                     return false;
                 };
-                local && raw.len() >= seal::OVERHEAD && self.deposit(&to, &raw)
+                if !local || raw.len() < seal::OVERHEAD {
+                    return false;
+                }
+                if let Some(source) = from {
+                    let allowed = self
+                        .quota
+                        .lock()
+                        .is_ok_and(|mut q| q.allow(source, &to, raw.len(), now()));
+                    if !allowed {
+                        return false;
+                    }
+                }
+                self.deposit(&to, &raw)
             }
         }
     }

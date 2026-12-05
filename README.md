@@ -121,10 +121,12 @@ installé (en-tête du fichier vidéo seulement), complétés par le nom de la r
 
 Un dossier qui a déjà son .torrent (`service/src/torrent/existing.rs`) : la fenêtre
 d'ajout propose le .torrent du même nom trouvé dans le dossier, son parent,
-Téléchargements ou le Bureau. Le moteur travaille sur une copie sans tracker ni
-drapeau « privé » (`service/src/bencode.rs`), vérifie seulement les pièces avec leurs
-empreintes, puis publie la fiche. Le partage est toujours public ; un torrent privé
-change donc d'empreinte.
+Téléchargements ou le Bureau. Le moteur travaille sur une copie sans tracker
+(`service/src/bencode.rs`), avec la même empreinte, vérifie seulement les pièces avec
+leurs empreintes, puis publie la fiche. Un torrent marqué privé (tracker privé) est
+refusé : lui retirer ce drapeau enfreindrait les règles de son tracker et exposerait
+l'adresse IP de l'utilisateur sur le DHT. Il n'est ni proposé, ni accepté à la main ;
+un partage public venu d'un tel torrent (anciennes versions) est retiré.
 
 Demandes de partage (`service/src/wants.rs`) : un téléchargement sans personne pour
 l'envoyer est annoncé sur le DHT à l'adresse SHA-1 de `veldra:demande:v1:<empreinte>`.
@@ -212,8 +214,8 @@ d'attente et disque plein.
 
 ## Ports
 
-Réglages > Réseau : ouverture automatique par la box (UPnP, renouvelée toutes les
-20 minutes) ou redirection manuelle. Ports par défaut, modifiables : TCP 47813
+Réglages > Réseau : redirection manuelle (par défaut) ou ouverture automatique par la
+box (UPnP, renouvelée toutes les 20 minutes, à activer soi-même). Ports par défaut, modifiables : TCP 47813
 (torrents), TCP 47812 (fiches), UDP 47814 (DHT). Un changement de port s'applique au
 redémarrage du service (bouton dans les réglages).
 

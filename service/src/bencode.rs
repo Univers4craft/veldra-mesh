@@ -1,5 +1,5 @@
 //! Lecture et écriture bencode minimales, pour réécrire un .torrent
-//! (retirer le tracker et le mode privé).
+//! (retirer le tracker) et repérer un torrent privé.
 
 use std::collections::BTreeMap;
 
@@ -103,25 +103,33 @@ fn write(value: &Value, out: &mut Vec<u8>) {
     }
 }
 
-/// Copie publique d'un .torrent : sans tracker (l'adresse contient souvent
-/// une clé personnelle) ni drapeau « privé ». Les empreintes des morceaux
-/// restent les mêmes ; seule l'empreinte du torrent change si le drapeau
-/// était présent.
-pub fn make_public(torrent: &[u8]) -> anyhow::Result<Vec<u8>> {
+/// Vrai si le .torrent est marqué privé (`private` à 1 dans « info »).
+/// Un tel torrent appartient à un tracker privé : Veldra Mesh refuse de le
+/// partager, au lieu de lui retirer ce drapeau (ce que ces trackers
+/// interdisent, et qui exposerait l'adresse IP de l'utilisateur sur le DHT).
+pub fn is_private(torrent: &[u8]) -> anyhow::Result<bool> {
+    let Value::Dict(root) = decode(torrent)? else {
+        anyhow::bail!(".torrent illisible");
+    };
+    match root.get(b"info".as_slice()) {
+        Some(Value::Dict(info)) => Ok(matches!(
+            info.get(b"private".as_slice()),
+            Some(Value::Int(n)) if *n != 0
+        )),
+        _ => anyhow::bail!(".torrent sans partie « info »"),
+    }
+}
+
+/// Copie d'un .torrent public sans ses trackers (l'adresse contient souvent
+/// une clé personnelle). La partie « info » n'est pas touchée : l'empreinte
+/// reste celle de l'original. Refuse un torrent privé.
+pub fn strip_trackers(torrent: &[u8]) -> anyhow::Result<Vec<u8>> {
+    anyhow::ensure!(!is_private(torrent)?, "torrent privé");
     let Value::Dict(mut root) = decode(torrent)? else {
         anyhow::bail!(".torrent illisible");
     };
     for key in ["announce", "announce-list", "url-list", "httpseeds"] {
         root.remove(key.as_bytes());
-    }
-    // Le tracker privé ajoute parfois sa marque dans « info » ; elle ne
-    // sert qu'à lui, on la retire aussi.
-    match root.get_mut(b"info".as_slice()) {
-        Some(Value::Dict(info)) => {
-            info.remove(b"private".as_slice());
-            info.remove(b"source".as_slice());
-        }
-        _ => anyhow::bail!(".torrent sans partie « info »"),
     }
     Ok(encode(&Value::Dict(root)))
 }
@@ -135,8 +143,15 @@ mod tests {
         let raw =
             b"d8:announce14:http://t/a/key4:infod6:lengthi7e4:name1:x7:privatei1e6:source3:TRKee";
         assert_eq!(encode(&decode(raw).unwrap()), raw);
-        let public = make_public(raw).unwrap();
-        assert_eq!(public, b"d4:infod6:lengthi7e4:name1:xee");
+        assert!(is_private(raw).unwrap());
+        assert!(strip_trackers(raw).is_err());
+        let public = b"d8:announce14:http://t/a/key4:infod6:lengthi7e4:name1:x6:source3:TRKee";
+        assert!(!is_private(public).unwrap());
+        assert_eq!(
+            strip_trackers(public).unwrap(),
+            b"d4:infod6:lengthi7e4:name1:x6:source3:TRKee"
+        );
+        assert!(!is_private(b"d4:infod4:name1:x7:privatei0eee").unwrap());
         assert!(decode(b"d3:abc").is_err());
         assert!(decode(b"5:ab").is_err());
     }

@@ -4,6 +4,13 @@
 //! Toutes les trois minutes, il demande à chaque pair la liste de ses
 //! lettres et va chercher celles qui lui manquent. Le PC du créateur fait
 //! exactement la même chose : rien ne le distingue des autres.
+//!
+//! Garder le courrier des autres ne doit pas remplir le disque : chaque
+//! lettre note sa provenance (le pair qui l'a donnée, par bloc /24, ou
+//! « ici »). Une provenance ne peut occuper qu'un quart de la place ; au-delà
+//! des plafonds, ce sont les lettres de la provenance la plus chargée qui
+//! partent d'abord, les plus anciennes en premier. Celui qui inonde ne
+//! chasse donc que ses propres lettres.
 
 use std::net::SocketAddrV4;
 use std::path::Path;
@@ -20,9 +27,14 @@ use crate::peers::PeerList;
 
 const FIRST_PASS_AFTER: Duration = Duration::from_secs(45);
 const PASS_EVERY: Duration = Duration::from_secs(180);
-/// Lettres gardées au plus, et poids total (les plus anciennes partent).
+/// Lettres gardées au plus, et poids total.
 const MAX_LETTERS: i64 = 500;
 const MAX_BYTES: i64 = 96 * 1024 * 1024;
+/// Part d'une même provenance : un quart du nombre et du poids.
+const MAX_LETTERS_PER_SOURCE: i64 = MAX_LETTERS / 4;
+const MAX_BYTES_PER_SOURCE: i64 = MAX_BYTES / 4;
+/// Provenance d'une lettre écrite sur ce PC.
+pub const HERE: &str = "ici";
 /// Lettres demandées à un même pair par passage.
 const FETCH_PER_PEER: usize = 10;
 
@@ -54,11 +66,37 @@ impl CreatorMail {
                  json TEXT NOT NULL
              );",
         )?;
+        let has_source = db
+            .prepare("SELECT 1 FROM pragma_table_info('letters') WHERE name = 'via'")?
+            .exists([])?;
+        if !has_source {
+            db.execute_batch("ALTER TABLE letters ADD COLUMN via TEXT NOT NULL DEFAULT '';")?;
+        }
+        db.execute_batch("CREATE INDEX IF NOT EXISTS letters_via ON letters (via, at);")?;
+        // Lettres d'une ancienne version (preuve de travail plus faible) ou
+        // abîmées : elles ne sont plus valables.
+        let now = now();
+        let invalid: Vec<String> = {
+            let mut stmt = db.prepare("SELECT id, json FROM letters")?;
+            let rows =
+                stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            rows.filter_map(Result::ok)
+                .filter(|(id, json)| {
+                    !serde_json::from_str::<Letter>(json)
+                        .is_ok_and(|l| l.is_valid(now) && &l.id() == id)
+                })
+                .map(|(id, _)| id)
+                .collect()
+        };
+        for id in invalid {
+            db.execute("DELETE FROM letters WHERE id = ?1", [id])?;
+        }
         Ok(Arc::new(Self { db: Mutex::new(db) }))
     }
 
-    /// Garde une lettre valide pas encore connue. Vrai si elle est nouvelle.
-    pub fn add(&self, letter: &Letter) -> bool {
+    /// Garde une lettre valide pas encore connue, venue de `source` (bloc
+    /// /24 du pair, ou `HERE`). Vrai si elle est nouvelle et gardée.
+    pub fn add(&self, letter: &Letter, source: &str) -> bool {
         let now = now();
         if !letter.is_valid(now) {
             return false;
@@ -66,19 +104,38 @@ impl CreatorMail {
         let Ok(json) = serde_json::to_string(letter) else {
             return false;
         };
+        self.store(&letter.id(), letter.at, &json, source, now)
+    }
+
+    /// Range une lettre déjà vérifiée, dans la limite de sa provenance.
+    fn store(&self, id: &str, at: u64, json: &str, source: &str, now: u64) -> bool {
         let Ok(db) = self.db.lock() else {
             return false;
         };
+        // Provenance déjà à sa part : la lettre viendra peut-être d'ailleurs.
+        let (count, bytes): (i64, i64) = db
+            .query_row(
+                "SELECT COUNT(*), COALESCE(SUM(length(json)), 0) FROM letters WHERE via = ?1",
+                [source],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap_or((i64::MAX, i64::MAX));
+        if count >= MAX_LETTERS_PER_SOURCE || bytes + json.len() as i64 > MAX_BYTES_PER_SOURCE {
+            return false;
+        }
         let added = db
             .execute(
-                "INSERT OR IGNORE INTO letters (id, at, json) VALUES (?1, ?2, ?3)",
-                params![letter.id(), letter.at as i64, json],
+                "INSERT OR IGNORE INTO letters (id, at, json, via) VALUES (?1, ?2, ?3, ?4)",
+                params![id, at as i64, json, source],
             )
             .is_ok_and(|n| n == 1);
         if added {
             let _ = prune(&db, now);
         }
         added
+            && db
+                .query_row("SELECT 1 FROM letters WHERE id = ?1", [id], |_| Ok(()))
+                .is_ok()
     }
 
     pub fn ids(&self) -> Vec<String> {
@@ -109,24 +166,37 @@ impl CreatorMail {
     }
 }
 
-/// Retire les lettres trop vieilles, puis les plus anciennes au-delà des
-/// limites de nombre et de poids.
+/// Retire les lettres trop vieilles ; puis, tant que les plafonds sont
+/// dépassés, la plus ancienne lettre de la provenance la plus chargée.
 fn prune(db: &Connection, now: u64) -> rusqlite::Result<()> {
     db.execute(
         "DELETE FROM letters WHERE at < ?1",
         [now.saturating_sub(TTL) as i64],
     )?;
-    db.execute(
-        "DELETE FROM letters WHERE id IN (
-             SELECT id FROM (
-                 SELECT id, SUM(length(json)) OVER (ORDER BY at DESC) AS total,
-                        ROW_NUMBER() OVER (ORDER BY at DESC) AS n
-                 FROM letters)
-             WHERE n > ?1 OR total > ?2)",
-        params![MAX_LETTERS, MAX_BYTES],
-    )?;
-    Ok(())
+    loop {
+        let (count, bytes): (i64, i64) = db.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(length(json)), 0) FROM letters",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        if count <= MAX_LETTERS && bytes <= MAX_BYTES {
+            return Ok(());
+        }
+        let removed = db.execute(
+            "DELETE FROM letters WHERE id = (
+                 SELECT id FROM letters WHERE via = (
+                     SELECT via FROM letters GROUP BY via
+                     ORDER BY SUM(length(json)) DESC, COUNT(*) DESC LIMIT 1)
+                 ORDER BY at, id LIMIT 1)",
+            [],
+        )?;
+        if removed == 0 {
+            return Ok(());
+        }
+    }
 }
+
+pub use crate::messaging::quota::source_of;
 
 /// Routes publiques `/v1/createur…` ; rend la requête si elle n'en est pas une.
 pub fn handle(mail: &CreatorMail, request: Request) -> Option<Request> {
@@ -186,7 +256,7 @@ async fn pull(
         let url = format!("http://{peer}/v1/createur/lettre?id={id}");
         if let Ok(letter) = get::<Letter>(client, &url, 4 * 1024 * 1024).await {
             if letter.id() == id {
-                mail.add(&letter);
+                mail.add(&letter, &source_of(*peer.ip()));
             }
         }
     }
@@ -221,8 +291,65 @@ mod tests {
         };
         // Sans preuve de travail (presque sûrement), elle est refusée.
         if !letter.is_valid(now()) {
-            assert!(!mail.add(&letter));
+            assert!(!mail.add(&letter, HERE));
             assert!(mail.ids().is_empty());
         }
+    }
+
+    /// La preuve de travail est vérifiée par `add` ; ici, seule la place
+    /// gardée par provenance compte.
+    #[test]
+    fn une_provenance_ne_prend_qu_un_quart() {
+        let mail = CreatorMail::in_memory();
+        let now = now();
+        let put = |n: u64, via: &str| mail.store(&format!("{n:032x}"), now, "{}", via, now);
+        let flood = source_of(std::net::Ipv4Addr::new(203, 0, 113, 7));
+        let mut kept = 0;
+        for n in 0..(MAX_LETTERS_PER_SOURCE as u64 + 20) {
+            kept += i64::from(put(n, &flood));
+        }
+        assert_eq!(kept, MAX_LETTERS_PER_SOURCE);
+        // Une voisine du même bloc /24 compte pour la même provenance.
+        let neighbour = source_of(std::net::Ipv4Addr::new(203, 0, 113, 8));
+        assert!(!put(10_000, &neighbour));
+        // Une autre provenance passe toujours.
+        assert!(put(10_001, HERE));
+    }
+
+    #[test]
+    fn au_plafond_la_provenance_la_plus_chargee_part_d_abord() {
+        let db = Connection::open_in_memory().unwrap();
+        let mail = CreatorMail::init(db).unwrap();
+        let conn = mail.db.lock().unwrap();
+        let at = now() as i64;
+        // Remplit sans passer par `add` : quatre provenances, l'une plus chargée.
+        for n in 0..MAX_LETTERS + 10 {
+            let via = if n < 200 {
+                "gros"
+            } else {
+                ["a", "b", "c"][(n % 3) as usize]
+            };
+            conn.execute(
+                "INSERT INTO letters (id, at, json, via) VALUES (?1, ?2, '{}', ?3)",
+                params![format!("{n:032x}"), at + n, via],
+            )
+            .unwrap();
+        }
+        prune(&conn, now()).unwrap();
+        let count = |via: &str| -> i64 {
+            conn.query_row("SELECT COUNT(*) FROM letters WHERE via = ?1", [via], |r| {
+                r.get(0)
+            })
+            .unwrap()
+        };
+        assert_eq!(count("gros"), 190);
+        assert_eq!(count("a") + count("b") + count("c"), MAX_LETTERS - 190);
+        // Les plus anciennes du gros sont parties.
+        let oldest: i64 = conn
+            .query_row("SELECT MIN(at) FROM letters WHERE via = 'gros'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(oldest, at + 10);
     }
 }

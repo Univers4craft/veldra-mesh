@@ -161,6 +161,17 @@ pub async fn shares_torrents(path: String) -> CommandResult<Value> {
     .await
 }
 
+/// Vrai si ce .torrent est marqué privé (refusé pour un partage).
+#[tauri::command]
+pub async fn shares_torrent_private(path: String) -> CommandResult<Value> {
+    service(
+        "POST",
+        "/v1/shares/torrent-prive".into(),
+        Some(json!({ "path": path })),
+    )
+    .await
+}
+
 #[tauri::command]
 pub async fn torrents_list() -> CommandResult<Value> {
     service("GET", "/v1/torrents".into(), None).await
