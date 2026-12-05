@@ -14,7 +14,7 @@
 #   « reproductible » recompile le service Linux ailleurs et exige les mêmes
 #   octets avant toute publication ;
 # - la fiche de version (maj-signee.json) n'est signée que dans le job
-#   « publication », lié à l'environnement GitHub « publication » : il attend
+#   « publication », lié à l'environnement GitHub « CLE_SIGNATURE_MAJ » : il attend
 #   la validation manuelle du créateur, et lui seul voit le secret
 #   CLE_SIGNATURE_MAJ.
 name: Paquets
@@ -250,7 +250,7 @@ jobs:
     needs: [paquets, reproductible]
     if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.version != '' }}
     runs-on: ubuntu-latest
-    environment: publication
+    environment: CLE_SIGNATURE_MAJ
     permissions:
       contents: write
       actions: read
@@ -272,9 +272,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/publication" > env.json
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/CLE_SIGNATURE_MAJ" > env.json
           jq -e '[.protection_rules[]? | select(.type == "required_reviewers")] | length > 0' env.json \
-            || { echo "::error::L'environnement « publication » n'exige pas de validation : signature refusée."; exit 1; }
+            || { echo "::error::L'environnement « CLE_SIGNATURE_MAJ » n'exige pas de validation : signature refusée."; exit 1; }
       - name: Nom de la Release
         id: nom
         env:

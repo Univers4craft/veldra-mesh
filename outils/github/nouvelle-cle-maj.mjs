@@ -4,9 +4,9 @@
 // - La clé publique s'affiche : elle va dans crates/veldra-core/signature-maj.pub.
 // - La clé privée n'est jamais écrite sur le disque. Avec --gh, elle est
 //   envoyée directement dans le secret CLE_SIGNATURE_MAJ de l'environnement
-//   GitHub « publication » (gh connecté avec le droit d'écrire les secrets)
+//   GitHub « CLE_SIGNATURE_MAJ » (gh connecté avec le droit d'écrire les secrets)
 //   et ne s'affiche pas. Sans --gh, elle s'affiche une seule fois : la coller
-//   dans GitHub (Settings › Environments › publication › Add secret), puis
+//   dans GitHub (Settings › Environments › CLE_SIGNATURE_MAJ › Add secret), puis
 //   fermer le terminal.
 //
 // Usage : node outils/github/nouvelle-cle-maj.mjs [--gh <propriétaire/dépôt>]
@@ -23,13 +23,13 @@ console.log(`Clé publique (à ajouter dans crates/veldra-core/signature-maj.pub
 const i = process.argv.indexOf('--gh');
 if (i > 0) {
     const repo = process.argv[i + 1] ?? 'veldra-opensource/veldra-mesh';
-    const r = spawnSync('gh', ['secret', 'set', 'CLE_SIGNATURE_MAJ', '--env', 'publication', '--repo', repo],
+    const r = spawnSync('gh', ['secret', 'set', 'CLE_SIGNATURE_MAJ', '--env', 'CLE_SIGNATURE_MAJ', '--repo', repo],
         { input: seed.toString('hex'), stdio: ['pipe', 'inherit', 'inherit'] });
     if (r.status !== 0) {
         console.error('gh a refusé : rien n’a été enregistré. Relancez sans --gh.');
         process.exit(1);
     }
-    console.log('Clé privée enregistrée dans le secret CLE_SIGNATURE_MAJ (environnement « publication »).');
+    console.log('Clé privée enregistrée dans le secret CLE_SIGNATURE_MAJ (environnement « CLE_SIGNATURE_MAJ »).');
 } else {
     console.log('Clé privée (secret CLE_SIGNATURE_MAJ, à coller dans GitHub puis à oublier) :');
     console.log(seed.toString('hex'));

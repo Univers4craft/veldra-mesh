@@ -49,14 +49,14 @@ d'essai, non signée et sans validation.
 ## Mise en place (une seule fois)
 
 1. **Environnement protégé** : Settings › Environments › New environment
-   `publication` › cocher *Required reviewers* et s'ajouter. Le job refuse de
+   `CLE_SIGNATURE_MAJ` › cocher *Required reviewers* et s'ajouter. Le job refuse de
    signer si cette protection manque.
 2. **Clé de publication**, sur un PC de confiance :
 
        node outils/github/nouvelle-cle-maj.mjs --gh veldra-opensource/veldra-mesh
 
    (sans `--gh`, la clé privée s'affiche une fois : la coller dans
-   Settings › Environments › publication › Add secret, nom
+   Settings › Environments › CLE_SIGNATURE_MAJ › Add secret, nom
    `CLE_SIGNATURE_MAJ`, puis fermer le terminal). La clé privée n'est jamais
    écrite sur le disque.
 3. Ajouter la clé publique affichée dans `crates/veldra-core/signature-maj.pub`
