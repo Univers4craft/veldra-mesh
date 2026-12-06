@@ -225,6 +225,15 @@ fn run() -> std::io::Result<()> {
     creator_mail::start(&rt, creator_mail.clone(), found.clone());
     startup::step("pairs");
     let relay_local = Arc::new(quic::relay::Local::default());
+    // Porte d'entrée du port de fiches, relais et Iroh : sur leurs propres
+    // fils. Sur ceux du moteur torrent, un travail lourd ou bloquant
+    // affamait la boucle d'acceptation et figeait tout le port.
+    let iroh_runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .thread_name("veldra-iroh")
+        .build()?;
+    let irt = iroh_runtime.handle().clone();
     let internal = peers::start(
         network.fiche_port,
         rt.clone(),
@@ -240,7 +249,7 @@ fn run() -> std::io::Result<()> {
     if let Some(internal) = internal {
         let relay = relay_local.clone();
         if let Err(e) = quic::front::start(
-            &rt,
+            &irt,
             network.fiche_port,
             internal,
             Arc::new(move || relay.http()),
@@ -256,7 +265,7 @@ fn run() -> std::io::Result<()> {
     let (status, dht) = node::start(found, network.dht_port, network.fiche_port)?;
     if let Some(internal) = internal {
         quic::start(
-            &rt,
+            &irt,
             quic::Start {
                 data_dir: data.clone(),
                 fiche_port: network.fiche_port,
@@ -316,6 +325,7 @@ fn run() -> std::io::Result<()> {
     };
     startup::done();
     api.ready(services);
+    drop(iroh_runtime);
     drop(runtime);
     Ok(())
 }
