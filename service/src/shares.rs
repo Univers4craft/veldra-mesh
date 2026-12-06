@@ -4,10 +4,17 @@
 //!
 //! Le calcul des empreintes lit tout le dossier ; son résultat est gardé dans
 //! `shares.json` pour ne pas tout relire à chaque démarrage.
+//!
+//! Un dossier « bibliothèque » (des milliers de films, de séries…) n'est pas
+//! un seul torrent : chacun de ses sous-dossiers (ou fichiers) devient son
+//! propre partage, avec sa fiche, son affiche et sa catégorie. Le dossier est
+//! relu régulièrement : un nouvel élément est partagé, un élément supprimé
+//! est retiré. Les préparations passent quelques-unes à la fois.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
@@ -23,6 +30,28 @@ use crate::torrent::Engine;
 pub const ORIGIN: &str = "moi";
 /// Code d'erreur d'un .torrent privé refusé.
 const PRIVATE: &str = "prive";
+/// Éléments partagés au plus par bibliothèque.
+pub const MAX_LIBRARY_ITEMS: usize = 5_000;
+/// Préparations (lecture complète des fichiers) menées en même temps.
+const PARALLEL_PREPARE: usize = 2;
+/// Lectures des détails techniques menées en même temps.
+const PARALLEL_DESCRIBE: usize = 4;
+/// Relecture des bibliothèques (nouveaux ou anciens éléments).
+const RESCAN: Duration = Duration::from_secs(10 * 60);
+/// Fichiers d'accompagnement ignorés à la racine d'une bibliothèque.
+const SIDECARS: [&str; 12] = [
+    "torrent", "nfo", "txt", "jpg", "jpeg", "png", "sfv", "url", "ini", "db", "part", "!qb",
+];
+
+/// Avancement d'une bibliothèque, pour Mes partages.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LibraryItems {
+    /// Éléments trouvés dans le dossier.
+    pub total: usize,
+    pub shared: usize,
+    pub preparing: usize,
+    pub errors: usize,
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ShareState {
@@ -58,6 +87,12 @@ pub struct ShareState {
     /// Un autre utilisateur attend ce fichier (voir `wants`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wanted: bool,
+    /// Élément d'une bibliothèque : le dossier bibliothèque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<PathBuf>,
+    /// Bibliothèque elle-même (jamais enregistré) : ses éléments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<LibraryItems>,
 }
 
 #[derive(Clone)]
@@ -73,6 +108,10 @@ pub struct Shares {
     wake: Arc<tokio::sync::Notify>,
     /// Empreintes des partages que quelqu'un attend.
     wanted: Arc<Mutex<HashSet<String>>>,
+    /// Liste des réglages, gardée pour relire les bibliothèques.
+    config: Arc<Mutex<Vec<SharedFolder>>>,
+    prepare_slots: Arc<tokio::sync::Semaphore>,
+    describe_slots: Arc<tokio::sync::Semaphore>,
 }
 
 impl Shares {
@@ -106,6 +145,9 @@ impl Shares {
             progress: Arc::default(),
             wake,
             wanted: Arc::default(),
+            config: Arc::default(),
+            prepare_slots: Arc::new(tokio::sync::Semaphore::new(PARALLEL_PREPARE)),
+            describe_slots: Arc::new(tokio::sync::Semaphore::new(PARALLEL_DESCRIBE)),
         };
         // Partages d'une version précédente, sans détails techniques.
         let missing: Vec<(PathBuf, Option<PathBuf>)> = this
@@ -126,6 +168,18 @@ impl Shares {
         for (path, torrent) in missing {
             this.describe(path, torrent);
         }
+        let rescan = this.clone();
+        this.rt.spawn(async move {
+            loop {
+                tokio::time::sleep(RESCAN).await;
+                let config = rescan.config.lock().map(|c| c.clone()).unwrap_or_default();
+                if !config.iter().any(|s| s.library) {
+                    continue;
+                }
+                let this = rescan.clone();
+                let _ = tokio::task::spawn_blocking(move || this.align(&config, false)).await;
+            }
+        });
         this
     }
 
@@ -134,6 +188,7 @@ impl Shares {
     fn describe(&self, path: PathBuf, torrent: Option<PathBuf>) {
         let this = self.clone();
         self.rt.spawn(async move {
+            let _slot = this.describe_slots.clone().acquire_owned().await;
             let release = torrent
                 .as_deref()
                 .and_then(Path::file_stem)
@@ -170,6 +225,13 @@ impl Shares {
         for s in &mut list {
             s.wanted = wanted.contains(&s.info_hash);
         }
+        let config = self.config.lock().map(|c| c.clone()).unwrap_or_default();
+        let libraries: Vec<ShareState> = config
+            .iter()
+            .filter(|c| c.library)
+            .map(|lib| library_summary(&lib.path, &list))
+            .collect();
+        list.extend(libraries);
         list
     }
 
@@ -180,7 +242,26 @@ impl Shares {
 
     /// Aligne les torrents et les fiches sur la liste des réglages.
     pub fn sync(&self, wanted: &[SharedFolder]) {
+        self.align(wanted, true);
+    }
+
+    /// Aligne sur `wanted`, bibliothèques dépliées en leurs éléments.
+    /// `retry` : refait aussi les préparations en erreur (pas à chaque
+    /// relecture, pour ne pas relire en boucle un élément illisible).
+    fn align(&self, wanted: &[SharedFolder], retry: bool) {
+        if let Ok(mut config) = self.config.lock() {
+            *config = wanted.to_vec();
+        }
+        // Lecture des dossiers avant de verrouiller l'état : un disque
+        // réseau peut être lent.
+        let listed: Vec<(PathBuf, Option<Vec<PathBuf>>)> = wanted
+            .iter()
+            .filter(|w| w.library)
+            .map(|w| (w.path.clone(), library_items(&w.path)))
+            .collect();
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let (wanted, parents) = expand(wanted, &listed, &state);
+        let wanted = wanted.as_slice();
         let gone: Vec<PathBuf> = state
             .keys()
             .filter(|p| !wanted.iter().any(|w| &w.path == *p))
@@ -219,6 +300,7 @@ impl Shares {
             }
             match state.get(&share.path) {
                 Some(s) if s.status == "preparation" => {}
+                Some(s) if !retry && s.status == "erreur" => {}
                 Some(s)
                     if s.status == "partage"
                         && self.engine.has(&s.info_hash)
@@ -261,6 +343,9 @@ impl Shares {
                 }
             }
         }
+        for (path, entry) in state.iter_mut() {
+            entry.library = parents.get(path).cloned();
+        }
         save(&state);
     }
 
@@ -274,6 +359,21 @@ impl Shares {
             .unwrap_or_else(|e| e.into_inner())
             .insert(share.path.clone(), progress.clone());
         self.rt.spawn(async move {
+            // Une bibliothèque de mille films ne lance pas mille lectures.
+            let _slot = this.prepare_slots.clone().acquire_owned().await;
+            // Retiré pendant l'attente : rien à préparer.
+            if !this
+                .state
+                .lock()
+                .map(|s| s.contains_key(&share.path))
+                .unwrap_or(false)
+            {
+                this.progress
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&share.path);
+                return;
+            }
             if let Some(old) = replaces.filter(|h| !h.is_empty()) {
                 this.engine.unseed(&old).await;
             }
@@ -431,6 +531,115 @@ fn base_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> Fiche
     }
 }
 
+/// Déplie les bibliothèques de `wanted` en leurs éléments (lus dans
+/// `listed`). Un partage choisi à part l'emporte sur l'élément du même
+/// chemin. Renvoie aussi, pour chaque élément, sa bibliothèque.
+fn expand(
+    wanted: &[SharedFolder],
+    listed: &[(PathBuf, Option<Vec<PathBuf>>)],
+    state: &BTreeMap<PathBuf, ShareState>,
+) -> (Vec<SharedFolder>, BTreeMap<PathBuf, PathBuf>) {
+    let mut out: Vec<SharedFolder> = wanted.iter().filter(|w| !w.library).cloned().collect();
+    let mut seen: HashSet<PathBuf> = out.iter().map(|s| s.path.clone()).collect();
+    let mut parents = BTreeMap::new();
+    for lib in wanted.iter().filter(|w| w.library) {
+        let items = listed
+            .iter()
+            .find(|(p, _)| p == &lib.path)
+            .and_then(|(_, items)| items.clone());
+        let items = match items {
+            Some(items) => items,
+            // Dossier injoignable (disque débranché, partage réseau coupé) :
+            // ses éléments déjà connus restent, rien n'est retiré.
+            None => state
+                .values()
+                .filter(|s| s.library.as_ref() == Some(&lib.path))
+                .map(|s| s.path.clone())
+                .collect(),
+        };
+        for path in items {
+            if !seen.insert(path.clone()) {
+                continue;
+            }
+            parents.insert(path.clone(), lib.path.clone());
+            out.push(SharedFolder {
+                path,
+                category: lib.category.clone(),
+                title: String::new(),
+                description: String::new(),
+                pseudo: lib.pseudo.clone(),
+                torrent: None,
+                library: false,
+            });
+        }
+    }
+    (out, parents)
+}
+
+/// Éléments d'une bibliothèque : ses sous-dossiers et ses fichiers, sans
+/// les fichiers cachés ni ceux d'accompagnement (.nfo, .torrent, images…).
+/// `None` si le dossier est illisible.
+pub fn library_items(path: &Path) -> Option<Vec<PathBuf>> {
+    let mut items: Vec<PathBuf> = std::fs::read_dir(path)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|e| {
+            let name = e.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with('.') {
+                return false;
+            }
+            let Ok(kind) = e.file_type() else {
+                return false;
+            };
+            if kind.is_dir() {
+                return true;
+            }
+            kind.is_file()
+                && !Path::new(&*name)
+                    .extension()
+                    .map(|x| x.to_string_lossy().to_lowercase())
+                    .is_some_and(|x| SIDECARS.contains(&x.as_str()))
+        })
+        .map(|e| e.path())
+        .collect();
+    items.sort();
+    items.truncate(MAX_LIBRARY_ITEMS);
+    Some(items)
+}
+
+/// État d'ensemble d'une bibliothèque, d'après ses éléments.
+fn library_summary(path: &Path, list: &[ShareState]) -> ShareState {
+    let children: Vec<&ShareState> = list
+        .iter()
+        .filter(|s| s.library.as_deref() == Some(path))
+        .collect();
+    let count = |status: &str| children.iter().filter(|c| c.status == status).count();
+    let items = LibraryItems {
+        total: children.len(),
+        shared: count("partage"),
+        preparing: count("preparation"),
+        errors: count("erreur"),
+    };
+    let status = if items.preparing > 0 {
+        "preparation"
+    } else if items.total > 0 && items.errors == items.total {
+        "erreur"
+    } else {
+        "partage"
+    };
+    ShareState {
+        path: path.to_owned(),
+        status: status.into(),
+        total_bytes: children.iter().map(|c| c.total_bytes).sum(),
+        wanted: children.iter().any(|c| c.wanted),
+        items: Some(items),
+        info_tried: true,
+        media_tried: true,
+        ..Default::default()
+    }
+}
+
 pub fn folder_name(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -485,6 +694,7 @@ mod tests {
             description: "Mon court métrage.".into(),
             pseudo: "alice".into(),
             torrent: None,
+            library: false,
         };
         let state = ShareState {
             info_hash: "ab".repeat(20),
@@ -497,5 +707,85 @@ mod tests {
         assert_eq!(body.title, "Mon film");
         assert_eq!(body.publisher_name, "alice");
         assert!(body.sign(&id).is_ok());
+    }
+
+    fn lib(path: &str) -> SharedFolder {
+        SharedFolder {
+            path: path.into(),
+            category: "film".into(),
+            title: String::new(),
+            description: String::new(),
+            pseudo: "alice".into(),
+            torrent: None,
+            library: true,
+        }
+    }
+
+    #[test]
+    fn une_bibliotheque_donne_un_partage_par_element() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("Film A (2001)")).unwrap();
+        std::fs::create_dir(dir.path().join("Film B (2002)")).unwrap();
+        std::fs::create_dir(dir.path().join(".cache")).unwrap();
+        std::fs::write(dir.path().join("Film C.mkv"), b"x").unwrap();
+        std::fs::write(dir.path().join("Film C.nfo"), b"x").unwrap();
+        std::fs::write(dir.path().join("Film A.torrent"), b"x").unwrap();
+        let items = library_items(dir.path()).unwrap();
+        let names: Vec<String> = items.iter().map(|p| folder_name(p)).collect();
+        assert_eq!(names, ["Film A (2001)", "Film B (2002)", "Film C.mkv"]);
+
+        let root = dir.path().to_str().unwrap();
+        let mut own = lib(&format!("{root}/Film B (2002)"));
+        own.library = false;
+        own.title = "Mon titre".into();
+        let wanted = vec![lib(root), own];
+        let listed = vec![(dir.path().to_owned(), Some(items))];
+        let (out, parents) = expand(&wanted, &listed, &BTreeMap::new());
+        assert_eq!(out.len(), 3);
+        // Le partage choisi à part garde son titre et n'appartient à aucune
+        // bibliothèque.
+        assert_eq!(out[0].title, "Mon titre");
+        assert!(!parents.contains_key(&out[0].path));
+        assert!(out.iter().all(|s| !s.library && s.pseudo == "alice"));
+        assert_eq!(parents.len(), 2);
+    }
+
+    #[test]
+    fn une_bibliotheque_injoignable_garde_ses_elements() {
+        let known = ShareState {
+            path: "/disque/Films/Film A".into(),
+            status: "partage".into(),
+            library: Some("/disque/Films".into()),
+            ..Default::default()
+        };
+        let state = BTreeMap::from([(known.path.clone(), known)]);
+        let listed = vec![(PathBuf::from("/disque/Films"), None)];
+        let (out, _) = expand(&[lib("/disque/Films")], &listed, &state);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].path, Path::new("/disque/Films/Film A"));
+    }
+
+    #[test]
+    fn resume_d_une_bibliotheque() {
+        let child = |name: &str, status: &str, bytes: u64| ShareState {
+            path: PathBuf::from("/Films").join(name),
+            status: status.into(),
+            total_bytes: bytes,
+            library: Some("/Films".into()),
+            ..Default::default()
+        };
+        let list = vec![
+            child("A", "partage", 10),
+            child("B", "preparation", 0),
+            child("C", "erreur", 0),
+        ];
+        let sum = library_summary(Path::new("/Films"), &list);
+        assert_eq!(sum.status, "preparation");
+        assert_eq!(sum.total_bytes, 10);
+        let items = sum.items.unwrap();
+        assert_eq!(
+            (items.total, items.shared, items.preparing, items.errors),
+            (3, 1, 1, 1)
+        );
     }
 }

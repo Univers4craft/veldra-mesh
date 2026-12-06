@@ -12,8 +12,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use anyhow::Context;
 
 /// Taille des morceaux : celle que choisit librqbit, pour garder les mêmes
-/// empreintes qu'avant.
+/// empreintes qu'avant, jusqu'à `MAX_PIECES` morceaux.
 const PIECE_LENGTH: usize = 2 * 1024 * 1024;
+/// Au-delà (16 Go en morceaux de 2 Mo), les morceaux grossissent : un
+/// dossier de plusieurs To donnerait sinon un .torrent de dizaines de Mo.
+const MAX_PIECES: u64 = 8_192;
+const MAX_PIECE_LENGTH: usize = 16 * 1024 * 1024;
+
+/// Taille des morceaux d'un contenu de `total` octets.
+fn piece_length(total: u64) -> usize {
+    let mut len = PIECE_LENGTH;
+    while len < MAX_PIECE_LENGTH && total.div_ceil(len as u64) > MAX_PIECES {
+        len *= 2;
+    }
+    len
+}
 
 /// Avancement d'une préparation, lu par l'API pendant le calcul.
 #[derive(Debug, Default)]
@@ -74,6 +87,7 @@ pub fn create(path: &Path, progress: &Progress) -> anyhow::Result<Created> {
     }
     progress.total.store(total, Ordering::Relaxed);
     progress.done.store(0, Ordering::Relaxed);
+    let piece = piece_length(total);
 
     let mut pieces = Vec::new();
     let mut hasher = sha1_smol::Sha1::new();
@@ -83,7 +97,7 @@ pub fn create(path: &Path, progress: &Progress) -> anyhow::Result<Created> {
     for (file, _, _) in &files {
         let mut fd = File::open(file).with_context(|| format!("ouverture de {file:?}"))?;
         loop {
-            let want = (PIECE_LENGTH - in_piece).min(buf.len());
+            let want = (piece - in_piece).min(buf.len());
             let n = fd
                 .read(&mut buf[..want])
                 .with_context(|| format!("lecture de {file:?}"))?;
@@ -94,7 +108,7 @@ pub fn create(path: &Path, progress: &Progress) -> anyhow::Result<Created> {
             in_piece += n;
             done += n as u64;
             progress.done.store(done, Ordering::Relaxed);
-            if in_piece == PIECE_LENGTH {
+            if in_piece == piece {
                 pieces.extend_from_slice(&hasher.digest().bytes());
                 hasher.reset();
                 in_piece = 0;
@@ -108,7 +122,7 @@ pub fn create(path: &Path, progress: &Progress) -> anyhow::Result<Created> {
         anyhow::bail!("le contenu a changé pendant la lecture, réessayez");
     }
 
-    let info = info_dict(&name, single.then_some(total), &files, &pieces);
+    let info = info_dict(&name, single.then_some(total), piece, &files, &pieces);
     let info_hash = sha1_smol::Sha1::from(&info).digest().bytes();
     let mut torrent = b"d4:info".to_vec();
     torrent.extend_from_slice(&info);
@@ -133,6 +147,7 @@ pub fn create(path: &Path, progress: &Progress) -> anyhow::Result<Created> {
 fn info_dict(
     name: &str,
     single_length: Option<u64>,
+    piece_length: usize,
     files: &[(PathBuf, Vec<String>, u64)],
     pieces: &[u8],
 ) -> Vec<u8> {
@@ -162,7 +177,7 @@ fn info_dict(
     bytes(&mut out, b"name");
     bytes(&mut out, name.as_bytes());
     bytes(&mut out, b"piece length");
-    int(&mut out, PIECE_LENGTH as u64);
+    int(&mut out, piece_length as u64);
     bytes(&mut out, b"pieces");
     bytes(&mut out, pieces);
     out.push(b'e');
@@ -181,6 +196,17 @@ fn int(out: &mut Vec<u8>, n: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn morceaux_plus_gros_pour_un_tres_gros_contenu() {
+        const GO: u64 = 1024 * 1024 * 1024;
+        // Jusqu'à 16 Go : mêmes empreintes qu'avant.
+        assert_eq!(piece_length(7 * GO), PIECE_LENGTH);
+        assert_eq!(piece_length(16 * GO), PIECE_LENGTH);
+        assert_eq!(piece_length(20 * GO), 4 * 1024 * 1024);
+        assert_eq!(piece_length(100 * GO), MAX_PIECE_LENGTH);
+        assert_eq!(piece_length(4096 * GO), MAX_PIECE_LENGTH);
+    }
 
     #[test]
     fn torrent_d_un_dossier() {
