@@ -246,6 +246,10 @@ veldrad uninstall   # retire le démarrage automatique et arrête le service
 - Réseau : UDP sortant vers le DHT (port local aléatoire) ; le client torrent a son
   propre nœud DHT et retombe sur IPv4 si IPv6 est désactivé. Rendez-vous du jour :
   SHA-1 de `veldra:rendez-vous:v1:AAAA-MM-JJ` (UTC).
+  Cette adresse est publique par construction (calculable depuis le code) : n'importe
+  qui peut l'interroger sur le DHT mainline et lister les IP:port des Veldra en ligne
+  ce jour-là. La rotation quotidienne limite seulement le suivi d'une adresse fixe
+  dans le temps (voir « Ce qu'un observateur peut voir » dans le README, issue #20).
 
 ## Installer
 

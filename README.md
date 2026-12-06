@@ -83,6 +83,13 @@ Veldra Mesh utilise BitTorrent pour les fichiers. Comme dans tout client BitTorr
 | Téléchargements BitTorrent | ❌ Non | Le trafic torrent n'est pas chiffré, comme la plupart des clients. |
 | DHT BitTorrent | ❌ Non | Standard BitTorrent, public par nature. |
 
+### Ce qu'un observateur peut voir
+
+- **Que vous utilisez Veldra Mesh.** Pour se trouver sans serveur central, chaque Veldra s'annonce chaque jour à une adresse convenue du DHT BitTorrent public. Cette adresse se calcule depuis le code source, ouvert à tous : n'importe qui (chercheur, FAI, société de surveillance) peut l'interroger et obtenir l'IP et le port de tous les Veldra en ligne ce jour-là. C'est un compromis de tout réseau ouvert sans serveur : un secret placé dans le logiciel serait connu de chaque personne qui l'installe.
+- **Ce que vous partagez.** Comme avec n'importe quel client BitTorrent, chaque torrent que vous téléchargez ou partagez annonce votre IP sur le DHT public pour ce torrent.
+- **Les torrents privés ne sont jamais partagés.** Un `.torrent` marqué « privé » (BEP 27) par son tracker est refusé, pour ne jamais exposer sur le DHT public un contenu prévu pour un cercle restreint.
+- **Les ports ne s'ouvrent pas tout seuls.** L'UPnP est désactivé par défaut : c'est vous qui décidez d'ouvrir vos ports dans **Réglages › Réseau**.
+
 ### Un VPN est recommandé
 
 Pour cacher votre adresse IP et votre trafic, utilisez un VPN. Dans **Réglages › VPN**, choisissez la carte réseau de votre VPN : Veldra Mesh ne passera que par elle, et **coupe tout** (DHT, pairs, trackers) si le VPN se déconnecte, puis reprend tout seul à son retour. Sans VPN choisi, un avertissement rappelle que votre IP publique est visible.
