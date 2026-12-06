@@ -151,8 +151,11 @@ seulement changer l'apparence (theme).
   notify     Affiche de petits messages en bas de l'écran.
   storage    Garde ses propres réglages sur ce PC (1 Mo au plus).
   catalogue  Cherche dans le catalogue, lit une fiche, ouvre une fiche.
-  downloads  Voit les téléchargements et en propose un nouveau
-             (l'utilisateur confirme à chaque fois).
+  downloads  Voit les téléchargements, est prévenu quand l'un d'eux se
+             termine, et en propose un nouveau (l'utilisateur confirme à
+             chaque fois).
+  shares     Voit l'état de Mes partages (nom, catégorie, taille,
+             partagé ou non, lien magnet), jamais leur emplacement.
   internet   Peut parler à des sites en https (fetch, images, polices,
              vidéos). Sans elle, aucune connexion n'est possible.
 
@@ -161,7 +164,8 @@ avant d'installer. Par défaut, chaque nouvelle version attend l'accord
 de l'utilisateur, qui voit ce qui change (version, taille, permissions).
 S'il choisit les mises à jour automatiques, seule une version avec les
 mêmes permissions (ou moins) s'installe toute seule. Un plugin qui a
-« internet » avec « catalogue » ou « downloads » ne se met JAMAIS à jour
+« internet » avec « catalogue », « downloads » ou « shares » ne se met
+JAMAIS à jour
 tout seul. Un plugin malveillant peut être retiré de toutes les Veldra.
 
 
@@ -303,14 +307,26 @@ MÉTHODES (nom, paramètres, réponse, permission)
       Paramètres : { id }     Ouvre la fiche dans Veldra Mesh.
 
   downloads.list             — permission downloads
-      Réponse : [ { name, state, progress, download_bps, upload_bps,
-                    eta_secs } ]
+      Réponse : [ { id, name, state, progress, total_bytes,
+                    downloaded_bytes, download_bps, upload_bps, eta_secs,
+                    peers, seeders } ]
+        id     empreinte du torrent (40 caractères hexadécimaux) ;
+        state  "actif", "termine", "pause", "attente", "erreur",
+               "metadonnees"… ;
         progress de 0 à 1 ; *_bps en octets par seconde ; eta_secs en
         secondes ou null.
   downloads.add              — permission downloads
       Paramètres : { magnet }  un lien « magnet:?… ».
       Veldra Mesh demande à l'utilisateur s'il veut ce téléchargement.
       Erreur « refused_by_user » s'il refuse.
+
+  shares.list                — permission shares
+      Réponse : [ { title, category, status, total_bytes, wanted,
+                    magnet } ]
+        status  "preparation", "partage" ou "erreur" ;
+        wanted  vrai si un autre utilisateur attend ce partage ;
+        magnet  le lien public du partage, ou null s'il n'est pas prêt.
+      Le dossier du partage sur le PC n'est jamais donné.
 
   theme.set                  — permission theme
       Paramètres : { vars }    ex. { "--color-primary": "#22a861" }
@@ -325,6 +341,16 @@ MÉTHODES (nom, paramètres, réponse, permission)
   theme    { theme: "dark" | "light" } quand l'utilisateur change de
            thème :
                Veldra.on('theme', function (d) { ... });
+  downloads.finished   — permission downloads
+           un téléchargement vient de se terminer ; même contenu qu'un
+           élément de downloads.list. Reçu seulement pendant que votre
+           page est affichée (page du menu ouverte, ou appli de l'Accueil) :
+               Veldra.on('downloads.finished', function (d) { ... });
+
+Des exemples complets (nouveautés du catalogue, fin d'un téléchargement,
+état des partages) sont dans le dépôt du logiciel, dossier
+exemples/plugins, avec la documentation des intégrations
+(docs/INTEGRATIONS.md).
 
 
 =====================================================================

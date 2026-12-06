@@ -171,3 +171,44 @@ fn dossier_racine_accepte() {
     );
     assert!(read_manifest(&mixed).is_err());
 }
+
+/// Les exemples du dépôt (`exemples/plugins`) sont de vrais plugins valides.
+#[test]
+fn exemples_du_depot_valides() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../exemples/plugins");
+    let mut seen = 0;
+    for dir in std::fs::read_dir(&root).unwrap() {
+        let dir = dir.unwrap().path();
+        if !dir.is_dir() {
+            continue;
+        }
+        let files: Vec<(String, Vec<u8>)> = walk(&dir, &dir);
+        let refs: Vec<(&str, &[u8])> = files
+            .iter()
+            .map(|(n, b)| (n.as_str(), b.as_slice()))
+            .collect();
+        let m = read_manifest(&write(&refs, true))
+            .unwrap_or_else(|e| panic!("{} : {e}", dir.display()));
+        assert!(!m.permissions.is_empty());
+        seen += 1;
+    }
+    assert_eq!(seen, 3);
+}
+
+fn walk(root: &std::path::Path, dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            out.extend(walk(root, &path));
+        } else {
+            let name = path
+                .strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push((name, std::fs::read(&path).unwrap()));
+        }
+    }
+    out
+}

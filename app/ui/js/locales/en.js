@@ -1440,6 +1440,8 @@ export const en = {
     "plugins.perm.catalogue.why": "Searches the catalogue, reads and opens listings.",
     "plugins.perm.downloads": "Downloads",
     "plugins.perm.downloads.why": "Sees your downloads and may suggest one: you confirm each time.",
+    "plugins.perm.shares": "My shares",
+    "plugins.perm.shares.why": "Sees the state of your shares (name, size, shared or not), never where they are on your PC.",
     "plugins.perm.internet": "Internet",
     "plugins.perm.internet.why": "May talk to websites (https): it could send them what it sees.",
     "plugins.confirm.title": "Install “{name}”?",

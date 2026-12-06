@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nouveautés du catalogue</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 16px; font: 14px/1.45 system-ui, sans-serif; background: #0e1117; color: #eef3f9; }
+    body.light { background: #ffffff; color: #15181d; }
+    h1 { margin: 0 0 12px; font-size: 18px; }
+    ul { margin: 0; padding: 0; list-style: none; }
+    li { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid #ffffff1a; }
+    body.light li { border-color: #0000001a; }
+    .muted { opacity: 0.65; font-size: 12px; }
+    button { padding: 4px 10px; border: 1px solid #ffffff33; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+    body.light button { border-color: #00000033; }
+  </style>
+</head>
+<body>
+  <h1>Nouveautés du catalogue</h1>
+  <p>
+    <select id="category" aria-label="Catégorie">
+      <option value="">Tout</option>
+      <option value="film">Films</option>
+      <option value="serie">Séries</option>
+      <option value="musique">Musique</option>
+      <option value="livre">Livres</option>
+      <option value="logiciel">Logiciels</option>
+      <option value="jeu">Jeux</option>
+    </select>
+    <button id="refresh" type="button">Actualiser</button>
+  </p>
+  <ul id="list"></ul>
+  <script src="js/veldra.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

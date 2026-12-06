@@ -1176,6 +1176,8 @@ export const fr = {
     "plugins.perm.catalogue.why": "Cherche dans le catalogue, lit et ouvre des fiches.",
     "plugins.perm.downloads": "Les téléchargements",
     "plugins.perm.downloads.why": "Voit vos téléchargements et peut en proposer un : vous confirmez à chaque fois.",
+    "plugins.perm.shares": "Mes partages",
+    "plugins.perm.shares.why": "Voit l'état de vos partages (nom, taille, partagé ou non), jamais leur emplacement sur votre PC.",
     "plugins.perm.internet": "Internet",
     "plugins.perm.internet.why": "Peut parler à des sites internet (https) : il pourrait y envoyer ce qu'il voit.",
     "plugins.confirm.title": "Installer « {name} » ?",

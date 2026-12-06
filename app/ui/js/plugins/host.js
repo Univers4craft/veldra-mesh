@@ -7,7 +7,8 @@
  *   { veldra: 1, id, method, params }  →  { veldra: 1, id, result | error }
  * Chaque méthode demande une permission de son manifeste, montrée à
  * l'utilisateur avant l'installation. Jamais : clés, mots de passe, clé de
- * créateur, fichiers, commandes Tauri. Voir docs/PLUGINS.md.
+ * créateur, fichiers, commandes Tauri. Voir docs/PLUGINS.md et, pour les
+ * créateurs d'intégrations, docs/INTEGRATIONS.md.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
@@ -130,10 +131,7 @@ async function run(ctx, method, p) {
     case 'downloads.list': {
         need(ctx, 'downloads');
         const list = await api.torrents();
-        return list.map((d) => ({
-            name: d.name, state: d.state, progress: d.progress,
-            download_bps: d.download_bps ?? 0, upload_bps: d.upload_bps ?? 0, eta_secs: d.eta_secs ?? null,
-        }));
+        return list.map(publicDownload);
     }
     case 'downloads.add': {
         need(ctx, 'downloads');
@@ -142,6 +140,22 @@ async function run(ctx, method, p) {
         if (!(await confirmDownload(plugin, magnet))) throw new Error('refused_by_user');
         await api.torrentAdd(magnet);
         return null;
+    }
+    case 'shares.list': {
+        need(ctx, 'shares');
+        const [settings, states] = await Promise.all([api.settings(), api.shares()]);
+        // Jamais le chemin du dossier : seulement ce que montre la fiche.
+        return (settings.shares ?? []).map((share) => {
+            const state = states.find((s) => s.path === share.path) ?? {};
+            return {
+                title: share.title || share.path.split(/[\\/]/).filter(Boolean).pop() || '',
+                category: share.category,
+                status: state.status ?? 'preparation',
+                total_bytes: state.total_bytes ?? 0,
+                wanted: Boolean(state.wanted),
+                magnet: state.status === 'partage' ? state.magnet ?? null : null,
+            };
+        });
     }
     case 'theme.set':
         need(ctx, 'theme');
@@ -155,6 +169,41 @@ async function run(ctx, method, p) {
         throw new Error('unknown_method');
     }
 }
+
+/** Ce qu'un plugin voit d'un téléchargement (ni dossier ni erreur brute). */
+function publicDownload(d) {
+    return {
+        id: d.id, name: d.name, state: d.state, progress: d.progress,
+        total_bytes: d.total_bytes ?? 0, downloaded_bytes: d.downloaded_bytes ?? 0,
+        download_bps: d.download_bps ?? 0, upload_bps: d.upload_bps ?? 0, eta_secs: d.eta_secs ?? null,
+        peers: d.peers ?? 0, seeders: d.seeders ?? 0,
+    };
+}
+
+/**
+ * Événement « downloads.finished » : envoyé aux plugins affichés qui ont la
+ * permission downloads, quand un téléchargement se termine. La liste n'est
+ * relue que si un tel plugin est ouvert.
+ */
+const WATCH_MS = 5000;
+let progressSeen = null;
+setInterval(async () => {
+    sweep();
+    const listening = [...frames.entries()].filter(([, ctx]) => ctx.plugin.permissions.includes('downloads'));
+    if (!listening.length) { progressSeen = null; return; }
+    let list;
+    try { list = await api.torrents(); } catch { return; }
+    const before = progressSeen;
+    progressSeen = new Map(list.map((d) => [d.id, d.progress]));
+    if (!before) return;
+    for (const d of list) {
+        const was = before.get(d.id);
+        if (was !== undefined && was < 1 && d.progress >= 1) {
+            const data = publicDownload(d);
+            listening.forEach(([frame]) => frame.contentWindow?.postMessage({ veldra: 1, event: 'downloads.finished', data }, '*'));
+        }
+    }
+}, WATCH_MS);
 
 const storageKey = (id) => `plugin.${id}.data`;
 

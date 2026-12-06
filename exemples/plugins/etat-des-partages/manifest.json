@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "name": "État de mes partages",
+  "version": "1.0.0",
+  "description": "Exemple : une page qui résume Mes partages (prêts, en préparation, demandés par d'autres) et copie leur lien magnet.",
+  "permissions": ["menu", "shares", "notify"],
+  "menu": { "title": "Mes partages en bref", "section": "files" }
+}

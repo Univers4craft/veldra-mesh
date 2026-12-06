@@ -7,6 +7,11 @@ remplace la règle du 04/12 « rien ne s'exécute dans Veldra » : un plugin
 s'exécute, mais **isolé**. Les fonds d'écran et la vitrine Logiciels ne
 changent pas (voir BOUTIQUE.md).
 
+Les intégrations avec d'autres logiciels passent par les plugins : voir
+INTEGRATIONS.md (ce qu'un plugin peut faire ou jamais) et
+`exemples/plugins/` (trois plugins complets, vérifiés par un test de
+`veldra-core`).
+
 Le guide pour les créateurs (tout le format, l'API, l'exemple) est le
 texte de `app/ui/js/plugins/guide-fr.js` (et `guide-en.js`), affiché par
 le bouton « Comment créer mon plugin » à côté de « Publier » et
@@ -27,7 +32,9 @@ un unique dossier de premier niveau) et au moins une page HTML.
   `menu { title, section, page }`, `home { title, width, height, page }`,
   `theme { variable: valeur }`.
 - Permissions : `menu`, `home`, `theme`, `notify`, `storage`,
-  `catalogue`, `downloads`, `internet`.
+  `catalogue`, `downloads`, `shares` (depuis #63 : état de Mes partages,
+  jamais les chemins ; une Veldra plus ancienne refuse un plugin qui la
+  demande), `internet`.
 - Types de fichiers admis : liste `FILE_TYPES` (rien d'exécutable par le
   système : pas d'exe, wasm, sh…).
 
@@ -55,7 +62,8 @@ articles (forme inconnue).
   demandent **aucune permission de plus** (`Installed.permissions` garde
   celles acceptées).
 - **Jamais automatique pour un plugin qui peut faire sortir des données**
-  (`internet` avec `catalogue` ou `downloads`, voir `plugin::can_leak`) :
+  (`internet` avec `catalogue`, `downloads` ou `shares`, voir
+  `plugin::can_leak`) :
   `POST /v1/boutique/<id>/auto` est refusé et le service l'ignore même si
   le fichier dit le contraire.
 - `GET /v1/boutique/plugins` : plugins installés (et l'essai) avec leur
@@ -113,7 +121,13 @@ nouveau s'installer.
 - `js/plugins/host.js` : iframe `sandbox="allow-scripts"` (sans
   `allow-same-origin`), pont `postMessage` ; chaque méthode vérifie sa
   permission ; 40 appels par seconde au plus. `downloads.add` demande
-  l'accord de l'utilisateur à chaque fois.
+  l'accord de l'utilisateur à chaque fois. `downloads.list` donne aussi
+  l'empreinte, les tailles et les pairs (jamais le dossier ni l'erreur
+  brute) ; `shares.list` le titre, la catégorie, l'état, la taille, la
+  demande et le magnet public (jamais le chemin). Événement
+  `downloads.finished` : toutes les 5 s, et seulement si un plugin avec
+  `downloads` est affiché, la liste est relue et chaque passage à 100 %
+  est envoyé à ces plugins.
 - `js/plugins/mount.js` : page du menu (`#plugin-<id>`, iframe créée à la
   première ouverture), appli de l'Accueil (`plugin-<id>` dans `APPS`),
   thème. Relu sur `plugins:reload`, émet `plugins:changed`.

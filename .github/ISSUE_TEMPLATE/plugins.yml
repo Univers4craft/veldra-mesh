@@ -1,0 +1,31 @@
+name: "Plugins : question ou besoin d'API / Plugins: question or API need"
+description: "Pour les créateurs de plugins et d'intégrations / For plugin and integration authors"
+labels: ["plugins"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Avant d'écrire, lisez [docs/INTEGRATIONS.md](https://github.com/veldra-opensource/veldra-mesh/blob/main/docs/INTEGRATIONS.md) et le guide « Comment créer mon plugin » de la Boutique.
+        Before writing, read [docs/INTEGRATIONS.en.md](https://github.com/veldra-opensource/veldra-mesh/blob/main/docs/INTEGRATIONS.en.md) and the Shop's "How to create my plugin" guide.
+  - type: dropdown
+    id: type
+    attributes:
+      label: "Type / Kind"
+      options:
+        - "Question"
+        - "Besoin d'une nouvelle méthode ou d'un événement / New method or event"
+        - "Problème avec l'API des plugins / Plugin API problem"
+    validations:
+      required: true
+  - type: textarea
+    id: besoin
+    attributes:
+      label: "Ce que votre plugin veut faire / What your plugin wants to do"
+      description: "Le but pour l'utilisateur, pas seulement la méthode. / The goal for the user, not just the method."
+    validations:
+      required: true
+  - type: textarea
+    id: permission
+    attributes:
+      label: "Permission concernée / Permission involved"
+      description: "Existante (catalogue, downloads, shares…) ou nouvelle, et ce que l'utilisateur doit voir avant d'accepter. / Existing or new, and what the user should see before accepting."

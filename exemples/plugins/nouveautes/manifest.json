@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "Nouveautés du catalogue",
+  "version": "1.0.0",
+  "description": "Exemple : les dernières fiches arrivées au catalogue, filtrables par catégorie, sur une page du menu et dans une appli de l'Accueil.",
+  "permissions": ["menu", "home", "catalogue", "storage"],
+  "menu": { "title": "Nouveautés", "section": "discover" },
+  "home": { "title": "Nouveautés", "width": 420, "height": 360 }
+}

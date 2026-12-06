@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "name": "Téléchargement terminé",
+  "version": "1.0.0",
+  "description": "Exemple : une appli de l'Accueil qui prévient quand un téléchargement se termine et garde la liste des derniers terminés.",
+  "permissions": ["home", "downloads", "notify", "storage"],
+  "home": { "title": "Terminés", "width": 380, "height": 300 }
+}

@@ -19,7 +19,7 @@ pub const MAX_MANIFEST: u64 = 16 * 1024;
 pub const MAX_TITLE: usize = 30;
 
 /// Permissions qu'un plugin peut demander.
-pub const PERMISSIONS: [&str; 8] = [
+pub const PERMISSIONS: [&str; 9] = [
     "menu",      // une page dans le menu de gauche
     "home",      // une appli sur l'accueil
     "theme",     // couleurs et arrondis du logiciel
@@ -27,6 +27,7 @@ pub const PERMISSIONS: [&str; 8] = [
     "storage",   // ses propres réglages, gardés sur ce PC
     "catalogue", // lire le catalogue et ouvrir une fiche
     "downloads", // voir les téléchargements, en proposer un (confirmé)
+    "shares",    // voir l'état de Mes partages (jamais les chemins)
     "internet",  // parler à des sites en https
 ];
 
@@ -290,9 +291,9 @@ pub fn read_file(bytes: &[u8], path: &str) -> Option<(&'static str, Vec<u8>)> {
 mod tests;
 
 /// Un plugin qui peut à la fois lire des données de l'utilisateur
-/// (catalogue, téléchargements) et parler à internet pourrait les envoyer
-/// ailleurs : ses mises à jour ne s'installent jamais sans accord.
+/// (catalogue, téléchargements, partages) et parler à internet pourrait
+/// les envoyer ailleurs : ses mises à jour ne s'installent jamais sans accord.
 pub fn can_leak<S: AsRef<str>>(permissions: &[S]) -> bool {
     let has = |p: &str| permissions.iter().any(|q| q.as_ref() == p);
-    has("internet") && (has("catalogue") || has("downloads"))
+    has("internet") && (has("catalogue") || has("downloads") || has("shares"))
 }

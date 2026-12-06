@@ -137,8 +137,10 @@ change the look (theme).
   notify     Shows small notices at the bottom of the screen.
   storage    Keeps its own settings on this PC (1 MB at most).
   catalogue  Searches the catalogue, reads and opens listings.
-  downloads  Sees downloads and suggests a new one (the user confirms
-             each time).
+  downloads  Sees downloads, is told when one finishes, and suggests a
+             new one (the user confirms each time).
+  shares     Sees the state of My shares (name, category, size, shared
+             or not, magnet link), never where they are on the PC.
   internet   May talk to https websites (fetch, images, fonts, videos).
              Without it, no connection is possible.
 
@@ -146,8 +148,8 @@ Ask only for what you need: the user sees the list before installing.
 By default, each new version waits for the user's approval, and the user
 sees what changes (version, size, permissions). If they choose automatic
 updates, only a version with the same permissions (or fewer) installs by
-itself. A plugin holding "internet" with "catalogue" or "downloads" NEVER
-updates by itself. A malicious plugin can be pulled from every Veldra.
+itself. A plugin holding "internet" with "catalogue", "downloads" or
+"shares" NEVER updates by itself. A malicious plugin can be pulled from every Veldra.
 
 
 =====================================================================
@@ -262,11 +264,19 @@ METHODS (name, parameters, answer, permission)
   catalogue.fiche      catalogue  { id } -> the full listing
   catalogue.open       catalogue  { id } opens the listing in the app
   downloads.list       downloads
-      -> [ { name, state, progress, download_bps, upload_bps, eta_secs } ]
+      -> [ { id, name, state, progress, total_bytes, downloaded_bytes,
+             download_bps, upload_bps, eta_secs, peers, seeders } ]
+        id: torrent hash (40 hex characters); state: "actif" (active),
+        "termine" (done), "pause", "attente" (queued), "erreur"…;
         progress 0 to 1; *_bps in bytes per second; eta_secs or null.
   downloads.add        downloads
       { magnet } a "magnet:?..." link. The user is asked first;
       error "refused_by_user" if they say no.
+  shares.list          shares
+      -> [ { title, category, status, total_bytes, wanted, magnet } ]
+        status: "preparation", "partage" (shared) or "erreur";
+        wanted: another user is waiting for it; magnet: the public link,
+        or null while not ready. The folder on the PC is never given.
   theme.set            theme
       { vars } e.g. { "--color-primary": "#22a861" }. Kept for the next
       starts. A refused value is ignored without error.
@@ -275,6 +285,13 @@ METHODS (name, parameters, answer, permission)
 EVENTS (received with Veldra.on)
 
   theme   { theme: "dark" | "light" } when the user changes theme.
+  downloads.finished   (downloads permission) a download just finished;
+          same content as a downloads.list item. Only received while
+          your page is displayed (menu page open, or Home app).
+
+Complete examples (catalogue news, finished download, shares status)
+are in the software repository, folder exemples/plugins, with the
+integrations documentation (docs/INTEGRATIONS.md).
 
 
 =====================================================================
