@@ -796,6 +796,8 @@
                                 <dt data-i18n="net.nodes">Nœuds connus</dt><dd data-net="dht_nodes">0</dd>
                                 <dt data-i18n="net.reachable">Joignable</dt><dd data-net="reachable">—</dd>
                                 <dt data-i18n="set.upnpState">Ouverture par la box</dt><dd data-net="upnp">—</dd>
+                                <dt data-i18n="net.peers">Veldra en ligne</dt><dd data-net="peers">0</dd>
+                                <dt data-i18n="net.rendezvous" data-i18n-title="net.rendezvousHelp" title="Adresses annoncées aujourd'hui au rendez-vous du réseau DHT, anciennes annonces et PC injoignables compris : ce n'est pas le nombre de personnes en ligne.">Annonces au rendez-vous</dt><dd data-net="rendezvous">—</dd>
                                 <dt data-i18n="net.iroh">Liaisons Iroh</dt><dd data-net="iroh">—</dd>
                             </dl>
                             <form class="section__group form" data-form="ports" novalidate>
@@ -831,8 +833,8 @@
                                 <div class="alert alert--info" data-ports-manual hidden>
                                     <p data-i18n="set.portsManualText">Dans l'interface de votre box, redirigez ces ports vers l'adresse locale de ce PC :</p>
                                     <p class="code break" data-ports-list></p>
-                                    <p data-i18n="set.portsFirewall">Si un pare-feu tourne sur ce PC (ufw sous Linux, pare-feu Windows), autorisez-y aussi ces ports. Avec ufw :</p>
-                                    <p class="code break" data-ports-ufw></p>
+                                    <p data-i18n="set.portsFirewall" data-ports-firewall>Si un pare-feu tourne sur ce PC, autorisez-y aussi ces ports.</p>
+                                    <p class="code break" data-ports-command hidden></p>
                                 </div>
                                 <div class="setting" data-firewall hidden>
                                     <span class="setting__label" data-i18n="set.firewall">Pare-feu de ce PC</span>
@@ -1069,7 +1071,7 @@
                             <dl class="kv">
                                 <dt data-i18n="about.name">Logiciel</dt><dd>Veldra Mesh</dd>
                                 <dt data-i18n="about.version">Version</dt><dd data-version>—</dd>
-                                <dt data-i18n="about.licence">Licence</dt><dd data-i18n="about.licenceValue">Open source (licence à choisir)</dd>
+                                <dt data-i18n="about.licence">Licence</dt><dd data-i18n="about.licenceValue">Logiciel libre, GNU GPL version 3</dd>
                                 <dt data-i18n="about.network">Réseau</dt><dd data-i18n="about.networkValue">DHT BitTorrent (mainline), sans serveur central</dd>
                             </dl>
                         </section>

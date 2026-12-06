@@ -75,7 +75,7 @@ fn start_with(
 ) -> std::io::Result<SharedStatus> {
     let status: SharedStatus = Arc::new(RwLock::new(NetStatus {
         state: "connexion".into(),
-        version: env!("CARGO_PKG_VERSION").into(),
+        version: veldra_core::release::VERSION.into(),
         build: veldra_core::release::current_build(),
         ..NetStatus::default()
     }));

@@ -102,5 +102,5 @@ export const frServeur = {
     'srv.journalEmpty': "Journal vide.",
     'mesh.relay': "Relais (serveur)",
     'mesh.behind': "Joint par un relais (box fermée, CGNAT)",
-    'mesh.countRelays': "{n}, dont {relays} relais",
+    'mesh.countRelays': "{n} en ligne · {relays} relais",
 };

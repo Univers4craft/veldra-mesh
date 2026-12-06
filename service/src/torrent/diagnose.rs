@@ -35,6 +35,9 @@ pub struct Facts<'a> {
     /// Temps écoulé depuis les dernières données vérifiées (ou depuis le
     /// début si rien n'est encore arrivé).
     pub unverified_for: Option<Duration>,
+    /// Temps écoulé depuis les dernières données reçues et vérifiées ;
+    /// `None` tant que rien n'est arrivé.
+    pub received_for: Option<Duration>,
     pub private: bool,
     pub finished: bool,
     /// Le moteur écoute les connexions entrantes.
@@ -45,7 +48,9 @@ pub struct Facts<'a> {
 pub fn availability(f: &Facts) -> &'static str {
     if f.finished {
         "complet"
-    } else if f.unverified_for.is_some_and(|d| d < FRESH) {
+    } else if f.connected > 0 && f.received_for.is_some_and(|d| d < FRESH) {
+        // Seulement si des morceaux sont réellement arrivés : au démarrage,
+        // `unverified_for` est court sans que rien n'ait été reçu.
         "verifie"
     } else if f.connected > 0 {
         "connectes"
@@ -206,8 +211,27 @@ mod tests {
         assert_eq!(availability(&f), "connectes");
         assert_eq!(problem(&f), Some("pairs_sans_donnees"));
         f.unverified_for = Some(MIN);
+        f.received_for = Some(MIN);
         assert_eq!(availability(&f), "verifie");
         assert_eq!(problem(&f), None);
+    }
+
+    /// Au démarrage, rien n'est encore reçu : ni « données vérifiées » avec
+    /// zéro pair, ni avec des pairs connectés qui n'ont rien envoyé.
+    #[test]
+    fn rien_recu_au_demarrage_n_est_pas_verifie() {
+        let f = live(1);
+        assert_eq!(availability(&f), "aucun");
+        let mut f = live(1);
+        f.seen = 5;
+        assert_eq!(availability(&f), "vus");
+        f.connected = 2;
+        assert_eq!(availability(&f), "connectes");
+        // Données reçues il y a peu, mais plus aucun pair connecté.
+        let mut f = live(30);
+        f.seen = 1;
+        f.received_for = Some(MIN);
+        assert_eq!(availability(&f), "vus");
     }
 
     #[test]

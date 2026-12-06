@@ -26,6 +26,8 @@ const CREATOR_FILE: &str = include_str!("../createur.pub");
 /// Clés publiques de publication des mises à jour, une par ligne (`#` :
 /// commentaire). Aucune : mises à jour coupées.
 const RELEASE_KEYS_FILE: &str = include_str!("../signature-maj.pub");
+/// Version publiée affichée (« 0.3.2 »), voir `build.rs`.
+pub const VERSION: &str = env!("VELDRA_VERSION");
 /// Numéro de cette compilation (date du commit), 0 sans git.
 pub const BUILD: &str = env!("VELDRA_BUILD");
 pub const COMMIT: &str = env!("VELDRA_COMMIT");

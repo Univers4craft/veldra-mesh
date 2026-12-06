@@ -12,12 +12,37 @@ fn git(args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
+/// Version publiée (« 0.3.2 ») : `VELDRA_VERSION` si fournie (paquets
+/// GitHub, qui la tirent de l'étiquette vX.Y.Z), sinon la dernière étiquette
+/// vX.Y.Z du dépôt, sinon la version de Cargo.toml.
+fn version() -> String {
+    let valid = |v: &str| {
+        let parts: Vec<&str> = v.split('.').collect();
+        parts.len() == 3
+            && parts
+                .iter()
+                .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    };
+    if let Ok(v) = std::env::var("VELDRA_VERSION") {
+        let v = v.trim().trim_start_matches('v').to_owned();
+        if valid(&v) {
+            return v;
+        }
+    }
+    git(&["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"])
+        .map(|t| t.trim_start_matches('v').to_owned())
+        .filter(|v| valid(v))
+        .unwrap_or_else(|| std::env::var("CARGO_PKG_VERSION").unwrap_or_default())
+}
+
 fn main() {
     let build = git(&["log", "-1", "--format=%ct"]).unwrap_or_else(|| "0".into());
     let commit = git(&["rev-parse", "--short=12", "HEAD"]).unwrap_or_default();
     let notes = git(&["log", "-1", "--format=%s"])
         .unwrap_or_default()
         .replace(['\n', '\r'], " ");
+    println!("cargo:rustc-env=VELDRA_VERSION={}", version());
+    println!("cargo:rerun-if-env-changed=VELDRA_VERSION");
     println!("cargo:rustc-env=VELDRA_BUILD={build}");
     println!("cargo:rustc-env=VELDRA_COMMIT={commit}");
     println!("cargo:rustc-env=VELDRA_NOTES={notes}");
@@ -28,6 +53,8 @@ fn main() {
     }
     if let Some(common) = git(&["rev-parse", "--path-format=absolute", "--git-common-dir"]) {
         println!("cargo:rerun-if-changed={common}/packed-refs");
+        // Nouvelle étiquette vX.Y.Z : nouvelle version affichée.
+        println!("cargo:rerun-if-changed={common}/refs/tags");
     }
     println!("cargo:rerun-if-changed=createur.pub");
     println!("cargo:rerun-if-changed=signature-maj.pub");

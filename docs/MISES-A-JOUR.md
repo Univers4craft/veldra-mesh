@@ -95,9 +95,13 @@ la fiche porte alors une signature par clé.
     git clone https://github.com/veldra-opensource/veldra-mesh && cd veldra-mesh
     git checkout <commit de la fiche>
     rustup toolchain install 1.97.0   # RUST_VERSION du workflow
+    VELDRA_VERSION=<version, ex. 0.3.3> \
     RUSTFLAGS="--remap-path-prefix=$PWD=/veldra --remap-path-prefix=$HOME/.cargo=/cargo" \
       cargo +1.97.0 build --release --locked -p veldrad
     sha256sum target/release/veldrad   # = empreinte de linux-x86_64/veldrad dans maj-signee.json
+
+`VELDRA_VERSION` est la version affichée dans « À propos » : elle entre dans
+le binaire, il faut donc donner celle de la Release vérifiée.
 
 Le service Linux est contrôlé à chaque publication par le job
 `reproductible`. Les autres binaires (fenêtre Tauri, Windows) sont compilés

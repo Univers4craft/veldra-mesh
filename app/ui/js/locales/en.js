@@ -159,7 +159,7 @@ export const en = {
     'set.rendezvousKeyPlaceholder': 'None: public network',
     'set.rendezvousKeyHelp': "Empty: the usual public network. Filled in, only people with the exact same word find you, and this PC no longer announces itself at the public meeting point (neither as a peer nor as an Iroh relay): you leave the public network, search and chat included. Share only with people you trust. Takes effect when the service restarts.",
     'set.portsManualText': 'In your router settings, forward these ports to this PC\'s local address:',
-    'set.portsFirewall': 'If a firewall runs on this PC (ufw on Linux, Windows Firewall), allow these ports there too. With ufw:',
+    'set.portsFirewall': 'If a firewall runs on this PC, allow these ports there too.',
     'set.portsRestartText': 'The new ports take effect when the service restarts.',
     'set.restartService': 'Restart the service',
     'set.ficheCount': '{n} listings',
@@ -973,7 +973,7 @@ export const en = {
     'about.name': 'Software',
     'about.version': 'Version',
     'about.licence': 'Licence',
-    'about.licenceValue': 'Open source (licence to be chosen)',
+    'about.licenceValue': 'Free software, GNU GPL version 3',
     'about.network': 'Network',
     'about.networkValue': 'BitTorrent DHT (mainline), no central server',
 
@@ -1025,7 +1025,9 @@ export const en = {
     'net.firewalled': "Your router doesn't let incoming connections in: everything works, but others reach you less easily.",
     'net.uptime': 'Service running for {time}',
     'net.iroh': 'Iroh links',
-    'net.irohPeers': '{n} Veldra, {relayed} of them through a relay',
+    'net.irohPeers': '{n} encrypted connection(s) open, {relayed} of them through a relay',
+    'net.rendezvous': 'Rendezvous announcements',
+    'net.rendezvousHelp': "Addresses announced today at the DHT network rendezvous, including old announcements and unreachable PCs: this is not the number of people online.",
     'net.irohRelay': 'this PC acts as a relay',
 
     // Units
@@ -1102,6 +1104,9 @@ export const en = {
     'genre.securite': 'Security',
     'set.firewall': 'This PC\'s firewall',
     'set.firewallAllow': 'Allow in the firewall',
+    'set.portsFirewallUfw': 'This PC\'s ufw firewall must let these ports in too: use “Allow in the firewall” below, or by hand:',
+    'set.portsFirewallFirewalld': 'This PC\'s firewalld must let these ports in too: use “Allow in the firewall” below, or by hand:',
+    'set.portsFirewallWindows': 'Windows Firewall must let these ports in too: click “Allow in the firewall” below, Windows will ask for your consent.',
     'set.firewallKind.ufw': 'ufw firewall active: it must let in the ports above and the router\'s replies. Your password will be asked.',
     'set.firewallKind.firewalld': 'firewalld active: it must let in the ports above and the router\'s replies. Your password will be asked.',
     'set.firewallKind.windows': 'Windows Firewall must let connections in to Veldra Mesh. Windows will ask for your consent.',

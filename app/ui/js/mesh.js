@@ -90,7 +90,7 @@ export function initMesh() {
         return out;
     }
 
-    function update(ids, me, relays = new Set(), behind = new Set()) {
+    function update(ids, me, relays = new Set(), behind = new Set(), local = new Set()) {
         const next = [];
         for (const id of ids) {
             let node = byId.get(id);
@@ -102,6 +102,7 @@ export function initMesh() {
             node.me = id === me;
             node.relay = relays.has(id);
             node.behind = behind.has(id);
+            node.local = local.has(id);
             next.push(node);
         }
         const keep = new Set(ids);
@@ -114,9 +115,11 @@ export function initMesh() {
             sim.force('link').links(links);
             sim.alpha(0.6);
         }
+        // Même nombre que « Veldra en ligne » (en-tête, Réseau) : les personnes
+        // d'autres PC plus soi-même ; les relais (serveurs) à part.
         const relayCount = nodes.filter((n) => n.relay).length;
-        const others = Math.max(nodes.length - 1, 0);
-        count.textContent = relayCount ? t('mesh.countRelays', { n: others, relays: relayCount }) : String(others);
+        const people = 1 + nodes.filter((n) => !n.me && !n.relay && !n.local).length;
+        count.textContent = relayCount ? t('mesh.countRelays', { n: people, relays: relayCount }) : String(people);
         alone.hidden = nodes.length > 1;
     }
 
@@ -126,10 +129,11 @@ export function initMesh() {
             const people = (await api.messagingPeople()).filter((p) => p.online && p.user !== me);
             const ids = people.map((p) => p.user);
             const behind = new Set(people.filter((p) => p.relayed).map((p) => p.user));
+            const local = new Set(people.filter((p) => p.local).map((p) => p.user));
             // Relais : identifiants anonymes à part (préfixés pour ne jamais croiser un utilisateur).
             const relays = ((await api.meshRelays().catch(() => null))?.relais ?? []).map((id) => `r${id}`);
             readColors();
-            update([me, ...new Set(ids), ...relays], me, new Set(relays), behind);
+            update([me, ...new Set(ids), ...relays], me, new Set(relays), behind, local);
         } catch {
             /* service indisponible : nouvel essai au prochain tour */
         }

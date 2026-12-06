@@ -67,8 +67,10 @@ export function initShell({ onLogout, onViewChange }) {
             noteEl.hidden = !noteEl.textContent;
             const n = (v) => v.toLocaleString(locale());
             setText('[data-net="dht_nodes"]', n(net.dht_nodes), shell);
-            // Les autres utilisateurs vus sur le réseau, plus soi-même une fois connecté.
-            setText('[data-net="peers"]', n(net.peers + (net.state === 'connecte' ? 1 : 0)), shell);
+            // Les personnes en ligne (comme la page « Maillage »), plus soi-même une fois connecté.
+            setText('[data-net="peers"]', n((net.online ?? 0) + (net.state === 'connecte' ? 1 : 0)), shell);
+            // Adresses annoncées au rendez-vous DHT : anciennes annonces et PC injoignables compris.
+            setText('[data-net="rendezvous"]', net.state === 'connecte' ? n(net.peers) : '—', shell);
             setText('[data-net="dht_size"]', net.dht_size ? `≈ ${formatCount(net.dht_size)}` : '—', shell);
             setText('[data-net="reachable"]', net.state === 'connecte' ? t(net.firewalled ? 'common.no' : 'common.yes') : '—', shell);
             setText('[data-net="down"]', formatSpeed(net.download_bps), shell);

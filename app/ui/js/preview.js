@@ -126,7 +126,7 @@ const commands = {
         return session;
     },
     logout: () => { session = null; remembered = false; },
-    network_status: () => ({ state: 'connecte', dht_nodes: 214, dht_size: 9_800_000, peers: 3, firewalled: true, download_bps: 2.4 * MB, upload_bps: 430 * 1024, uptime_secs: 3725, version: '0.1.0', upnp: settings.network.upnp ? 'ouvert' : 'desactive', wanted_shares: settings.shares.length ? 1 : 0, iroh_peers: 4, iroh_relayed: 1, iroh_relay: false }),
+    network_status: () => ({ state: 'connecte', dht_nodes: 214, dht_size: 9_800_000, peers: 3, online: 2, firewalled: true, download_bps: 2.4 * MB, upload_bps: 430 * 1024, uptime_secs: 3725, version: '0.1.0', upnp: settings.network.upnp ? 'ouvert' : 'desactive', wanted_shares: settings.shares.length ? 1 : 0, iroh_peers: 4, iroh_relayed: 1, iroh_relay: false }),
 
     account_info: () => ({ ...session, public_key: 'c0ffee'.repeat(10) + 'beef', remembered }),
     rename_pseudo: ({ newPseudo, password }) => {

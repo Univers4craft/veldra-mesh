@@ -75,6 +75,7 @@ pub fn of(h: &ManagedTorrent, watch: &Watch, listening: bool, now: Instant) -> T
         seen: peers.map_or(0, |p| p.seen),
         connected: peers.map_or(0, |p| p.live),
         unverified_for: track.map(|t| now.duration_since(t.verified_at.unwrap_or(t.since))),
+        received_for: track.and_then(|t| t.verified_at.map(|v| now.duration_since(v))),
         private: h.with_metadata(|m| m.info.info().private).unwrap_or(false),
         finished: s.finished,
         listening,

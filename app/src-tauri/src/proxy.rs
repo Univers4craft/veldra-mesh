@@ -387,6 +387,9 @@ pub async fn maj_countersign() -> CommandResult<Value> {
 /// Relance la fenêtre sur ses fichiers mis à jour.
 #[tauri::command]
 pub fn app_restart(app: tauri::AppHandle) {
+    // La nouvelle fenêtre hérite de la variable : elle ne prend pas
+    // l'ancienne, encore ouverte un instant, pour une seconde fenêtre.
+    std::env::set_var(crate::instance::RESTARTING, "1");
     app.restart();
 }
 

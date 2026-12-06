@@ -37,9 +37,28 @@ pub fn requested() -> bool {
 /// Lance l'icône à part. Si elle tourne déjà, le nouveau processus
 /// s'arrête aussitôt.
 pub fn launch() {
-    if let Some(exe) = installed_app() {
-        spawn(exe, &[ARG]);
+    match installed_app() {
+        Some(exe) => spawn(exe, &[ARG]),
+        None => crate::journal::write("icône de la barre : veldra introuvable à côté du programme"),
     }
+}
+
+/// Fenêtre principale fermée : lance l'icône de la barre, puis quitte dès
+/// qu'elle tient son port. Si elle ne vient pas, le processus reste là,
+/// fenêtre cachée, pour qu'un nouveau lancement la ramène.
+pub fn hand_over(app: AppHandle) {
+    std::thread::spawn(move || {
+        launch();
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(250));
+            if instance::claim(instance::TRAY_PORT).is_none() {
+                crate::journal::write("fenêtre fermée, icône de la barre lancée");
+                app.exit(0);
+                return;
+            }
+        }
+        crate::journal::write("icône de la barre absente après 10 s : fenêtre gardée cachée");
+    });
 }
 
 /// Lance un processus sans console, attendu dans un fil à part (pas de zombie).
@@ -50,15 +69,20 @@ fn spawn(exe: PathBuf, args: &[&str]) {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    if let Ok(mut child) = command.spawn() {
-        std::thread::spawn(move || child.wait());
+    match command.spawn() {
+        Ok(mut child) => {
+            std::thread::spawn(move || child.wait());
+        }
+        Err(e) => crate::journal::write(&format!("lancement impossible : {e}")),
     }
 }
 
 pub fn run() {
     let Some(lock) = instance::claim(instance::TRAY_PORT) else {
-        return; // une icône tourne déjà
+        crate::journal::write("icône de la barre déjà lancée");
+        return;
     };
+    crate::journal::write("icône de la barre : démarrage");
     let lang = Lang::detect();
     let mut context = crate::context();
     context.config_mut().app.windows.clear();
@@ -71,14 +95,30 @@ pub fn run() {
             // AppIndicator absent (Linux) : la bibliothèque panique au
             // chargement. Pas d'icône possible, on s'arrête sans bruit.
             match catch_unwind(AssertUnwindSafe(|| create(&handle, lang))) {
-                Ok(Ok((tray, lines))) => poll(handle, tray, lines, lock, lang),
-                _ => std::process::exit(0),
+                Ok(Ok((tray, lines))) => {
+                    crate::journal::write("icône de la barre affichée");
+                    poll(handle, tray, lines, lock, lang)
+                }
+                Ok(Err(e)) => {
+                    crate::journal::write(&format!("icône de la barre impossible : {e}"));
+                    std::process::exit(0)
+                }
+                Err(_) => {
+                    crate::journal::write(
+                        "icône de la barre impossible (pas de zone de notification)",
+                    );
+                    std::process::exit(0)
+                }
             }
             Ok(())
         })
         .build(context);
-    let Ok(app) = built else {
-        return;
+    let app = match built {
+        Ok(app) => app,
+        Err(e) => {
+            crate::journal::write(&format!("icône de la barre : démarrage impossible : {e}"));
+            return;
+        }
     };
     app.run(|_, event| {
         // Sans fenêtre, rien ne doit fermer l'icône à part le menu.

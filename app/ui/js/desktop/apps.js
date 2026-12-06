@@ -142,15 +142,16 @@ const BUILDERS = {
         return async () => {
             const n = await api.networkStatus();
             const online = n.state === 'connecte';
-            body.replaceChildren(
+            body.replaceChildren(...[
                 el('div', { class: 'widget-net' },
                     el('span', { class: `widget-net__pulse${online ? ' widget-net__pulse--on' : ''}`, 'aria-hidden': 'true' }),
                     el('strong', { text: t(online ? 'home.online' : 'home.offline') })),
                 el('div', { class: 'widget__figures' },
                     figure(formatCountShort(n.dht_nodes), t('home.dhtNodes')),
-                    figure(String((n.peers ?? 0) + (online ? 1 : 0)), t('home.veldraOnline')),
+                    figure(String((n.online ?? 0) + (online ? 1 : 0)), t('home.veldraOnline')),
                     figure(formatDuration(n.uptime_secs ?? 0), t('home.uptime'))),
-                n.firewalled ? el('p', { class: 'widget__hint', text: t('home.firewalled') }) : null);
+                n.firewalled ? el('p', { class: 'widget__hint', text: t('home.firewalled') }) : null,
+            ].filter(Boolean));
         };
     },
 

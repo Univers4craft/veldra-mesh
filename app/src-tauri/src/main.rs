@@ -12,6 +12,7 @@ mod firewall;
 mod fullscreen;
 mod home;
 mod instance;
+mod journal;
 mod keycheck;
 mod keyhelper;
 mod media;
@@ -48,6 +49,7 @@ fn open_main_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
+    journal::catch_panics();
     #[cfg(target_os = "linux")]
     linux_rendering_workaround();
     if let Some(url) = trailer::requested() {
@@ -58,6 +60,17 @@ fn main() {
         tray::run();
         return;
     }
+    // Veldra déjà ouvert (double clic sur veldra.exe, raccourci…) : on ramène
+    // sa fenêtre devant au lieu d'en ouvrir une seconde sur l'écran de
+    // connexion.
+    if instance::already_open() {
+        journal::write("fenêtre déjà ouverte : ramenée devant");
+        return;
+    }
+    journal::write(&format!(
+        "démarrage de la fenêtre, version {}",
+        veldra_core::release::VERSION
+    ));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state::AppState::new())
@@ -92,12 +105,19 @@ fn main() {
             if let tauri::WindowEvent::Resized(_) = event {
                 fullscreen::on_resized(window);
             }
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if update_prompt::pending() {
                     update_prompt::restart_service_if_old();
                 }
                 if window.label() == "main" {
-                    tray::launch();
+                    // La fenêtre disparaît tout de suite, mais le processus ne
+                    // s'arrête qu'une fois l'icône de la barre bien lancée :
+                    // sinon (icône impossible), il reste caché et un nouveau
+                    // lancement ramène la fenêtre (voir `instance`).
+                    use tauri::Manager;
+                    api.prevent_close();
+                    let _ = window.hide();
+                    tray::hand_over(window.app_handle().clone());
                 }
             }
         })

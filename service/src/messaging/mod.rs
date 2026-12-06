@@ -191,6 +191,15 @@ impl Messaging {
         &self.node_hex
     }
 
+    /// Utilisateurs d'autres PC en ligne en ce moment (présence récente) :
+    /// les points de la page « Maillage », hors relais et hors ce PC.
+    pub fn online_others(&self) -> u32 {
+        self.directory
+            .lock()
+            .map(|d| d.online_remote() as u32)
+            .unwrap_or(0)
+    }
+
     /// Scelle des données pour un autre service.
     fn seal_for(&self, node: &str, value: &impl Serialize) -> Option<String> {
         let key = seal::decode_public(node)?;

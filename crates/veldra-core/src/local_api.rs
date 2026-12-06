@@ -32,8 +32,14 @@ pub struct NetStatus {
     pub dht_nodes: u32,
     /// Estimation de la taille du réseau DHT mondial.
     pub dht_size: u64,
-    /// Autres logiciels Veldra trouvés au point de rendez-vous du jour.
+    /// Adresses annoncées au point de rendez-vous du jour (DHT). Certaines
+    /// sont d'anciennes annonces ou des PC injoignables : ce n'est pas le
+    /// nombre de personnes en ligne (voir `online`).
     pub peers: u32,
+    /// Utilisateurs d'autres PC en ligne en ce moment (présence récente),
+    /// comme sur la page « Maillage ». Rempli par l'API locale.
+    #[serde(default)]
+    pub online: u32,
     /// Vrai si les autres nœuds ne peuvent pas nous joindre (box, pare-feu).
     pub firewalled: bool,
     pub download_bps: u64,

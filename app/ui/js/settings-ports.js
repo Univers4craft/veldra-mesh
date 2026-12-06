@@ -16,8 +16,7 @@ export function bindPorts(form, save, settings) {
         form.querySelector('[data-ports-manual]').hidden = n.upnp;
         form.querySelector('[data-ports-list]').textContent =
             `TCP ${n.torrent_port} · TCP ${n.fiche_port} · UDP ${n.dht_port}`;
-        form.querySelector('[data-ports-ufw]').textContent =
-            `sudo ufw allow ${n.torrent_port}/tcp && sudo ufw allow ${n.fiche_port}/tcp && sudo ufw allow ${n.dht_port}/udp`;
+        showFirewallHint(n);
         form.querySelector('[data-ports-restart]').hidden = running === null || running === portsOf(n);
     };
 
@@ -37,15 +36,36 @@ export function bindPorts(form, save, settings) {
     });
     form.addEventListener('submit', (event) => event.preventDefault());
 
+    // Pare-feu détecté sur ce PC : « ufw », « firewalld », « windows »,
+    // « aucun », ou null tant qu'on ne sait pas.
+    let firewallKind = null;
+
+    /** Consigne pour le pare-feu de ce PC, selon le système : jamais de commande ufw sous Windows. */
+    const showFirewallHint = (n) => {
+        const text = form.querySelector('[data-ports-firewall]');
+        const command = form.querySelector('[data-ports-command]');
+        const hint = FIREWALL_HINTS[firewallKind] ?? FIREWALL_HINTS.inconnu;
+        text.hidden = !hint.key;
+        if (hint.key) {
+            text.dataset.i18n = hint.key; // gardée si la langue change
+            text.textContent = t(hint.key);
+        }
+        command.hidden = !hint.command;
+        command.textContent = hint.command ? hint.command(n) : '';
+    };
+
     const firewall = form.querySelector('[data-firewall]');
     const showFirewall = async () => {
         try {
             const state = await api.firewallState();
+            firewallKind = state.kind;
             firewall.hidden = state.kind === 'aucun';
             form.querySelector('[data-firewall-text]').textContent = t(`set.firewallKind.${state.kind}`);
         } catch {
+            firewallKind = null;
             firewall.hidden = true;
         }
+        showFirewallHint(settings().network);
     };
     form.querySelector('[data-firewall-allow]').addEventListener('click', async (event) => {
         const button = event.currentTarget;
@@ -89,3 +109,22 @@ export function bindPorts(form, save, settings) {
         },
     };
 }
+
+/**
+ * Pare-feu de ce PC, en mode manuel : une phrase et, sous Linux, la commande
+ * à taper. Windows a le bouton « Autoriser dans le pare-feu » ; sans pare-feu
+ * actif, rien à faire.
+ */
+const FIREWALL_HINTS = {
+    ufw: {
+        key: 'set.portsFirewallUfw',
+        command: (n) => `sudo ufw allow ${n.torrent_port}/tcp && sudo ufw allow ${n.fiche_port}/tcp && sudo ufw allow ${n.dht_port}/udp`,
+    },
+    firewalld: {
+        key: 'set.portsFirewallFirewalld',
+        command: (n) => `sudo firewall-cmd --permanent --add-port=${n.torrent_port}/tcp --add-port=${n.fiche_port}/tcp --add-port=${n.dht_port}/udp && sudo firewall-cmd --reload`,
+    },
+    windows: { key: 'set.portsFirewallWindows' },
+    aucun: {},
+    inconnu: { key: 'set.portsFirewall' },
+};

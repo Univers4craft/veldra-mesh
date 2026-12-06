@@ -22,7 +22,9 @@
 .section__group { display: grid; gap: var(--space-4); padding-top: var(--space-5); border-top: 1px solid var(--color-border); }
 .section__group-title { font-size: 0.95rem; }
 
-.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-6); align-items: center; }
+/* Le libellé garde au moins ~16rem : quand la place manque, ce sont les
+   boutons à choix qui passent à la ligne, pas le libellé mot par mot. */
+.setting { display: grid; grid-template-columns: minmax(min(16rem, 100%), 1fr) auto; gap: var(--space-2) var(--space-6); align-items: center; }
 .setting__label { font-weight: 600; font-size: 0.92rem; }
 .setting__help { grid-column: 1; font-size: 0.82rem; color: var(--color-text-muted); }
 .setting__control { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }

@@ -677,6 +677,7 @@ fn status(s: &Services) -> Reply {
     let (down, up) = s.engine.totals();
     status.download_bps = down;
     status.upload_bps = up;
+    status.online = s.messaging.online_others();
     to_json(status)
 }
 

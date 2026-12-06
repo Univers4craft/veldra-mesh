@@ -105,6 +105,14 @@ impl Directory {
         }
     }
 
+    /// Utilisateurs d'autres PC en ligne.
+    pub fn online_remote(&self) -> usize {
+        self.entries
+            .values()
+            .filter(|e| e.online && e.route != Route::Local)
+            .count()
+    }
+
     pub fn people(&self) -> Vec<Person> {
         let mut list: Vec<Person> = self
             .entries
@@ -244,8 +252,12 @@ mod tests {
             NOW,
         );
         assert_eq!(d.remote_nodes_in("fr"), vec!["aa".repeat(32)]);
+        let dave = Identity::generate();
+        d.set_local(presence(&dave, "dave", "fr", &"dd".repeat(32)), true, NOW);
+        assert_eq!(d.online_remote(), 3, "ce PC n'est pas compté");
         d.prune(NOW + SILENT_AFTER + 1);
         assert!(d.remote_nodes_in("fr").is_empty());
-        assert_eq!(d.people().len(), 3);
+        assert_eq!(d.online_remote(), 0);
+        assert_eq!(d.people().len(), 4);
     }
 }

@@ -66,7 +66,8 @@ export function initUpdates() {
     function render(s) {
         const source = s.source ?? 'github';
         const latest = s.latest ?? s.github;
-        box.replaceChildren(
+        // replaceChildren() écrirait « null » : on retire les parties absentes.
+        box.replaceChildren(...[
             sourcePart(source),
             source === 'aucune' ? null : autoPart(s.auto),
             s.pending ? pendingPart(s.pending) : null,
@@ -81,7 +82,8 @@ export function initUpdates() {
                 toast(t(source === 'github' ? 'maj.checkingGithub' : 'maj.checking'));
                 setTimeout(refresh, 15_000);
             })),
-            creatorPart(s));
+            creatorPart(s),
+        ].filter(Boolean));
     }
 
     /** Choix de la source : GitHub (par défaut, pair à pair en secours), pair à pair ou désactivées. */
