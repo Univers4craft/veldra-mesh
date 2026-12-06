@@ -54,6 +54,12 @@ pub fn seen(id: &str, from: IpAddr, now: u64) {
     }
     if let Ok(mut map) = SEEN.lock() {
         let map = map.get_or_insert_with(HashMap::new);
+        // Un identifiant encore frais ne change pas d'adresse : sinon une
+        // autre machine pourrait le reprendre puis l'effacer.
+        if matches!(map.get(&id), Some((at, ip)) if *ip != from && now.saturating_sub(*at) < FRESH)
+        {
+            return;
+        }
         map.retain(|other, (at, ip)| {
             now.saturating_sub(*at) < FRESH && (*ip != from || *other == id)
         });
@@ -102,5 +108,18 @@ mod tests {
         let now = list(1_202);
         assert!(now.contains(&b));
         assert!(!now.contains(&a));
+    }
+
+    #[test]
+    fn known_relay_keeps_its_address() {
+        let real: IpAddr = "192.0.2.10".parse().unwrap();
+        let fake: IpAddr = "192.0.2.66".parse().unwrap();
+        let (id, other) = (own_id("vrai"), own_id("faux-3"));
+        seen(&id, real, 1_300);
+        seen(&id, fake, 1_301);
+        seen(&other, fake, 1_302);
+        let now = list(1_303);
+        assert!(now.contains(&id));
+        assert!(now.contains(&other));
     }
 }
