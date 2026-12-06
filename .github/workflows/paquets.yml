@@ -26,6 +26,13 @@
 #   « publication », lié à l'environnement GitHub « CLE_SIGNATURE_MAJ » : il attend
 #   la validation manuelle du créateur, et lui seul voit le secret
 #   CLE_SIGNATURE_MAJ.
+#
+# Signature Authenticode des .exe Windows (voir docs/SIGNATURE-WINDOWS.md) :
+# activée par la variable SIGNATURE_WINDOWS du dépôt (« signpath » ou
+# « azure »). Vide, rien n'est signé et tout est publié comme avant. Les exe
+# sont signés avant d'être mis dans l'installateur, la version portable et
+# les mises à jour : les empreintes de maj-signee.json portent donc sur les
+# fichiers signés. La clé privée ne quitte jamais le HSM du service.
 name: Paquets
 
 on:
@@ -95,6 +102,11 @@ jobs:
             platform: macos-x86_64
             installer: macOS-Intel
     runs-on: ${{ matrix.os }}
+    # actions: read : l'action SignPath lit le job et télécharge l'artefact
+    # à signer avec ce jeton.
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -114,6 +126,62 @@ jobs:
           fi
           # Version affichée dans « À propos » (voir crates/veldra-core/build.rs).
           grep '^VERSION=' "$GITHUB_ENV" | tail -1 | sed 's/^/VELDRA_/' >> "$GITHUB_ENV"
+
+      # Signature Authenticode : « signpath », « azure » ou rien. Jamais pour
+      # une PR (pas de secrets, rien n'y est publié). Variable posée mais
+      # réglage incomplet : erreur, plutôt qu'une version non signée par
+      # surprise.
+      - name: Signature Windows (réglages)
+        id: sig
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          MODE: ${{ vars.SIGNATURE_WINDOWS }}
+          EVENEMENT: ${{ github.event_name }}
+          A_JETON_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          SIGNPATH_ORGANISATION: ${{ vars.SIGNPATH_ORGANISATION }}
+          SIGNPATH_PROJET: ${{ vars.SIGNPATH_PROJET }}
+          A_SECRET_AZURE: ${{ secrets.AZURE_CLIENT_SECRET != '' }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_SIGNATURE_URL: ${{ vars.AZURE_SIGNATURE_URL }}
+          AZURE_SIGNATURE_COMPTE: ${{ vars.AZURE_SIGNATURE_COMPTE }}
+          AZURE_SIGNATURE_PROFIL: ${{ vars.AZURE_SIGNATURE_PROFIL }}
+        run: |
+          sans_signature() {
+            echo "::notice title=Signature Windows sautée::$1 Les .exe sont publiés sans signature Authenticode (avertissement SmartScreen). Voir docs/SIGNATURE-WINDOWS.md."
+            echo "Signature Windows sautée : $1" >> "$GITHUB_STEP_SUMMARY"
+            echo "mode=aucune" >> "$GITHUB_OUTPUT"
+            echo "actif=non" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          [ -n "$MODE" ] || sans_signature "Variable SIGNATURE_WINDOWS vide : signature non configurée."
+          [ "$EVENEMENT" != pull_request ] || sans_signature "Proposition de modification (PR) : rien n'est signé."
+          manque=""
+          case "$MODE" in
+            signpath)
+              [ "$A_JETON_SIGNPATH" = true ] || manque="$manque secret SIGNPATH_API_TOKEN,"
+              [ -n "$SIGNPATH_ORGANISATION" ] || manque="$manque variable SIGNPATH_ORGANISATION,"
+              [ -n "$SIGNPATH_PROJET" ] || manque="$manque variable SIGNPATH_PROJET,"
+              ;;
+            azure)
+              [ "$A_SECRET_AZURE" = true ] || manque="$manque secret AZURE_CLIENT_SECRET,"
+              for v in AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_SIGNATURE_URL AZURE_SIGNATURE_COMPTE AZURE_SIGNATURE_PROFIL; do
+                [ -n "${!v}" ] || manque="$manque variable $v,"
+              done
+              ;;
+            *)
+              echo "::error::SIGNATURE_WINDOWS vaut « $MODE » : valeurs possibles « signpath », « azure » ou vide."
+              exit 1
+              ;;
+          esac
+          if [ -n "$manque" ]; then
+            echo "::error::Signature Windows « $MODE » demandée mais incomplète, il manque :${manque%,}. Voir docs/SIGNATURE-WINDOWS.md (ou videz SIGNATURE_WINDOWS pour publier sans signature)."
+            exit 1
+          fi
+          echo "Signature Windows : $MODE" >> "$GITHUB_STEP_SUMMARY"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "actif=oui" >> "$GITHUB_OUTPUT"
 
       - name: Dépendances Linux
         if: runner.os == 'Linux'
@@ -172,9 +240,123 @@ jobs:
       - name: Paquets de l'application
         shell: bash
         working-directory: app
+        env:
+          SIGNATURE: ${{ steps.sig.outputs.actif }}
         run: |
           node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('src-tauri/tauri.paquets.json'));c.version=process.env.VERSION;fs.writeFileSync('paquets.json',JSON.stringify(c))"
-          npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} --config paquets.json $CIBLE
+          if [ "$SIGNATURE" = oui ]; then
+            # Compiler seulement : les exe sont signés avant l'installateur
+            # (étapes suivantes).
+            npx --yes @tauri-apps/cli@2.13.0 build --no-bundle --config paquets.json $CIBLE
+          else
+            npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} --config paquets.json $CIBLE
+          fi
+
+      # --- Signature des exécutables (Windows, si activée) ----------------
+      - name: "SignPath : exécutables à signer"
+        if: steps.sig.outputs.mode == 'signpath'
+        shell: bash
+        run: |
+          mkdir -p a-signer/exe
+          cp "$R/veldra.exe" "$R/veldrad.exe" a-signer/exe/
+      - name: "SignPath : envoi des exécutables"
+        id: envoi-exe
+        if: steps.sig.outputs.mode == 'signpath'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: a-signer-exe-${{ matrix.platform }}
+          path: a-signer/exe/
+          if-no-files-found: error
+          retention-days: 1
+      # Attend la validation de la demande sur SignPath (rôle Approver).
+      - name: "SignPath : signature des exécutables"
+        if: steps.sig.outputs.mode == 'signpath'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANISATION }}
+          project-slug: ${{ vars.SIGNPATH_PROJET }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLITIQUE || 'release-signing' }}
+          artifact-configuration-slug: executables
+          github-artifact-id: ${{ steps.envoi-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signe/exe
+      - name: "SignPath : exécutables signés remis en place"
+        if: steps.sig.outputs.mode == 'signpath'
+        shell: bash
+        run: cp signe/exe/veldra.exe signe/exe/veldrad.exe "$R/"
+      - name: "Azure : signature des exécutables"
+        if: steps.sig.outputs.mode == 'azure'
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNATURE_URL: ${{ vars.AZURE_SIGNATURE_URL }}
+          AZURE_SIGNATURE_COMPTE: ${{ vars.AZURE_SIGNATURE_COMPTE }}
+          AZURE_SIGNATURE_PROFIL: ${{ vars.AZURE_SIGNATURE_PROFIL }}
+        run: ./outils/github/signer-windows.ps1 azure "$env:R/veldra.exe" "$env:R/veldrad.exe"
+
+      # Installateur fait avec les exe signés. Sans « binary patching »,
+      # Tauri ne réécrit pas veldra.exe (ce qui casserait sa signature) ;
+      # cette marque ne sert qu'au module de mise à jour de Tauri, que
+      # Veldra Mesh n'utilise pas (il a le sien : service/src/update).
+      - name: Installateur avec les exécutables signés
+        if: steps.sig.outputs.actif == 'oui'
+        shell: bash
+        env:
+          SIGNATURE_WINDOWS_EDITEUR: ${{ vars.SIGNATURE_WINDOWS_EDITEUR }}
+        run: |
+          cp "$R/veldrad.exe" "app/src-tauri/binaries/veldrad-${{ matrix.triple }}.exe"
+          pwsh -NoProfile -File outils/github/signer-windows.ps1 verifier "$R/veldra.exe" "$R/veldrad.exe" "app/src-tauri/binaries/veldrad-${{ matrix.triple }}.exe"
+          cd app
+          npx --yes @tauri-apps/cli@2.13.0 bundle --bundles ${{ matrix.bundles }} --config paquets.json --no-binary-patching $CIBLE
+
+      - name: "SignPath : installateur à signer"
+        if: steps.sig.outputs.mode == 'signpath'
+        shell: bash
+        run: |
+          mkdir -p a-signer/installateur
+          cp "$R"/bundle/nsis/*-setup.exe a-signer/installateur/installateur.exe
+      - name: "SignPath : envoi de l'installateur"
+        id: envoi-installateur
+        if: steps.sig.outputs.mode == 'signpath'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: a-signer-installateur-${{ matrix.platform }}
+          path: a-signer/installateur/
+          if-no-files-found: error
+          retention-days: 1
+      - name: "SignPath : signature de l'installateur"
+        if: steps.sig.outputs.mode == 'signpath'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANISATION }}
+          project-slug: ${{ vars.SIGNPATH_PROJET }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLITIQUE || 'release-signing' }}
+          artifact-configuration-slug: installateur
+          github-artifact-id: ${{ steps.envoi-installateur.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signe/installateur
+      - name: "SignPath : installateur signé remis en place"
+        if: steps.sig.outputs.mode == 'signpath'
+        shell: bash
+        run: |
+          for f in "$R"/bundle/nsis/*-setup.exe; do cp signe/installateur/installateur.exe "$f"; done
+      - name: "Azure : signature de l'installateur"
+        if: steps.sig.outputs.mode == 'azure'
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNATURE_URL: ${{ vars.AZURE_SIGNATURE_URL }}
+          AZURE_SIGNATURE_COMPTE: ${{ vars.AZURE_SIGNATURE_COMPTE }}
+          AZURE_SIGNATURE_PROFIL: ${{ vars.AZURE_SIGNATURE_PROFIL }}
+        run: ./outils/github/signer-windows.ps1 azure (Get-ChildItem "$env:R/bundle/nsis/*-setup.exe").FullName
 
       - name: Rassembler
         shell: bash
@@ -239,6 +421,15 @@ jobs:
           fi
           ls -l sortie
 
+      # Tout ce qui sera publié : installateur, exe des mises à jour (dont
+      # les empreintes sont dans maj-<plateforme>.json) et exe du zip portable.
+      - name: Vérifier les signatures Windows
+        if: steps.sig.outputs.actif == 'oui'
+        shell: pwsh
+        env:
+          SIGNATURE_WINDOWS_EDITEUR: ${{ vars.SIGNATURE_WINDOWS_EDITEUR }}
+        run: ./outils/github/signer-windows.ps1 verifier sortie
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: paquets-${{ matrix.platform }}
@@ -299,6 +490,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: sortie
+          pattern: paquets-*
           merge-multiple: true
       - name: Release brouillon
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
@@ -329,6 +521,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: sortie
+          pattern: paquets-*
           merge-multiple: true
       # Sans relecteur obligatoire, GitHub crée l'environnement sans
       # protection : on refuse de signer dans ce cas.

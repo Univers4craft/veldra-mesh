@@ -106,4 +106,7 @@ le binaire, il faut donc donner celle de la Release vérifiée.
 Le service Linux est contrôlé à chaque publication par le job
 `reproductible`. Les autres binaires (fenêtre Tauri, Windows) sont compilés
 avec les mêmes réglages (`/Brepro` sous Windows) mais ne sont pas encore
-recomparés automatiquement.
+recomparés automatiquement. Quand la signature Authenticode est active
+([SIGNATURE-WINDOWS.md](SIGNATURE-WINDOWS.md)), les exe Windows publiés et
+leurs empreintes dans la fiche sont ceux **signés** : pour les comparer à une
+recompilation, comparer l'empreinte Authenticode, qui ignore la signature.

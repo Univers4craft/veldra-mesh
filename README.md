@@ -48,7 +48,7 @@ La page **[site.veldra.cc/mesh](https://site.veldra.cc/mesh/)** propose la bonne
 | ARM64 (Snapdragon, Surface Pro X…) | `Veldra-Mesh-…-Windows-ARM64-installateur.exe` |
 | Sans installation (clé USB…) | `Veldra-Mesh-…-Windows-portable.zip`, `-32bits-portable.zip` ou `-ARM64-portable.zip` |
 
-L'installateur ne demande pas de droits administrateur et ajoute Veldra Mesh au menu Démarrer. Il vérifie votre processeur et vous indique la bonne version si ce n'est pas la sienne. Les installateurs ne sont pas encore signés : si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires** puis **Exécuter quand même**.
+L'installateur ne demande pas de droits administrateur et ajoute Veldra Mesh au menu Démarrer. Il vérifie votre processeur et vous indique la bonne version si ce n'est pas la sienne. Les installateurs ne sont pas encore signés (signature Authenticode en préparation, [#19](https://github.com/Veldra-opensource/veldra-mesh/issues/19)) : si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires** puis **Exécuter quand même**. Même une fois signés, cet avertissement peut encore apparaître quelques semaines, le temps que Windows connaisse le certificat.
 
 ### Linux (x86_64)
 
@@ -124,6 +124,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 - [API Torznab locale](https://github.com/Veldra-opensource/veldra-mesh/issues/61) : Prowlarr, Sonarr et Radarr peuvent utiliser Veldra Mesh comme indexeur
 - [Ajouter ses propres trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) à un torrent déjà partagé, à la main et sans quitter le logiciel
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) : documentation et API pour que chacun relie Veldra Mesh à d'autres logiciels
+- [Signature des installateurs Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/19) : signature Authenticode sur GitHub, clé gardée dans un HSM, pour moins d'alertes SmartScreen ; le workflow est prêt, en attente du certificat ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md))
 
 Déjà fait :
 

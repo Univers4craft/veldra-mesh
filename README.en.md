@@ -48,7 +48,7 @@ The **[site.veldra.cc/mesh](https://site.veldra.cc/mesh/)** page offers the righ
 | ARM64 (Snapdragon, Surface Pro X…) | `Veldra-Mesh-…-Windows-ARM64-installateur.exe` |
 | No installation (USB stick…) | `Veldra-Mesh-…-Windows-portable.zip`, `-32bits-portable.zip` or `-ARM64-portable.zip` |
 
-The installer needs no administrator rights and adds Veldra Mesh to the Start menu. It checks your processor and points you to the right build if needed. Installers are not code-signed yet: if Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+The installer needs no administrator rights and adds Veldra Mesh to the Start menu. It checks your processor and points you to the right build if needed. Installers are not code-signed yet (Authenticode signing in preparation, [#19](https://github.com/Veldra-opensource/veldra-mesh/issues/19)): if Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. Even once signed, this warning may still show for a few weeks, until Windows knows the certificate.
 
 ### Linux (x86_64)
 
@@ -124,6 +124,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 - [Local Torznab API](https://github.com/Veldra-opensource/veldra-mesh/issues/61): Prowlarr, Sonarr and Radarr can use Veldra Mesh as an indexer
 - [Add your own trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) to a torrent you already share, by hand, without leaving the app
 - [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63): documentation and API so anyone can connect Veldra Mesh to other software
+- [Signed Windows installers](https://github.com/Veldra-opensource/veldra-mesh/issues/19): Authenticode signing on GitHub, key kept in an HSM, for fewer SmartScreen warnings; the workflow is ready and waits for the certificate ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md), in French)
 
 Already done:
 
