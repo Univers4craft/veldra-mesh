@@ -131,7 +131,7 @@ pub fn push(a: &Advanced, now: u64, filters: &mut Vec<String>, args: &mut Vec<Va
         filters.push(format!("{IN_SEARCH} has_desc)"));
     }
     if let Some(days) = a.added_days.filter(|d| *d > 0) {
-        filters.push("f.published_at >= ?".into());
+        filters.push("f.added_at >= ?".into());
         args.push((now.saturating_sub(u64::from(days) * 86_400) as i64).into());
     }
     let publisher = a.publisher.trim();
