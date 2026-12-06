@@ -74,17 +74,23 @@ impl Catalogue {
             .optional()
     }
 
-    /// Catégorie de la fiche d'un torrent (garde des exécutables).
+    /// Catégorie d'un torrent pour la garde des exécutables. Plusieurs
+    /// fiches peuvent annoncer la même empreinte, et n'importe quel pair peut
+    /// en publier une : on garde la plus stricte. Dès qu'une fiche n'est ni
+    /// « Logiciel » ni « Jeu », c'est sa catégorie qui compte, pour qu'une
+    /// fausse fiche « Logiciel » ne fasse pas taire l'alerte.
     pub fn category_of_hash(&self, hash: &str) -> rusqlite::Result<Option<String>> {
-        match self.by_hash(hash)? {
-            Some(id) => self
-                .db
-                .query_row("SELECT category FROM fiches WHERE id = ?1", [id], |r| {
-                    r.get(0)
-                })
-                .optional(),
-            None => Ok(None),
-        }
+        self.db
+            .query_row(
+                "SELECT f.category FROM fiche_hashes h JOIN fiches f ON f.id = h.id
+                 WHERE h.hash = ?1
+                 ORDER BY CASE WHEN f.category IN ('logiciel', 'jeu') THEN 1 ELSE 0 END,
+                          CASE f.origin WHEN 'moi' THEN 0 WHEN 'pair' THEN 1 ELSE 2 END
+                 LIMIT 1",
+                [hash.to_lowercase()],
+                |r| r.get(0),
+            )
+            .optional()
     }
 
     /// Lien magnet d'une fiche.

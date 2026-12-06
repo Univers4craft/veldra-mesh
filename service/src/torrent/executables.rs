@@ -120,11 +120,17 @@ const SHOWN: usize = 5;
 const TICK: Duration = Duration::from_secs(5);
 
 /// Vrai si ce fichier lance quelque chose quand on l'ouvre.
+///
+/// Le nom est d'abord ramené à ce que Windows enregistrera : sans flux
+/// NTFS (`Codec.exe:flux`), sans points ni espaces de fin (`Codec.exe.`,
+/// `Codec.exe  `), que Windows retire de lui-même.
 pub fn is_executable(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let name = name.split(':').next().unwrap_or(name);
+    let name = name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
     match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => {
-            EXTENSIONS.contains(&ext.trim_end().to_ascii_lowercase().as_str())
+            EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str())
         }
         _ => false,
     }
@@ -431,6 +437,11 @@ mod tests {
             "Film/outil.run",
             "Film/lecteur.jar",
             "Film/appli.apk",
+            "Film/Codec.exe.",
+            "Film/Codec.exe . .",
+            "Film/Codec.exe  ",
+            "Film/Codec.exe:flux",
+            "Film\\Codec.EXE:Zone.Identifier:$DATA",
         ] {
             assert!(is_executable(p), "{p}");
         }
