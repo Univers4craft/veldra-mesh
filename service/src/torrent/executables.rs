@@ -233,6 +233,16 @@ impl Guard {
         self.alerts.get(id).cloned()
     }
 
+    /// Torrents dont la fiche connue n'annonçait pas de programme : des
+    /// pièges, comptés dans la réputation de leur partageur.
+    pub fn traps(&self) -> Vec<String> {
+        self.alerts
+            .iter()
+            .filter(|(_, a)| a.unexpected && a.category.is_some())
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
     fn save(&self) {
         match serde_json::to_vec(&self.paused_once) {
             Ok(raw) => {
@@ -278,15 +288,43 @@ fn paths_of(h: &ManagedTorrent) -> Option<Vec<Entry>> {
 
 /// Lance le garde : toutes les 5 s, examine les téléchargements dont la
 /// liste des fichiers vient d'arriver.
-pub fn start(engine: Engine, readers: Readers, settings: Arc<RwLock<Settings>>) {
+pub fn start(
+    engine: Engine,
+    readers: Readers,
+    catalogue: Arc<std::sync::Mutex<crate::catalogue::Catalogue>>,
+    settings: Arc<RwLock<Settings>>,
+) {
     let _ = thread::Builder::new()
         .name("executables".into())
-        .spawn(move || loop {
-            let pause = settings.read().map(|s| s.pause_executables).unwrap_or(true);
-            check(&engine, pause, |hash| {
-                readers.get().category_of_hash(hash).ok().flatten()
-            });
-            thread::sleep(TICK);
+        .spawn(move || {
+            let mut recorded = BTreeSet::new();
+            loop {
+                let pause = settings.read().map(|s| s.pause_executables).unwrap_or(true);
+                check(&engine, pause, |hash| {
+                    readers.get().category_of_hash(hash).ok().flatten()
+                });
+                // Pièges repérés : notés pour la réputation de leur partageur.
+                let traps = engine
+                    .exe_guard()
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .traps();
+                for hash in traps {
+                    if recorded.contains(&hash) {
+                        continue;
+                    }
+                    let now = crate::import::text::now();
+                    if let Ok(c) = catalogue.lock() {
+                        match c.record_trap(&hash, now) {
+                            Ok(()) => {
+                                recorded.insert(hash);
+                            }
+                            Err(e) => eprintln!("réputation : piège non noté : {e}"),
+                        }
+                    }
+                }
+                thread::sleep(TICK);
+            }
         });
 }
 

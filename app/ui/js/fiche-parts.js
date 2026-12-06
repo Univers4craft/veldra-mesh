@@ -83,12 +83,18 @@ export function avatar(name, cls = '') {
     return el('span', { class: `fp-avatar ${cls}`, text: (name || '?').slice(0, 1).toUpperCase() });
 }
 
-const RANK = { fiable: 'ok', nouveau: 'muted', douteux: 'warn', pieges: 'bad' };
+/** Niveau de réputation calculé par le service (#29) : couleur et libellé. */
+const LEVEL = {
+    piege: ['bad', 'rep.level.piege'],
+    douteux: ['warn', 'rep.level.douteux'],
+    nouveau: ['muted', 'rep.new'],
+    etabli: ['ok', 'rep.settled'],
+};
 
 /** Partageur : pseudo, empreinte, provenance, réputation quand elle existe. */
 export function publisherBlock(f, mask) {
-    const r = f.reputation;
-    const tone = RANK[r?.rank] ?? 'muted';
+    const [tone, key] = LEVEL[f.reputation?.level] ?? ['muted', null];
+    const r = key ? { label: t(key) } : null;
     return el('section', { class: 'fp-publisher' },
         el('div', { class: 'fp-publisher__who' },
             avatar(f.publisher_name),

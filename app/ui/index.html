@@ -974,6 +974,15 @@
                                 <span class="setting__help" data-i18n="set.adultHelp">Filtrage fait sur votre PC, d'après les étiquettes des fiches.</span>
                                 <input class="setting__control" type="checkbox" data-hide-adult>
                             </label>
+                            <label class="field">
+                                <span class="field__label" data-i18n="set.hidePublishers">Réputation des partageurs</span>
+                                <select class="input select" data-hide-publishers>
+                                    <option value="pieges" data-i18n="set.hidePublishers.pieges">Cacher les pièges (recommandé)</option>
+                                    <option value="douteux" data-i18n="set.hidePublishers.douteux">Cacher les pièges et les partageurs douteux</option>
+                                    <option value="aucun" data-i18n="set.hidePublishers.aucun">Ne rien cacher (badge sur la fiche seulement)</option>
+                                </select>
+                                <span class="field__help" data-i18n="set.hidePublishersHelp">Calculée sur ce PC, sans serveur : un partageur dont un « film » contenait un programme est un piège ; un partageur dont presque tous les torrents sont morts est douteux. Vos fiches et celles d'Archive.org ne sont jamais cachées.</span>
+                            </label>
                             <div class="field">
                                 <span class="field__label" data-i18n="set.masked">Partageurs masqués</span>
                                 <span class="field__help" data-i18n="set.maskedHelp">Leurs fiches ne s'affichent plus, ne sont plus transmises aux autres et ne sont plus acceptées. Pour masquer quelqu'un : « Masquer tout de… » sur une de ses fiches.</span>

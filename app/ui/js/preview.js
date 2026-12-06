@@ -255,7 +255,13 @@ const commands = {
         const keys = { film: ['realisation', 'duree'], serie: ['saison', 'episodes'], musique: ['artiste', 'pistes'], livre: ['auteur', 'format'], document: ['format'], logiciel: ['version', 'systemes'], jeu: ['studio'], image: ['nombre'] };
         // Nosferatu : torrent piégé (un .exe), pour l'alerte des exécutables.
         const magnet = f.id === FICHES[0].id ? 'magnet:?xt=urn:btih:6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766&dn=Exemple' : f.magnet;
-        return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...ficheExtra(f) };
+        // Réputation du partageur (#29) : piège pour la fiche piégée, nouveau
+        // ou établi pour quelques autres.
+        const index = FICHES.indexOf(f);
+        const reputation = f.origin === 'moi' ? null
+            : index === 0 ? { level: 'piege', fiches: 3, dead: 1, traps: 1 }
+                : { level: ['nouveau', 'etabli', 'normal'][index % 3], fiches: 14, dead: 2, traps: 0 };
+        return { ...f, magnet, reputation, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...ficheExtra(f) };
     },
     catalogue_torrent: ({ hash }) => {
         if (hash !== torrents[0]?.id) throw 'Aucune fiche pour ce téléchargement.';

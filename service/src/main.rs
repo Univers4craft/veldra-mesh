@@ -317,7 +317,13 @@ fn run() -> std::io::Result<()> {
     portmap::start(settings.clone(), status.clone());
     torrent::supervisor::start(engine.clone(), settings.clone());
     torrent::planning::start(engine.clone(), settings.clone());
-    torrent::executables::start(engine.clone(), readers.clone(), settings.clone());
+    torrent::executables::start(
+        engine.clone(),
+        readers.clone(),
+        catalogue.clone(),
+        settings.clone(),
+    );
+    refresh_reputation(catalogue.clone());
 
     let home = home::Home::start(
         &data,
@@ -368,6 +374,25 @@ fn run() -> std::io::Result<()> {
     drop(iroh_runtime);
     drop(runtime);
     Ok(())
+}
+
+/// Recalcule la réputation des partageurs (voir `catalogue::reputation`)
+/// peu après le démarrage puis toutes les heures : les fiches mortes et les
+/// clés qui ne sont plus « nouvelles » changent avec le temps.
+fn refresh_reputation(catalogue: Arc<Mutex<catalogue::Catalogue>>) {
+    let _ = std::thread::Builder::new()
+        .name("reputation".into())
+        .spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(2 * 60));
+            loop {
+                if let Ok(c) = catalogue.lock() {
+                    if let Err(e) = c.refresh_reputation(import::text::now()) {
+                        eprintln!("réputation : recalcul impossible : {e}");
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_secs(3600));
+            }
+        });
 }
 
 /// Relit les sources quand la fréquence choisie (Réglages > Sources) est

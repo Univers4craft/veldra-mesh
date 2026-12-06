@@ -4,6 +4,7 @@
  * Tout le contenu des fiches vient du réseau : il passe par `el()`, jamais
  * par du HTML.
  */
+import { reputationNote } from './reputation.js';
 import { api } from './api.js';
 import { bindFilterPopover, bindViewModes, buildFilterPanel, readFilters } from './catalogue-filters.js';
 import { CATEGORIES, card, lazyImages, originLabel, poster, spread } from './catalogue-cards.js';
@@ -478,6 +479,7 @@ function ficheView(f) {
         !f.magnet && el('p', { class: 'field__help', text: t('cat.noLink') }));
 
     const center = el('div', { class: 'fb-col fb-col--center' },
+        reputationNote(f),
         exeCheck.result,
         box(null, f.description && el('p', { class: 'fiche__desc', text: f.description }), genreTags(f),
             f.tags?.length > 0 && el('div', { class: 'fiche__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag })))),

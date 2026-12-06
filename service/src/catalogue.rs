@@ -25,6 +25,7 @@ mod moves;
 mod public;
 mod quotas;
 mod readers;
+pub mod reputation;
 mod stats;
 mod suggest;
 mod torznab;
@@ -71,6 +72,10 @@ pub struct SearchQuery {
     /// Fixé par le service d'après les réglages, jamais par le client.
     #[serde(skip)]
     pub hide_adult: bool,
+    /// Cache les partageurs de ce rang ou plus (voir `reputation`). Fixé
+    /// par le service d'après les réglages, jamais par le client.
+    #[serde(skip)]
+    pub hide_rank: Option<u8>,
     /// Tous les torrents d'une œuvre TMDB (« tv:1403 »).
     pub work: Option<String>,
     /// Filtres avancés du panneau « Filtres ».
@@ -179,6 +184,10 @@ pub struct FicheDetail {
     /// NFO du partageur, recollé depuis les détails « nfo.1 »… (voir `crate::nfo`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nfo: Option<String>,
+    /// Réputation du partageur sur ce PC (voir `reputation`) ; rien pour
+    /// les fiches de l'utilisateur et d'Archive.org.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reputation: Option<reputation::Reputation>,
     #[serde(flatten)]
     pub fiche: Fiche,
 }
@@ -317,6 +326,7 @@ impl Catalogue {
         catalogue.init_health()?;
         catalogue.init_moves()?;
         catalogue.init_quotas()?;
+        catalogue.init_reputation()?;
         if version < 3 {
             catalogue.index_all_genres()?;
             catalogue.db.execute_batch("PRAGMA user_version = 3;")?;
@@ -499,6 +509,7 @@ impl Catalogue {
             .optional()
             .map_err(|e| e.to_string())?
             .unwrap_or(unix_now() as i64);
+        Self::note_key(&tx, &b.publisher, unix_now()).map_err(|e| e.to_string())?;
         let genres = genres_of(b);
         tx.execute(
             "INSERT OR REPLACE INTO fiches (id, category, title, year, subtitle, size_bytes,
@@ -770,6 +781,16 @@ impl Catalogue {
         }
         // Torrents morts (voir `health`) : cachés jusqu'à ce qu'on les revoie.
         filters.push("f.id NOT IN (SELECT id FROM hidden_fiches)".into());
+        // Partageurs mal notés sur ce PC (voir `reputation`), jamais les
+        // fiches de l'utilisateur ni celles d'Archive.org.
+        if let Some(rank) = q.hide_rank {
+            filters.push(
+                "(f.origin IN ('moi', 'archive') OR f.publisher NOT IN \
+                 (SELECT publisher FROM publisher_levels WHERE rank >= ?))"
+                    .into(),
+            );
+            args.push(i64::from(rank).into());
+        }
         if let Some(work) = q.work.as_deref().filter(|w| works::is_valid(w)) {
             filters.push("f.id IN (SELECT id FROM fiche_works WHERE work = ?)".into());
             args.push(work.to_owned().into());
@@ -1003,6 +1024,15 @@ impl Catalogue {
         let work = self.work_of(id)?;
         let health = self.health_of(id);
         let genres = self.genres_of_fiche(id);
+        let reputation = match &row {
+            Some((json, origin)) if !matches!(origin.as_str(), "moi" | "archive") => {
+                let publisher = serde_json::from_str::<Fiche>(json)
+                    .map(|f| f.body.publisher)
+                    .unwrap_or_default();
+                Some(self.reputation(&publisher, unix_now())?)
+            }
+            _ => None,
+        };
         Ok(row.and_then(|(json, origin)| {
             let mut fiche: Fiche = serde_json::from_str(&json).ok()?;
             // Affichage seulement : la fiche signée reste intacte en base.
@@ -1025,6 +1055,7 @@ impl Catalogue {
                 genres,
                 health,
                 nfo: crate::nfo::from_details(&fiche.body.details),
+                reputation,
                 fiche,
             })
         }))

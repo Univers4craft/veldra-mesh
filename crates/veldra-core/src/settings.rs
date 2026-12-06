@@ -80,6 +80,9 @@ pub struct Settings {
     pub pause_executables: bool,
     pub start_with_pc: bool,
     pub hide_adult: bool,
+    /// Partageurs cachés d'après leur réputation sur ce PC (issue #29) :
+    /// « pieges » (défaut), « douteux » (pièges et douteux) ou « aucun ».
+    pub hide_publishers: String,
     pub appearance: Appearance,
     pub display: Display,
     pub sources: CatalogueSources,
@@ -103,6 +106,7 @@ impl Default for Settings {
             // (activable dans les réglages).
             start_with_pc: !paths::is_portable(),
             hide_adult: true,
+            hide_publishers: "pieges".into(),
             appearance: Appearance::default(),
             display: Display::default(),
             sources: CatalogueSources::default(),
@@ -116,6 +120,7 @@ const THEMES: [&str; 3] = ["sombre", "clair", "systeme"];
 const ACCENTS: [&str; 6] = ["bleu", "turquoise", "violet", "rose", "orange", "vert"];
 const DENSITIES: [&str; 2] = ["confortable", "compacte"];
 const TEXT_SIZES: [&str; 2] = ["normal", "grand"];
+const HIDE_PUBLISHERS: [&str; 3] = ["pieges", "douteux", "aucun"];
 /// 1 Go/s : au-delà, une limite n'a plus de sens.
 const MAX_LIMIT_KIB: u32 = 1024 * 1024;
 
@@ -179,6 +184,7 @@ impl Settings {
         keep(&mut a.accent, &ACCENTS, &d.accent);
         keep(&mut a.density, &DENSITIES, &d.density);
         keep(&mut a.text_size, &TEXT_SIZES, &d.text_size);
+        keep(&mut self.hide_publishers, &HIDE_PUBLISHERS, "pieges");
         if let Some(gb) = self.cache_limit_gb.take() {
             self.cache_limit_mb = u32::from(gb) * 1024;
         }

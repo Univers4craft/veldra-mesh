@@ -389,6 +389,26 @@ port), 30 au plus par torrent (`service/src/torrent/trackers.rs`).
   téléchargeurs connus, ou l'erreur. Seulement sur clic, jamais en tâche de fond, par le
   VPN s'il est réglé, et rien s'il est coupé.
 
+## Réputation des partageurs
+
+Calculée sur chaque PC, sans serveur ni note envoyée à qui que ce soit
+(`service/src/catalogue/reputation.rs`, issue #29). Pour chaque clé de publication :
+
+- **piège** : un de ses torrents, présenté comme autre chose qu'un logiciel ou un jeu,
+  contenait un programme (repéré par l'alerte des exécutables, #25). Une fois suffit ;
+- **douteux** : au moins 5 fiches, dont 80 % ou plus mortes (santé partagée, #17) ;
+- **nouveau** : clé reçue pour la première fois sur ce PC il y a moins de 2 jours (date
+  notée à la réception, une date de publication pouvant être antidatée) ;
+- **établi** : connue depuis 30 jours, au moins 10 fiches, moins de la moitié mortes.
+
+Effets : bandeau (piège, douteux) ou badge (nouveau, établi) sur la fiche ; Réglages ›
+Catalogue › Réputation des partageurs cache les pièges (défaut), les pièges et les
+douteux, ou rien. Les fiches de l'utilisateur et d'Archive.org ne sont jamais cachées.
+Les rangs sont recalculés au démarrage puis toutes les heures, et aussitôt pour un
+piège. Une clé neuve compte peu par construction : elle ne peut pas être « établie »
+avant 30 jours. Les avis signés (#16) et les masquages des contacts viendront s'ajouter
+à ce calcul.
+
 ## Ports
 
 Réglages > Réseau : redirection manuelle (par défaut) ou ouverture automatique par la
