@@ -87,13 +87,17 @@ impl Shares {
             .ok()
             .and_then(|raw| serde_json::from_slice(&raw).ok())
             .unwrap_or_default();
-        // Une préparation interrompue (arrêt du PC) ou ratée sera refaite.
-        let state = saved
-            .into_iter()
-            .filter(|s| s.status == "partage")
-            .map(|s| (s.path.clone(), s))
-            .collect();
-        let state: BTreeMap<PathBuf, ShareState> = state;
+        // Une préparation interrompue (arrêt du PC) ou ratée sera refaite ;
+        // la fiche qu'elle remplaçait est retirée en attendant.
+        let (state, unfinished): (Vec<ShareState>, Vec<ShareState>) =
+            saved.into_iter().partition(|s| s.status == "partage");
+        if let Ok(cat) = catalogue.lock() {
+            for s in unfinished.iter().filter(|s| !s.info_hash.is_empty()) {
+                let _ = cat.remove_source(&source_key(&key, &s.info_hash));
+            }
+        }
+        let state: BTreeMap<PathBuf, ShareState> =
+            state.into_iter().map(|s| (s.path.clone(), s)).collect();
         for s in state.values() {
             engine.protect(&s.info_hash);
         }
@@ -249,11 +253,18 @@ impl Shares {
                     state.insert(share.path.clone(), s);
                 }
                 _ => {
+                    // L'empreinte d'avant reste notée : si la préparation
+                    // échoue, retirer le partage retire encore sa fiche.
+                    let previous = state
+                        .get(&share.path)
+                        .map(|s| s.info_hash.clone())
+                        .unwrap_or_default();
                     state.insert(
                         share.path.clone(),
                         ShareState {
                             path: share.path.clone(),
                             status: "preparation".into(),
+                            info_hash: previous,
                             ..Default::default()
                         },
                     );
@@ -306,6 +317,11 @@ impl Shares {
         };
         match result {
             Ok(seeded) => {
+                if !entry.info_hash.is_empty() && entry.info_hash != seeded.info_hash {
+                    if let Ok(cat) = self.catalogue.lock() {
+                        let _ = cat.remove_source(&self.source_key(&entry.info_hash));
+                    }
+                }
                 entry.status = "partage".into();
                 entry.info_hash = seeded.info_hash;
                 entry.magnet = seeded.magnet;
@@ -320,6 +336,12 @@ impl Shares {
                 self.describe(share.path.clone(), share.torrent.clone());
             }
             Err(e) => {
+                // Un partage en erreur n'est plus annoncé au catalogue.
+                if !entry.info_hash.is_empty() {
+                    if let Ok(cat) = self.catalogue.lock() {
+                        let _ = cat.remove_source(&self.source_key(&entry.info_hash));
+                    }
+                }
                 entry.status = "erreur".into();
                 entry.error_code = e
                     .downcast_ref::<crate::torrent::existing::PrivateTorrent>()
@@ -390,8 +412,13 @@ impl Shares {
     }
 
     fn source_key(&self, hash: &str) -> String {
-        format!("{}:partage:{hash}", self.key.public_key_hex())
+        source_key(&self.key, hash)
     }
+}
+
+/// Source de la fiche publiée pour le partage `hash`.
+fn source_key(key: &Identity, hash: &str) -> String {
+    format!("{}:partage:{hash}", key.public_key_hex())
 }
 
 fn fiche_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> FicheBody {

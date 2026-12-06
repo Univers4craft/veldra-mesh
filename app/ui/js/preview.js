@@ -210,6 +210,7 @@ const commands = {
     ].filter((p) => !settings.sources.custom.some((c) => c.value === p.value)),
     shares_list: () => settings.shares.map((s, i) => (i === 0
         ? { path: s.path, status: 'preparation', total_bytes: 6.6 * GB, done_bytes: 4.3 * GB, error: null }
+        : i === 2 ? { path: s.path, status: 'erreur', info_hash: '', total_bytes: 0, error: 'lecture impossible : accès refusé' }
         : { path: s.path, status: 'partage', info_hash: String(i).padStart(40, '0'), total_bytes: (1.1 + i * 0.7) * GB, error: null, wanted: i === 1, info: { year: 1990 + i * 3 } })),
 
     torrents_list: () => { tick(); decorate(torrents); return torrents; },

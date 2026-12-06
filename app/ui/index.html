@@ -1311,8 +1311,25 @@
             <p class="field__help" data-i18n="shares.responsible">Je prends connaissance que je suis responsable de mes partages.</p>
         </div>
         <div class="modal__foot">
+            <button class="btn btn--ghost modal__foot-start" type="button" data-share-delete hidden><svg class="icon icon--sm"><use href="#i-trash"/></svg> <span data-i18n="shares.delete">Supprimer</span></button>
             <button class="btn btn--ghost" type="button" data-close data-i18n="common.cancel">Annuler</button>
             <button class="btn btn--primary" type="submit" value="save" data-i18n="common.save">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="modal" id="share-delete-dialog" aria-labelledby="share-delete-title">
+    <form method="dialog">
+        <div class="modal__head">
+            <h2 class="modal__title" id="share-delete-title" data-i18n="shares.deleteTitle">Supprimer ce partage ?</h2>
+        </div>
+        <div class="modal__body">
+            <p class="break" data-share-delete-name></p>
+            <p class="field__help" data-i18n="shares.deleteHelp">Veldra Mesh arrête de le partager, le retire de la liste et retire sa fiche de votre catalogue (les pairs ne la reçoivent plus). Vos fichiers restent sur le disque, rien n'est effacé.</p>
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" value="cancel" data-i18n="common.cancel">Annuler</button>
+            <button class="btn btn--danger" value="confirm" data-i18n="shares.delete">Supprimer</button>
         </div>
     </form>
 </dialog>

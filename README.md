@@ -130,6 +130,7 @@ Prévu :
 
 Déjà fait :
 
+- [Supprimer un partage](https://github.com/Veldra-opensource/veldra-mesh/issues/72) depuis Mes partages, même en erreur : il n'est plus partagé, sa fiche est retirée, et les fichiers restent sur le disque
 - [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : .dmg Apple Silicon et Intel, compilés et signés sur GitHub, mises à jour comprises (depuis la 0.3.3)
 - [Messages privés des anciennes versions plus perdus](https://github.com/Veldra-opensource/veldra-mesh/issues/70) : un message refusé reste chez l'expéditeur, qui réessaie au lieu de le croire livré
 - [Corrections après le test de la 0.3.2 sous Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/64) : version et licence dans À propos, libellés écrasés, instruction de pare-feu propre à chaque système, diagnostic de téléchargement, chiffres du maillage, une seule fenêtre au lancement

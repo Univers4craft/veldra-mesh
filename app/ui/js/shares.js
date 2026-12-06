@@ -16,6 +16,8 @@ export function initShares() {
     const view = document.querySelector('[data-view="partages"]');
     const dialog = document.getElementById('share-dialog');
     const form = dialog.querySelector('[data-form="share"]');
+    const deleteDialog = document.getElementById('share-delete-dialog');
+    const deleteButton = dialog.querySelector('[data-share-delete]');
     bindDialog(dialog);
     fillCategories(form.elements.category);
 
@@ -41,9 +43,12 @@ export function initShares() {
     }
     const currentTab = () => view.querySelector('[data-shares-tab][aria-selected="true"]')?.dataset.sharesTab ?? 'pc';
 
-    /** Vitrine : ouvre la fiche publiée, ou le partage s'il n'en a pas encore. */
+    /**
+     * Vitrine : ouvre la fiche publiée, ou le partage s'il n'en a pas encore.
+     * Un partage en erreur s'ouvre toujours, pour pouvoir le supprimer.
+     */
     async function openItem(item) {
-        if (item.hash) {
+        if (item.hash && item.status !== 'erreur') {
             try {
                 const { id } = await api.catalogueTorrent(item.hash);
                 document.dispatchEvent(new CustomEvent('fiche:open', { detail: id }));
@@ -102,8 +107,31 @@ export function initShares() {
         f.torrent.value = share?.torrent ?? '';
         fillCategories(f.category, share?.category ?? 'film');
         dialog.querySelector('[data-share-pick]').hidden = Boolean(share);
+        deleteButton.hidden = !share;
         dialog.querySelector('.modal__title').textContent = t(share ? 'shares.edit' : 'shares.add');
         dialog.showModal();
+    }
+
+    deleteButton.addEventListener('click', () => {
+        if (editing) confirmDelete(editing);
+    });
+
+    /**
+     * Supprime un partage après confirmation : le service arrête de le
+     * partager et retire sa fiche, sans toucher aux fichiers du disque.
+     */
+    function confirmDelete(share) {
+        const name = share.title || share.path.split(/[\\/]/).filter(Boolean).pop() || share.path;
+        deleteDialog.querySelector('[data-share-delete-name]').textContent = `${name} — ${share.path}`;
+        deleteDialog.returnValue = '';
+        deleteDialog.showModal();
+        deleteDialog.addEventListener('close', async () => {
+            if (deleteDialog.returnValue !== 'confirm') return;
+            if (await saveShares(settings.shares.filter((s) => s.path !== share.path))) {
+                if (dialog.open) dialog.close();
+                toast(t('shares.deleted'));
+            }
+        }, { once: true });
     }
 
     form.addEventListener('submit', async (event) => {
@@ -200,7 +228,7 @@ export function initShares() {
             el('span', { class: 'share__actions' },
                 button('folder', t('shares.open'), () => api.openFolder(share.path).catch((err) => toast(errorMessage(err), 'error'))),
                 button('edit', t('shares.edit'), () => openDialog(share)),
-                button('trash', t('shares.remove'), () => saveShares(settings.shares.filter((s) => s.path !== share.path)))));
+                button('trash', t('shares.remove'), () => confirmDelete(share))));
     }
 
     // « Je l'ai » sur une demande : l'ajout d'un partage, déjà rempli.
