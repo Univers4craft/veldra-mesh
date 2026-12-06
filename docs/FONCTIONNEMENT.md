@@ -93,6 +93,13 @@ lecture ajoute les nouveautés sans rien effacer. Couper une source retire ses f
   lecture seule (`0.0.0.0:47812`, route `/v1/fiches?apres=N`) et annonce ce port au
   rendez-vous du jour ; il récupère toutes les 10 minutes les fiches des autres, vérifie
   leur signature et les range avec l'origine « pair » (`service/src/peers.rs`).
+  Chaque clé de publication est tenue à un quota (`service/src/quotas.rs`) :
+  sans preuve de travail, 2 000 fiches au total et 500 par jour ; avec un tampon
+  (`crates/veldra-core/src/key_work.rs`, SHA-256 de la clé et d'un nonce commençant
+  par au moins 20 bits à zéro), 10 000 fiches, doublées à chaque bit de plus
+  (jusqu'à 30 bits), dont la moitié par jour. Chaque service calcule une fois le
+  tampon de ses propres clés, à la mesure de ce qu'il publie, et le joint aux pages
+  `/v1/fiches` (champ `cles`, ignoré par les versions d'avant).
 - **Mes sources** : collection Archive.org ou flux RSS/Atom de torrents ajoutés par
   l'utilisateur. Ces fiches restent sur le PC : elles ne sont jamais transmises.
 - **Sources proposées** : une source cochée « Proposer aux autres » est servie, signée,

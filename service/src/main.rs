@@ -37,6 +37,7 @@ mod peers;
 mod portmap;
 mod proposals;
 mod pseudos;
+mod quotas;
 mod relais;
 mod relais_vus;
 mod release_name;
