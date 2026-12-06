@@ -162,6 +162,8 @@ impl Catalogue {
                  JOIN fiches f ON f.id = h.id
                  LEFT JOIN torrent_health t ON t.hash = h.hash
                  WHERE f.origin NOT IN ('archive', 'moi') AND f.demo = 0
+                   AND NOT EXISTS (SELECT 1 FROM json_each(f.json, '$.tags')
+                                   WHERE value = 'prive')
              )
              WHERE rank IS NOT NULL
              GROUP BY hash
@@ -183,10 +185,19 @@ impl Catalogue {
     }
 
     /// Relevés faits par ce PC après `after`, pour les autres Veldra.
+    /// Seulement ceux des torrents de fiches transmissibles (même règle que
+    /// la recherche publique : pas de démo, pas de tag « prive ») : un hash lu
+    /// dans un dossier de .torrent sans fiche publique ne sort jamais d'ici.
     pub fn own_checks_since(&self, after: u64, limit: u32) -> rusqlite::Result<Vec<Observation>> {
         let mut stmt = self.db.prepare_cached(
-            "SELECT hash, peers, checked_at FROM torrent_health
-             WHERE checked_at > ?1 ORDER BY checked_at ASC LIMIT ?2",
+            "SELECT t.hash, t.peers, t.checked_at FROM torrent_health t
+             WHERE t.checked_at > ?1
+               AND EXISTS (
+                 SELECT 1 FROM fiche_hashes h JOIN fiches f ON f.id = h.id
+                 WHERE h.hash = t.hash AND f.demo = 0
+                   AND NOT EXISTS (SELECT 1 FROM json_each(f.json, '$.tags')
+                                   WHERE value = 'prive'))
+             ORDER BY t.checked_at ASC LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![after as i64, limit], |r| {
             Ok(Observation {
@@ -377,5 +388,26 @@ mod tests {
                 t: NOW + 1
             }]
         );
+    }
+
+    #[test]
+    fn les_torrents_prives_ou_sans_fiche_ne_sont_ni_partages_ni_releves() {
+        let (c, _, _) = setup();
+        // Un torrent lu dans un dossier, sans fiche au catalogue.
+        let orphelin = "fedcba9876543210fedcba9876543210fedcba98".to_owned();
+        c.record_check(&orphelin, 3, NOW).unwrap();
+        // Une fiche privée reçue d'un pair.
+        let (_, sample) = c.since(0, 1).unwrap().remove(0);
+        let key = veldra_core::Identity::generate();
+        let prive = "1111111111111111111111111111111111111111".to_owned();
+        let mut body = sample.body.clone();
+        body.title = "Fiche privée".into();
+        body.magnet = Some(format!("magnet:?xt=urn:btih:{prive}"));
+        body.publisher = key.public_key_hex();
+        body.tags.push(crate::import::PRIVATE_TAG.into());
+        c.insert(&body.sign(&key).unwrap(), "pair").unwrap();
+        assert!(!c.health_todo(NOW, 100).unwrap().contains(&prive));
+        c.record_check(&prive, 2, NOW + 1).unwrap();
+        assert!(c.own_checks_since(0, 10).unwrap().is_empty());
     }
 }
