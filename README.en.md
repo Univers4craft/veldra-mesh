@@ -136,6 +136,7 @@ Already done:
 - [Hide everything from a sharer](https://github.com/Veldra-opensource/veldra-mesh/issues/23) in the catalogue (spam, booby-trapped files)
 - [Search other Veldra](https://github.com/Veldra-opensource/veldra-mesh/issues/15): when your search finds few listings, about twenty connected Veldra are asked
 - [Shared torrent health](https://github.com/Veldra-opensource/veldra-mesh/issues/17): Veldra share their DHT checks, and listings whose torrent is dead are hidden until it comes back
+- [Warning when a torrent contains a program](https://github.com/Veldra-opensource/veldra-mesh/issues/25) (Windows, Linux, macOS, Android) while the listing claims a movie, a series or an album: red warning, automatic pause, and "Check the files" before downloading
 
 Ideas under consideration (NAS build, per-listing reviews…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
 
