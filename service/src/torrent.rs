@@ -37,8 +37,10 @@ mod magnet;
 pub mod planning;
 pub mod readonly;
 pub mod recovery;
+pub mod scrape;
 mod seed;
 pub mod supervisor;
+pub mod trackers;
 pub mod watch;
 pub mod webseed;
 

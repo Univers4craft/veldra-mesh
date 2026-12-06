@@ -720,6 +720,33 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let asked: Contents = body(request)?;
             to_json(s.engine.torrent_contents(asked.magnet.trim()))
         }
+        // Trackers ajoutés à la main (#62) : téléchargements et partages.
+        (Method::Get, ["v1", "torrents", id, "trackers"]) => {
+            check_hash(id)?;
+            to_json(s.engine.trackers(id).map_err(bad)?)
+        }
+        (Method::Post, ["v1", "torrents", id, "trackers"]) => {
+            check_hash(id)?;
+            #[derive(Deserialize)]
+            struct Add {
+                urls: String,
+            }
+            let add: Add = body(request)?;
+            to_json(s.engine.add_trackers(id, &add.urls).map_err(bad)?)
+        }
+        (Method::Post, ["v1", "torrents", id, "trackers", "retirer"]) => {
+            check_hash(id)?;
+            #[derive(Deserialize)]
+            struct Remove {
+                url: String,
+            }
+            let remove: Remove = body(request)?;
+            to_json(s.engine.remove_tracker(id, &remove.url).map_err(bad)?)
+        }
+        (Method::Post, ["v1", "torrents", id, "trackers", "verifier"]) => {
+            check_hash(id)?;
+            to_json(s.engine.check_trackers(id).map_err(bad)?)
+        }
         (Method::Post, ["v1", "torrents", id, action]) => {
             match *action {
                 "pause" => s.engine.pause(id),

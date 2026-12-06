@@ -20,6 +20,15 @@ const FILES = {
 };
 
 /** Fichier principal (le plus gros) et liste, pour chaque téléchargement. */
+
+/** Trackers ajoutés à la main dans l'aperçu, par torrent. */
+const personalTrackers = new Map();
+const BASE_TRACKERS = ['udp://tracker.opentrackr.org:1337/announce', 'udp://open.demonii.com:1337/announce'];
+function trackersOf(id) {
+    const mine = [...(personalTrackers.get(id) ?? [])].sort();
+    return [...BASE_TRACKERS.map((url) => ({ url, personal: false })), ...mine.map((url) => ({ url, personal: true }))];
+}
+
 export function decorate(torrents) {
     for (const t of torrents) {
         const files = FILES[t.id];
@@ -78,6 +87,26 @@ export function mediaCommands(torrents) {
         },
         tv_control: () => ({}),
         torrent_files: ({ id }) => filesOf(find(id)),
+        torrent_trackers: ({ id }) => trackersOf(id),
+        torrent_trackers_add: ({ id, urls }) => {
+            const list = urls.split(/[\s,]+/).filter(Boolean);
+            const bad = list.find((u) => !/^(https?:\/\/[^/]+|udp:\/\/[^/]+:\d+)/.test(u));
+            if (bad) throw `Un tracker commence par http://, https:// ou udp:// (avec un port) : ${bad}`;
+            const mine = personalTrackers.get(id) ?? new Set();
+            list.forEach((u) => mine.add(u));
+            personalTrackers.set(id, mine);
+            return trackersOf(id);
+        },
+        torrent_trackers_remove: ({ id, url }) => {
+            personalTrackers.get(id)?.delete(url);
+            return trackersOf(id);
+        },
+        torrent_trackers_check: async ({ id }) => {
+            await new Promise((r) => setTimeout(r, 700));
+            return trackersOf(id).map((tr, i) => (i === 1
+                ? { ...tr, error: 'Pas de réponse du tracker.', checked_at: Date.now() / 1000 }
+                : { ...tr, seeders: 12 + i * 5, leechers: 3 + i, checked_at: Date.now() / 1000 }));
+        },
         torrent_detail: ({ id }) => {
             const t = find(id);
             const total = 1100;

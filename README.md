@@ -125,12 +125,12 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 - [Salon de discussion par fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/16) : une petite discussion propre à chaque fiche (qualité, version, sous-titres), en texte seul, signée et chiffrée de Veldra en Veldra, avec preuve de travail, quotas et bouton « Masquer » (les notes et avis arrivent à part)
 - [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) : anti-spam collectif calculé chez soi, sans serveur central
-- [Ajouter ses propres trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) à un torrent déjà partagé, à la main et sans quitter le logiciel
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) : documentation et API pour que chacun relie Veldra Mesh à d'autres logiciels
 - [Signature des installateurs Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/19) : signature Authenticode sur GitHub, clé gardée dans un HSM, pour moins d'alertes SmartScreen ; le workflow est prêt, en attente du certificat ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md))
 
 Déjà fait :
 
+- [Ajouter ses propres trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) (prochaine version) à un torrent en partage ou en téléchargement, à la main : ils restent sur votre PC, le torrent publié et la fiche ne changent pas, et « Vérifier » montre ce que chaque tracker connaît
 - [API Torznab locale](https://github.com/Veldra-opensource/veldra-mesh/issues/61) (prochaine version) : Prowlarr, Sonarr et Radarr cherchent dans votre catalogue comme dans un indexeur, avec une clé propre (Réglages › Torznab), sur ce PC ou, si vous l'ouvrez, depuis votre réseau local
 - [Correctif VPN de la 0.3.5](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.5) : le nœud DHT de Veldra, Iroh et les appels web sont eux aussi liés à la carte du VPN (Linux et macOS), même avec un VPN qui ne prend pas toute la connexion
 - [Fiche « tableau de bord » et NFO des partages](https://github.com/Veldra-opensource/veldra-mesh/pull/92) : tout sur une page en trois colonnes (actions, présentation et NFO, santé du torrent et partageur) ; le .nfo d'un partage est publié avec sa fiche

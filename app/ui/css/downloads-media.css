@@ -69,3 +69,14 @@
 .compat { display: grid; gap: var(--space-2); width: min(560px, 100%); padding: var(--space-4); }
 .compat p { margin: 0; }
 .tv-remote__compat { flex-basis: 100%; font-size: 0.82rem; text-align: left; }
+
+/* Trackers d'un torrent (#62) : ceux du torrent et ceux ajoutés à la main. */
+.trackers { display: grid; gap: var(--space-3); }
+.tracker-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.tracker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.tracker__url { flex: 1 1 260px; min-width: 0; overflow: hidden; font-family: var(--font-mono, monospace); font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; }
+.tracker__state { font-size: 0.8rem; color: var(--color-text-muted); }
+.tracker__remove { margin-left: auto; }
+.tracker-add { display: grid; gap: var(--space-2); }
+.tracker-add__input { min-height: 3.2rem; font-family: var(--font-mono, monospace); font-size: 0.8rem; resize: vertical; }
+.tracker__state--error { color: var(--color-danger); }
