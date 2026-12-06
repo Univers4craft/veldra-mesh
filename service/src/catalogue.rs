@@ -246,6 +246,9 @@ impl Catalogue {
             "ALTER TABLE fiches ADD COLUMN last_opened INTEGER NOT NULL DEFAULT 0",
             [],
         );
+        // Date d'arrivée de la fiche sur ce PC (pas sa date de publication) :
+        // le tri « Ajouts récents » montre d'abord ce qui vient d'arriver.
+        let _ = db.execute("ALTER TABLE fiches ADD COLUMN added_at INTEGER", []);
         // Version 2 : chaque fiche a une origine. Les fiches d'avant n'en
         // avaient pas (elles venaient des anciens imports) : on les retire,
         // les sources actives les réimportent.
@@ -395,6 +398,25 @@ impl Catalogue {
                  PRAGMA user_version = 15;",
             )?;
         }
+        if version < 16 {
+            // Date d'arrivée des fiches déjà là, inconnue : l'ordre d'arrivée
+            // (rowid) est connu, et une fiche n'arrive jamais avant d'être
+            // publiée. La plus grande date de publication vue jusque-là donne
+            // donc une date d'arrivée plausible, dans le bon ordre : une
+            // fiche de pair reçue après un import Archive.org passe devant,
+            // même publiée plus tôt.
+            catalogue.db.execute_batch(
+                "CREATE TEMP TABLE arrivee (r INTEGER PRIMARY KEY, at INTEGER NOT NULL);
+                 INSERT INTO arrivee (r, at)
+                     SELECT rowid, MAX(published_at) OVER (ORDER BY rowid) FROM fiches;
+                 UPDATE fiches SET added_at = (SELECT at FROM arrivee WHERE r = fiches.rowid)
+                     WHERE added_at IS NULL;
+                 DROP TABLE arrivee;
+                 CREATE INDEX IF NOT EXISTS fiches_added ON fiches(added_at);
+                 CREATE INDEX IF NOT EXISTS fiches_category_added ON fiches(category, added_at);
+                 PRAGMA user_version = 16;",
+            )?;
+        }
         Ok(catalogue)
     }
 
@@ -448,11 +470,25 @@ impl Catalogue {
             .map_err(|e| e.to_string())?;
         }
         moves::record(&tx, source_key(fiche).as_deref(), &id).map_err(|e| e.to_string())?;
+        // Nouvelle version d'une fiche déjà là : elle garde sa date d'arrivée,
+        // sans quoi chaque mise à jour la remettrait en tête des ajouts.
+        let added_at: i64 = tx
+            .query_row(
+                "SELECT added_at FROM fiches
+                 WHERE (id = ?1 OR (?2 IS NOT NULL AND source = ?2)) AND added_at IS NOT NULL
+                 ORDER BY added_at LIMIT 1",
+                params![id, source_key(fiche)],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .unwrap_or(unix_now() as i64);
         let genres = genres_of(b);
         tx.execute(
             "INSERT OR REPLACE INTO fiches (id, category, title, year, subtitle, size_bytes,
-                 publisher, publisher_name, published_at, has_image, demo, json, adult, source, origin)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11, ?12, ?13, ?14)",
+                 publisher, publisher_name, published_at, has_image, demo, json, adult, source, origin,
+                 added_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11, ?12, ?13, ?14, ?15)",
             params![
                 id,
                 b.category.as_str(),
@@ -467,7 +503,8 @@ impl Catalogue {
                 json,
                 is_adult(&b.tags) || genres.contains(&ADULT_GENRE),
                 source_key(fiche),
-                origin
+                origin,
+                added_at
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -784,8 +821,12 @@ impl Catalogue {
             "annee_asc" => "f.year IS NULL, f.year ASC, f.title COLLATE NOCASE",
             "taille" => "f.size_bytes DESC",
             "taille_asc" => "f.size_bytes ASC",
-            "ancien" => "f.published_at ASC, f.title COLLATE NOCASE",
-            _ => "f.published_at DESC, f.title COLLATE NOCASE",
+            // Date d'arrivée sur ce PC : un import Archive.org (daté du jour
+            // de l'import) ne cache plus les fiches reçues des pairs après lui.
+            // À date égale (fiches d'avant cette date, voir la migration 16),
+            // l'ordre d'arrivée (rowid) départage.
+            "ancien" => "f.added_at ASC, f.rowid ASC",
+            _ => "f.added_at DESC, f.rowid DESC",
         };
         let limit = q.limit.clamp(1, PAGE_MAX);
         let sql = format!(
@@ -1125,6 +1166,57 @@ mod tests {
             .is_err());
         assert!(c.insert(&signed_at(i64::MAX as u64), "pair").is_err());
         assert!(c.insert(&signed_at(unix_now() + 60), "pair").is_ok());
+    }
+
+    #[test]
+    fn ajouts_recents_par_date_d_arrivee() {
+        let c = filled();
+        // Tout ce qui est déjà là est arrivé il y a une heure.
+        c.db.execute(
+            "UPDATE fiches SET added_at = ?1",
+            [unix_now() as i64 - 3600],
+        )
+        .unwrap();
+        let (_, sample) = c.since(0, 1).unwrap().remove(0);
+        let id = veldra_core::Identity::generate();
+        let mut body = sample.body.clone();
+        body.publisher = id.public_key_hex();
+        body.title = "Arrivée tardive".into();
+        body.external_ids.clear();
+        body.magnet = None;
+        // Publiée il y a un an, mais reçue maintenant : en tête des ajouts.
+        body.published_at = unix_now() - 365 * 24 * 3600;
+        let late = body.sign(&id).unwrap();
+        c.insert(&late, "pair").unwrap();
+        let recent = search(&c, |_| {});
+        assert_eq!(recent.items[0].title, "Arrivée tardive");
+        let added: i64 =
+            c.db.query_row(
+                "SELECT added_at FROM fiches WHERE id = ?1",
+                [late.id()],
+                |r| r.get(0),
+            )
+            .unwrap();
+        // Reçue à nouveau : elle garde sa date d'arrivée.
+        c.db.execute(
+            "UPDATE fiches SET added_at = ?1 WHERE id = ?2",
+            params![added - 10, late.id()],
+        )
+        .unwrap();
+        c.insert(&late, "pair").unwrap();
+        let kept: i64 =
+            c.db.query_row(
+                "SELECT added_at FROM fiches WHERE id = ?1",
+                [late.id()],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, added - 10);
+        let oldest = search(&c, |q| {
+            q.sort = "ancien".into();
+            q.limit = 1000;
+        });
+        assert_eq!(oldest.items.last().unwrap().title, "Arrivée tardive");
     }
 
     #[test]

@@ -7,6 +7,7 @@
 import { api } from './api.js';
 import { bindFilterPopover, bindViewModes, buildFilterPanel, readFilters } from './catalogue-filters.js';
 import { CATEGORIES, card, lazyImages, originLabel, poster, spread } from './catalogue-cards.js';
+import { ficheChat } from './fiche-chat.js';
 import { ficheExtras } from './fiche-extras.js';
 import { renderShowcase } from './catalogue-showcase.js';
 import { seedboxButton } from './seedbox.js';
@@ -459,5 +460,6 @@ function ficheView(f) {
             f.description && el('p', { class: 'fiche__desc', text: f.description }),
             exeCheck.result,
             f.tags?.length > 0 && el('div', { class: 'fiche__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag }))),
-            el('dl', { class: 'kv' }, rows)));
+            el('dl', { class: 'kv' }, rows),
+            ficheChat(f)));
 }

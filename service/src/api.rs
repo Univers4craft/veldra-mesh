@@ -299,6 +299,29 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 None => Err((404, "Fiche introuvable.".into())),
             }
         }
+        // Salon de discussion de la fiche (voir `messaging::fiches`).
+        (method @ (Method::Get | Method::Post), ["v1", "catalogue", "fiche", id, "salon"]) => {
+            let id = &s.readers.get().current_id(id).map_err(internal)?;
+            hidden_adult(s, id)?;
+            let Some(room) = s.readers.get().discussion_room(id).map_err(internal)? else {
+                return Err((404, "Fiche introuvable.".into()));
+            };
+            if method == Method::Post {
+                #[derive(serde::Deserialize)]
+                struct Post {
+                    message: veldra_core::messaging::ChatMessage,
+                }
+                let post: Post = body_up_to(request, 16 * 1024)?;
+                if post.message.room != room {
+                    return Err((400, "Message invalide.".into()));
+                }
+                s.messaging
+                    .post_fiche(post.message)
+                    .map_err(|e| (400, e.to_owned()))?;
+            }
+            let messages = s.messaging.fiche_messages(&room);
+            Ok(json!({ "room": room, "messages": messages }))
+        }
         (Method::Get, ["v1", "catalogue", "torrent", hash]) => {
             check_hash(hash)?;
             let found = s.readers.get().by_hash(hash).map_err(internal)?;

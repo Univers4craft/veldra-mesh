@@ -88,8 +88,13 @@ async fn pass(
         };
         let category = veldra_core::fiche::Category::parse(&share.category)
             .unwrap_or(veldra_core::fiche::Category::Autre);
+        // Œuvre choisie à la main (réponse à une demande) : pas de recherche.
+        let found = match veldra_core::sources::parse_tmdb_work(&share.tmdb) {
+            Some((kind, id)) => tmdb.details(kind, id).await.map(Some),
+            None => tmdb.lookup(category, &title, None).await,
+        };
         // TMDB injoignable : ce partage sera repris au prochain passage.
-        if let Ok(found) = tmdb.lookup(category, &title, None).await {
+        if let Ok(found) = found {
             shares.set_info(&state.path, found);
         }
     }

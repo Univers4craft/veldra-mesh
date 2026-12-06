@@ -25,6 +25,13 @@ struct NewChat {
 }
 
 #[derive(Deserialize)]
+struct Hide {
+    user: String,
+    #[serde(default)]
+    pseudo: String,
+}
+
+#[derive(Deserialize)]
 struct TorrentFile {
     /// Contenu du .torrent en base 64.
     data: String,
@@ -53,12 +60,27 @@ pub fn route(m: &Messaging, request: &mut Request, path: &[&str], query: &str) -
             Ok(json!(people))
         }
         (Method::Get, ["salon", room]) if is_room(room) => {
-            let list = m
+            let hidden = m.hidden_users();
+            let list: Vec<ChatMessage> = m
                 .rooms
                 .lock()
                 .map(|r| r.recent(room, now()))
-                .unwrap_or_default();
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|msg| !hidden.contains(&msg.from))
+                .collect();
             Ok(json!(list))
+        }
+        // Personnes masquées (salons de langue et de fiche).
+        (Method::Get, ["masques"]) => Ok(json!(m.hidden())),
+        (Method::Post, ["masques"]) => {
+            let h: Hide = body(request)?;
+            m.hide(&h.user, &h.pseudo).map_err(refused)?;
+            Ok(json!(m.hidden()))
+        }
+        (Method::Delete, ["masques", user]) if is_hex_key(user) => {
+            m.unhide(user).map_err(refused)?;
+            Ok(json!(m.hidden()))
         }
         (Method::Post, ["salon"]) => {
             let new: NewChat = body_up_to(request, MAX_MESSAGE_BODY)?;

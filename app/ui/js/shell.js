@@ -85,6 +85,15 @@ export function initShell({ onLogout, onViewChange }) {
                     + (net.iroh_relay ? ` · ${t('net.irohRelay')}` : '')
                 : '—';
             setText('[data-net="iroh"]', iroh, shell);
+            // Comment ce PC parle aux autres Veldra : en direct, par un relais, ou les deux.
+            const peers = net.iroh_peers ?? 0;
+            const relayed = net.iroh_relayed ?? 0;
+            const link = net.state !== 'connecte' ? '—'
+                : peers === 0 ? t('net.link.searching')
+                : relayed === 0 ? t('net.link.direct')
+                : relayed >= peers ? t('net.link.relay')
+                : t('net.link.mixed', { relayed: n(relayed) });
+            setText('[data-net="link"]', link, shell);
             showWanted(net.wanted_shares ?? 0);
         } catch {
             misses += 1;

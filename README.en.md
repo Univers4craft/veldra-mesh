@@ -119,17 +119,17 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
+- [Chat room per listing](https://github.com/Veldra-opensource/veldra-mesh/issues/16): a small discussion for each listing (quality, version, subtitles), text only, signed and encrypted from Veldra to Veldra, with proof of work, quotas and a "Hide" button (ratings and reviews come separately)
 - [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29): collective anti-spam computed locally, with no central server
 - [Local Torznab API](https://github.com/Veldra-opensource/veldra-mesh/issues/61): Prowlarr, Sonarr and Radarr can use Veldra Mesh as an indexer
 - [Add your own trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) to a torrent you already share, by hand, without leaving the app
 - [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63): documentation and API so anyone can connect Veldra Mesh to other software
 
-Planned:
-
-- [Signed ratings and reviews per listing](https://github.com/Veldra-opensource/veldra-mesh/issues/16), with a chat room for each listing
-
 Already done:
 
+- [Answer a request with an existing share](https://github.com/Veldra-opensource/veldra-mesh/issues/75): "I have it" lists your shares, closest matches first; the one you pick is linked to the requested work and the requester is notified
+- [Pasting a port on Linux no longer crashes the app](https://github.com/Veldra-opensource/veldra-mesh/issues/77): port fields are text fields in Settings › Network and Server, pasting with spaces or “host:port” works, an invalid port is flagged instead of being saved
+- [Iroh connection shown](https://github.com/Veldra-opensource/veldra-mesh/issues/73): "Iroh: direct" or "via relay" instead of "Reachable", which becomes "Open ports" (torrents, relay)
 - [Delete a share](https://github.com/Veldra-opensource/veldra-mesh/issues/72) from My shares, even one in error: it stops being shared, its listing is withdrawn, and the files stay on disk
 - [macOS version](https://github.com/Veldra-opensource/veldra-mesh/issues/39): Apple Silicon and Intel .dmg, built and signed on GitHub, updates included (since 0.3.3)
 - [Private messages from older versions no longer lost](https://github.com/Veldra-opensource/veldra-mesh/issues/70): a refused message stays with the sender, who retries instead of thinking it was delivered

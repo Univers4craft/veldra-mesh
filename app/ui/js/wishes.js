@@ -2,7 +2,9 @@
  * Catalogue › Demandes : les films et séries que les utilisateurs aimeraient
  * trouver. On en demande un en le cherchant sur TMDB (avec sa propre clé) ;
  * la demande, signée, passe d'un Veldra à l'autre. « Moi aussi » s'ajoute à
- * une demande, « Je l'ai » ouvre l'ajout d'un partage déjà rempli. Dès que
+ * une demande, « Je l'ai » propose de choisir l'un de ses partages (les plus
+ * ressemblants d'abord), qui est alors relié à l'œuvre, ou d'en ajouter un
+ * nouveau, déjà rempli. Dès que
  * l'œuvre arrive au catalogue, la demande passe en « Disponible » et le
  * demandeur reçoit une notification sur l'accueil.
  */
@@ -21,6 +23,11 @@ export function initWishes() {
     const search = dialog.querySelector('[data-wish-search]');
     const found = dialog.querySelector('[data-wish-found]');
     bindDialog(dialog);
+    const haveDialog = document.getElementById('wish-have-dialog');
+    const haveList = haveDialog.querySelector('[data-wish-have-list]');
+    const haveFilter = haveDialog.querySelector('[data-wish-have-filter]');
+    const haveNew = haveDialog.querySelector('[data-wish-have-new]');
+    bindDialog(haveDialog);
     let entries = [];
     let tab = 'toutes';
     let timer = null;
@@ -45,12 +52,80 @@ export function initWishes() {
         }
     }
 
-    /** « Je l'ai » : l'ajout d'un partage, déjà rempli. */
-    function have(e) {
+    /** Ajout d'un nouveau partage, déjà rempli et relié à l'œuvre. */
+    function addNew(e) {
         location.hash = 'partages';
         document.dispatchEvent(new CustomEvent('share:prefill', {
-            detail: { category: category(e.kind), title: label(e) },
+            detail: { category: category(e.kind), title: label(e), tmdb: e.work },
         }));
+    }
+
+    /** « Je l'ai » : choisir l'un de ses partages, ou en ajouter un. */
+    async function have(e) {
+        let settings;
+        let states = [];
+        try {
+            [settings, states] = await Promise.all([api.settings(), api.shares().catch(() => [])]);
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+            return;
+        }
+        const shares = settings.shares ?? [];
+        if (!shares.length) {
+            addNew(e);
+            return;
+        }
+        const ranked = rankShares(shares, e);
+        haveDialog.querySelector('[data-wish-have-help]').textContent = t('wish.haveHelp', { title: label(e) });
+        haveFilter.value = '';
+        haveNew.onclick = () => {
+            haveDialog.close();
+            addNew(e);
+        };
+        const draw = () => {
+            const q = words(haveFilter.value);
+            const shown = ranked.filter((r) => q.every((w) => r.words.includes(w) || r.words.some((x) => x.startsWith(w))));
+            haveList.replaceChildren(...(shown.length ? shown.map((r) => shareChoice(r, e, settings, states)) : [el('li', { class: 'field__help', text: t('wish.haveNone') })]));
+        };
+        haveFilter.oninput = draw;
+        draw();
+        haveDialog.showModal();
+        haveFilter.focus();
+    }
+
+    function shareChoice(r, e, settings, states) {
+        const { share } = r;
+        const linked = share.tmdb === e.work;
+        const state = states.find((s) => s.path === share.path);
+        const meta = [t(`category.${share.category}`), state && t(`shares.status.${state.status}`)].filter(Boolean).join(' · ');
+        return el('li', { class: `wish-found__item${r.close ? ' wish-found__item--close' : ''}` },
+            icon('folder', 'wish-have__icon'),
+            el('div', { class: 'wish-found__text' },
+                el('strong', { text: r.name }),
+                el('span', { class: 'wish__meta', text: meta }),
+                el('span', { class: 'wish-have__path', text: share.path, title: share.path }),
+                (linked || r.close) && el('span', { class: `badge${linked ? ' badge--success' : ''}`, text: t(linked ? 'wish.haveLinked' : 'wish.haveClose') })),
+            el('button', {
+                class: 'btn btn--primary btn--sm', type: 'button', text: t('wish.havePick'), disabled: linked,
+                onclick: () => link(share, e, settings),
+            }));
+    }
+
+    /** Relie le partage à l'œuvre demandée ; sa fiche est republiée. */
+    async function link(share, e, settings) {
+        const shares = settings.shares.map((s) => (s.path === share.path
+            ? { ...s, tmdb: e.work, category: category(e.kind) }
+            : s));
+        try {
+            await api.saveSettings({ ...settings, shares });
+            haveDialog.close();
+            toast(t('wish.haveDone', { title: label(e) }));
+            document.dispatchEvent(new Event('shares:changed'));
+            document.dispatchEvent(new Event('catalogue:changed'));
+            setTimeout(refresh, 3000);
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        }
     }
 
     function card(e) {
@@ -150,4 +225,38 @@ export function initWishes() {
     });
     // Le badge du menu se met à jour même sans ouvrir la page.
     api.wishes().then((list) => { entries = list; render(); }).catch(() => { /* service pas encore prêt */ });
+}
+
+/** Mots d'un titre ou d'un nom de dossier, sans accents ni ponctuation. */
+export function words(text) {
+    return String(text ?? '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length > 1 || /\d/.test(w));
+}
+
+const folderName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
+
+/**
+ * Partages classés par ressemblance avec la demande : part des mots du titre
+ * retrouvés dans le titre ou le dossier, plus l'année et la catégorie. Le
+ * partage déjà relié à l'œuvre passe en tête.
+ */
+export function rankShares(shares, wish) {
+    const wanted = words(wish.title);
+    const cat = wish.kind === 'tv' ? 'serie' : 'film';
+    const ranked = shares.map((share, i) => {
+        const name = share.title || folderName(share.path);
+        const own = words(`${share.title} ${folderName(share.path)}`);
+        const hits = wanted.filter((w) => own.includes(w)).length;
+        let score = wanted.length ? hits / wanted.length : 0;
+        if (wish.year && own.includes(String(wish.year))) score += 0.2;
+        if (share.category === cat) score += 0.1;
+        if (share.tmdb === wish.work) score += 10;
+        return { share, name, words: words(`${name} ${share.path}`), score, full: hits > 0 && hits === wanted.length, i };
+    }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || a.i - b.i);
+    // « Ressemble à la demande » : seulement les meilleurs, titre complet retrouvé.
+    const best = ranked.find((r) => r.full)?.score;
+    return ranked.map((r) => ({ ...r, close: r.full && r.score === best }));
 }

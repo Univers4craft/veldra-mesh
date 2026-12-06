@@ -271,30 +271,35 @@ impl Tmdb {
             if id == 0 {
                 continue;
             }
-            let details = self.get(&format!("/{kind}/{id}"), "language=fr-FR").await?;
-            let mut found = parse_details(&details);
-            found.id = id;
-            found.kind = kind;
-            let mut poster = details["poster_path"].as_str().map(str::to_owned);
-            // Pas de résumé ou d'affiche en français : ceux de la version
-            // anglaise valent mieux que rien.
-            if found.overview.is_empty() || poster.is_none() {
-                let en = self.get(&format!("/{kind}/{id}"), "language=en-US").await?;
-                if found.overview.is_empty() {
-                    found.overview = en["overview"]
-                        .as_str()
-                        .unwrap_or_default()
-                        .trim()
-                        .to_owned();
-                }
-                poster = poster.or_else(|| en["poster_path"].as_str().map(str::to_owned));
-            }
-            if let Some(path) = poster {
-                found.poster = self.poster(&path).await;
-            }
-            return Ok(Some(found));
+            return self.details(kind, id).await.map(Some);
         }
         Ok(None)
+    }
+
+    /// Infos d'une œuvre connue par son identifiant TMDB (« movie » ou « tv »).
+    pub async fn details(&self, kind: &'static str, id: u64) -> anyhow::Result<Found> {
+        let details = self.get(&format!("/{kind}/{id}"), "language=fr-FR").await?;
+        let mut found = parse_details(&details);
+        found.id = id;
+        found.kind = kind;
+        let mut poster = details["poster_path"].as_str().map(str::to_owned);
+        // Pas de résumé ou d'affiche en français : ceux de la version
+        // anglaise valent mieux que rien.
+        if found.overview.is_empty() || poster.is_none() {
+            let en = self.get(&format!("/{kind}/{id}"), "language=en-US").await?;
+            if found.overview.is_empty() {
+                found.overview = en["overview"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned();
+            }
+            poster = poster.or_else(|| en["poster_path"].as_str().map(str::to_owned));
+        }
+        if let Some(path) = poster {
+            found.poster = self.poster(&path).await;
+        }
+        Ok(found)
     }
 
     /// Les affiches viennent du serveur d'images, hors de la limite de l'API.

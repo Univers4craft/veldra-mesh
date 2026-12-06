@@ -36,7 +36,7 @@ export const summary = (m) => m.text || (m.attachment ? `📎 ${m.attachment.nam
  * Affiche `messages` (triés par date) dans `list`. Garde la vue en bas si
  * elle y était déjà, pour ne pas sauter pendant qu'on lit plus haut.
  */
-export function renderMessages(list, messages, { me, onReply, toBottom = false }) {
+export function renderMessages(list, messages, { me, onReply, onHide = null, toBottom = false }) {
     const scroller = list;
     const atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
     const byId = new Map(messages.map((m) => [m.id, m]));
@@ -55,10 +55,16 @@ export function renderMessages(list, messages, { me, onReply, toBottom = false }
                 m.reply_to ? el('p', { class: 'msg__quote', text: quoted ? `${quoted.pseudo} : ${excerpt(summary(quoted))}` : t('chat.quoteMissing') }) : null,
                 m.text ? el('p', { class: 'msg__text', text: m.text }) : null,
                 m.attachment ? attachmentNode(m) : null),
-            el('button', {
-                class: 'icon-btn msg__reply', type: 'button', title: t('chat.reply'), 'aria-label': t('chat.reply'),
-                onclick: () => onReply(m),
-            }, icon('reply', 'icon--sm')));
+            el('span', { class: 'msg__actions' },
+                el('button', {
+                    class: 'icon-btn msg__reply', type: 'button', title: t('chat.reply'), 'aria-label': t('chat.reply'),
+                    onclick: () => onReply(m),
+                }, icon('reply', 'icon--sm')),
+                onHide && m.from !== me ? el('button', {
+                    class: 'icon-btn msg__reply', type: 'button',
+                    title: t('chat.hide', { pseudo: m.pseudo }), 'aria-label': t('chat.hide', { pseudo: m.pseudo }),
+                    onclick: () => onHide(m),
+                }, icon('shield', 'icon--sm')) : null));
     });
     list.replaceChildren(...items);
     // Une image qui finit de charger après coup garde la vue en bas (voir attach.js).

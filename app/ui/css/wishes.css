@@ -18,3 +18,8 @@
 
 .fiche__owned { display: grid; gap: var(--space-1); font-size: 0.85rem; }
 .fiche__owned-list { margin: 0; padding-inline-start: var(--space-4); overflow-wrap: anywhere; }
+
+.wish-have__icon { flex: none; width: 28px; height: 28px; color: var(--color-text-muted); }
+.wish-have__path { font-size: 0.75rem; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wish-found__item--close { outline: 1px solid var(--color-primary); }
+.wish-found__text .badge { justify-self: start; }

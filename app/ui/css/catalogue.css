@@ -150,3 +150,13 @@
 .cat-work[hidden] { display: none; }
 .cat-work__text { flex: 1; min-width: 0; font-weight: 600; }
 .fiche__work { font-size: 0.82rem; }
+
+/* Salon de discussion d'une fiche */
+.fiche-chat { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+.fiche-chat__title { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
+.fiche-chat[open] .fiche-chat__title { margin-bottom: var(--space-2); }
+.fiche-chat .fiche-chat__list { max-height: 320px; padding: var(--space-2) 0; }
+.fiche-chat .fiche-chat__composer { padding: var(--space-2) 0 0; background: none; }
+.fiche-chat__hidden { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.fiche-chat__hidden-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.fiche-chat__hidden-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }

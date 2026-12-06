@@ -794,7 +794,8 @@
                             <dl class="kv">
                                 <dt data-i18n="set.state">État</dt><dd data-net-label></dd>
                                 <dt data-i18n="net.nodes">Nœuds connus</dt><dd data-net="dht_nodes">0</dd>
-                                <dt data-i18n="net.reachable">Joignable</dt><dd data-net="reachable">—</dd>
+                                <dt data-i18n="net.link">Connexion</dt><dd data-net="link">—</dd>
+                                <dt data-i18n="net.reachable">Ports ouverts</dt><dd data-net="reachable">—</dd>
                                 <dt data-i18n="set.upnpState">Ouverture par la box</dt><dd data-net="upnp">—</dd>
                                 <dt data-i18n="net.peers">Veldra en ligne</dt><dd data-net="peers">0</dd>
                                 <dt data-i18n="net.rendezvous" data-i18n-title="net.rendezvousHelp" title="Adresses annoncées aujourd'hui au rendez-vous du réseau DHT, anciennes annonces et PC injoignables compris : ce n'est pas le nombre de personnes en ligne.">Annonces au rendez-vous</dt><dd data-net="rendezvous">—</dd>
@@ -814,17 +815,18 @@
                                 <div class="form form--inline">
                                     <label class="field">
                                         <span class="field__label" data-i18n="set.portTorrent">Torrents (TCP)</span>
-                                        <input class="input" type="number" name="torrent_port" min="1024" max="65535" inputmode="numeric">
+                                        <input class="input" type="text" name="torrent_port" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="ports-error">
                                     </label>
                                     <label class="field">
                                         <span class="field__label" data-i18n="set.portFiche">Fiches (TCP)</span>
-                                        <input class="input" type="number" name="fiche_port" min="1024" max="65535" inputmode="numeric">
+                                        <input class="input" type="text" name="fiche_port" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="ports-error">
                                     </label>
                                     <label class="field">
                                         <span class="field__label" data-i18n="set.portDht">Réseau DHT (UDP)</span>
-                                        <input class="input" type="number" name="dht_port" min="1024" max="65535" inputmode="numeric">
+                                        <input class="input" type="text" name="dht_port" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="ports-error">
                                     </label>
                                 </div>
+                                <p class="field__error" id="ports-error" data-ports-error hidden></p>
                                 <label class="field">
                                     <span class="field__label" data-i18n="set.rendezvousKey">Mot de réseau (facultatif)</span>
                                     <input class="input" type="text" name="rendezvous_key" maxlength="128" autocomplete="off" data-i18n-placeholder="set.rendezvousKeyPlaceholder" placeholder="Aucun : réseau public" aria-label="Mot de réseau">
@@ -1117,7 +1119,7 @@
                     <div class="stat"><dt data-i18n="net.nodes">Nœuds connus</dt><dd data-net="dht_nodes">0</dd></div>
                     <div class="stat"><dt data-i18n="net.peers">Veldra en ligne</dt><dd data-net="peers">0</dd></div>
                     <div class="stat"><dt data-i18n="net.dht">Réseau DHT</dt><dd data-net="dht_size">—</dd></div>
-                    <div class="stat"><dt data-i18n="net.reachable">Joignable</dt><dd data-net="reachable">—</dd></div>
+                    <div class="stat"><dt data-i18n="net.link">Connexion</dt><dd data-net="link">—</dd></div>
                     <div class="stat"><dt><svg class="icon icon--sm"><use href="#i-download"/></svg><span data-i18n="net.down">Réception</span></dt><dd data-net="down">—</dd></div>
                     <div class="stat"><dt><svg class="icon icon--sm"><use href="#i-upload"/></svg><span data-i18n="net.up">Envoi</span></dt><dd data-net="up">—</dd></div>
                 </dl>
@@ -1271,6 +1273,20 @@
         <p class="field__help" data-i18n="wish.searchHelp">Cherchez le film ou la série sur TMDB, puis choisissez-le.</p>
         <input class="input" type="search" data-wish-search data-i18n-placeholder="wish.searchPlaceholder" placeholder="Titre du film ou de la série…" aria-label="Titre du film ou de la série">
         <ul class="wish-found" data-wish-found></ul>
+    </div>
+</dialog>
+<dialog class="modal" id="wish-have-dialog" aria-labelledby="wish-have-title">
+    <div class="modal__head">
+        <h2 class="modal__title" id="wish-have-title" data-i18n="wish.haveTitle">Lequel de vos partages ?</h2>
+        <button class="icon-btn" type="button" data-close data-i18n-title="common.close" title="Fermer" aria-label="Fermer"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal__body form">
+        <p class="field__help" data-wish-have-help></p>
+        <input class="input" type="search" data-wish-have-filter data-i18n-placeholder="wish.haveFilter" placeholder="Chercher dans mes partages…" aria-label="Chercher dans mes partages">
+        <ul class="wish-found" data-wish-have-list></ul>
+    </div>
+    <div class="modal__foot">
+        <button class="btn btn--ghost" type="button" data-wish-have-new data-i18n="wish.haveNew">Ajouter un nouveau partage</button>
     </div>
 </dialog>
 <dialog class="modal" id="share-dialog" aria-labelledby="share-title">

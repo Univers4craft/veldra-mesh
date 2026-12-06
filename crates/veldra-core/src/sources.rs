@@ -84,6 +84,23 @@ pub struct SharedFolder {
     /// tout le dossier.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub library: bool,
+    /// Œuvre TMDB choisie à la main (« movie:603 », « tv:1399 »), par
+    /// exemple en répondant à une demande : la fiche prend cette œuvre au
+    /// lieu de la chercher d'après le titre. Vide = recherche habituelle.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tmdb: String,
+}
+
+/// Lit une œuvre TMDB « movie:603 » / « tv:1399 ».
+pub fn parse_tmdb_work(work: &str) -> Option<(&'static str, u64)> {
+    let (kind, id) = work.split_once(':')?;
+    let kind = match kind {
+        "movie" => "movie",
+        "tv" => "tv",
+        _ => return None,
+    };
+    let id: u64 = id.parse().ok().filter(|n| *n > 0)?;
+    Some((kind, id))
 }
 
 pub const REFRESH_CHOICES: [&str; 3] = ["jour", "semaine", "mois"];
@@ -151,6 +168,10 @@ pub fn sanitize_shares(shares: Vec<SharedFolder>) -> Vec<SharedFolder> {
         if s.library {
             s.title.clear();
             s.torrent = None;
+            s.tmdb.clear();
+        }
+        if parse_tmdb_work(&s.tmdb).is_none() {
+            s.tmdb.clear();
         }
         s.torrent = s.torrent.filter(|t| {
             t.is_absolute()
@@ -228,6 +249,7 @@ mod tests {
             pseudo: String::new(),
             torrent: None,
             library: false,
+            tmdb: String::new(),
         };
         let out = sanitize_shares(vec![f("/home/a/Films"), f("relatif"), f("/home/a/Films")]);
         assert_eq!(out.len(), 1);
@@ -249,5 +271,19 @@ mod tests {
             serde_json::from_value(serde_json::json!({ "path": "/a", "category": "film" }))
                 .unwrap();
         assert!(!old.library);
+    }
+
+    #[test]
+    fn oeuvre_tmdb_choisie() {
+        assert_eq!(parse_tmdb_work("movie:603"), Some(("movie", 603)));
+        assert_eq!(parse_tmdb_work("tv:1399"), Some(("tv", 1399)));
+        assert_eq!(parse_tmdb_work("tv:0"), None);
+        assert_eq!(parse_tmdb_work("person:12"), None);
+        assert_eq!(parse_tmdb_work(""), None);
+        let share: SharedFolder = serde_json::from_value(serde_json::json!({
+            "path": "/home/a/Films/Matrix", "category": "film", "tmdb": "film:603"
+        }))
+        .unwrap();
+        assert!(sanitize_shares(vec![share])[0].tmdb.is_empty());
     }
 }

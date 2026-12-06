@@ -57,24 +57,57 @@ pub fn source_of(ip: Ipv4Addr) -> String {
     format!("{a}.{b}.{c}.0/24")
 }
 
-#[derive(Default)]
+/// Plafonds à l'heure : par provenance, puis par destinataire (ou, pour
+/// les salons de fiche, par auteur).
+#[derive(Clone, Copy)]
+pub struct Limits {
+    pub per_source_letters: u32,
+    pub per_source_bytes: u64,
+    pub per_recipient_letters: u32,
+    pub per_recipient_bytes: u64,
+}
+
+/// Courrier privé.
+const DIRECT: Limits = Limits {
+    per_source_letters: PER_SOURCE_LETTERS,
+    per_source_bytes: PER_SOURCE_BYTES,
+    per_recipient_letters: PER_RECIPIENT_LETTERS,
+    per_recipient_bytes: PER_RECIPIENT_BYTES,
+};
+
 pub struct Quota {
+    limits: Limits,
     sources: HashMap<String, Usage>,
     recipients: HashMap<String, Usage>,
 }
 
+impl Default for Quota {
+    fn default() -> Self {
+        Self::new(DIRECT)
+    }
+}
+
 impl Quota {
+    pub fn new(limits: Limits) -> Self {
+        Self {
+            limits,
+            sources: HashMap::new(),
+            recipients: HashMap::new(),
+        }
+    }
+
     /// Vrai si la lettre passe ; elle est alors comptée.
     pub fn allow(&mut self, from: &str, to: &str, bytes: usize, now: u64) -> bool {
         let bytes = bytes as u64;
+        let l = self.limits;
         let source = self.sources.entry(from.to_owned()).or_default();
         let (sl, sb) = source.totals(now);
-        if sl >= PER_SOURCE_LETTERS || sb + bytes > PER_SOURCE_BYTES {
+        if sl >= l.per_source_letters || sb + bytes > l.per_source_bytes {
             return false;
         }
         let recipient = self.recipients.entry(to.to_owned()).or_default();
         let (rl, rb) = recipient.totals(now);
-        if rl >= PER_RECIPIENT_LETTERS || rb + bytes > PER_RECIPIENT_BYTES {
+        if rl >= l.per_recipient_letters || rb + bytes > l.per_recipient_bytes {
             return false;
         }
         recipient.add(now, bytes);

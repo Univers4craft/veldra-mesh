@@ -119,17 +119,17 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
+- [Salon de discussion par fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/16) : une petite discussion propre à chaque fiche (qualité, version, sous-titres), en texte seul, signée et chiffrée de Veldra en Veldra, avec preuve de travail, quotas et bouton « Masquer » (les notes et avis arrivent à part)
 - [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) : anti-spam collectif calculé chez soi, sans serveur central
 - [API Torznab locale](https://github.com/Veldra-opensource/veldra-mesh/issues/61) : Prowlarr, Sonarr et Radarr peuvent utiliser Veldra Mesh comme indexeur
 - [Ajouter ses propres trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) à un torrent déjà partagé, à la main et sans quitter le logiciel
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) : documentation et API pour que chacun relie Veldra Mesh à d'autres logiciels
 
-Prévu :
-
-- [Notes et avis signés par fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/16), avec un salon de discussion par fiche
-
 Déjà fait :
 
+- [Répondre à une demande avec un partage existant](https://github.com/Veldra-opensource/veldra-mesh/issues/75) : « Je l'ai » propose vos partages, les plus ressemblants d'abord ; celui choisi est relié à l'œuvre demandée et le demandeur est prévenu
+- [Coller un port sous Linux ne fait plus planter l'appli](https://github.com/Veldra-opensource/veldra-mesh/issues/77) : champs de port en texte dans Réglages › Réseau et Serveur, collage avec espaces ou « hôte:port » accepté, port invalide signalé au lieu d'être enregistré
+- [Connexion Iroh affichée](https://github.com/Veldra-opensource/veldra-mesh/issues/73) : « Iroh : en direct » ou « via relais » au lieu de « Joignable », qui devient « Ports ouverts » (torrents, relais)
 - [Supprimer un partage](https://github.com/Veldra-opensource/veldra-mesh/issues/72) depuis Mes partages, même en erreur : il n'est plus partagé, sa fiche est retirée, et les fichiers restent sur le disque
 - [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : .dmg Apple Silicon et Intel, compilés et signés sur GitHub, mises à jour comprises (depuis la 0.3.3)
 - [Messages privés des anciennes versions plus perdus](https://github.com/Veldra-opensource/veldra-mesh/issues/70) : un message refusé reste chez l'expéditeur, qui réessaie au lieu de le croire livré

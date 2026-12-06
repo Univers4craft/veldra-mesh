@@ -59,10 +59,24 @@ export function initChat({ onWriteTo }) {
     }
 
     function show(toBottom = false) {
-        renderMessages(list, messages, { me, toBottom, onReply: (m) => composer.setReply(m) });
+        renderMessages(list, messages, { me, toBottom, onReply: (m) => composer.setReply(m), onHide: hide });
         view.querySelector('[data-chat-empty]').hidden = messages.length > 0;
         if (visible) markRead();
         else showUnread();
+    }
+
+    // Masquer quelqu'un : ses messages disparaissent ici et dans les salons
+    // des fiches (la liste, pour revenir en arrière, est sous le salon de
+    // chaque fiche).
+    async function hide(m) {
+        try {
+            await api.chatHide(m.from, m.pseudo);
+            messages = messages.filter((x) => x.from !== m.from);
+            show();
+            toast(t('chat.hidden', { pseudo: m.pseudo }));
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        }
     }
 
     // Messages arrivés pendant qu'on regardait ailleurs (hors les siens).
