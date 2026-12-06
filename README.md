@@ -120,6 +120,14 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
 - [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : Mac Apple Silicon et Intel, compilée et signée sur GitHub comme les autres
+- [Corrections après le test de la 0.3.2 sous Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/64) : version et licence dans À propos, libellés écrasés, instruction de pare-feu propre à chaque système, diagnostic de téléchargement, chiffres du maillage, une seule fenêtre au lancement
+
+Prévu :
+
+- [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) : anti-spam collectif calculé chez soi, sans serveur central
+- [API Torznab locale](https://github.com/Veldra-opensource/veldra-mesh/issues/61) : Prowlarr, Sonarr et Radarr peuvent utiliser Veldra Mesh comme indexeur
+- [Ajouter ses propres trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) à un torrent déjà partagé, à la main et sans quitter le logiciel
+- [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) : documentation et API pour que chacun relie Veldra Mesh à d'autres logiciels
 
 Déjà fait :
 
@@ -141,6 +149,7 @@ Déjà fait :
 - [Masquer tout ce qui vient d'un partageur](https://github.com/Veldra-opensource/veldra-mesh/issues/23) dans le catalogue (spam, fichiers piégés)
 - [Recherche chez les autres Veldra](https://github.com/Veldra-opensource/veldra-mesh/issues/15) : quand votre recherche trouve peu de fiches, une vingtaine de Veldra connectés sont interrogés
 - [Santé partagée des torrents](https://github.com/Veldra-opensource/veldra-mesh/issues/17) : les Veldra se partagent leurs relevés du DHT, et les fiches dont le torrent est mort sont cachées jusqu'à ce qu'il revive
+- [Mot de réseau facultatif](https://github.com/Veldra-opensource/veldra-mesh/issues/33) : un rendez-vous DHT (et relais Iroh) que seuls ceux qui connaissent le mot peuvent calculer
 - [Alerte quand un torrent contient un programme](https://github.com/Veldra-opensource/veldra-mesh/issues/25) (Windows, Linux, macOS, Android) alors que la fiche annonce un film, une série ou un album : alerte rouge, pause automatique, et « Vérifier les fichiers » avant de télécharger
 
 Les idées à l'étude (version NAS, avis par fiche…) sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.

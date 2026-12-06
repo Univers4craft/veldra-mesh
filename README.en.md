@@ -120,6 +120,14 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
 - [macOS version](https://github.com/Veldra-opensource/veldra-mesh/issues/39): Apple Silicon and Intel Macs, built and signed on GitHub like the others
+- [Fixes after testing 0.3.2 on Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/64): version and licence in About, squashed labels, firewall instructions for each system, download diagnosis, mesh counts, a single window on launch
+
+Planned:
+
+- [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29): collective anti-spam computed locally, with no central server
+- [Local Torznab API](https://github.com/Veldra-opensource/veldra-mesh/issues/61): Prowlarr, Sonarr and Radarr can use Veldra Mesh as an indexer
+- [Add your own trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) to a torrent you already share, by hand, without leaving the app
+- [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63): documentation and API so anyone can connect Veldra Mesh to other software
 
 Already done:
 
@@ -141,6 +149,7 @@ Already done:
 - [Hide everything from a sharer](https://github.com/Veldra-opensource/veldra-mesh/issues/23) in the catalogue (spam, booby-trapped files)
 - [Search other Veldra](https://github.com/Veldra-opensource/veldra-mesh/issues/15): when your search finds few listings, about twenty connected Veldra are asked
 - [Shared torrent health](https://github.com/Veldra-opensource/veldra-mesh/issues/17): Veldra share their DHT checks, and listings whose torrent is dead are hidden until it comes back
+- [Optional network word](https://github.com/Veldra-opensource/veldra-mesh/issues/33): a DHT rendezvous (and Iroh relay rendezvous) that only those who know the word can compute
 - [Warning when a torrent contains a program](https://github.com/Veldra-opensource/veldra-mesh/issues/25) (Windows, Linux, macOS, Android) while the listing claims a movie, a series or an album: red warning, automatic pause, and "Check the files" before downloading
 
 Ideas under consideration (NAS build, per-listing reviews…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
