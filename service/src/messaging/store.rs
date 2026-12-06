@@ -198,6 +198,15 @@ impl Store {
         Ok(())
     }
 
+    /// Remplace une lettre en attente (preuve de travail ajoutée).
+    pub fn set_letter(&self, id: i64, letter: &str) -> rusqlite::Result<()> {
+        self.db.execute(
+            "UPDATE envoi SET letter = ?2 WHERE id = ?1",
+            params![id, letter],
+        )?;
+        Ok(())
+    }
+
     /// Lettre récupérée par son destinataire : elle part sous une heure, le
     /// temps qu'il la confirme en la reprenant si la première fois s'est perdue.
     pub fn picked_up(&self, id: i64, now: u64) -> rusqlite::Result<()> {

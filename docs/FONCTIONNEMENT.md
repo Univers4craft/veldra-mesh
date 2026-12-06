@@ -162,6 +162,13 @@ qu'un partageur est en ligne.
   pour quelqu'un d'éteint attend jusqu'à 30 jours ; un service derrière une box
   fermée vient lui-même relever son courrier. Routes publiques sur le port des
   fiches : `/v1/presence`, `/v1/courrier`, `/v1/attente`, `/v1/salon`.
+- **Contre le courrier en masse** : un message privé déposé chez un autre
+  service porte une preuve de travail (24 bits, un de plus à chaque doublement
+  du poids au-delà de 64 Kio, 27 au plus ; `crates/veldra-core/src/work.rs`).
+  Le service de l'expéditeur la fait en arrière-plan juste après l'envoi :
+  l'application n'attend pas. Le service qui reçoit la vérifie avant de compter
+  la lettre dans les quotas par provenance et par destinataire ; sans elle,
+  rien n'est gardé. Les messages entre comptes d'un même PC n'en ont pas besoin.
 
 ## Sécurité réseau
 

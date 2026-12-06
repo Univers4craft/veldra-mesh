@@ -165,8 +165,11 @@ impl Messaging {
         // Une réponse reste sous 6 Mo (scellée puis en hexadécimal, 12 Mo) :
         // le reste partira à la relève suivante.
         let mut budget: usize = 6 * 1024 * 1024;
+        // Un message privé part avec sa preuve de travail, faite en
+        // arrière-plan juste après son écriture.
         let mine: Vec<_> = pending
             .into_iter()
+            .filter(|p| serde_json::from_str::<Letter>(&p.letter).is_ok_and(|l| !l.needs_work()))
             .filter(|p| self.node_for(p).is_some_and(|n| n == node))
             .take_while(|p| match budget.checked_sub(p.letter.len()) {
                 Some(rest) => {

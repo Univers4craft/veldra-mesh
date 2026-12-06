@@ -38,8 +38,11 @@ async fn deliver_loop(m: Arc<Messaging>, client: reqwest::Client) {
     }
 }
 
-/// Tente d'envoyer tout ce qui est dû.
-async fn deliver_due(m: &Messaging, client: &reqwest::Client) {
+/// Tente d'envoyer tout ce qui est dû, après avoir fait la preuve de travail
+/// des messages privés qui n'en ont pas encore.
+async fn deliver_due(m: &Arc<Messaging>, client: &reqwest::Client) {
+    let stamper = m.clone();
+    let _ = tokio::task::spawn_blocking(move || stamper.stamp_pending()).await;
     let now = now();
     let due = match m.store.lock().map(|s| s.due(now)) {
         Ok(Ok(due)) => due,
@@ -336,6 +339,18 @@ mod tests {
             &sealed.for_sender,
         )
         .unwrap();
+        // Sans sa preuve de travail, la lettre n'est pas encore donnée.
+        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[])));
+        assert_eq!(
+            a.store
+                .lock()
+                .unwrap()
+                .mailbox(&alice.public_key_hex(), 0)
+                .unwrap()
+                .len(),
+            1
+        );
+        b.stamp_pending();
         assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[])));
         let inbox = a
             .store

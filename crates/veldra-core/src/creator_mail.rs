@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 
 use crate::attachment::Attachment;
 use crate::seal;
+use crate::work::{self, digest, leading_zeros};
 use crate::Identity;
 
 pub const MAX_TEXT: usize = 4000;
@@ -37,13 +38,7 @@ const WORK_DOMAIN: &[u8] = b"veldra-lettre-createur-v2";
 
 /// Bits exigés pour une lettre scellée de `sealed_bytes` octets.
 pub fn work_bits(sealed_bytes: usize) -> u32 {
-    let mut bits = WORK_BITS;
-    let mut size = WORK_FREE_BYTES;
-    while sealed_bytes > size && bits < MAX_WORK_BITS {
-        size = size.saturating_mul(2);
-        bits += 1;
-    }
-    bits
+    work::bits_for(sealed_bytes, WORK_BITS, MAX_WORK_BITS, WORK_FREE_BYTES)
 }
 
 /// Ce que lit le créateur.
@@ -123,33 +118,8 @@ pub struct Letter {
 impl Letter {
     /// Cherche le nonce sur tous les cœurs du processeur.
     fn mine(sealed: String, at: u64) -> Self {
-        let seed = seed(&sealed, at);
-        let bits = work_bits(sealed.len() / 2);
-        let threads = std::thread::available_parallelism()
-            .map(|n| n.get() as u64)
-            .unwrap_or(1)
-            .clamp(1, 16);
-        let found = std::sync::atomic::AtomicU64::new(u64::MAX);
-        std::thread::scope(|scope| {
-            for start in 0..threads {
-                let (seed, found) = (&seed, &found);
-                scope.spawn(move || {
-                    let mut nonce = start;
-                    while nonce < found.load(std::sync::atomic::Ordering::Relaxed) {
-                        if leading_zeros(&digest(seed, nonce)) >= bits {
-                            found.fetch_min(nonce, std::sync::atomic::Ordering::Relaxed);
-                            return;
-                        }
-                        nonce += threads;
-                    }
-                });
-            }
-        });
-        Self {
-            sealed,
-            at,
-            nonce: found.into_inner(),
-        }
+        let nonce = work::mine(&seed(&sealed, at), work_bits(sealed.len() / 2));
+        Self { sealed, at, nonce }
     }
 
     fn digest(&self) -> [u8; 32] {
@@ -184,18 +154,6 @@ fn seed(sealed: &str, at: u64) -> [u8; 32] {
     h.update(sealed.as_bytes());
     h.update(at.to_le_bytes());
     h.finalize().into()
-}
-
-fn digest(seed: &[u8; 32], nonce: u64) -> [u8; 32] {
-    let mut h = Sha256::new();
-    h.update(seed);
-    h.update(nonce.to_le_bytes());
-    h.finalize().into()
-}
-
-fn leading_zeros(d: &[u8; 32]) -> u32 {
-    let high = u64::from_be_bytes([d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]]);
-    high.leading_zeros()
 }
 
 pub fn is_letter_id(id: &str) -> bool {

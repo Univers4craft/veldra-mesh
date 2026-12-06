@@ -32,6 +32,7 @@ pub mod settings;
 pub mod sources;
 pub mod vault;
 pub mod wish;
+pub mod work;
 
 pub use identity::Identity;
 pub use profile::{ProfileError, ProfileStore, ProfileSummary, Session};

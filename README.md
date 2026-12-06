@@ -120,6 +120,7 @@ Déjà fait :
 - [UPnP désactivé par défaut](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
 - [Bouton « Générer un .torrent »](https://github.com/Veldra-opensource/veldra-mesh/issues/9) sur la fiche
 - [Démarrage qui ne se fige plus](https://github.com/Veldra-opensource/veldra-mesh/issues/32) quand le fichier .torrent d'un téléchargement a disparu
+- [Preuve de travail pour les messages privés](https://github.com/Veldra-opensource/veldra-mesh/issues/38) déposés chez un autre Veldra
 
 Les idées à l'étude (version NAS, recherche chez les autres Veldra, avis par fiche…) sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.
 
