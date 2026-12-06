@@ -161,6 +161,13 @@ export const fr = {
     'shares.torrentFound': "Un .torrent correspondant a été trouvé : {name}. Vérifiez-le avant d'enregistrer.",
     'shares.status.verification': "Vérification des fichiers…",
     'shares.checked': "{pct} % · {done} vérifiés sur {total}",
+    'shares.libraryLabel': 'Un torrent par sous-dossier (bibliothèque)',
+    'shares.libraryHelp': "Pour un dossier qui contient beaucoup d'œuvres (un film ou une série par sous-dossier) : chacune devient son propre torrent, avec sa fiche et son affiche. Les nouveaux sous-dossiers sont partagés automatiquement.",
+    'shares.librarySuggested': '{n} sous-dossiers trouvés : « Un torrent par sous-dossier » est coché. Décochez-le pour partager tout le dossier en un seul torrent.',
+    'shares.library': 'Bibliothèque',
+    'shares.libraryItems': '{shared} partagés sur {total}',
+    'shares.libraryPreparing': '{n} en préparation',
+    'shares.libraryErrors': '{n} en erreur',
 
     'home.start': "Démarrer",
     'home.startSearch': "Rechercher une application…",

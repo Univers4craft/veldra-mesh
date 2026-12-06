@@ -211,6 +211,17 @@ pub async fn shares_torrent_private(path: String) -> CommandResult<Value> {
     .await
 }
 
+/// Nombre de sous-dossiers d'un dossier (proposition « bibliothèque »).
+#[tauri::command]
+pub async fn shares_folders(path: String) -> CommandResult<Value> {
+    service(
+        "POST",
+        "/v1/shares/sous-dossiers".into(),
+        Some(json!({ "path": path })),
+    )
+    .await
+}
+
 #[tauri::command]
 pub async fn torrents_list() -> CommandResult<Value> {
     service("GET", "/v1/torrents".into(), None).await

@@ -125,7 +125,10 @@ export function shareItem(share, state, order) {
     const name = share.title || share.path.split(/[\\/]/).filter(Boolean).pop() || share.path;
     const status = state?.status ?? 'preparation';
     const total = state?.total_bytes || 0;
-    const pct = status === 'preparation' && total > 0 ? Math.floor(((state.done_bytes || 0) / total) * 100) : null;
+    const items = state?.items;
+    let pct = status === 'preparation' && total > 0 ? Math.floor(((state.done_bytes || 0) / total) * 100) : null;
+    // Bibliothèque : avancement en nombre d'éléments prêts.
+    if (items) pct = status === 'preparation' && items.total > 0 ? Math.floor(((items.shared + items.errors) / items.total) * 100) : null;
     const info = state?.info ?? null;
     return {
         id: state?.info_hash || share.path,

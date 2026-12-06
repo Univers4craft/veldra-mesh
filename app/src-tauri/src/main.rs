@@ -158,6 +158,7 @@ fn main() {
             proxy::shares_list,
             proxy::shares_torrents,
             proxy::shares_torrent_private,
+            proxy::shares_folders,
             seedbox::seedbox_get,
             seedbox::seedbox_save,
             seedbox::seedbox_forget,

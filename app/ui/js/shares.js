@@ -11,6 +11,8 @@ import { shareItem, sharesBrowser } from './shares-browser.js';
 import { bindDialog, el, errorMessage, formatBytes, icon, toast } from './ui.js';
 
 const REFRESH_MS = 3000;
+/** Sous-dossiers à partir desquels « un torrent par sous-dossier » est proposé. */
+const LIBRARY_HINT = 10;
 
 export function initShares() {
     const view = document.querySelector('[data-view="partages"]');
@@ -65,6 +67,7 @@ export function initShares() {
             if (!dir) return;
             form.elements.path.value = dir;
             form.elements.torrent.value = '';
+            if (await suggestLibrary(dir)) return;
             await suggestTorrent(dir);
         } catch (err) {
             toast(errorMessage(err), 'error');
@@ -89,6 +92,24 @@ export function initShares() {
         form.elements.torrent.value = '';
     });
 
+    /** Montre les champs d'un partage simple, ou cache ceux qu'une bibliothèque n'a pas. */
+    function showLibraryFields() {
+        const library = form.elements.library.checked;
+        dialog.querySelectorAll('[data-share-single]').forEach((node) => { node.hidden = library; });
+    }
+    form.elements.library.addEventListener('change', showLibraryFields);
+
+    /** Un dossier plein de sous-dossiers : on propose un torrent par sous-dossier. */
+    async function suggestLibrary(dir) {
+        const { folders = 0 } = await api.shareFolders(dir).catch(() => ({}));
+        if (form.elements.path.value !== dir) return false;
+        form.elements.library.checked = folders >= LIBRARY_HINT;
+        showLibraryFields();
+        if (folders < LIBRARY_HINT) return false;
+        toast(t('shares.librarySuggested', { n: folders }));
+        return true;
+    }
+
     /** Propose le .torrent existant du dossier, s'il y en a un à côté. */
     async function suggestTorrent(dir) {
         const found = await api.shareTorrents(dir).catch(() => []);
@@ -105,6 +126,8 @@ export function initShares() {
         f.title.value = share?.title ?? '';
         f.description.value = share?.description ?? '';
         f.torrent.value = share?.torrent ?? '';
+        f.library.checked = Boolean(share?.library);
+        showLibraryFields();
         fillCategories(f.category, share?.category ?? 'film');
         dialog.querySelector('[data-share-pick]').hidden = Boolean(share);
         deleteButton.hidden = !share;
@@ -142,13 +165,15 @@ export function initShares() {
             return;
         }
         const state = await api.authState().catch(() => ({}));
+        const library = f.library.checked;
         const share = {
             path: f.path.value,
             category: f.category.value,
-            title: f.title.value.trim(),
-            description: f.description.value.trim(),
-            torrent: f.torrent.value || null,
+            title: library ? '' : f.title.value.trim(),
+            description: library ? '' : f.description.value.trim(),
+            torrent: library ? null : (f.torrent.value || null),
             pseudo: state.session?.pseudo ?? '',
+            library,
         };
         const others = settings.shares.filter((s) => s.path !== (editing?.path ?? share.path));
         if (!editing && others.length !== settings.shares.length) {
@@ -192,7 +217,8 @@ export function initShares() {
         const items = shares.map((share, i) => shareItem(share, states.find((st) => st.path === share.path), i));
         browser.render(items, (item) => row(item.share, item.state));
         view.querySelector('[data-shares-empty]').hidden = shares.length > 0;
-        const total = states.reduce((sum, s) => sum + (s.total_bytes || 0), 0);
+        // Les éléments d'une bibliothèque sont déjà comptés dans son total.
+        const total = states.filter((s) => !s.library).reduce((sum, s) => sum + (s.total_bytes || 0), 0);
         view.querySelector('[data-shares-summary]').textContent = shares.length
             ? t(shares.length === 1 ? 'shares.summaryOne' : 'shares.summary', { n: shares.length, size: formatBytes(total) })
             : '';
@@ -203,9 +229,20 @@ export function initShares() {
         const status = state?.status ?? 'preparation';
         const label = status === 'preparation' && share.torrent ? 'shares.status.verification' : `shares.status.${status}`;
         const parts = [t(`category.${share.category}`), t(label)];
-        const preparing = status === 'preparation' && state?.total_bytes > 0;
-        const pct = preparing ? Math.floor((state.done_bytes / state.total_bytes) * 100) : 0;
-        if (preparing) {
+        const items = share.library ? state?.items : null;
+        const preparing = status === 'preparation' && (items ? items.total > 0 : state?.total_bytes > 0);
+        const pct = !preparing ? 0 : items
+            ? Math.floor(((items.shared + items.errors) / items.total) * 100)
+            : Math.floor((state.done_bytes / state.total_bytes) * 100);
+        if (share.library) {
+            parts.splice(1, 0, t('shares.library'));
+            if (items) {
+                parts.push(t('shares.libraryItems', { shared: items.shared, total: items.total }));
+                if (items.preparing) parts.push(t('shares.libraryPreparing', { n: items.preparing }));
+                if (items.errors) parts.push(t('shares.libraryErrors', { n: items.errors }));
+            }
+            if (state?.total_bytes) parts.push(formatBytes(state.total_bytes));
+        } else if (preparing) {
             parts.push(t(share.torrent ? 'shares.checked' : 'shares.progress', {
                 pct, done: formatBytes(state.done_bytes), total: formatBytes(state.total_bytes),
             }));

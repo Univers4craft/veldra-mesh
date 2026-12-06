@@ -1288,6 +1288,13 @@
                 </div>
             </div>
             <div class="field">
+                <label class="check">
+                    <input type="checkbox" name="library">
+                    <span data-i18n="shares.libraryLabel">Un torrent par sous-dossier (bibliothèque)</span>
+                </label>
+                <p class="field__help" data-i18n="shares.libraryHelp">Pour un dossier qui contient beaucoup d'œuvres (un film ou une série par sous-dossier) : chacune devient son propre torrent, avec sa fiche et son affiche. Les nouveaux sous-dossiers sont partagés automatiquement.</p>
+            </div>
+            <div class="field" data-share-single>
                 <span class="field__label" data-i18n="shares.torrentLabel">Fichier .torrent existant (facultatif)</span>
                 <div class="row">
                     <input class="input" name="torrent" readonly data-i18n-placeholder="shares.torrentNone" placeholder="Aucun : Veldra Mesh crée le torrent">
@@ -1296,7 +1303,7 @@
                 </div>
                 <p class="field__help" data-i18n="shares.torrentHelp">Si ce dossier a déjà un .torrent public, Veldra Mesh vérifie seulement les fichiers et le partage sans son tracker, l'original n'est pas modifié. Un .torrent privé (tracker privé) est refusé.</p>
             </div>
-            <label class="field">
+            <label class="field" data-share-single>
                 <span class="field__label" data-i18n="shares.titleLabel">Titre affiché</span>
                 <input class="input" name="title" maxlength="200" data-i18n-placeholder="shares.titleHint" placeholder="Nom du dossier si vide">
             </label>
@@ -1304,7 +1311,7 @@
                 <span class="field__label" data-i18n="cat.category">Catégorie</span>
                 <select class="input select" name="category" data-category-select></select>
             </label>
-            <label class="field">
+            <label class="field" data-share-single>
                 <span class="field__label" data-i18n="shares.description">Description</span>
                 <textarea class="input textarea" name="description" maxlength="2000" rows="4"></textarea>
             </label>

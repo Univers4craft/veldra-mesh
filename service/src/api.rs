@@ -431,6 +431,21 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let ask: Ask = body(request)?;
             to_json(crate::torrent::existing::guess(&ask.path))
         }
+        // Sous-dossiers d'un dossier : l'interface propose alors un torrent
+        // par sous-dossier.
+        (Method::Post, ["v1", "shares", "sous-dossiers"]) => {
+            #[derive(serde::Deserialize)]
+            struct Ask {
+                path: std::path::PathBuf,
+            }
+            let ask: Ask = body(request)?;
+            let folders = crate::shares::library_items(&ask.path)
+                .unwrap_or_default()
+                .iter()
+                .filter(|p| p.is_dir())
+                .count();
+            Ok(json!({ "folders": folders }))
+        }
         // Un .torrent choisi à la main : l'interface refuse un torrent privé.
         (Method::Post, ["v1", "shares", "torrent-prive"]) => {
             #[derive(serde::Deserialize)]
