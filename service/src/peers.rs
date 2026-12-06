@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use tiny_http::{Header, Response, Server};
 use veldra_core::complement::Complement;
 use veldra_core::fiche::Fiche;
+use veldra_core::review::Review;
 use veldra_core::settings::Settings;
 
 use crate::catalogue::{source_key, Catalogue};
@@ -97,6 +98,14 @@ struct Page {
 #[derive(Serialize, Deserialize)]
 struct ComplementPage {
     complements: Vec<Complement>,
+    next: i64,
+    more: bool,
+}
+
+/// Page d'avis (`GET /v1/avis?apres=`), retraits compris.
+#[derive(Serialize, Deserialize)]
+struct ReviewPage {
+    avis: Vec<Review>,
     next: i64,
     more: bool,
 }
@@ -278,6 +287,27 @@ fn serve(
             let _ = request.respond(Response::from_string(body).with_header(json.clone()));
             continue;
         }
+        let reviews_since = request
+            .url()
+            .strip_prefix("/v1/avis?apres=")
+            .and_then(|v| v.parse::<i64>().ok());
+        if let Some(since) = reviews_since.filter(|_| enabled(&settings)) {
+            let list = catalogue
+                .lock()
+                .ok()
+                .and_then(|c| c.reviews_since(since, PAGE + 1).ok())
+                .unwrap_or_default();
+            let more = list.len() > PAGE as usize;
+            let list: Vec<(i64, Review)> = list.into_iter().take(PAGE as usize).collect();
+            let page = ReviewPage {
+                next: list.last().map(|(row, _)| *row).unwrap_or(since),
+                avis: list.into_iter().map(|(_, r)| r).collect(),
+                more,
+            };
+            let body = serde_json::to_string(&page).unwrap_or_default();
+            let _ = request.respond(Response::from_string(body).with_header(json.clone()));
+            continue;
+        }
         let since = request
             .url()
             .strip_prefix("/v1/fiches?apres=")
@@ -335,7 +365,7 @@ async fn pull_loop(
         return;
     };
     // Dernière date reçue de chaque pair, pour ne demander que la suite.
-    let mut seen: HashMap<SocketAddrV4, (i64, i64)> = HashMap::new();
+    let mut seen: HashMap<SocketAddrV4, (i64, i64, i64)> = HashMap::new();
     let daily = daily();
     plan_pull(FIRST_PULL_AFTER);
     tokio::time::sleep(FIRST_PULL_AFTER).await;
@@ -347,7 +377,7 @@ async fn pull_loop(
             let list = usable(&peers);
             let mut tasks = tokio::task::JoinSet::new();
             for peer in list.into_iter().take(MAX_PEERS) {
-                let (since, since_c) = seen.get(&peer).copied().unwrap_or((0, 0));
+                let (since, since_c, since_r) = seen.get(&peer).copied().unwrap_or((0, 0, 0));
                 let (client, catalogue) = (client.clone(), catalogue.clone());
                 let (proposals, boutique) = (proposals.clone(), boutique.clone());
                 let daily = daily.clone();
@@ -355,6 +385,7 @@ async fn pull_loop(
                     let last = pull(&client, &catalogue, &daily, peer, since).await;
                     // Les compléments après les fiches qu'ils complètent.
                     let last_c = pull_complements(&client, &catalogue, peer, since_c).await;
+                    let last_r = pull_reviews(&client, &catalogue, peer, since_r).await;
                     if let Ok(list) =
                         fetch_json(&client, &format!("http://{peer}/v1/sources")).await
                     {
@@ -362,7 +393,7 @@ async fn pull_loop(
                     }
                     boutique.pull_peer(&client, peer).await;
                     crate::home::public::pull(&client, peer).await;
-                    (peer, (last, last_c))
+                    (peer, (last, last_c, last_r))
                 });
             }
             while let Some(Ok((peer, last))) = tasks.join_next().await {
@@ -425,6 +456,36 @@ async fn pull_complements(
         }
         drop(cat);
         if !page.more || page.complements.is_empty() {
+            break;
+        }
+    }
+    since
+}
+
+/// Relève les avis d'un pair après ses fiches (un avis sur une fiche
+/// inconnue est ignoré).
+async fn pull_reviews(
+    client: &reqwest::Client,
+    catalogue: &Mutex<Catalogue>,
+    peer: SocketAddrV4,
+    mut since: i64,
+) -> i64 {
+    for _ in 0..MAX_PAGES {
+        let url = format!("http://{peer}/v1/avis?apres={since}");
+        // Un pair d'une version plus ancienne répond 404 : rien à faire.
+        let Ok(page) = fetch_json::<ReviewPage>(client, &url).await else {
+            break;
+        };
+        since = since.max(page.next);
+        let now = crate::import::text::now();
+        let Ok(cat) = catalogue.lock() else {
+            return since;
+        };
+        for r in &page.avis {
+            let _ = cat.insert_review(r, now, false);
+        }
+        drop(cat);
+        if !page.more || page.avis.is_empty() {
             break;
         }
     }
@@ -621,5 +682,44 @@ mod tests {
         // Deuxième passage : rien de nouveau, rien en double.
         assert_eq!(rt.block_on(pull(&client, &b, &daily, addr, last)), last);
         assert_eq!(n(&b.lock().unwrap()), n(&a.lock().unwrap()));
+    }
+
+    #[test]
+    fn un_pair_recoit_les_avis_d_un_autre() {
+        use veldra_core::review::{ReviewBody, REVIEW_VERSION};
+        let a = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
+        crate::testdata::seed(&a.lock().unwrap()).unwrap();
+        crate::quotas::refresh_own(&a);
+        let b = Mutex::new(Catalogue::in_memory().unwrap());
+        let rt = runtime();
+        let addr = serve_local(a.clone(), &rt);
+        let client = reqwest::Client::new();
+        // Un avis écrit chez A, sur une de ses fiches.
+        let author = veldra_core::Identity::generate();
+        let now = crate::import::text::now();
+        {
+            let cat = a.lock().unwrap();
+            let id = cat.since(0, 1).unwrap()[0].1.id();
+            let review = ReviewBody {
+                version: REVIEW_VERSION,
+                target: cat.review_target(&id).unwrap().unwrap(),
+                rating: 4,
+                text: "Bonne copie".into(),
+                author: author.public_key_hex(),
+                author_name: "alice".into(),
+                written_at: now,
+            }
+            .sign(&author)
+            .unwrap();
+            assert_eq!(cat.insert_review(&review, now, true), Ok(true));
+        }
+        // Sans la fiche, B ignore l'avis ; avec, il le garde.
+        assert!(rt.block_on(pull_reviews(&client, &b, addr, 0)) > 0);
+        assert!(b.lock().unwrap().reviews_since(0, 10).unwrap().is_empty());
+        rt.block_on(pull(&client, &b, &Daily::default(), addr, 0));
+        rt.block_on(pull_reviews(&client, &b, addr, 0));
+        let got = b.lock().unwrap().reviews_since(0, 10).unwrap();
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].1.body.text, "Bonne copie");
     }
 }

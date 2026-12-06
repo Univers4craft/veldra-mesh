@@ -19,6 +19,7 @@
 mod api;
 mod arrivals;
 mod autostart;
+mod avis;
 mod bencode;
 mod boutique;
 mod calendar;
@@ -374,6 +375,7 @@ fn run() -> std::io::Result<()> {
         boutique,
         home,
         torznab,
+        review_key: Arc::new(load_or_create(&data.join("share-key"))?),
         rt: rt.clone(),
     };
     startup::done();

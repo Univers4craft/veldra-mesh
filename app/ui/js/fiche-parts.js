@@ -101,35 +101,6 @@ export function publisherBlock(f, mask) {
         mask);
 }
 
-export function stars(note, cls = '') {
-    const full = Math.round(note);
-    return el('span', { class: `fp-stars ${cls}`, role: 'img', 'aria-label': t('fiche.stars', { n: note }) },
-        ...[1, 2, 3, 4, 5].map((i) => el('span', { class: i <= full ? 'is-on' : '', text: '★' })));
-}
-
-/** Avis (quand le service en donne) : note moyenne, répartition, derniers avis. */
-export function reviewsBlock(f, limit = 2) {
-    const r = f.reviews;
-    if (!r?.count) return null;
-    const max = Math.max(1, ...r.dist);
-    return el('div', { class: 'fp-reviews' },
-        el('div', { class: 'fp-rating' },
-            el('div', { class: 'fp-rating__big' },
-                el('strong', { text: r.average.toLocaleString(locale(), { maximumFractionDigits: 1 }) }),
-                stars(r.average), el('span', { class: 'fp-muted', text: t('fiche.reviewsCount', { n: nf(r.count) }) })),
-            el('div', { class: 'fp-rating__dist' }, ...[5, 4, 3, 2, 1].map((n) => el('div', { class: 'fp-rating__row' },
-                el('span', { text: String(n) }),
-                el('span', { class: 'fp-rating__track' }, bar('', (r.dist[n - 1] / max) * 100)),
-                el('span', { class: 'fp-muted', text: nf(r.dist[n - 1]) }))))),
-        el('ul', { class: 'fp-review-list' }, (r.items ?? []).slice(0, limit).map((rv) => el('li', { class: 'fp-review' },
-            avatar(rv.author, 'fp-avatar--sm'),
-            el('div', {},
-                el('div', { class: 'fp-review__head' },
-                    el('strong', { text: rv.author }), stars(rv.note, 'fp-stars--sm'),
-                    rv.at && el('span', { class: 'fp-muted fp-review__when', text: ago(rv.at) })),
-                rv.text && el('p', { text: rv.text }))))));
-}
-
 /** NFO en police à chasse fixe (dessins ASCII gardés). */
 export function nfoBlock(f) {
     if (!f.nfo) return null;

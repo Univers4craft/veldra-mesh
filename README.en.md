@@ -123,13 +123,13 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
-- [Chat room per listing](https://github.com/Veldra-opensource/veldra-mesh/issues/16): a small discussion for each listing (quality, version, subtitles), text only, signed and encrypted from Veldra to Veldra, with proof of work, quotas and a "Hide" button (ratings and reviews come separately)
 - [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29): collective anti-spam computed locally, with no central server
 - [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63): documentation and API so anyone can connect Veldra Mesh to other software
 - [Signed Windows installers](https://github.com/Veldra-opensource/veldra-mesh/issues/19): Authenticode signing on GitHub, key kept in an HSM, for fewer SmartScreen warnings; the workflow is ready and waits for the certificate ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md), in French)
 
 Already done:
 
+- [Ratings, reviews and a chat room per listing](https://github.com/Veldra-opensource/veldra-mesh/issues/16): 1 to 5 stars and a signed review per torrent (quality, version, subtitles), passed from Veldra to Veldra with the average shown on catalogue cards, and a small discussion for each listing
 - [Version 0.3.6](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.6): the service stays responsive even under heavy load (no more “service busy” or “too many open files” crash), catalogue thumbnails load on their own, and GitHub is checked for a new version every 10 minutes (“Check for updates” card)
 - [Add your own trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) to a torrent you share or download, by hand: they stay on your PC, the published torrent and listing do not change, and “Check” shows what each tracker knows
 - [Local Torznab API](https://github.com/Veldra-opensource/veldra-mesh/issues/61): Prowlarr, Sonarr and Radarr search your catalogue like an indexer, with their own key (Settings › Torznab), on this PC or, if you open it, from your local network

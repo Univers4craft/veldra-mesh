@@ -20,6 +20,7 @@ pub mod hashes;
 pub mod health;
 mod index_vues;
 pub mod masked;
+pub mod reviews;
 pub use by_work::WorkFiche;
 mod meta;
 mod moves;
@@ -104,6 +105,9 @@ pub struct FicheSummary {
     /// Genres de la fiche (pour les rangées du mode Vitrine).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub genres: Vec<String>,
+    /// Moyenne des notes laissées par la communauté.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating: Option<reviews::Rating>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -316,6 +320,7 @@ impl Catalogue {
             counts: Default::default(),
         };
         catalogue.init_complements()?;
+        catalogue.init_reviews()?;
         catalogue.init_works()?;
         catalogue.init_hashes()?;
         catalogue.init_health()?;
@@ -698,6 +703,7 @@ impl Catalogue {
         tx.commit()?;
         if n > 0 {
             self.drop_orphan_complements()?;
+            self.drop_orphan_reviews()?;
         }
         Ok(n)
     }
@@ -856,9 +862,11 @@ impl Catalogue {
                     f.has_image OR EXISTS (SELECT 1 FROM complements c WHERE c.fiche_id = f.id
                         AND json_extract(c.json, '$.image_hex') IS NOT NULL),
                     f.origin, json_extract(f.json, '$.details.torrent'),
-                    (SELECT group_concat(genre) FROM fiche_genres g WHERE g.id = f.id)
+                    (SELECT group_concat(genre) FROM fiche_genres g WHERE g.id = f.id),
+                    {rating}
              FROM fiches f {full_where} ORDER BY {order} LIMIT {limit} OFFSET {}",
-            q.offset
+            q.offset,
+            rating = reviews::RATING_SQL,
         );
         let mut stmt = self.db.prepare(&sql)?;
         let items = stmt
@@ -873,6 +881,7 @@ impl Catalogue {
                     .flatten();
                 let variant = variant::of(name);
                 let genres: Option<String> = r.get(11)?;
+                let rating = reviews::parse_rating(r.get(12)?);
                 Ok(FicheSummary {
                     id: r.get(0)?,
                     category,
@@ -889,6 +898,7 @@ impl Catalogue {
                     genres: genres
                         .map(|g| g.split(',').map(str::to_owned).collect())
                         .unwrap_or_default(),
+                    rating,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -1084,6 +1094,7 @@ impl Catalogue {
         tx.commit()?;
         if removed > 0 {
             self.drop_orphan_complements()?;
+            self.drop_orphan_reviews()?;
             self.db.execute_batch("VACUUM;")?;
         }
         Ok(removed)

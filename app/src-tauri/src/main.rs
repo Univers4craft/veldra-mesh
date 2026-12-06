@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod account;
+mod avis;
 mod backup;
 mod boutique;
 mod commands;
@@ -282,6 +283,9 @@ fn main() {
             home::wishes_search,
             home::wish_add,
             home::wish_withdraw,
+            avis::fiche_reviews,
+            avis::fiche_review_write,
+            avis::fiche_review_withdraw,
             plugins::plugins_list,
             plugins::plugin_test_load,
             plugins::plugin_test_remove,
