@@ -79,6 +79,8 @@ impl Catalogue {
                 [publisher],
             )
             .map_err(|e| e.to_string())?;
+        // Ses avis aussi.
+        self.drop_reviews_of(publisher).map_err(|e| e.to_string())?;
         // `lower` : des fiches gardées avant le refus des clés en majuscules.
         self.remove_where("lower(publisher) = ?1", publisher)
             .map_err(|e| e.to_string())

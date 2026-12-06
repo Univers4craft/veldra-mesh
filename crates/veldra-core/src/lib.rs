@@ -27,6 +27,7 @@ pub mod proposal;
 pub mod pseudo;
 pub mod registry;
 pub mod release;
+pub mod review;
 pub mod seal;
 pub mod secrets;
 pub mod settings;

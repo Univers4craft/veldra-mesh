@@ -214,6 +214,9 @@ export const api = {
     wishesSearch: (query) => call('wishes_search', { query }),
     wishAdd: (kind, tmdb, pseudo) => call('wish_add', { kind, tmdb, pseudo }),
     wishWithdraw: (work) => call('wish_withdraw', { work }),
+    ficheReviews: (id) => call('fiche_reviews', { id }),
+    ficheReviewWrite: (id, rating, text, pseudo) => call('fiche_review_write', { id, rating, text, pseudo }),
+    ficheReviewWithdraw: (id) => call('fiche_review_withdraw', { id }),
 };
 
 /** Écoute un évènement envoyé par l'application (rien dans l'aperçu). */

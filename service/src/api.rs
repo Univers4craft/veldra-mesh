@@ -50,6 +50,8 @@ pub struct Services {
     pub home: Arc<crate::home::Home>,
     /// API Torznab (Prowlarr, Sonarr, Radarr), avec sa propre clé.
     pub torznab: Arc<crate::torznab::Torznab>,
+    /// Clé de partage : signe les notes et avis laissés sur les fiches.
+    pub review_key: Arc<veldra_core::Identity>,
     pub rt: tokio::runtime::Handle,
 }
 
@@ -280,6 +282,9 @@ fn route(request: &mut Request, s: &Services) -> Reply {
     }
 
     if let Some(reply) = crate::home::api::route(&s.home, request) {
+        return reply;
+    }
+    if let Some(reply) = crate::avis::route(s, request, &parts) {
         return reply;
     }
 
@@ -799,7 +804,7 @@ fn status(s: &Services) -> Reply {
 
 /// Refuse une fiche de contenu X tant qu'il est masqué (lien d'une
 /// notification, d'un autre Veldra, d'un téléchargement…).
-fn hidden_adult(s: &Services, id: &str) -> Result<(), (u16, String)> {
+pub(crate) fn hidden_adult(s: &Services, id: &str) -> Result<(), (u16, String)> {
     let hide = s.settings.read().map_err(internal)?.hide_adult;
     if hide && s.readers.get().is_adult(id).map_err(internal)? {
         return Err((404, "Fiche masquée : le contenu X est masqué.".into()));
@@ -895,7 +900,7 @@ fn to_json<T: Serialize>(value: T) -> Reply {
     serde_json::to_value(value).map_err(internal)
 }
 
-fn internal<E: std::fmt::Display>(e: E) -> (u16, String) {
+pub(crate) fn internal<E: std::fmt::Display>(e: E) -> (u16, String) {
     eprintln!("erreur interne : {e}");
     (500, "Erreur interne du service.".into())
 }

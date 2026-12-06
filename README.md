@@ -123,12 +123,12 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
-- [Salon de discussion par fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/16) : une petite discussion propre à chaque fiche (qualité, version, sous-titres), en texte seul, signée et chiffrée de Veldra en Veldra, avec preuve de travail, quotas et bouton « Masquer » (les notes et avis arrivent à part)
 - [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) : anti-spam collectif calculé chez soi, sans serveur central
 - [Signature des installateurs Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/19) : signature Authenticode sur GitHub, clé gardée dans un HSM, pour moins d'alertes SmartScreen ; le workflow est prêt, en attente du certificat ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md))
 
 Déjà fait :
 
+- [Notes, avis et salon par fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/16) : 1 à 5 étoiles et un avis signé par torrent (qualité, version, sous-titres), échangés de Veldra en Veldra avec la moyenne sur les cartes du catalogue, et une petite discussion propre à chaque fiche
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (prochaine version) : [guide des intégrations](docs/INTEGRATIONS.md), trois [exemples complets](exemples/plugins), état de Mes partages et fin des téléchargements dans l'API, modèle d'issue pour les créateurs
 - [Ajouter ses propres trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) (prochaine version) à un torrent en partage ou en téléchargement, à la main : ils restent sur votre PC, le torrent publié et la fiche ne changent pas, et « Vérifier » montre ce que chaque tracker connaît
 - [API Torznab locale](https://github.com/Veldra-opensource/veldra-mesh/issues/61) (prochaine version) : Prowlarr, Sonarr et Radarr cherchent dans votre catalogue comme dans un indexeur, avec une clé propre (Réglages › Torznab), sur ce PC ou, si vous l'ouvrez, depuis votre réseau local

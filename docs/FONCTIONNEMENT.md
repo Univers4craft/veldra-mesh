@@ -204,6 +204,23 @@ sont donc plus retransmises aux autres, et `Catalogue::insert` refuse les suivan
 Ses propres clés ne se masquent pas. La liste est dans Réglages › Catalogue ; ne plus
 masquer laisse les fiches revenir aux relevés suivants.
 
+Notes et avis (`crates/veldra-core/src/review.rs`, `service/src/catalogue/reviews.rs`,
+`service/src/avis.rs`) : chacun peut donner 1 à 5 étoiles et un avis de 1000 caractères
+au plus sur une fiche. L'avis est signé par la clé de partage de son auteur (préfixe
+`veldra-avis:`, distinct des fiches et des compléments) et vise le **torrent**
+(empreinte btih) quand la fiche en a un, sinon la fiche : il suit donc le même torrent
+publié par plusieurs personnes, ou une fiche refaite. Un auteur n'a qu'un avis par
+torrent ; le plus récent remplace l'ancien, et un retrait est un avis sans note, pour
+qu'il se propage aussi. Les avis passent de pair en pair comme les compléments
+(`GET /v1/avis?apres=<ligne>`, relevé après les fiches). Garde-fous sans serveur :
+signature vérifiée, pas d'avis sur ses propres partages (vérifié sur ce PC seulement : les fiches importées, archive.org compris, sont signées par la clé de chacun), avis reçus seulement pour un
+torrent ou une fiche du catalogue, date future refusée, 50 nouveaux avis par auteur et
+par jour (3000 au total), 300 auteurs par torrent, et « Masquer » sur un avis masque
+la clé de son auteur comme « Masquer tout de… » (fiches et avis). La moyenne s'affiche
+sur les cartes du catalogue, le détail sur la fiche. Les avis reçus partent avec leur
+fiche ; ceux écrits sur ce PC restent. API locale : `GET`, `POST {rating, text, pseudo}`
+et `DELETE` sur `/v1/catalogue/fiche/{id}/avis`.
+
 Demandes de partage (`service/src/wants.rs`) : un téléchargement sans personne pour
 l'envoyer est annoncé sur le DHT à l'adresse SHA-1 de `veldra:demande:v1:<empreinte>`.
 Chaque service consulte ces adresses pour ses propres partages et prévient son

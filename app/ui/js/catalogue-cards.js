@@ -6,6 +6,7 @@
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { el, formatBytes, icon } from './ui.js';
+import { ratingBadge } from './fiche-reviews.js';
 
 export const CATEGORIES = ['film', 'serie', 'musique', 'livre', 'document', 'logiciel', 'jeu', 'image', 'autre'];
 /** Deux versions d'une même œuvre sont séparées par au moins ce nombre de cartes. */
@@ -111,7 +112,8 @@ export function card(item, onOpen, images) {
             el('span', { class: 'poster-card__title', text: item.title }),
             el('span', { class: 'poster-card__tags' },
                 episodeBadge(item.episode),
-                item.variant && el('span', { class: 'variant-badge', text: item.variant, title: item.variant })),
+                item.variant && el('span', { class: 'variant-badge', text: item.variant, title: item.variant }),
+                ratingBadge(item.rating)),
             el('span', { class: 'poster-card__meta', text: meta }),
             el('span', { class: 'poster-card__extra' },
                 item.size_bytes > 0 && el('span', { text: formatBytes(item.size_bytes) }),

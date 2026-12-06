@@ -105,6 +105,19 @@ FICHES.splice(3, 0, { ...FICHES[0], id: 'a1c'.padEnd(32, '0') });
 
 /** Aperçu de « Générer un .torrent » : début de la fausse récupération. */
 const previewExports = {};
+let myReview = null;
+function previewReviews() {
+    const now = Math.floor(Date.now() / 1000);
+    const items = [
+        { author: 'c'.repeat(64), author_name: 'Bruno', author_fingerprint: '7D10', rating: 5, text: 'Très belle copie, sous-titres FR propres et bien synchronisés.', written_at: now - 3 * 86400, mine: false },
+        { author: 'd'.repeat(64), author_name: 'Chloé', author_fingerprint: 'A3B9', rating: 3, text: 'Image correcte, mais le son est seulement en stéréo.', written_at: now - 9 * 86400, mine: false },
+    ];
+    const all = myReview ? [myReview, ...items] : items;
+    const stars = [0, 0, 0, 0, 0];
+    all.forEach((r) => { stars[r.rating - 1] += 1; });
+    const average = all.reduce((sum, r) => sum + r.rating, 0) / all.length;
+    return { target: 'ab'.repeat(20), can_review: true, rating: { average, count: all.length }, stars, mine: myReview, items };
+}
 const torrents = [
     { id: 'dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c', name: 'Big Buck Bunny', state: 'actif', progress: 0.42, downloaded_bytes: 116 * MB, uploaded_bytes: 54 * MB, total_bytes: 276 * MB, download_bps: 2.4 * MB, upload_bps: 310 * 1024, eta_secs: 0, error: null, folder: settings.download_dir, peers: 4, peers_seen: 11, seeders: 2, availability: 'verifie', problem: null, missing_bytes: null },
     { id: 'c9e15763f722f23e98a29decdfae341b98d53056', name: 'Cosmos Laundromat', state: 'actif', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 900 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 6, seeders: 0, availability: 'vus', problem: 'pairs_injoignables', missing_bytes: null },
@@ -247,7 +260,8 @@ const commands = {
         if (sorters[q.sort]) items.sort(sorters[q.sort]);
         const eps = [{ season: 3, episode: null, complete: true }, { season: 1, episode: 5, complete: false }, { season: null, episode: null, complete: true }];
         const variants = ['1080p · MULTI · BluRay · x265', '720p · VOSTFR · WEB', '4K · VFF · WEB · HDR', null];
-        const withEp = (f, i) => ({ ...(f.category === 'serie' ? { ...f, episode: eps[i % eps.length] } : f), variant: variants[i % variants.length], genres: genreOf(f) });
+        const ratings = [{ average: 4.4, count: 12 }, null, { average: 3, count: 2 }];
+        const withEp = (f, i) => ({ ...(f.category === 'serie' ? { ...f, episode: eps[i % eps.length] } : f), variant: variants[i % variants.length], genres: genreOf(f), rating: ratings[i % ratings.length] ?? undefined });
         return { total: items.length, counts, genres, items: items.slice(q.offset, q.offset + q.limit).map(withEp), suggestion: items.length === 0 && words.length ? FICHES[0].title : undefined };
     },
     catalogue_fiche: ({ id }) => {
@@ -262,6 +276,16 @@ const commands = {
             : index === 0 ? { level: 'piege', fiches: 3, dead: 1, traps: 1 }
                 : { level: ['nouveau', 'etabli', 'normal'][index % 3], fiches: 14, dead: 2, traps: 0 };
         return { ...f, magnet, reputation, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...ficheExtra(f) };
+    },
+    // Notes et avis : une fiche déjà notée par deux personnes.
+    fiche_reviews: () => previewReviews(),
+    fiche_review_write: ({ rating, text, pseudo }) => {
+        myReview = { author: 'a'.repeat(64), author_name: pseudo || 'Anonyme', author_fingerprint: '4F2A', rating, text, written_at: Math.floor(Date.now() / 1000), mine: true };
+        return previewReviews();
+    },
+    fiche_review_withdraw: () => {
+        myReview = null;
+        return previewReviews();
     },
     catalogue_torrent: ({ hash }) => {
         if (hash !== torrents[0]?.id) throw 'Aucune fiche pour ce téléchargement.';
