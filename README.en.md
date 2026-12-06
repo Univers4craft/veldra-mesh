@@ -130,6 +130,7 @@ Planned:
 
 Already done:
 
+- [Iroh connection shown](https://github.com/Veldra-opensource/veldra-mesh/issues/73): "Iroh: direct" or "via relay" instead of "Reachable", which becomes "Open ports" (torrents, relay)
 - [Delete a share](https://github.com/Veldra-opensource/veldra-mesh/issues/72) from My shares, even one in error: it stops being shared, its listing is withdrawn, and the files stay on disk
 - [macOS version](https://github.com/Veldra-opensource/veldra-mesh/issues/39): Apple Silicon and Intel .dmg, built and signed on GitHub, updates included (since 0.3.3)
 - [Private messages from older versions no longer lost](https://github.com/Veldra-opensource/veldra-mesh/issues/70): a refused message stays with the sender, who retries instead of thinking it was delivered

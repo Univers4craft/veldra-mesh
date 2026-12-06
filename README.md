@@ -130,6 +130,7 @@ Prévu :
 
 Déjà fait :
 
+- [Connexion Iroh affichée](https://github.com/Veldra-opensource/veldra-mesh/issues/73) : « Iroh : en direct » ou « via relais » au lieu de « Joignable », qui devient « Ports ouverts » (torrents, relais)
 - [Supprimer un partage](https://github.com/Veldra-opensource/veldra-mesh/issues/72) depuis Mes partages, même en erreur : il n'est plus partagé, sa fiche est retirée, et les fichiers restent sur le disque
 - [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : .dmg Apple Silicon et Intel, compilés et signés sur GitHub, mises à jour comprises (depuis la 0.3.3)
 - [Messages privés des anciennes versions plus perdus](https://github.com/Veldra-opensource/veldra-mesh/issues/70) : un message refusé reste chez l'expéditeur, qui réessaie au lieu de le croire livré
