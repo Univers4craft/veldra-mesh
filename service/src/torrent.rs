@@ -160,6 +160,7 @@ impl Engine {
         if recovered > 0 {
             eprintln!("{recovered} téléchargement(s) récupéré(s) après un arrêt brutal");
         }
+        webseed::readd_leftovers(&session, &rt, &torrents_dir);
         let aside = prepared.aside;
         let engine = Self {
             listening: session.listen_addr().is_some(),

@@ -51,6 +51,9 @@ const WORKERS: usize = 4;
 /// Échecs d'affilée avant d'écarter une source.
 const MAX_FAILS: u32 = 3;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+/// Taille de morceau maximale acceptée (BitTorrent n'en utilise pas de plus
+/// grosse) : un .torrent piégé ne peut pas faire réserver des gigaoctets.
+const MAX_PIECE: u64 = 64 * 1024 * 1024;
 
 /// Fichier du torrent, à sa place dans le flux continu des données.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,7 +118,7 @@ pub fn layout(torrent: &[u8]) -> anyhow::Result<Option<Layout>> {
     };
     let name = bytes("name").ok_or_else(|| anyhow::anyhow!(".torrent sans nom"))?;
     let piece_length = int(info.get(b"piece length".as_slice()))
-        .filter(|n| *n > 0)
+        .filter(|n| *n > 0 && *n <= MAX_PIECE)
         .ok_or_else(|| anyhow::anyhow!("taille des morceaux absente"))?;
     let pieces = bytes("pieces").ok_or_else(|| anyhow::anyhow!("empreintes absentes"))?;
     anyhow::ensure!(pieces.len() % 20 == 0, "empreintes illisibles");
@@ -163,7 +166,9 @@ pub fn layout(torrent: &[u8]) -> anyhow::Result<Option<Layout>> {
                     padding,
                     disk,
                 });
-                offset += len;
+                offset = offset
+                    .checked_add(len)
+                    .ok_or_else(|| anyhow::anyhow!("taille totale illisible"))?;
             }
             true
         }
@@ -763,7 +768,9 @@ impl Engine {
             // lui redonne pour qu'il revérifie les fichiers.
             if let Err(e) = self.readd(h) {
                 eprintln!("{hash} : reprise par le moteur impossible ({e:#})");
-                self.restart(h);
+                if self.session.get(TorrentIdOrHash::Hash(id)).is_some() {
+                    self.restart(h);
+                }
             }
         } else {
             self.restart(h);
@@ -773,22 +780,158 @@ impl Engine {
 
     /// Retire le torrent du moteur (en gardant les fichiers) et le rajoute :
     /// les fichiers sont revérifiés à l'ajout.
+    ///
+    /// Le rajout peut échouer un moment (état du moteur non écrit sur le
+    /// disque…). Le téléchargement ne doit jamais disparaître pour autant :
+    /// il reste affiché, le rajout est retenté de plus en plus espacé, et
+    /// son .torrent est gardé sur le disque pour un rajout au prochain
+    /// démarrage si le service s'arrête entre-temps.
     fn readd(&self, h: &Arc<ManagedTorrent>) -> anyhow::Result<()> {
         let bytes = h.with_metadata(|m| m.torrent_bytes.clone())?;
-        let opts = AddTorrentOptions {
-            output_folder: Some(h.output_folder().to_string_lossy().into_owned()),
-            only_files: h.only_files(),
-            overwrite: true,
-            ..Default::default()
-        };
+        let hash = h.info_hash().as_string();
+        let folder = h.output_folder().to_path_buf();
+        let saved = Saved::new(&self.torrents_dir, &hash);
+        saved.write(&bytes, &folder)?;
         let id = TorrentIdOrHash::Hash(h.info_hash());
-        self.rt.block_on(async {
-            self.session.delete(id, false).await?;
-            self.session
-                .add_torrent(AddTorrent::from_bytes(bytes), Some(opts))
-                .await
-                .map(|_| ())
-        })
+        self.rt.block_on(self.session.delete(id, false))?;
+        {
+            let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+            pending.insert(
+                hash.clone(),
+                super::Pending {
+                    name: h.name().unwrap_or_else(|| hash.clone()),
+                    error: None,
+                    since: Instant::now(),
+                },
+            );
+        }
+        let engine = self.clone();
+        let only = h.only_files();
+        let task = async move {
+            let mut attempt = 0u32;
+            loop {
+                let opts = AddTorrentOptions {
+                    output_folder: Some(folder.to_string_lossy().into_owned()),
+                    only_files: only.clone(),
+                    overwrite: true,
+                    ..Default::default()
+                };
+                let result = engine
+                    .session
+                    .add_torrent(AddTorrent::from_bytes(bytes.clone()), Some(opts))
+                    .await;
+                let done = {
+                    let mut pending = engine.pending.lock().unwrap_or_else(|e| e.into_inner());
+                    match result {
+                        Ok(_) => {
+                            pending.remove(&hash);
+                            true
+                        }
+                        // Retiré par l'utilisateur pendant ce temps.
+                        Err(_) if !pending.contains_key(&hash) => true,
+                        Err(e) => {
+                            eprintln!("{hash} : rajout au moteur impossible ({e:#}), nouvel essai");
+                            if let Some(p) = pending.get_mut(&hash) {
+                                p.error = (attempt >= 2).then(|| format!("{e:#}"));
+                            }
+                            false
+                        }
+                    }
+                };
+                if done {
+                    saved.remove();
+                    return;
+                }
+                attempt += 1;
+                let wait = READD_WAITS[(attempt as usize - 1).min(READD_WAITS.len() - 1)];
+                tokio::time::sleep(wait).await;
+            }
+        };
+        self.rt.spawn(task);
+        Ok(())
+    }
+}
+
+/// Délais entre deux rajouts au moteur.
+const READD_WAITS: [Duration; 5] = [
+    Duration::from_millis(500),
+    Duration::from_secs(2),
+    Duration::from_secs(10),
+    Duration::from_secs(30),
+    Duration::from_secs(60),
+];
+
+/// .torrent et dossier d'un téléchargement en cours de rajout au moteur,
+/// gardés sur le disque jusqu'à ce que le moteur l'ait repris.
+pub(crate) struct Saved {
+    torrent: PathBuf,
+    folder: PathBuf,
+}
+
+impl Saved {
+    fn new(torrents_dir: &Path, hash: &str) -> Self {
+        Self {
+            torrent: torrents_dir.join(format!("{hash}.web.torrent")),
+            folder: torrents_dir.join(format!("{hash}.web.dossier")),
+        }
+    }
+
+    fn write(&self, bytes: &[u8], folder: &Path) -> std::io::Result<()> {
+        if let Some(dir) = self.torrent.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(&self.folder, folder.to_string_lossy().as_bytes())?;
+        std::fs::write(&self.torrent, bytes)
+    }
+
+    fn remove(&self) {
+        let _ = std::fs::remove_file(&self.torrent);
+        let _ = std::fs::remove_file(&self.folder);
+    }
+}
+
+/// Au démarrage : rajoute les téléchargements qu'un arrêt a laissés hors du
+/// moteur pendant leur rajout. Les fichiers sont revérifiés.
+pub(crate) fn readd_leftovers(
+    session: &Arc<librqbit::Session>,
+    rt: &tokio::runtime::Handle,
+    torrents_dir: &Path,
+) {
+    let Ok(entries) = std::fs::read_dir(torrents_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(hash) = name.strip_suffix(".web.torrent") else {
+            continue;
+        };
+        let saved = Saved::new(torrents_dir, hash);
+        let (Ok(bytes), Ok(folder)) = (
+            std::fs::read(&saved.torrent),
+            std::fs::read_to_string(&saved.folder),
+        ) else {
+            saved.remove();
+            continue;
+        };
+        let present = parse_hash(hash)
+            .map(|id| session.get(TorrentIdOrHash::Hash(id)).is_some())
+            .unwrap_or(false);
+        if !present {
+            let opts = AddTorrentOptions {
+                output_folder: Some(folder),
+                overwrite: true,
+                ..Default::default()
+            };
+            match rt.block_on(session.add_torrent(AddTorrent::from_bytes(bytes), Some(opts))) {
+                Ok(_) => eprintln!("{hash} : repris par le moteur après un arrêt"),
+                // Gardé : nouvel essai au prochain démarrage.
+                Err(e) => {
+                    eprintln!("{hash} : reprise impossible ({e:#})");
+                    continue;
+                }
+            }
+        }
+        saved.remove();
     }
 }
 

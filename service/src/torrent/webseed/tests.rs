@@ -145,6 +145,13 @@ fn lit_les_sources_web() {
         "https://miroir.org/iso/a.iso"
     );
 
+    // Morceaux démesurés (.torrent piégé) : refusé.
+    let mut huge = root.clone();
+    if let Some(Value::Dict(info)) = huge.get_mut(b"info".as_slice()) {
+        info.insert(b"piece length".to_vec(), Value::Int(1 << 40));
+    }
+    assert!(layout(&bencode::encode(&Value::Dict(huge))).is_err());
+
     root.remove(b"url-list".as_slice());
     assert_eq!(layout(&bencode::encode(&Value::Dict(root))).unwrap(), None);
 }
@@ -354,6 +361,44 @@ fn le_superviseur_termine_un_torrent_sans_pairs() {
     assert!(engine.watch().holds.is_empty(), "mise de côté levée");
     assert!(engine.watch().web.is_empty());
 
+    drop(engine);
+    rt.shutdown_background();
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// Un arrêt du service pendant le rajout au moteur : le téléchargement est
+/// repris au démarrage suivant au lieu de disparaître.
+#[test]
+fn rajout_interrompu_repris_au_demarrage() {
+    let root = temp("reprise");
+    let a = data(3 * PIECE, 9);
+    let t = torrent("item", &[("film.mp4", &a)], b("http://exemple/"));
+    let out = root.join("dl").join("item");
+    let l = layout(&t).unwrap().unwrap();
+    for p in 0..l.hashes.len() {
+        write_piece(&l, &out, p, &a[p * PIECE..(p + 1) * PIECE]).unwrap();
+    }
+    let dir = root.join("torrents");
+    let saved = Saved::new(&dir, "aa");
+    saved.write(&t, &out).unwrap();
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let mut settings = veldra_core::settings::Settings {
+        download_dir: root.join("dl"),
+        ..Default::default()
+    };
+    settings.network.torrent_port = 0;
+    let engine = Engine::start_in(rt.handle().clone(), &settings, Vec::new(), dir.clone()).unwrap();
+    let list = engine.list();
+    assert_eq!(list.len(), 1, "repris au démarrage");
+    let id = list[0].id.clone();
+    let end = Instant::now() + Duration::from_secs(30);
+    while Instant::now() < end && engine.list()[0].state != "termine" {
+        thread::sleep(Duration::from_millis(200));
+    }
+    assert_eq!(engine.list()[0].state, "termine");
+    assert!(!saved.torrent.exists(), "fichiers de reprise effacés");
+    assert_eq!(id.len(), 40);
     drop(engine);
     rt.shutdown_background();
     let _ = std::fs::remove_dir_all(root);
