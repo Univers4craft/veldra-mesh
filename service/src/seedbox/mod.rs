@@ -201,14 +201,64 @@ impl Login<'_> {
 
 /// Message lisible pour une erreur réseau.
 fn net_error(e: reqwest::Error) -> String {
-    if e.is_timeout() {
-        "La seedbox ne répond pas (délai dépassé).".into()
-    } else if e.is_connect() {
-        "Impossible de joindre la seedbox : vérifiez l'adresse et le port.".into()
-    } else if e.is_decode() {
+    let https = e.url().is_some_and(|u| u.scheme() == "https");
+    // La cause précise (certificat, connexion coupée…) n'est visible que dans
+    // la chaîne des erreurs sources.
+    let detail = format!("{e:?}");
+    net_message(
+        &detail,
+        https,
+        e.is_timeout(),
+        e.is_connect(),
+        e.is_decode(),
+    )
+}
+
+fn net_message(detail: &str, https: bool, timeout: bool, connect: bool, decode: bool) -> String {
+    let has = |words: &[&str]| words.iter().any(|w| detail.contains(w));
+    if has(&[
+        "InvalidCertificate",
+        "UnknownIssuer",
+        "CaUsedAsEndEntity",
+        "certificate",
+    ]) {
+        "Certificat HTTPS de la seedbox refusé (auto-signé, expiré ou pour un autre nom). \
+         Sur le réseau local, désactivez HTTPS dans les options de la WebUI et utilisez \
+         http:// ; sinon installez un certificat valide."
+            .into()
+    } else if !https && has(&["IncompleteMessage", "ConnectionReset", "connection closed"]) {
+        "La seedbox a coupé la connexion : sa WebUI est sans doute en HTTPS. \
+         Essayez l'adresse avec https://."
+            .into()
+    } else if https
+        && has(&[
+            "InvalidContentType",
+            "InvalidMessage",
+            "CorruptMessage",
+            "HandshakeFailure",
+        ])
+    {
+        "La seedbox ne parle pas HTTPS sur ce port : essayez l'adresse avec http://.".into()
+    } else if has(&["ConnectionRefused"]) {
+        "La seedbox refuse la connexion sur ce port : vérifiez le port, et que la WebUI \
+         écoute sur le réseau (adresse « * » ou celle du PC, pas 127.0.0.1)."
+            .into()
+    } else if timeout && https {
+        "La seedbox ne répond pas (délai dépassé). Si sa WebUI n'est pas en HTTPS, \
+         essayez l'adresse avec http://."
+            .into()
+    } else if timeout {
+        "La seedbox ne répond pas (délai dépassé) : vérifiez l'adresse, le port \
+         et le pare-feu de la machine qui l'héberge."
+            .into()
+    } else if connect {
+        "Impossible de joindre la seedbox : vérifiez l'adresse, le port et le pare-feu \
+         de la machine qui l'héberge."
+            .into()
+    } else if decode {
         "Réponse inattendue : est-ce le bon logiciel et la bonne adresse ?".into()
     } else {
-        format!("Seedbox injoignable : {e}")
+        "Seedbox injoignable : vérifiez l'adresse (http:// ou https://) et le port.".into()
     }
 }
 
@@ -248,6 +298,19 @@ mod tests {
         );
         assert!(clean_url("ftp://box.example").is_err());
         assert!(clean_url("https://moi:secret@box.example").is_err());
+    }
+
+    #[test]
+    fn network_errors_are_explained() {
+        // Textes relevés contre qbittorrent-nox 5.3.1 (Docker).
+        let cert = "source: hyper_util::client::legacy::Error(Connect, Custom { kind: Other, error: Custom { kind: InvalidData, error: InvalidCertificate(Other(OtherError(CaUsedAsEndEntity))) } })";
+        assert!(net_message(cert, true, false, true, false).contains("Certificat"));
+        let http_on_https = "source: hyper_util::client::legacy::Error(SendRequest, hyper::Error(IncompleteMessage))";
+        assert!(net_message(http_on_https, false, false, false, false).contains("https://"));
+        let refused = r#"ConnectError("tcp connect error", 10.0.0.2:8080, Os { code: 111, kind: ConnectionRefused, message: "Connection refused" })"#;
+        assert!(net_message(refused, false, false, true, false).contains("127.0.0.1"));
+        assert!(net_message("", true, true, false, false).contains("http://"));
+        assert!(net_message("", false, false, false, false).contains("http:// ou https://"));
     }
 
     #[test]
