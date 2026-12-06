@@ -65,6 +65,19 @@ pub async fn catalogue_search(query: Value) -> CommandResult<Value> {
     }
 }
 
+/// Pose la recherche aux autres Veldra connectés (voir `recherche` côté
+/// service) : jusqu'à 20 pairs, quelques secondes chacun.
+#[tauri::command]
+pub async fn catalogue_remote_search(query: Value) -> CommandResult<Value> {
+    service_timeout(
+        "POST",
+        "/v1/catalogue/recherche-distante".into(),
+        Some(query),
+        std::time::Duration::from_secs(30),
+    )
+    .await
+}
+
 /// Fiche du catalogue d'un téléchargement (d'après l'empreinte du torrent).
 #[tauri::command]
 pub async fn catalogue_torrent(hash: String) -> CommandResult<Value> {

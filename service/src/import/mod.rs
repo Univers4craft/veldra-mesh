@@ -10,7 +10,11 @@
 
 mod archive;
 pub mod classify;
-mod folder;
+pub mod folder;
+
+/// Un torrent de dossier vu vivant il y a moins d'une heure n'est pas
+/// relevé de nouveau à la relecture du dossier (voir `crate::sante`).
+const FRESH_ALIVE: u64 = 3600;
 mod rss;
 pub use rss::total_length;
 pub mod suggest;
@@ -496,8 +500,27 @@ impl Importer {
                 if this.cancelled() {
                     return Ok((false, false));
                 }
-                let peers = folder::peers(&this.dht, &item.hash).await?;
                 let key = folder::source_key(&publisher, &item.hash);
+                // Vu vivant il y a peu (par ce PC ou un autre Veldra) et
+                // déjà au catalogue : pas besoin d'un nouveau relevé DHT.
+                let fresh = this.catalogue.lock().ok().is_some_and(|c| {
+                    c.source_category(&key)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|stored| stored != "autre")
+                        && c.seen_alive_within(&item.hash, FRESH_ALIVE, crate::import::text::now())
+                });
+                if fresh && category.is_none() {
+                    return Ok((true, false));
+                }
+                let peers = folder::peers(&this.dht, &item.hash).await?;
+                if let Ok(cat) = this.catalogue.lock() {
+                    let _ = cat.record_check(
+                        &item.hash,
+                        peers.min(u32::MAX as usize) as u32,
+                        crate::import::text::now(),
+                    );
+                }
                 if peers == 0 {
                     if let Ok(cat) = this.catalogue.lock() {
                         let _ = cat.remove_source(&key);

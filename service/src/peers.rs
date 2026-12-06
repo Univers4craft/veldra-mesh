@@ -184,6 +184,12 @@ fn serve(
         else {
             continue;
         };
+        let Some(request) = crate::recherche::handle(request, enabled(&settings)) else {
+            continue;
+        };
+        let Some(request) = crate::sante::handle(request, enabled(&settings)) else {
+            continue;
+        };
         let Some(mut request) = crate::home::public::handle(request, enabled(&settings)) else {
             continue;
         };
@@ -279,7 +285,7 @@ async fn pull_loop(
     };
     // Dernière date reçue de chaque pair, pour ne demander que la suite.
     let mut seen: HashMap<SocketAddrV4, (i64, i64)> = HashMap::new();
-    let daily = Arc::new(Daily::default());
+    let daily = daily();
     plan_pull(FIRST_PULL_AFTER);
     tokio::time::sleep(FIRST_PULL_AFTER).await;
     loop {
@@ -389,36 +395,58 @@ async fn pull(
             crate::relais_vus::seen(&id, IpAddr::V4(*peer.ip()), crate::import::text::now());
         }
         since = since.max(page.next);
-        if let Ok(cat) = catalogue.lock() {
-            // Seulement les tampons des clés de la page : un pair ne peut pas
-            // faire écrire des milliers de lignes avec une seule réponse.
-            for (publisher, nonce) in &page.cles {
-                if page.fiches.iter().any(|f| &f.body.publisher == publisher) {
-                    let _ = cat.record_key_work(publisher, *nonce);
-                }
-            }
-        }
-        let now = crate::import::text::now();
-        for fiche in &page.fiches {
-            let Ok(cat) = catalogue.lock() else {
-                return since;
-            };
-            let known = source_key(fiche).is_some_and(|k| cat.has_source(&k).unwrap_or(true))
-                || cat.contains(&fiche.id()).unwrap_or(true);
-            let publisher = &fiche.body.publisher;
-            if !known && daily.admits(&cat, publisher, now) {
-                // `insert` vérifie la signature et rejette toute fiche invalide.
-                if cat.insert(fiche, ORIGIN).is_ok() {
-                    daily.accepted(publisher, now);
-                    crate::arrivals::new_fiche();
-                }
-            }
+        if admit(catalogue, daily, &page.fiches, &page.cles).is_err() {
+            return since;
         }
         if !page.more || page.fiches.is_empty() {
             break;
         }
     }
     since
+}
+
+/// Quotas du jour par clé, communs au relevé et à la recherche chez les
+/// autres Veldra (voir `recherche`).
+pub(crate) fn daily() -> Arc<Daily> {
+    static DAILY: std::sync::OnceLock<Arc<Daily>> = std::sync::OnceLock::new();
+    DAILY.get_or_init(Default::default).clone()
+}
+
+/// Fait entrer au catalogue les fiches reçues d'un pair : signature vérifiée,
+/// fiches déjà connues ignorées, chaque clé tenue à son quota (voir
+/// `quotas`). Renvoie le nombre de fiches ajoutées.
+pub(crate) fn admit(
+    catalogue: &Mutex<Catalogue>,
+    daily: &Daily,
+    fiches: &[Fiche],
+    cles: &BTreeMap<String, u64>,
+) -> Result<usize, ()> {
+    if let Ok(cat) = catalogue.lock() {
+        // Seulement les tampons des clés reçues : un pair ne peut pas faire
+        // écrire des milliers de lignes avec une seule réponse.
+        for (publisher, nonce) in cles {
+            if fiches.iter().any(|f| &f.body.publisher == publisher) {
+                let _ = cat.record_key_work(publisher, *nonce);
+            }
+        }
+    }
+    let now = crate::import::text::now();
+    let mut added = 0;
+    for fiche in fiches {
+        let cat = catalogue.lock().map_err(|_| ())?;
+        let known = source_key(fiche).is_some_and(|k| cat.has_source(&k).unwrap_or(true))
+            || cat.contains(&fiche.id()).unwrap_or(true);
+        let publisher = &fiche.body.publisher;
+        if !known && daily.admits(&cat, publisher, now) {
+            // `insert` vérifie la signature et rejette toute fiche invalide.
+            if cat.insert(fiche, ORIGIN).is_ok() {
+                daily.accepted(publisher, now);
+                crate::arrivals::new_fiche();
+                added += 1;
+            }
+        }
+    }
+    Ok(added)
 }
 
 /// Une page de fiches, avec l'identifiant de relais du pair s'il en est un.
@@ -441,7 +469,7 @@ async fn fetch_page(client: &reqwest::Client, url: &str) -> anyhow::Result<(Page
     Ok((serde_json::from_slice(&raw)?, relay))
 }
 
-async fn fetch_json<T: serde::de::DeserializeOwned>(
+pub(crate) async fn fetch_json<T: serde::de::DeserializeOwned>(
     client: &reqwest::Client,
     url: &str,
 ) -> anyhow::Result<T> {

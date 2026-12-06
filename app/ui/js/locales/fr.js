@@ -1037,6 +1037,13 @@ export const fr = {
 
     "cat.didYouMean": "Vouliez-vous dire « {title} » ?",
 
+    // Recherche chez les autres Veldra
+    "cat.remoteAsking": "recherche chez les autres Veldra…",
+    "cat.remoteFound": "{n} fiches trouvées chez les autres Veldra ({peers} ont répondu)",
+    "cat.remoteFoundOne": "1 fiche trouvée chez les autres Veldra ({peers} ont répondu)",
+    "cat.remoteNone": "rien de plus chez les autres Veldra ({peers} ont répondu)",
+    "cat.remoteNobody": "aucun autre Veldra connecté pour l'instant",
+
     // Boutique
     "boutique.tab.applis": "Applications",
     "boutique.tab.fonds": "Fonds d'écran",

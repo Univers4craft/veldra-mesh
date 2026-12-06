@@ -16,6 +16,10 @@ import { executablesCheck } from './fiche-executables.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
+/** En dessous, la recherche part aussi chez les autres Veldra. */
+const FEW = 20;
+/** Même question pas reposée aux autres Veldra avant 2 minutes. */
+const ASK_AGAIN_AFTER = 2 * 60_000;
 
 /** Remplit une liste déroulante avec les catégories, traduites. */
 export function fillCategories(select, selected = 'film') {
@@ -103,11 +107,59 @@ export function initCatalogue() {
             if (state.mode === 'vitrine') drawShowcase();
             more.hidden = last;
             view.querySelector('[data-cat-empty]').hidden = result.total > 0;
-            view.querySelector('[data-cat-summary]').textContent = summary(result.total, state.query) + (result.offline ? ` · ${t('cat.offline')}` : '');
+            showSummary(result);
             showSuggestion(result.suggestion);
             state.loaded = true;
+            if (!append) askOthers(result);
         } catch (err) {
             toast(errorMessage(err), 'error');
+        }
+    }
+
+    /**
+     * Recherche chez les autres Veldra : quand la recherche trouve peu de
+     * fiches ici, la question part chez une vingtaine de Veldra connectés.
+     * Les fiches reçues entrent au catalogue et la grille est relue.
+     */
+    const asked = new Map();
+    let remote = { key: '', text: '' };
+    let lastResult = null;
+    function remoteKey() {
+        return `${state.query.trim().toLowerCase()}\u0000${state.category ?? ''}`;
+    }
+    function showSummary(result) {
+        lastResult = result;
+        const note = remote.key === remoteKey() && remote.text ? ` · ${remote.text}` : '';
+        view.querySelector('[data-cat-summary]').textContent =
+            summary(result.total, state.query) + (result.offline ? ` · ${t('cat.offline')}` : '') + note;
+    }
+    function setRemote(key, text) {
+        remote = { key, text };
+        if (lastResult) showSummary(lastResult);
+    }
+    async function askOthers(result) {
+        const q = state.query.trim();
+        if (result.offline || state.work || q.length < 2 || result.total >= FEW) return;
+        const key = remoteKey();
+        if (Date.now() - (asked.get(key) ?? 0) < ASK_AGAIN_AFTER) return;
+        asked.set(key, Date.now());
+        setRemote(key, t('cat.remoteAsking'));
+        try {
+            const r = await api.catalogueRemoteSearch({ query: q, category: state.category });
+            if (r.skipped) {
+                // Trop tôt ou une autre recherche en cours : reposée au prochain essai.
+                if (r.skipped !== 'deja-posee') asked.delete(key);
+                if (remote.key === key) setRemote(key, '');
+                return;
+            }
+            const text = !r.asked ? t('cat.remoteNobody')
+                : r.added > 0 ? t(r.added === 1 ? 'cat.remoteFoundOne' : 'cat.remoteFound', { n: r.added, peers: r.answered })
+                    : t('cat.remoteNone', { peers: r.answered });
+            setRemote(key, text);
+            if (r.added > 0 && key === remoteKey()) load();
+        } catch {
+            asked.delete(key);
+            if (remote.key === key) setRemote(key, '');
         }
     }
 
@@ -130,7 +182,7 @@ export function initCatalogue() {
             renderGenres(genres, result.genres ?? [], state.genre, result.total);
             more.hidden = state.offset + PAGE >= result.total;
             view.querySelector('[data-cat-empty]').hidden = result.total > 0 || grid.children.length > 0;
-            view.querySelector('[data-cat-summary]').textContent = summary(result.total, state.query) + (result.offline ? ` · ${t('cat.offline')}` : '');
+            showSummary(result);
         } catch {
             /* service indisponible : nouvel essai au prochain tour */
         }

@@ -100,6 +100,30 @@ lecture ajoute les nouveautés sans rien effacer. Couper une source retire ses f
   (jusqu'à 30 bits), dont la moitié par jour. Chaque service calcule une fois le
   tampon de ses propres clés, à la mesure de ce qu'il publie, et le joint aux pages
   `/v1/fiches` (champ `cles`, ignoré par les versions d'avant).
+- **Recherche chez les autres Veldra** (`service/src/recherche.rs`) : quand une
+  recherche trouve moins de 20 fiches, l'interface demande au service de poser la
+  question à 20 Veldra connectés au plus, pris au hasard (route publique
+  `/v1/recherche?q=…&cat=…`). Chacun répond avec au plus 100 fiches signées, prises
+  dans ce qu'il transmet déjà au relevé, depuis ses propres connexions de lecture.
+  Les fiches reçues passent par le même contrôle que le relevé (signature, quota par
+  clé, `peers::admit`) et entrent avec l'origine « pair ». Limites : côté serveur,
+  10 recherches par minute et par adresse et 120 en tout (réponse 429 au-delà) ;
+  côté demandeur, une recherche distante à la fois, au plus une toutes les 3 s, et
+  la même question pas reposée avant 2 minutes.
+- **Santé partagée des torrents** (`service/src/sante.rs`, `catalogue/health.rs`) :
+  toutes les 10 minutes, chaque service relève sur le DHT 60 torrents du catalogue
+  (ceux qu'un pair dit morts d'abord, puis ceux à confirmer, les fiches cachées, et
+  enfin ceux dont personne n'a de nouvelles depuis 24 h) et récupère les relevés des
+  autres (route publique `/v1/sante?apres=N`, seulement les relevés faits par ce
+  service, 5 000 au plus). Un torrent vu vivant par un pair n'est pas relevé ici.
+  Une fiche est cachée du catalogue après deux relevés de ce PC sans aucune source,
+  si personne ne l'a vue vivante depuis 12 h ; elle réapparaît dès qu'un relevé (de
+  ce PC ou d'un pair) la voit vivante. Un pair qui dit « mort » ne cache rien : il
+  fait seulement passer ce torrent en tête de nos relevés. Les fiches d'Archive.org
+  et celles de l'utilisateur ne sont jamais cachées ; une fiche cachée reste
+  ouvrable depuis un téléchargement. Les dossiers de .torrent profitent des mêmes
+  relevés : un torrent vu vivant il y a moins d'une heure n'est pas relevé de
+  nouveau à la relecture du dossier.
 - **Mes sources** : collection Archive.org ou flux RSS/Atom de torrents ajoutés par
   l'utilisateur. Ces fiches restent sur le PC : elles ne sont jamais transmises.
 - **Sources proposées** : une source cochée « Proposer aux autres » est servie, signée,

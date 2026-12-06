@@ -263,6 +263,28 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let found = s.readers.get().search(&q).map_err(internal)?;
             to_json(found)
         }
+        // Peu de résultats ici : la question part chez les autres Veldra.
+        (Method::Post, ["v1", "catalogue", "recherche-distante"]) => {
+            #[derive(serde::Deserialize)]
+            struct Ask {
+                query: String,
+                #[serde(default)]
+                category: Option<String>,
+            }
+            let ask: Ask = body(request)?;
+            let category = ask
+                .category
+                .as_deref()
+                .and_then(veldra_core::fiche::Category::parse);
+            let outcome = s.rt.block_on(crate::recherche::ask(
+                &s.peers,
+                &s.catalogue,
+                &s.settings,
+                &ask.query,
+                category,
+            ));
+            to_json(outcome)
+        }
         (Method::Get, ["v1", "catalogue", "fiche", id]) => {
             // Fiche refaite depuis l'affichage de la liste : sa nouvelle version.
             let id = &s.readers.get().current_id(id).map_err(internal)?;
@@ -328,8 +350,10 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 counts.insert(c.id.clone(), json!(status.folder_counts.get(&c.id)));
             }
             let used = catalogue_bytes();
+            // Fiches cachées parce que leur torrent est mort (voir `sante`).
+            let hidden_dead = s.readers.get().hidden_count().unwrap_or(0);
             Ok(
-                json!({ "import": s.importer.status(), "counts": counts, "total": total, "used_bytes": used, "max_mb": cache_ceiling(used) }),
+                json!({ "import": s.importer.status(), "counts": counts, "total": total, "used_bytes": used, "max_mb": cache_ceiling(used), "hidden_dead": hidden_dead }),
             )
         }
         (Method::Post, ["v1", "catalogue", "import"]) => {

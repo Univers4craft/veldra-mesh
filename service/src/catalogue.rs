@@ -17,10 +17,12 @@ mod enrich;
 mod filters;
 mod fts;
 pub mod hashes;
+pub mod health;
 pub mod masked;
 pub use by_work::WorkFiche;
 mod meta;
 mod moves;
+mod public;
 mod quotas;
 mod readers;
 mod stats;
@@ -293,6 +295,7 @@ impl Catalogue {
         catalogue.init_complements()?;
         catalogue.init_works()?;
         catalogue.init_hashes()?;
+        catalogue.init_health()?;
         catalogue.init_moves()?;
         catalogue.init_quotas()?;
         if version < 3 {
@@ -712,6 +715,8 @@ impl Catalogue {
         if q.hide_adult {
             filters.push("f.adult = 0".into());
         }
+        // Torrents morts (voir `health`) : cachés jusqu'à ce qu'on les revoie.
+        filters.push("f.id NOT IN (SELECT id FROM hidden_fiches)".into());
         if let Some(work) = q.work.as_deref().filter(|w| works::is_valid(w)) {
             filters.push("f.id IN (SELECT id FROM fiche_works WHERE work = ?)".into());
             args.push(work.to_owned().into());

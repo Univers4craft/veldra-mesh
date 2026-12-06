@@ -161,6 +161,8 @@ const commands = {
         return { pseudo: parts.account ? 'Alice' : null, settings: parts.settings, secrets: parts.secrets ? 2 : 0, display: {} };
     },
 
+    // Aperçu : trois Veldra répondent, rien de neuf à ajouter.
+    catalogue_remote_search: () => new Promise((done) => setTimeout(() => done({ asked: 3, answered: 3, added: 0 }), 600)),
     catalogue_search: ({ query: q }) => {
         const words = q.query.toLowerCase().split(/\s+/).filter(Boolean);
         const base = (settings.sources.archive_org ? FICHES : []).filter((f) =>

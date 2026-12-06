@@ -1,0 +1,381 @@
+//! Santé des torrents du catalogue : vivant ou mort, d'après le DHT.
+//!
+//! Chaque PC relève lui-même quelques torrents à la fois (voir
+//! `crate::sante`) et partage ses relevés avec les autres Veldra. Un relevé
+//! « vivant » venu d'un pair suffit à garder une fiche affichée ; un relevé
+//! « mort » venu d'un pair ne cache jamais rien : il fait seulement passer
+//! ce torrent en tête de nos propres relevés. Une fiche n'est cachée qu'après
+//! deux relevés de ce PC sans aucune source, et si personne ne l'a vue
+//! vivante depuis `GRACE`. Elle réapparaît dès qu'on la revoit vivante.
+//!
+//! Les fiches d'Archive.org (toujours servies par leurs serveurs) et celles
+//! de l'utilisateur ne sont jamais cachées.
+
+use rusqlite::{params, OptionalExtension};
+
+use super::Catalogue;
+
+/// Délai sans aucune source vue avant de cacher une fiche : un partageur qui
+/// éteint son PC la nuit ne fait pas disparaître ses fiches.
+pub const GRACE: u64 = 12 * 3600;
+/// Relevés de ce PC sans aucune source avant de cacher (un relevé DHT peut
+/// rater les pairs une fois).
+const MISSES: u32 = 2;
+/// Vivant vu il y a moins de ça (par nous ou un pair) : pas besoin de relever.
+pub const FRESH: u64 = 24 * 3600;
+/// Après un premier relevé vide, on revérifie au bout d'une heure.
+const CONFIRM_AFTER: u64 = 3600;
+/// Une fiche cachée est relevée de nouveau deux fois par jour.
+const RECHECK_HIDDEN: u64 = 12 * 3600;
+
+/// Relevé partagé avec les autres Veldra.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Observation {
+    /// Empreinte du torrent (40 caractères hexadécimaux, minuscules).
+    pub h: String,
+    /// Sources vues sur le DHT.
+    pub n: u32,
+    /// Date du relevé (secondes).
+    pub t: u64,
+}
+
+impl Catalogue {
+    pub(super) fn init_health(&self) -> rusqlite::Result<()> {
+        self.db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS torrent_health (
+                 hash TEXT PRIMARY KEY,
+                 alive_at INTEGER NOT NULL DEFAULT 0,
+                 checked_at INTEGER NOT NULL DEFAULT 0,
+                 peers INTEGER NOT NULL DEFAULT 0,
+                 misses INTEGER NOT NULL DEFAULT 0,
+                 reported_dead_at INTEGER NOT NULL DEFAULT 0,
+                 hidden INTEGER NOT NULL DEFAULT 0
+             ) WITHOUT ROWID;
+             CREATE INDEX IF NOT EXISTS torrent_health_checked ON torrent_health(checked_at);
+             CREATE INDEX IF NOT EXISTS torrent_health_hidden ON torrent_health(hidden);
+             CREATE VIEW IF NOT EXISTS hidden_fiches AS
+                 SELECT h.id FROM torrent_health t
+                 JOIN fiche_hashes h ON h.hash = t.hash
+                 JOIN fiches f ON f.id = h.id
+                 WHERE t.hidden = 1 AND f.origin NOT IN ('archive', 'moi');",
+        )
+    }
+
+    /// Résultat d'un relevé DHT fait par ce PC.
+    pub fn record_check(&self, hash: &str, peers: u32, now: u64) -> rusqlite::Result<()> {
+        let alive = peers > 0;
+        self.db.execute(
+            "INSERT INTO torrent_health (hash, alive_at, checked_at, peers, misses)
+             VALUES (?1, CASE WHEN ?3 THEN ?4 ELSE 0 END, ?4, ?2, CASE WHEN ?3 THEN 0 ELSE 1 END)
+             ON CONFLICT(hash) DO UPDATE SET
+                 alive_at = CASE WHEN ?3 THEN max(alive_at, ?4) ELSE alive_at END,
+                 checked_at = ?4,
+                 peers = ?2,
+                 misses = CASE WHEN ?3 THEN 0 ELSE misses + 1 END",
+            params![hash.to_lowercase(), peers, alive, now as i64],
+        )?;
+        self.refresh_hidden_of(hash, now)
+    }
+
+    /// Relevés reçus d'un pair. Seuls ceux des torrents du catalogue sont
+    /// gardés, et une date dans le futur est ramenée à maintenant. Renvoie
+    /// le nombre de fiches qui réapparaissent.
+    pub fn record_reports(&self, list: &[Observation], now: u64) -> rusqlite::Result<usize> {
+        let tx = self.db.unchecked_transaction()?;
+        let mut back = 0;
+        {
+            let mut known = tx.prepare_cached("SELECT 1 FROM fiche_hashes WHERE hash = ?1")?;
+            let mut alive = tx.prepare_cached(
+                "INSERT INTO torrent_health (hash, alive_at) VALUES (?1, ?2)
+                 ON CONFLICT(hash) DO UPDATE SET alive_at = max(alive_at, ?2)",
+            )?;
+            let mut dead = tx.prepare_cached(
+                "INSERT INTO torrent_health (hash, reported_dead_at) VALUES (?1, ?2)
+                 ON CONFLICT(hash) DO UPDATE SET reported_dead_at = max(reported_dead_at, ?2)",
+            )?;
+            let mut unhide = tx.prepare_cached(
+                "UPDATE torrent_health SET hidden = 0 WHERE hash = ?1 AND hidden = 1",
+            )?;
+            for o in list {
+                let hash = o.h.to_lowercase();
+                if hash.len() != 40 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    continue;
+                }
+                if !known.exists([&hash])? {
+                    continue;
+                }
+                let at = o.t.min(now) as i64;
+                if o.n > 0 {
+                    alive.execute(params![hash, at])?;
+                    back += unhide.execute([&hash])?;
+                } else {
+                    dead.execute(params![hash, at])?;
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(back)
+    }
+
+    fn refresh_hidden_of(&self, hash: &str, now: u64) -> rusqlite::Result<()> {
+        self.db.execute(
+            &format!("UPDATE torrent_health SET hidden = {HIDDEN} WHERE hash = ?1"),
+            params![
+                hash.to_lowercase(),
+                now.saturating_sub(GRACE) as i64,
+                MISSES
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Recalcule toutes les fiches cachées (le délai de grâce passe aussi
+    /// sans nouveau relevé). Renvoie le nombre de changements.
+    pub fn refresh_hidden(&self, now: u64) -> rusqlite::Result<usize> {
+        self.db.execute(
+            &format!("UPDATE torrent_health SET hidden = {HIDDEN} WHERE hidden != {HIDDEN}"),
+            params![
+                rusqlite::types::Null,
+                now.saturating_sub(GRACE) as i64,
+                MISSES
+            ],
+        )
+    }
+
+    /// Torrents à relever par ce PC, les plus utiles d'abord : ceux qu'un pair
+    /// dit morts, ceux à confirmer après un relevé vide, les fiches cachées
+    /// (pour les faire revenir), puis ceux dont personne n'a de nouvelles.
+    pub fn health_todo(&self, now: u64, limit: u32) -> rusqlite::Result<Vec<String>> {
+        let now = now as i64;
+        let mut stmt = self.db.prepare_cached(
+            "SELECT hash FROM (
+                 SELECT h.hash AS hash, coalesce(t.checked_at, 0) AS checked,
+                   CASE
+                     WHEN t.hash IS NULL THEN 3
+                     WHEN t.reported_dead_at > max(t.alive_at, t.checked_at)
+                          AND t.alive_at < ?1 - ?2 THEN 0
+                     WHEN t.misses > 0 AND t.hidden = 0 AND t.checked_at < ?1 - ?3 THEN 1
+                     WHEN t.hidden = 1 AND t.checked_at < ?1 - ?4 THEN 2
+                     WHEN t.alive_at < ?1 - ?5 AND t.checked_at < ?1 - ?5 THEN 3
+                   END AS rank
+                 FROM fiche_hashes h
+                 JOIN fiches f ON f.id = h.id
+                 LEFT JOIN torrent_health t ON t.hash = h.hash
+                 WHERE f.origin NOT IN ('archive', 'moi') AND f.demo = 0
+             )
+             WHERE rank IS NOT NULL
+             GROUP BY hash
+             ORDER BY min(rank), min(checked)
+             LIMIT ?6",
+        )?;
+        let rows = stmt.query_map(
+            params![
+                now,
+                GRACE as i64,
+                CONFIRM_AFTER as i64,
+                RECHECK_HIDDEN as i64,
+                FRESH as i64,
+                limit
+            ],
+            |r| r.get(0),
+        )?;
+        rows.collect()
+    }
+
+    /// Relevés faits par ce PC après `after`, pour les autres Veldra.
+    pub fn own_checks_since(&self, after: u64, limit: u32) -> rusqlite::Result<Vec<Observation>> {
+        let mut stmt = self.db.prepare_cached(
+            "SELECT hash, peers, checked_at FROM torrent_health
+             WHERE checked_at > ?1 ORDER BY checked_at ASC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![after as i64, limit], |r| {
+            Ok(Observation {
+                h: r.get(0)?,
+                n: r.get(1)?,
+                t: r.get::<_, i64>(2)?.max(0) as u64,
+            })
+        })?;
+        rows.collect()
+    }
+
+    /// Vrai si ce torrent a été vu vivant (par ce PC ou un pair) il y a
+    /// moins de `max_age` secondes.
+    pub fn seen_alive_within(&self, hash: &str, max_age: u64, now: u64) -> bool {
+        self.db
+            .query_row(
+                "SELECT alive_at FROM torrent_health WHERE hash = ?1",
+                [hash.to_lowercase()],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()
+            .ok()
+            .flatten()
+            .is_some_and(|at| at > 0 && (at as u64) + max_age >= now)
+    }
+
+    /// Nombre de fiches cachées parce que leur torrent est mort.
+    pub fn hidden_count(&self) -> rusqlite::Result<u32> {
+        self.db
+            .query_row("SELECT COUNT(*) FROM hidden_fiches", [], |r| r.get(0))
+    }
+}
+
+/// Condition « cachée » (paramètres : ?2 = maintenant moins la grâce,
+/// ?3 = relevés vides exigés).
+const HIDDEN: &str = "(misses >= ?3 AND checked_at >= alive_at AND alive_at < ?2)";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalogue::SearchQuery;
+
+    const NOW: u64 = 2_000_000_000;
+
+    /// Catalogue d'essai avec une fiche reçue d'un pair, qui a un torrent.
+    fn setup() -> (Catalogue, String, String) {
+        let c = Catalogue::in_memory().unwrap();
+        crate::testdata::seed(&c).unwrap();
+        let (_, sample) = c.since(0, 1).unwrap().remove(0);
+        let key = veldra_core::Identity::generate();
+        let hash = "0123456789abcdef0123456789abcdef01234567".to_owned();
+        let mut body = sample.body.clone();
+        body.title = "Zorglubesque essai".into();
+        body.magnet = Some(format!("magnet:?xt=urn:btih:{hash}"));
+        body.publisher = key.public_key_hex();
+        let fiche = body.sign(&key).unwrap();
+        c.insert(&fiche, "pair").unwrap();
+        (c, hash, fiche.id())
+    }
+
+    fn visible(c: &Catalogue, id: &str) -> bool {
+        let found = c
+            .search(&SearchQuery {
+                query: "zorglubesque".into(),
+                limit: 10,
+                ..Default::default()
+            })
+            .unwrap();
+        found.items.iter().any(|f| f.id == id)
+    }
+
+    #[test]
+    fn deux_releves_vides_cachent_puis_un_pair_vivant_fait_revenir() {
+        let (c, hash, id) = setup();
+        assert!(visible(&c, &id));
+        c.record_check(&hash, 0, NOW).unwrap();
+        assert!(visible(&c, &id), "un seul relevé vide ne suffit pas");
+        c.record_check(&hash, 0, NOW + 3600).unwrap();
+        assert!(!visible(&c, &id));
+        assert_eq!(c.hidden_count().unwrap(), 1);
+        // La fiche reste ouvrable directement.
+        assert!(c.get(&id).unwrap().is_some());
+        let back = c
+            .record_reports(
+                &[Observation {
+                    h: hash.clone(),
+                    n: 3,
+                    t: NOW + 7200,
+                }],
+                NOW + 7200,
+            )
+            .unwrap();
+        assert_eq!(back, 1);
+        assert!(visible(&c, &id));
+    }
+
+    #[test]
+    fn un_pair_qui_dit_mort_ne_cache_rien_mais_passe_en_tete() {
+        let (c, hash, id) = setup();
+        c.record_reports(
+            &[Observation {
+                h: hash.clone(),
+                n: 0,
+                t: NOW,
+            }],
+            NOW,
+        )
+        .unwrap();
+        c.refresh_hidden(NOW).unwrap();
+        assert!(visible(&c, &id));
+        assert_eq!(c.health_todo(NOW, 1).unwrap(), vec![hash]);
+    }
+
+    #[test]
+    fn un_torrent_vu_vivant_recemment_reste_affiche_pendant_la_grace() {
+        let (c, hash, id) = setup();
+        c.record_check(&hash, 4, NOW).unwrap();
+        c.record_check(&hash, 0, NOW + 60).unwrap();
+        c.record_check(&hash, 0, NOW + 3700).unwrap();
+        assert!(visible(&c, &id));
+        // La grâce passée, sans nouvelles : cachée.
+        c.refresh_hidden(NOW + GRACE + 1).unwrap();
+        assert!(!visible(&c, &id));
+    }
+
+    #[test]
+    fn les_releves_inconnus_ou_mal_formes_sont_ignores() {
+        let (c, _, _) = setup();
+        let n = c
+            .record_reports(
+                &[
+                    Observation {
+                        h: "ab".repeat(20),
+                        n: 1,
+                        t: NOW,
+                    },
+                    Observation {
+                        h: "pas une empreinte".into(),
+                        n: 1,
+                        t: NOW,
+                    },
+                ],
+                NOW,
+            )
+            .unwrap();
+        assert_eq!(n, 0);
+        let rows: i64 =
+            c.db.query_row("SELECT COUNT(*) FROM torrent_health", [], |r| r.get(0))
+                .unwrap();
+        assert_eq!(rows, 0);
+    }
+
+    #[test]
+    fn une_date_future_est_ramenee_a_maintenant() {
+        let (c, hash, _) = setup();
+        c.record_reports(
+            &[Observation {
+                h: hash.clone(),
+                n: 1,
+                t: NOW * 2,
+            }],
+            NOW,
+        )
+        .unwrap();
+        assert!(c.seen_alive_within(&hash, 0, NOW));
+        assert!(!c.seen_alive_within(&hash, 10, NOW + 11));
+    }
+
+    #[test]
+    fn on_partage_seulement_nos_releves() {
+        let (c, hash, _) = setup();
+        c.record_reports(
+            &[Observation {
+                h: hash.clone(),
+                n: 1,
+                t: NOW,
+            }],
+            NOW,
+        )
+        .unwrap();
+        assert!(c.own_checks_since(0, 10).unwrap().is_empty());
+        c.record_check(&hash, 2, NOW + 1).unwrap();
+        assert_eq!(
+            c.own_checks_since(0, 10).unwrap(),
+            vec![Observation {
+                h: hash,
+                n: 2,
+                t: NOW + 1
+            }]
+        );
+    }
+}

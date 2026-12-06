@@ -1293,6 +1293,13 @@ export const en = {
 
     "cat.didYouMean": "Did you mean “{title}”?",
 
+    // Search other Veldra
+    "cat.remoteAsking": "searching other Veldra…",
+    "cat.remoteFound": "{n} entries found on other Veldra ({peers} answered)",
+    "cat.remoteFoundOne": "1 entry found on other Veldra ({peers} answered)",
+    "cat.remoteNone": "nothing more on other Veldra ({peers} answered)",
+    "cat.remoteNobody": "no other Veldra connected right now",
+
     // Boutique
     "boutique.tab.applis": "Apps",
     "boutique.tab.fonds": "Wallpapers",

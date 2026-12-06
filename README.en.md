@@ -134,8 +134,10 @@ Already done:
 - [Plugin updates under control](https://github.com/Veldra-opensource/veldra-mesh/issues/37): manual by default, never automatic for a plugin that reads your data and talks to the internet, and a signed pull list
 - [Per-key listing quota](https://github.com/Veldra-opensource/veldra-mesh/issues/24): one key can no longer flood everyone's catalogue, and publishing a lot takes proof of work
 - [Hide everything from a sharer](https://github.com/Veldra-opensource/veldra-mesh/issues/23) in the catalogue (spam, booby-trapped files)
+- [Search other Veldra](https://github.com/Veldra-opensource/veldra-mesh/issues/15): when your search finds few listings, about twenty connected Veldra are asked
+- [Shared torrent health](https://github.com/Veldra-opensource/veldra-mesh/issues/17): Veldra share their DHT checks, and listings whose torrent is dead are hidden until it comes back
 
-Ideas under consideration (NAS build, search across peers, per-listing reviews…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
+Ideas under consideration (NAS build, per-listing reviews…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
 
 ## Project status
 
