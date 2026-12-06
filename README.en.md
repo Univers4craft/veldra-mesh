@@ -119,6 +119,7 @@ Already done:
 - [Quotas and stronger proof of work](https://github.com/Veldra-opensource/veldra-mesh/issues/7) for stored mail
 - [UPnP off by default](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
 - ["Generate a .torrent" button](https://github.com/Veldra-opensource/veldra-mesh/issues/9) on listings
+- [Startup no longer hangs](https://github.com/Veldra-opensource/veldra-mesh/issues/32) when a download's .torrent file has gone missing
 
 Ideas under consideration (NAS build, search across peers, per-listing reviews…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
 

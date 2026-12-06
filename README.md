@@ -119,6 +119,7 @@ Déjà fait :
 - [Quotas et preuve de travail plus forte](https://github.com/Veldra-opensource/veldra-mesh/issues/7) pour le courrier stocké
 - [UPnP désactivé par défaut](https://github.com/Veldra-opensource/veldra-mesh/issues/8)
 - [Bouton « Générer un .torrent »](https://github.com/Veldra-opensource/veldra-mesh/issues/9) sur la fiche
+- [Démarrage qui ne se fige plus](https://github.com/Veldra-opensource/veldra-mesh/issues/32) quand le fichier .torrent d'un téléchargement a disparu
 
 Les idées à l'étude (version NAS, recherche chez les autres Veldra, avis par fiche…) sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.
 
