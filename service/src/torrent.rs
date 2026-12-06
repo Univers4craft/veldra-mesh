@@ -103,7 +103,13 @@ impl Engine {
         disk::raise_open_files_limit();
         let dir = settings.download_dir.clone();
         let prepared = recovery::prepare(&torrents_dir);
-        let keep: HashSet<String> = shares.iter().map(|(h, _)| h.clone()).collect();
+        // Les téléchargements mis de côté sont recherchés après : on garde
+        // leurs restes.
+        let keep: HashSet<String> = shares
+            .iter()
+            .map(|(h, _)| h.clone())
+            .chain(prepared.aside.iter().map(|a| a.hash.clone()))
+            .collect();
         let folders = readonly::ShareFolders::default();
         {
             let mut map = folders.write().unwrap_or_else(|e| e.into_inner());
@@ -150,7 +156,8 @@ impl Engine {
         if recovered > 0 {
             eprintln!("{recovered} téléchargement(s) récupéré(s) après un arrêt brutal");
         }
-        Ok(Self {
+        let aside = prepared.aside;
+        let engine = Self {
             listening: session.listen_addr().is_some(),
             session,
             rt,
@@ -160,7 +167,9 @@ impl Engine {
             watch: Arc::new(Mutex::new(Watch::load(watch::holds_file(&torrents_dir)))),
             torrents_dir,
             exports: Arc::default(),
-        })
+        };
+        recovery::search_aside(&engine, aside);
+        Ok(engine)
     }
 
     pub fn apply(&self, settings: &Settings) {
@@ -327,6 +336,10 @@ impl Engine {
             "Ce torrent est un de vos partages : gérez-le dans Mes partages."
         );
         let hash = TorrentIdOrHash::Hash(parse_hash(id)?);
+        if removed {
+            // Téléchargement mis de côté au démarrage : plus à rechercher.
+            recovery::forget_aside(&self.torrents_dir, id);
+        }
         self.watch().forget(id);
         if self.session.get(hash).is_some() {
             return self.rt.block_on(self.session.delete(hash, delete_files));

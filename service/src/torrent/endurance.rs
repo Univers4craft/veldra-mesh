@@ -248,3 +248,53 @@ fn file_d_attente_et_disque_plein() {
     rt.shutdown_background();
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// Un téléchargement de `session.json` sans `.torrent` (fichier perdu)
+/// figeait le démarrage : le moteur attendait ses métadonnées comme pour
+/// un lien magnet. Il est maintenant mis de côté et recherché à part.
+#[test]
+fn demarrage_avec_torrent_perdu() {
+    let root = std::env::temp_dir().join(format!("veldra-perdu-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = root.join("torrents");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(root.join("dl")).unwrap();
+    let hash = "d06dec0000000000000000000000000000000001";
+    let db = serde_json::json!({"torrents": {"0": {
+        "info_hash": hash,
+        "trackers": [],
+        "output_folder": root.join("dl"),
+        "only_files": null,
+        "is_paused": false,
+    }}});
+    std::fs::write(dir.join("session.json"), serde_json::to_vec(&db).unwrap()).unwrap();
+    // Données déjà reçues : elles ne doivent pas bouger.
+    std::fs::write(root.join("dl").join("film.mkv"), b"deja recu").unwrap();
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (handle, settings, d) = (rt.handle().clone(), settings(&root, 0), dir.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(Engine::start_in(handle, &settings, Vec::new(), d));
+    });
+    let engine = rx
+        .recv_timeout(Duration::from_secs(60))
+        .expect("démarrage figé par un torrent sans .torrent")
+        .unwrap();
+
+    // Recherché en arrière-plan, visible dans la liste, annulable.
+    assert!(engine.list().iter().any(|t| t.id == hash));
+    assert!(dir.join("sans-fichier-torrent.json").exists());
+    let kept: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("session.json")).unwrap()).unwrap();
+    assert!(!kept.to_string().contains(hash));
+    engine.remove(hash, false).unwrap();
+    assert!(!dir.join("sans-fichier-torrent.json").exists());
+    assert_eq!(
+        std::fs::read(root.join("dl").join("film.mkv")).unwrap(),
+        b"deja recu"
+    );
+    drop(engine);
+    rt.shutdown_background();
+    let _ = std::fs::remove_dir_all(root);
+}
