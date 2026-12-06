@@ -6,7 +6,12 @@ Debian/Ubuntu (systemd requis). Il garde les fiches du réseau et les ressert
 éteints. Il reçoit les mises à jour signées du réseau comme n'importe quel
 Veldra (seul `veldrad` est installé).
 
-Il n'a **aucune interface web**. L'application s'y connecte en SSH
+Pour un NAS (Synology, QNAP…) ou une machine avec Docker, sans SSH ni
+systemd, voir plutôt l'image Docker : [DOCKER.md](DOCKER.md). Elle fait
+tourner le même relais et l'application s'y connecte en direct, sur le réseau
+local, avec le jeton du conteneur (`service/src/direct/`).
+
+Le relais n'a **aucune interface web**. L'application s'y connecte en SSH
 (`service/src/serveur/`, bibliothèque russh) et le pilote toute seule :
 
 | Action | Sur le serveur |

@@ -2,6 +2,10 @@
 //! depuis 1970) et son identifiant. Deux versions se comparent par la date ;
 //! sans git (archive des sources), le numéro vaut 0 et la version ne sera
 //! jamais publiée comme mise à jour.
+//!
+//! Image Docker : le dossier `.git` n'est pas envoyé à la compilation ; la
+//! date et l'identifiant du commit arrivent alors par `VELDRA_SOURCE_BUILD`
+//! et `VELDRA_SOURCE_COMMIT` (voir le Dockerfile).
 
 use std::process::Command;
 
@@ -36,13 +40,26 @@ fn version() -> String {
 }
 
 fn main() {
-    let build = git(&["log", "-1", "--format=%ct"]).unwrap_or_else(|| "0".into());
-    let commit = git(&["rev-parse", "--short=12", "HEAD"]).unwrap_or_default();
+    let given = |name: &str, ok: fn(&u8) -> bool| {
+        std::env::var(name)
+            .ok()
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty() && v.len() <= 40 && v.as_bytes().iter().all(ok))
+    };
+    let build = git(&["log", "-1", "--format=%ct"])
+        .or_else(|| given("VELDRA_SOURCE_BUILD", u8::is_ascii_digit))
+        .unwrap_or_else(|| "0".into());
+    let commit = git(&["rev-parse", "--short=12", "HEAD"])
+        .or_else(|| given("VELDRA_SOURCE_COMMIT", u8::is_ascii_hexdigit))
+        .map(|c| c.chars().take(12).collect::<String>())
+        .unwrap_or_default();
     let notes = git(&["log", "-1", "--format=%s"])
         .unwrap_or_default()
         .replace(['\n', '\r'], " ");
     println!("cargo:rustc-env=VELDRA_VERSION={}", version());
     println!("cargo:rerun-if-env-changed=VELDRA_VERSION");
+    println!("cargo:rerun-if-env-changed=VELDRA_SOURCE_BUILD");
+    println!("cargo:rerun-if-env-changed=VELDRA_SOURCE_COMMIT");
     println!("cargo:rustc-env=VELDRA_BUILD={build}");
     println!("cargo:rustc-env=VELDRA_COMMIT={commit}");
     println!("cargo:rustc-env=VELDRA_NOTES={notes}");

@@ -1,7 +1,7 @@
 /**
  * Réglages › Serveur : réglages du relais (place des fiches, débit, contenu
- * X, sources, ports). « Appliquer » les envoie au serveur, qui redémarre le
- * relais.
+ * X, sources, ports, et dossiers partagés pour un conteneur Docker).
+ * « Appliquer » les envoie au serveur, qui redémarre le relais.
  */
 import { api } from '../api.js';
 import { fillCategories } from '../catalogue.js';
@@ -37,6 +37,13 @@ export function relayConfigForm({ onApplied }) {
     const newCategory = el('select', { class: 'input select' });
     fillCategories(newCategory);
     const add = el('button', { class: 'btn btn--ghost btn--sm', type: 'button' }, icon('plus', 'icon--sm'), el('span', { text: t('srv.customAdd') }));
+    // Conteneur Docker : sous-dossiers de /partages, à cocher.
+    const sharesList = el('ul', { class: 'source-list' });
+    const sharesEmpty = el('p', { class: 'field__help', text: t('srv.sharesEmpty') });
+    const sharesBox = el('div', { class: 'srv-auth', hidden: true },
+        el('h4', { class: 'srv-subtitle', text: t('srv.sharesTitle') }),
+        el('p', { class: 'field__help', text: t('srv.sharesHelp') }),
+        sharesList, sharesEmpty);
     const apply = el('button', { class: 'btn btn--primary btn--sm', type: 'submit', text: t('srv.apply') });
     const switchRow = (label, input, help) => el('label', { class: 'setting switch' },
         el('span', { class: 'setting__label', text: label }),
@@ -56,6 +63,7 @@ export function relayConfigForm({ onApplied }) {
         el('p', { class: 'field__label', text: t('srv.custom') }),
         customList, customEmpty,
         el('div', { class: 'form form--inline srv-new-source' }, newKind, newName, newValue, newCategory, add),
+        sharesBox,
         el('h4', { class: 'srv-subtitle', text: t('srv.ports') }),
         switchRow(t('srv.upnp'), upnp, t('srv.upnpHelp')),
         el('div', { class: 'form form--inline' },
@@ -64,6 +72,28 @@ export function relayConfigForm({ onApplied }) {
         el('div', { class: 'row' }, apply));
 
     let custom = [];
+    /** Dossiers du conteneur : `{ folder, share, checkbox, category }`, ou null hors Docker. */
+    let folders = null;
+
+    function drawShares(state) {
+        const existing = new Map((state.config.shares ?? []).map((sh) => [sh.path, sh]));
+        folders = state.folders.map((folder) => {
+            const share = existing.get(folder.path);
+            const checkbox = el('input', { type: 'checkbox', checked: Boolean(share), 'aria-label': folder.name });
+            const category = el('select', { class: 'input select', 'aria-label': t('srv.sharesCategory') });
+            fillCategories(category, share?.category ?? 'film');
+            return { folder, share, checkbox, category };
+        });
+        sharesEmpty.hidden = folders.length > 0;
+        sharesList.replaceChildren(...folders.map(({ folder, checkbox, category }) => el('li', { class: 'source' },
+            el('span', { class: 'source__name', text: folder.name }),
+            el('span', { class: 'source__meta', text: folder.path }),
+            el('span', { class: 'source__actions' }, category, el('label', { class: 'switch' }, checkbox)))));
+    }
+
+    const chosenShares = () => folders
+        .filter((f) => f.checkbox.checked)
+        .map((f) => ({ ...(f.share ?? { path: f.folder.path }), category: f.category.value }));
 
     function drawCustom() {
         customEmpty.hidden = custom.length > 0;
@@ -129,6 +159,7 @@ export function relayConfigForm({ onApplied }) {
                 fiche_port: fiche,
                 torrent_port: torrent,
                 dht_port: dht,
+                ...(folders ? { shares: chosenShares() } : {}),
             });
             toast(t('srv.applied'));
             onApplied();
@@ -155,6 +186,9 @@ export function relayConfigForm({ onApplied }) {
         dhtPort.value = String(c.dht_port);
         custom = c.custom.map((s) => ({ ...s }));
         drawCustom();
+        sharesBox.hidden = !state.folders;
+        if (state.folders) drawShares(state);
+        else folders = null;
         showPorts();
     }
 

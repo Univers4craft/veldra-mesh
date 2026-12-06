@@ -9,13 +9,16 @@
 //!   veldrad relais-etat <mode> <actif>  état complet en JSON
 //!   veldrad relais-config               réglages (JSON) lus sur l'entrée
 //!   veldrad relais-ports                ports à ouvrir (fiches, torrents, DHT)
+//!
+//! Dans l'image Docker, il n'y a ni SSH ni systemd : le même état et les
+//! mêmes réglages passent par la connexion directe (`crate::direct`).
 
 use std::io::Read;
 
 use serde::{Deserialize, Serialize};
 use veldra_core::network::NetworkSettings;
 use veldra_core::settings::{cache_ceiling_mb, Settings};
-use veldra_core::sources::CustomSource;
+use veldra_core::sources::{CustomSource, SharedFolder};
 use veldra_core::{local_api, paths, release};
 
 use crate::torrent::disk;
@@ -44,6 +47,10 @@ pub struct RelayConfig {
     pub fiche_port: u16,
     pub torrent_port: u16,
     pub dht_port: u16,
+    /// Conteneur Docker seulement : dossiers partagés, pris parmi les
+    /// sous-dossiers de `VELDRA_PARTAGES`. Absent = partages inchangés.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shares: Option<Vec<SharedFolder>>,
 }
 
 impl RelayConfig {
@@ -66,6 +73,7 @@ impl RelayConfig {
             fiche_port: s.network.fiche_port,
             torrent_port: s.network.torrent_port,
             dht_port: s.network.dht_port,
+            shares: crate::direct::ecoute::share_root().map(|_| s.shares.clone()),
         }
     }
 
@@ -92,9 +100,27 @@ impl RelayConfig {
             vpn_interface: String::new(),
             rendezvous_key: s.network.rendezvous_key,
         };
+        if let (Some(list), Some(root)) = (&self.shares, crate::direct::ecoute::share_root()) {
+            s.shares = shares_in(&root, list);
+        }
         s.start_with_pc = true;
         s.sanitized()
     }
+}
+
+/// Partages demandés, limités aux sous-dossiers directs de `root`.
+fn shares_in(root: &std::path::Path, list: &[SharedFolder]) -> Vec<SharedFolder> {
+    list.iter()
+        .filter(|f| crate::direct::ecoute::inside(root, &f.path))
+        .cloned()
+        .collect()
+}
+
+/// Dossier proposé au partage (conteneur Docker).
+#[derive(Serialize)]
+struct Folder {
+    name: String,
+    path: std::path::PathBuf,
 }
 
 #[derive(Serialize)]
@@ -115,6 +141,14 @@ struct State {
     disk_total: Option<u64>,
     /// Plus grande place possible pour les fiches sur ce disque, en Mo.
     cache_ceiling_mb: u32,
+    /// Conteneur Docker : sous-dossiers de `VELDRA_PARTAGES`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folders: Option<Vec<Folder>>,
+}
+
+/// État complet, pour la connexion directe d'un conteneur.
+pub fn state_value(mode: &str, service: &str) -> serde_json::Value {
+    serde_json::to_value(state(mode.into(), service.into())).unwrap_or_default()
 }
 
 pub fn command(name: &str) -> std::io::Result<()> {
@@ -175,6 +209,18 @@ fn state(mode: String, service: String) -> State {
             disk_total.unwrap_or(0),
             fiche_bytes,
         ),
+        folders: crate::direct::ecoute::share_root().map(|root| {
+            crate::direct::ecoute::share_folders(&root)
+                .into_iter()
+                .map(|path| Folder {
+                    name: path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    path,
+                })
+                .collect()
+        }),
     }
 }
 
@@ -225,6 +271,31 @@ mod tests {
             next.sources.custom.is_empty(),
             "pas de dossier sur un relais"
         );
+    }
+
+    #[test]
+    fn shares_stay_in_the_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("partages");
+        std::fs::create_dir_all(root.join("Films")).unwrap();
+        let share = |path: std::path::PathBuf| SharedFolder {
+            path,
+            category: "film".into(),
+            title: String::new(),
+            description: String::new(),
+            pseudo: String::new(),
+            torrent: None,
+            library: false,
+            tmdb: String::new(),
+        };
+        let list = vec![
+            share(root.join("Films")),
+            share(dir.path().to_path_buf()),
+            share("/etc".into()),
+        ];
+        let kept = shares_in(&root, &list);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].path, root.join("Films"));
     }
 
     #[test]

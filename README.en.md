@@ -71,6 +71,10 @@ Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu, `webkit2gtk4.
 
 Open the `.dmg` and drag Veldra Mesh into **Applications**. The background service starts with your session (launchd agent). The app is not notarized by Apple yet: on first launch, macOS refuses to open it. Go to **System Settings › Privacy & Security** and click **Open Anyway** (macOS 14 and earlier: right-click the app › **Open**). You only need to do this once.
 
+### NAS and home server (Docker)
+
+To share around the clock without a PC switched on, the service also runs on a NAS (Synology, QNAP…) or a home server, as a Docker image for amd64 and arm64: `ghcr.io/veldra-opensource/veldra-mesh`. The app connects to it in **Settings › Server › NAS (Docker)**, on the local network, with the container's token. Guide (Synology, QNAP, docker compose): [docs/DOCKER.md](docs/DOCKER.md#english).
+
 ### Updates
 
 Windows and macOS builds, the Linux `installer.sh` archive and portable builds find new releases on their own: on GitHub first, from other Veldra peers if GitHub does not answer. A new release is downloaded and verified, then waits for you to click **Install** (Settings › Updates, where automatic installation can also be chosen). The `.deb`, `.rpm` and AppImage packages update by installing the new Release.
@@ -128,6 +132,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 Already done:
 
 - [Archive.org torrents no longer stuck at 0%](https://github.com/Veldra-opensource/veldra-mesh/issues/82): when nobody shares them, pieces come straight from Archive.org's servers (the .torrent's web seeds), each one verified before it is written, then the file is shared peer to peer
+- [NAS build (Docker)](https://github.com/Veldra-opensource/veldra-mesh/issues/10): amd64/arm64 Docker image for Synology, QNAP or a home server, managed from Settings › Server over a direct connection (local network only, requests signed with the container's token), with NAS folders to share (see [docs/DOCKER.md](docs/DOCKER.md#english))
 - [Answer a request with an existing share](https://github.com/Veldra-opensource/veldra-mesh/issues/75): "I have it" lists your shares, closest matches first; the one you pick is linked to the requested work and the requester is notified
 - [Pasting a port on Linux no longer crashes the app](https://github.com/Veldra-opensource/veldra-mesh/issues/77): port fields are text fields in Settings › Network and Server, pasting with spaces or “host:port” works, an invalid port is flagged instead of being saved
 - [Iroh connection shown](https://github.com/Veldra-opensource/veldra-mesh/issues/73): "Iroh: direct" or "via relay" instead of "Reachable", which becomes "Open ports" (torrents, relay)
@@ -156,7 +161,7 @@ Already done:
 - [Optional network word](https://github.com/Veldra-opensource/veldra-mesh/issues/33): a DHT rendezvous (and Iroh relay rendezvous) that only those who know the word can compute
 - [Warning when a torrent contains a program](https://github.com/Veldra-opensource/veldra-mesh/issues/25) (Windows, Linux, macOS, Android) while the listing claims a movie, a series or an album: red warning, automatic pause, and "Check the files" before downloading
 
-Ideas under consideration (NAS build, speed schedule…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
+Ideas under consideration are in the board's **Idées** column. Your opinion matters, comment on the issues.
 
 ## Project status
 
@@ -200,7 +205,8 @@ The UI also opens in a browser with an in-memory fake service: `cd app/ui && pyt
 | `service` | `veldrad` background service: DHT, torrent engine, catalogue, messaging, local API. |
 | `app/src-tauri` | Tauri 2 app. |
 | `app/ui` | HTML/CSS/JS UI, no framework. |
-| `docs` | Detailed docs (in French): [how it works](docs/FONCTIONNEMENT.md), [updates](docs/MISES-A-JOUR.md), [server relay](docs/RELAIS.md), [Shop](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
+| `outils/docker` | Docker image launcher (NAS), see the `Dockerfile` at the root. |
+| `docs` | Detailed docs (in French): [how it works](docs/FONCTIONNEMENT.md), [updates](docs/MISES-A-JOUR.md), [server relay](docs/RELAIS.md), [NAS Docker](docs/DOCKER.md), [Shop](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
 
 ## Contributors
 

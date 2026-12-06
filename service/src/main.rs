@@ -13,6 +13,8 @@
 //!   veldrad build-id   affiche le numéro de cette version
 //!   veldrad cle-createur  crée une clé de créateur (à faire une seule fois)
 //!   veldrad relais-…   pilotage d'un relais sur un serveur (voir `relais`)
+//!   veldrad jeton      jeton de la connexion directe d'un conteneur Docker
+//!                      (voir `direct`)
 
 mod api;
 mod arrivals;
@@ -24,6 +26,7 @@ mod cast;
 mod catalogue;
 mod compat;
 mod creator_mail;
+mod direct;
 mod enrich;
 mod home;
 mod import;
@@ -90,6 +93,7 @@ fn main() -> ExitCode {
             run()
         }
         "relais-etat" | "relais-config" | "relais-ports" => relais::command(&command),
+        "jeton" => direct::ecoute::print_token(),
         "build-id" => {
             println!("{}", veldra_core::release::BUILD);
             Ok(())
@@ -108,7 +112,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "commande inconnue : {command} (run, start, stop, install, disable, uninstall, status, build-id, cle-createur)"
+                "commande inconnue : {command} (run, start, stop, install, disable, uninstall, status, build-id, jeton, cle-createur)"
             );
             return ExitCode::from(2);
         }
@@ -135,6 +139,10 @@ fn run() -> std::io::Result<()> {
     startup::watchdog();
     let token = local_api::load_or_create_token()?;
     let api = api::serve_early(server, token);
+    // Conteneur Docker : l'application s'y connecte en direct (sans SSH).
+    if relais::active() {
+        direct::ecoute::start();
+    }
     let settings = Settings::load();
     vpn::init(&settings.network.vpn_interface);
 

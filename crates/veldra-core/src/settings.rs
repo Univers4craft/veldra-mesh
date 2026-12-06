@@ -181,7 +181,15 @@ fn path() -> PathBuf {
     paths::data_dir().join("settings.json")
 }
 
+/// Dossier des téléchargements par défaut. `VELDRA_TELECHARGEMENTS` le
+/// remplace (image Docker : volume `/telechargements`).
 pub fn default_download_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("VELDRA_TELECHARGEMENTS")
+        .map(PathBuf::from)
+        .filter(|d| d.is_absolute())
+    {
+        return dir;
+    }
     dirs::download_dir()
         .or_else(dirs::home_dir)
         .unwrap_or_else(std::env::temp_dir)

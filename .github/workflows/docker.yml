@@ -1,0 +1,182 @@
+# Image Docker de Veldra Mesh (NAS, serveur maison : voir docs/DOCKER.md),
+# publiée sur ghcr.io/veldra-opensource/veldra-mesh pour amd64 et arm64.
+#
+# - Étiquette vX.Y.Z (la même qui lance « Paquets ») ou lancement à la main
+#   avec un numéro de version : l'image est publiée sous X.Y.Z, X.Y et latest.
+#   (Une Release publiée par « Paquets » avec GITHUB_TOKEN ne déclenche pas
+#   d'autre workflow : on part donc de l'étiquette, comme lui.)
+# - PR qui touche à l'image ou à la connexion directe : les deux images sont
+#   compilées et essayées (démarrage, healthcheck, connexion directe), rien
+#   n'est publié.
+#
+# Chaque architecture est compilée sur sa propre machine (pas d'émulation),
+# puis les deux sont réunies sous une même étiquette.
+name: Docker
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/docker.yml"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docker-compose.yml"
+      - "outils/docker/**"
+      - "Cargo.lock"
+      - "crates/veldra-core/build.rs"
+      - "service/src/direct/**"
+      - "service/src/relais.rs"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier (ex. 0.4.0)"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/veldra-opensource/veldra-mesh
+  # Même compilateur que les paquets.
+  RUST_VERSION: "1.97.0"
+
+jobs:
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 1
+
+      - name: Version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          elif [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            V="$INPUT_VERSION"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::Version invalide : « $INPUT_VERSION » (attendu X.Y.Z)."; exit 1
+          else
+            V=""
+          fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+          echo "SOURCE_BUILD=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+          echo "SOURCE_COMMIT=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # PR : image chargée dans Docker pour l'essai. Sinon : envoyée sur
+      # ghcr.io par son empreinte, les étiquettes viennent au job suivant.
+      - name: Compilation
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            RUST_VERSION=${{ env.RUST_VERSION }}
+            VELDRA_VERSION=${{ env.VERSION }}
+            VELDRA_SOURCE_BUILD=${{ env.SOURCE_BUILD }}
+            VELDRA_SOURCE_COMMIT=${{ env.SOURCE_COMMIT }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+          outputs: ${{ github.event_name == 'pull_request' && 'type=docker,name=veldra-mesh:essai' || format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE) }}
+          cache-from: type=gha,scope=docker-${{ matrix.arch }}
+          cache-to: type=gha,scope=docker-${{ matrix.arch }},mode=max
+
+      # Le service démarre sous un compte non root, le healthcheck passe et
+      # la connexion directe refuse une demande sans signature.
+      - name: Essai du conteneur
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p essai/partages/Films
+          docker run -d --name essai -e PUID=1234 -e PGID=1234 -p 127.0.0.1:47820:47820 \
+            -v "$PWD/essai/donnees:/donnees" -v "$PWD/essai/partages/Films:/partages/Films:ro" \
+            veldra-mesh:essai
+          for i in $(seq 1 60); do
+            S=$(docker inspect --format '{{.State.Health.Status}}' essai)
+            [ "$S" = healthy ] && break
+            sleep 5
+          done
+          docker logs essai
+          [ "$(docker inspect --format '{{.State.Health.Status}}' essai)" = healthy ] \
+            || { echo "::error::healthcheck en échec"; exit 1; }
+          [ "$(docker top essai -o pid,user,comm | awk '$3 == "veldrad" {print $2}')" = 1234 ] \
+            || { echo "::error::veldrad ne tourne pas sous PUID"; exit 1; }
+          test "$(docker exec essai veldrad jeton | wc -c)" -ge 33
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:47820/v1/direct/etat)
+          [ "$CODE" = 401 ] || { echo "::error::demande non signée : $CODE au lieu de 401"; exit 1; }
+          docker stop essai
+
+      - name: Empreinte
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p empreintes
+          touch "empreintes/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: empreinte-${{ matrix.arch }}
+          path: empreintes/*
+          if-no-files-found: error
+
+  # Réunit amd64 et arm64 sous les étiquettes X.Y.Z, X.Y et latest.
+  publication:
+    needs: image
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: empreintes
+          pattern: empreinte-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Étiquettes
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        working-directory: empreintes
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$INPUT_VERSION"; fi
+          [[ "$V" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]] || { echo "::error::Version invalide : $V"; exit 1; }
+          MM="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+          [ "$(ls | wc -l)" = 2 ] || { echo "::error::il faut les deux architectures"; exit 1; }
+          docker buildx imagetools create \
+            -t "$IMAGE:$V" -t "$IMAGE:$MM" -t "$IMAGE:latest" \
+            $(printf "$IMAGE@sha256:%s " *)
+          docker buildx imagetools inspect "$IMAGE:$V"

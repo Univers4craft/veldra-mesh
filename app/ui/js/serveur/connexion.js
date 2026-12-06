@@ -1,6 +1,7 @@
 /**
- * Réglages › Serveur : formulaire de connexion SSH (adresse, port,
- * identifiant, mot de passe ou clé). Les secrets ne sont jamais relus par
+ * Réglages › Serveur : formulaire de connexion, au choix SSH (adresse, port,
+ * identifiant, mot de passe ou clé) ou conteneur Docker d'un NAS (adresse
+ * locale, port et jeton du conteneur). Les secrets ne sont jamais relus par
  * l'interface : le service les range dans le trousseau du système.
  */
 import { api } from '../api.js';
@@ -14,7 +15,14 @@ export function field(label, input, help) {
         help && el('span', { class: 'field__help', text: help }));
 }
 
+/** Ports par défaut : SSH, et connexion directe d'un conteneur. */
+const PORTS = { ssh: 22, direct: 47820 };
+
 export function connectionForm({ onConnected, onForgotten }) {
+    const kindChoice = (value, label) => el('label', {},
+        el('input', { type: 'radio', name: 'kind', value }), el('span', { text: label }));
+    const kinds = el('div', { class: 'segmented' }, kindChoice('ssh', t('srv.kindSsh')), kindChoice('direct', t('srv.kindDirect')));
+    const token = el('input', { class: 'input', name: 'token', type: 'password', autocomplete: 'new-password', spellcheck: 'false' });
     const host = el('input', { class: 'input', name: 'host', autocomplete: 'off', spellcheck: 'false', placeholder: '192.168.1.50' });
     const port = el('input', { class: 'input', name: 'port', type: 'number', min: '1', max: '65535', value: '22', inputmode: 'numeric' });
     const user = el('input', { class: 'input', name: 'username', autocomplete: 'off', spellcheck: 'false' });
@@ -33,24 +41,43 @@ export function connectionForm({ onConnected, onForgotten }) {
         field(t('srv.passphrase'), passphrase));
     const submit = el('button', { class: 'btn btn--primary btn--sm', type: 'submit' }, el('span', { text: t('srv.connect') }));
     const forget = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', hidden: true, text: t('srv.forget') });
+    const userField = field(t('srv.user'), user);
+    const portField = field(t('srv.port'), port);
+    const methodRow = el('div', { class: 'setting' },
+        el('span', { class: 'setting__label', text: t('srv.method') }),
+        el('div', { class: 'setting__control' }, methods));
+    const sshHelp = el('p', { class: 'field__help', text: t('srv.secretHelp') });
+    const directBox = el('div', { class: 'srv-auth' },
+        field(t('srv.token'), token, t('srv.tokenHelp')),
+        el('p', { class: 'field__help', text: t('srv.directHelp') }));
     const form = el('form', { class: 'section__group form', novalidate: true },
         el('h3', { class: 'section__group-title', text: t('srv.connection') }),
-        el('div', { class: 'form form--inline' },
-            el('div', { class: 'form__wide' }, field(t('srv.host'), host)), field(t('srv.port'), port), field(t('srv.user'), user)),
         el('div', { class: 'setting' },
-            el('span', { class: 'setting__label', text: t('srv.method') }),
-            el('div', { class: 'setting__control' }, methods)),
-        passwordBox, keyBox,
-        el('p', { class: 'field__help', text: t('srv.secretHelp') }),
+            el('span', { class: 'setting__label', text: t('srv.kind') }),
+            el('div', { class: 'setting__control' }, kinds)),
+        el('div', { class: 'form form--inline' },
+            el('div', { class: 'form__wide' }, field(t('srv.host'), host)), portField, userField),
+        methodRow, passwordBox, keyBox, sshHelp, directBox,
         el('div', { class: 'row' }, submit, forget), file);
 
     let saved = { configured: false };
     const auth = () => form.elements.auth.value || 'password';
+    const kind = () => form.elements.kind.value || 'ssh';
     const showMethod = () => {
-        passwordBox.hidden = auth() !== 'password';
-        keyBox.hidden = auth() !== 'key';
+        const direct = kind() === 'direct';
+        for (const box of [userField, methodRow, sshHelp]) box.hidden = direct;
+        passwordBox.hidden = direct || auth() !== 'password';
+        keyBox.hidden = direct || auth() !== 'key';
+        directBox.hidden = !direct;
+        portField.querySelector('.field__label').textContent = t(direct ? 'srv.portDirect' : 'srv.port');
     };
     methods.addEventListener('change', showMethod);
+    kinds.addEventListener('change', () => {
+        // Port par défaut de l'autre mode : on le remplace.
+        const other = kind() === 'direct' ? PORTS.ssh : PORTS.direct;
+        if (Number.parseInt(port.value, 10) === other || !port.value) port.value = String(PORTS[kind()]);
+        showMethod();
+    });
 
     file.addEventListener('change', async () => {
         const chosen = file.files?.[0];
@@ -61,6 +88,10 @@ export function connectionForm({ onConnected, onForgotten }) {
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (kind() === 'direct') {
+            await saveDirect();
+            return;
+        }
         if (!host.value.trim() || !user.value.trim()) {
             toast(t('srv.hostFirst'), 'error');
             return;
@@ -74,6 +105,7 @@ export function connectionForm({ onConnected, onForgotten }) {
         setLoading(submit, true);
         try {
             saved = await api.serveurSave({
+                kind: 'ssh',
                 host: host.value.trim(),
                 port: Number.parseInt(port.value, 10) || 22,
                 username: user.value.trim(),
@@ -97,6 +129,37 @@ export function connectionForm({ onConnected, onForgotten }) {
         }
     });
 
+    async function saveDirect() {
+        if (!host.value.trim()) {
+            toast(t('srv.directHostFirst'), 'error');
+            return;
+        }
+        const sameKind = saved.configured && saved.kind === 'direct' && saved.has_secret;
+        if (!token.value.trim() && !sameKind) {
+            toast(t('srv.tokenFirst'), 'error');
+            return;
+        }
+        setLoading(submit, true);
+        try {
+            saved = await api.serveurSave({
+                kind: 'direct',
+                host: host.value.trim(),
+                port: Number.parseInt(port.value, 10) || PORTS.direct,
+                token: token.value.trim() || null,
+            });
+            token.value = '';
+            fill(saved);
+            const test = await api.serveurTest();
+            toast(t('srv.connected', { host: saved.host }));
+            onConnected(test);
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+            onConnected(null, errorMessage(err));
+        } finally {
+            setLoading(submit, false);
+        }
+    }
+
     forget.addEventListener('click', async () => {
         try {
             saved = await api.serveurForget();
@@ -115,7 +178,9 @@ export function connectionForm({ onConnected, onForgotten }) {
             port.value = String(config.port);
             user.value = config.username;
         }
+        form.elements.kind.value = config.configured ? (config.kind || 'ssh') : (form.elements.kind.value || 'ssh');
         form.elements.auth.value = config.configured ? config.auth : 'password';
+        token.placeholder = config.configured && config.has_secret && config.kind === 'direct' ? t('srv.tokenKeep') : '';
         password.placeholder = config.configured && config.has_secret && config.auth === 'password' ? t('srv.passwordKeep') : '';
         key.placeholder = config.configured && config.has_secret && config.auth === 'key' ? t('srv.keyKeep') : '-----BEGIN OPENSSH PRIVATE KEY-----';
         forget.hidden = !config.configured;

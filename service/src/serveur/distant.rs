@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::ssh::{self, Output, Session};
-use super::{Auth, Config};
+use super::{Auth, Config, Kind};
 use crate::peers::PeerList;
 use crate::relais::RelayConfig;
 use crate::update::Updater;
@@ -89,8 +89,26 @@ fn once(
     Ok((config, out?))
 }
 
+/// Le serveur enregistré, s'il s'agit d'un conteneur (connexion directe).
+fn container() -> Option<Config> {
+    super::load().filter(|c| c.kind == Kind::Direct)
+}
+
+const NOT_FOR_CONTAINER: &str =
+    "Un conteneur Docker se met à jour et se supprime depuis le NAS (voir docs/DOCKER.md).";
+
 /// Teste la connexion : système du serveur et empreinte de sa clé.
 pub fn test(rt: &tokio::runtime::Handle) -> Result<Value, String> {
+    if let Some(config) = container() {
+        let state = super::direct::call(rt, &config, "GET", "etat", None)?;
+        return Ok(serde_json::json!({
+            "system": "Docker",
+            "machine": state["platform"],
+            "user": "",
+            "fingerprint": "",
+            "installed": true,
+        }));
+    }
     let cmd = "uname -sm; (. /etc/os-release 2>/dev/null && echo \"$PRETTY_NAME\") || true; id -un";
     let (config, out) = once(rt, cmd, None)?;
     let lines: Vec<&str> = out.stdout.lines().collect();
@@ -105,6 +123,12 @@ pub fn test(rt: &tokio::runtime::Handle) -> Result<Value, String> {
 
 /// État du relais (JSON du script), ou `{"installed": false}`.
 pub fn state(rt: &tokio::runtime::Handle) -> Result<Value, String> {
+    if let Some(config) = container() {
+        let mut state = super::direct::call(rt, &config, "GET", "etat", None)?;
+        state["installed"] = Value::Bool(true);
+        state["local_build"] = veldra_core::release::current_build().into();
+        return Ok(state);
+    }
     let (mut config, out) = once(rt, &relay("etat"), None)?;
     let installed = out.stdout.trim() != "ABSENT";
     if installed != config.installed {
@@ -126,16 +150,28 @@ pub fn state(rt: &tokio::runtime::Handle) -> Result<Value, String> {
 
 pub fn set_config(rt: &tokio::runtime::Handle, relay_config: &RelayConfig) -> Result<(), String> {
     let json = serde_json::to_vec(relay_config).map_err(|e| e.to_string())?;
+    if let Some(config) = container() {
+        return super::direct::call(rt, &config, "PUT", "config", Some(&json)).map(|_| ());
+    }
     let (_, out) = once(rt, &relay("config"), Some(&json))?;
     check(&out)
 }
 
 pub fn journal(rt: &tokio::runtime::Handle) -> Result<String, String> {
+    if let Some(config) = container() {
+        let reply = super::direct::call(rt, &config, "GET", "journal", None)?;
+        return Ok(reply["text"].as_str().unwrap_or_default().to_owned());
+    }
     let (_, out) = once(rt, &relay("journal 300"), None)?;
     Ok(out.stdout)
 }
 
 pub fn action(rt: &tokio::runtime::Handle, action: &str) -> Result<(), String> {
+    if let Some(config) = container() {
+        let body = serde_json::to_vec(&serde_json::json!({ "action": action }))
+            .map_err(|e| e.to_string())?;
+        return super::direct::call(rt, &config, "POST", "action", Some(&body)).map(|_| ());
+    }
     let args = match action {
         "demarrer" => "demarrer",
         "arreter" => "arreter",
@@ -191,6 +227,9 @@ pub fn install(
     peers: PeerList,
 ) -> Result<(), String> {
     let mut config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
+    if config.kind == Kind::Direct {
+        return Err(NOT_FOR_CONTAINER.into());
+    }
     spawn_job("installation", move || {
         step("Connexion au serveur…");
         let session = open(&rt, &mut config)?;
@@ -325,6 +364,9 @@ fn binary_for(
 
 pub fn uninstall(rt: tokio::runtime::Handle, with_data: bool) -> Result<(), String> {
     let mut config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
+    if config.kind == Kind::Direct {
+        return Err(NOT_FOR_CONTAINER.into());
+    }
     spawn_job("desinstallation", move || {
         step("Connexion au serveur…");
         let session = open(&rt, &mut config)?;
@@ -377,6 +419,7 @@ mod tests {
         let target = std::env::var("VELDRA_TEST_SSH").expect("VELDRA_TEST_SSH");
         let mut parts = target.split(':');
         let config = Config {
+            kind: super::super::Kind::Ssh,
             host: parts.next().unwrap().into(),
             port: parts.next().unwrap().parse().unwrap(),
             username: parts.next().unwrap().into(),

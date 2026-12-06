@@ -31,9 +31,10 @@ export function relayPanel({ onChanged }) {
             el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('srv.cancel'), onclick: () => { confirmBox.hidden = true; } })));
     const actions = el('div', { class: 'row' }, install, update, refresh, start, stop, restart, uninstall);
     const autoUpdate = el('p', { class: 'field__help', text: t('srv.autoUpdate'), hidden: true });
+    const dockerUpdate = el('p', { class: 'field__help', text: t('srv.dockerUpdate'), hidden: true });
     const root = el('div', { class: 'section__group' },
         el('h3', { class: 'section__group-title', text: t('srv.relay') }),
-        notice, info, autoUpdate, actions, confirmBox, progress, progressText, steps);
+        notice, info, autoUpdate, dockerUpdate, actions, confirmBox, progress, progressText, steps);
 
     let polling = null;
 
@@ -123,9 +124,12 @@ export function relayPanel({ onChanged }) {
     /** Affiche l'état ; `state` vaut null quand le serveur n'a pas répondu. */
     function show(state, error) {
         const installed = Boolean(state?.installed);
+        // Conteneur Docker : il se met à jour et s'arrête depuis le NAS.
+        const docker = state?.mode === 'docker';
         install.hidden = !state || installed;
-        for (const b of [update, start, stop, restart, uninstall]) b.hidden = !installed;
-        autoUpdate.hidden = !installed;
+        for (const b of [update, start, stop, restart, uninstall]) b.hidden = !installed || (docker && b !== restart);
+        autoUpdate.hidden = !installed || docker;
+        dockerUpdate.hidden = !docker;
         refresh.hidden = false;
         if (error) {
             notice.textContent = t('srv.unreachable', { error });
@@ -139,14 +143,14 @@ export function relayPanel({ onChanged }) {
         }
         notice.textContent = '';
         const active = state.service === 'active';
-        start.hidden = active;
-        stop.hidden = !active;
+        start.hidden = active || docker;
+        stop.hidden = !active || docker;
         const st = state.status;
         const newer = state.local_build > state.build;
         const rows = [
             [t('srv.state'), t(active ? 'srv.active' : state.service === 'failed' ? 'srv.failed' : 'srv.inactive')],
-            [t('srv.version'), `${state.commit} · ${newer ? t('srv.updateAvailable') : t('srv.upToDate')}`],
-            [t('srv.mode'), state.mode === 'systeme' ? t('srv.modeSystem') : t('srv.modeUser', { user: state.user ?? '' })],
+            [t('srv.version'), `${state.commit} · ${newer ? t(docker ? 'srv.dockerNewer' : 'srv.updateAvailable') : t('srv.upToDate')}`],
+            [t('srv.mode'), docker ? t('srv.modeDocker') : state.mode === 'systeme' ? t('srv.modeSystem') : t('srv.modeUser', { user: state.user ?? '' })],
             st && [t('srv.uptime'), formatDuration(st.uptime_secs)],
             st && [t('srv.peers'), formatCount(st.peers)],
             st && [t('srv.nodes'), formatCount(st.dht_nodes)],
@@ -155,6 +159,10 @@ export function relayPanel({ onChanged }) {
             [t('srv.disk'), t('srv.diskValue', { used: formatBytes(state.data_bytes), free: formatBytes(state.disk_free ?? 0) })],
         ].filter(Boolean);
         info.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
+        if (docker && state.folders) {
+            const shared = state.config.shares?.length ?? 0;
+            info.append(el('dt', { text: t('srv.shares') }), el('dd', { text: t('srv.sharesValue', { n: formatCount(shared), total: formatCount(state.folders.length) }) }));
+        }
         update.classList.toggle('btn--primary', newer);
         update.classList.toggle('btn--ghost', !newer);
     }

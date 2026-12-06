@@ -10,10 +10,13 @@ let relayConfig = {
     cache_limit_mb: 20 * 1024, upload_limit_kib: 0, keep_adult: false, archive_org: true, peers: true,
     refresh: 'semaine', custom: [], upnp: false, fiche_port: 47812, torrent_port: 47813, dht_port: 47814,
 };
-const test = () => ({
-    system: 'Debian GNU/Linux 12 (bookworm)', machine: 'Linux x86_64', user: server.username,
-    fingerprint: 'SHA256:3pW8m0bVq0dS6g9Jx1n4oX2kq3m7Yt9b0uFQ0sJ8r2c', installed,
-});
+const docker = () => server.kind === 'direct';
+const test = () => (docker()
+    ? { system: 'Docker', machine: 'linux-aarch64', user: '', fingerprint: '', installed: true }
+    : {
+        system: 'Debian GNU/Linux 12 (bookworm)', machine: 'Linux x86_64', user: server.username,
+        fingerprint: 'SHA256:3pW8m0bVq0dS6g9Jx1n4oX2kq3m7Yt9b0uFQ0sJ8r2c', installed,
+    });
 
 function runJob(kind, steps, done) {
     job = { kind, running: true, ok: false, steps: [], sent: 0, total: 0, error: null };
@@ -42,7 +45,12 @@ export const serveurCommands = {
     serveur_get: () => ({ ...server, installed, has_secret: server.configured, job }),
     serveur_save: ({ config }) => {
         if (!config.host) throw 'Adresse du serveur invalide.';
-        server = { configured: true, host: config.host, port: config.port, username: config.username, auth: config.auth, fingerprint: '' };
+        server = { configured: true, kind: config.kind || 'ssh', host: config.host, port: config.port, username: config.username ?? '', auth: config.auth ?? 'password', fingerprint: '' };
+        if (docker()) {
+            installed = true;
+            active = true;
+            relayConfig = { ...relayConfig, shares: relayConfig.shares ?? [] };
+        }
         return { ...server, installed, has_secret: true, job };
     },
     serveur_forget: () => { server = { configured: false }; return { configured: false, job }; },
@@ -58,7 +66,8 @@ export const serveurCommands = {
     serveur_state: () => {
         if (!installed) return { installed: false };
         return {
-            installed: true, mode: 'utilisateur', service: active ? 'active' : 'inactive',
+            installed: true, mode: docker() ? 'docker' : 'utilisateur', service: active ? 'active' : 'inactive',
+            folders: docker() ? [{ name: 'Films', path: '/partages/Films' }, { name: 'Musique', path: '/partages/Musique' }] : undefined,
             build: 1764868800, local_build: 1764868800, commit: '3614893a1b2c', platform: 'linux-x86_64',
             status: active ? { state: 'connecte', dht_nodes: 412, dht_size: 0, peers: 9, firewalled: false, download_bps: 0, upload_bps: 0, uptime_secs: 3 * 3600 + 1240, version: '0.1.0', build: 1764868800 } : null,
             config: relayConfig, fiches: 18432, fiches_pairs: 17210, data_bytes: 2.7 * GB, disk_free: 41 * GB, disk_total: 64 * GB,

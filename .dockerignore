@@ -1,0 +1,18 @@
+# Contexte envoyé à « docker build » : les sources Rust seulement.
+.git
+.github
+**/target
+/app/src-tauri/gen
+/app/src-tauri/binaries
+/app/ui
+/boutique
+/docs
+node_modules
+*.log
+.env
+.env.*
+profiles/
+*.key
+.claude
+Dockerfile
+docker-compose.yml

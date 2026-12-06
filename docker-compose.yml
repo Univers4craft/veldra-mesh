@@ -1,0 +1,47 @@
+# Veldra Mesh sur un NAS ou un serveur maison (voir docs/DOCKER.md).
+#
+#   docker compose up -d          démarrer
+#   docker compose logs -f        journal
+#   docker compose exec veldra-mesh veldrad jeton
+#                                 jeton à coller dans l'application
+#                                 (Réglages › Serveur › Conteneur Docker)
+#   docker compose pull && docker compose up -d
+#                                 mettre à jour
+#
+# Adaptez les chemins de gauche (« /volume1/… » sur Synology,
+# « /share/… » sur QNAP) et PUID/PGID (commande « id » sur le NAS).
+services:
+  veldra-mesh:
+    image: ghcr.io/veldra-opensource/veldra-mesh:latest
+    container_name: veldra-mesh
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      # Jeton choisi soi-même (64 caractères conseillés, par exemple
+      # « openssl rand -hex 32 ») ; sans lui, un jeton est créé au premier
+      # lancement et gardé dans /donnees.
+      # VELDRA_JETON: ""
+    volumes:
+      # Identité, catalogue, réglages et jeton : à sauvegarder.
+      - ./donnees:/donnees
+      # Ce que le service télécharge.
+      - ./telechargements:/telechargements
+      # Dossiers à partager : un par ligne, sous /partages, en lecture seule.
+      # Ils apparaissent dans l'application, à cocher.
+      # - /volume1/video/Films:/partages/Films:ro
+      # - /volume1/music:/partages/Musique:ro
+    ports:
+      - "47812:47812/tcp"   # fiches et relais Iroh (à ouvrir dans la box)
+      - "47812:47812/udp"   # Iroh, connexions directes (à ouvrir dans la box)
+      - "47813:47813/tcp"   # torrents (à ouvrir dans la box)
+      - "47814:47814/udp"   # DHT (à ouvrir dans la box)
+      - "47817:47817/udp"   # découverte d'adresse Iroh
+      # Connexion de l'application : réseau local seulement, ne JAMAIS
+      # ouvrir ce port dans la box. Pour le limiter à une carte réseau du
+      # NAS : "<adresse locale du NAS>:47820:47820/tcp".
+      - "47820:47820/tcp"
+    # Variante : réseau de l'hôte (plus simple pour le pair à pair, et
+    # nécessaire pour l'ouverture automatique des ports par UPnP). Retirez
+    # alors la section « ports » ci-dessus.
+    # network_mode: host

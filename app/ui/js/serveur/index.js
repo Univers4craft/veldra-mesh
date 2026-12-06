@@ -1,6 +1,7 @@
 /**
  * Réglages › Serveur : page complète pour installer et piloter un relais
- * Veldra Mesh sur le serveur de l'utilisateur (Debian, Ubuntu…), par SSH.
+ * Veldra Mesh sur le serveur de l'utilisateur (Debian, Ubuntu…), par SSH,
+ * ou pour piloter le conteneur Docker d'un NAS (connexion directe).
  * Le relais n'a aucune interface web : tout passe par cette page, qui se
  * reconnecte et relit son état toute seule tant qu'elle est affichée.
  */
@@ -82,7 +83,7 @@ export function initServeur() {
         }
         systemInfo.replaceChildren(
             el('dt', { text: t('srv.system') }), el('dd', { text: [test.system, test.machine, test.user].filter(Boolean).join(' · ') }),
-            el('dt', { text: t('srv.fingerprint') }), el('dd', { class: 'break', text: test.fingerprint }));
+            ...(test.fingerprint ? [el('dt', { text: t('srv.fingerprint') }), el('dd', { class: 'break', text: test.fingerprint })] : []));
     }
 
     function draw(state, error) {

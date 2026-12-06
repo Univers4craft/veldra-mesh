@@ -7,11 +7,16 @@
 //! mise à jour et désinstallation. Il n'y a aucune interface web sur le
 //! serveur : tout passe par l'application.
 //!
+//! Un conteneur Docker (NAS, serveur maison) n'a ni SSH ni systemd : on s'y
+//! connecte « en direct » (`Kind::Direct`), sur le réseau local seulement,
+//! avec le jeton du conteneur (voir `crate::direct`).
+//!
 //! L'adresse et l'identifiant sont dans `serveur.json` ; le mot de passe, la
-//! clé et sa phrase de passe restent dans le trousseau du système, jamais
-//! dans un fichier ni dans le journal.
+//! clé, sa phrase de passe et le jeton du conteneur restent dans le trousseau
+//! du système, jamais dans un fichier ni dans le journal.
 
 pub mod api;
+mod direct;
 mod distant;
 mod ssh;
 
@@ -23,6 +28,18 @@ const FILE: &str = "serveur.json";
 const SECRET_PASSWORD: &str = "serveur:password";
 const SECRET_KEY: &str = "serveur:key";
 const SECRET_PASSPHRASE: &str = "serveur:passphrase";
+const SECRET_TOKEN: &str = "serveur:jeton";
+
+/// Façon de joindre le serveur.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// Serveur Debian/Ubuntu piloté par SSH (relais installé par l'application).
+    #[default]
+    Ssh,
+    /// Conteneur Docker : API du conteneur sur le réseau local, avec jeton.
+    Direct,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -34,6 +51,8 @@ pub enum Auth {
 /// Réglage enregistré (sans secret).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
+    #[serde(default)]
+    pub kind: Kind,
     pub host: String,
     pub port: u16,
     pub username: String,
@@ -114,6 +133,7 @@ pub fn clean_username(raw: &str) -> Result<String, String> {
 /// Ce que l'utilisateur envoie à l'enregistrement. Un secret absent ou vide
 /// garde celui déjà enregistré.
 pub struct NewSecrets {
+    pub token: Option<String>,
     pub password: Option<String>,
     pub key: Option<String>,
     pub passphrase: Option<String>,
@@ -123,7 +143,9 @@ pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
     let old = load();
     // Autre serveur : on oublie l'empreinte retenue et l'installation.
     if let Some(old) = &old {
-        if (old.host.as_str(), old.port) == (config.host.as_str(), config.port) {
+        if (old.kind, old.host.as_str(), old.port)
+            == (config.kind, config.host.as_str(), config.port)
+        {
             config.fingerprint.clone_from(&old.fingerprint);
             config.installed = old.installed && old.username == config.username;
         }
@@ -139,6 +161,12 @@ pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
             return Err("Collez la clé privée complète (bloc « BEGIN … PRIVATE KEY »).".into());
         }
     }
+    if let Some(token) = &secrets.token {
+        if !token.is_empty() && !crate::direct::valid_token(token) {
+            return Err("Jeton invalide : copiez-le en entier (veldrad jeton).".into());
+        }
+    }
+    set(SECRET_TOKEN, secrets.token)?;
     set(SECRET_PASSWORD, secrets.password)?;
     set(SECRET_KEY, secrets.key)?;
     if secrets.passphrase.is_some() {
@@ -152,16 +180,17 @@ pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
 
 pub fn forget() -> Result<(), String> {
     let _ = std::fs::remove_file(path());
-    for name in [SECRET_PASSWORD, SECRET_KEY, SECRET_PASSPHRASE] {
+    for name in [SECRET_PASSWORD, SECRET_KEY, SECRET_PASSPHRASE, SECRET_TOKEN] {
         Keychain.delete(name).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
 
-pub fn has_secret(auth: Auth) -> bool {
-    let name = match auth {
-        Auth::Password => SECRET_PASSWORD,
-        Auth::Key => SECRET_KEY,
+pub fn has_secret(config: &Config) -> bool {
+    let name = match (config.kind, config.auth) {
+        (Kind::Direct, _) => SECRET_TOKEN,
+        (Kind::Ssh, Auth::Password) => SECRET_PASSWORD,
+        (Kind::Ssh, Auth::Key) => SECRET_KEY,
     };
     matches!(Keychain.get(name), Ok(Some(v)) if !v.is_empty())
 }
@@ -182,6 +211,15 @@ fn secrets(config: &Config) -> Result<Secrets, String> {
         return Err("Mot de passe ou clé SSH manquant : enregistrez-le d'abord.".into());
     }
     Ok(s)
+}
+
+/// Jeton du conteneur (appel bloquant).
+fn token() -> Result<String, String> {
+    Keychain
+        .get(SECRET_TOKEN)
+        .map_err(|e| e.to_string())?
+        .filter(|t| !t.is_empty())
+        .ok_or_else(|| "Jeton du conteneur manquant : enregistrez-le d'abord.".into())
 }
 
 /// Retient l'empreinte vue à la première connexion.
