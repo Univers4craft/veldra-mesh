@@ -25,6 +25,7 @@ let settings = {
     cache_limit_mb: 400,
     max_active_downloads: 4,
     disk_reserve_gb: 2,
+    pause_executables: true,
     start_with_pc: true,
     hide_adult: true,
     sources: { archive_org: true, peers: true, custom: [], refresh: 'semaine' },
@@ -73,6 +74,7 @@ const torrents = [
     { id: 'c9e15763f722f23e98a29decdfae341b98d53056', name: 'Cosmos Laundromat', state: 'actif', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 900 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 6, seeders: 0, availability: 'vus', problem: 'pairs_injoignables', missing_bytes: null },
     { id: '4a0c2f3b8e1d6c7a9b0e1f2d3c4b5a6978877665', name: 'Elephants Dream', state: 'disque', progress: 0.1, downloaded_bytes: 70 * MB, uploaded_bytes: 0, total_bytes: 700 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 0, seeders: 0, availability: 'aucun', problem: 'espace_disque', missing_bytes: 420 * MB },
     { id: '5b1d3e4c9f2e7d8b0c1f2e3d4c5b6a7988776655', name: 'Spring', state: 'file', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 450 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 0, seeders: 0, availability: 'aucun', problem: null, missing_bytes: null },
+    { id: '6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766', name: 'Film.Exemple.2024.1080p', state: 'pause', progress: 0.01, downloaded_bytes: 9 * MB, uploaded_bytes: 0, total_bytes: 1.4 * GB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 5, seeders: 0, availability: 'aucun', problem: null, missing_bytes: null, executables: { names: ['Film.Exemple.2024.1080p/Codec-Setup.exe', 'Film.Exemple.2024.1080p/Lire le film.lnk'], total: 2, category: 'film', unexpected: true, auto_paused: true } },
     { id: '08ada5a7a6183aae1e09d831df6748d566095a10', name: 'Sintel', state: 'termine', progress: 1, downloaded_bytes: 1.1 * GB, uploaded_bytes: 1.3 * GB, total_bytes: 1.1 * GB, download_bps: 0, upload_bps: 120 * 1024, eta_secs: null, error: null, folder: settings.download_dir, peers: 1, peers_seen: 3, seeders: 0, availability: 'complet', problem: null, missing_bytes: null },
 ];
 
@@ -179,7 +181,9 @@ const commands = {
     catalogue_fiche: ({ id }) => {
         const f = FICHES.find((x) => x.id === id);
         const keys = { film: ['realisation', 'duree'], serie: ['saison', 'episodes'], musique: ['artiste', 'pistes'], livre: ['auteur', 'format'], document: ['format'], logiciel: ['version', 'systemes'], jeu: ['studio'], image: ['nombre'] };
-        return { ...f, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [] };
+        // Nosferatu : torrent piégé (un .exe), pour l'alerte des exécutables.
+        const magnet = f.id === FICHES[0].id ? 'magnet:?xt=urn:btih:6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766&dn=Exemple' : f.magnet;
+        return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [] };
     },
     catalogue_torrent: ({ hash }) => {
         if (hash !== torrents[0]?.id) throw 'Aucune fiche pour ce téléchargement.';
@@ -223,6 +227,16 @@ const commands = {
         if (Date.now() - previewExports[magnet] < 1000) return { state: 'recherche' };
         delete previewExports[magnet];
         return { state: 'enregistre', path: '~/Téléchargements/apercu.torrent' };
+    },
+    // Aperçu : une seconde de recherche ; « Exemple » contient un .exe.
+    torrent_contents: ({ magnet }) => {
+        if (!/xt=urn:btih:[0-9a-f]{40}/i.test(magnet)) return { state: 'erreur', code: 'lien', detail: '' };
+        previewExports[`c${magnet}`] ??= Date.now();
+        if (Date.now() - previewExports[`c${magnet}`] < 1000) return { state: 'recherche' };
+        delete previewExports[`c${magnet}`];
+        return /setup|exemple/i.test(magnet)
+            ? { state: 'pret', name: 'Exemple', files: 3, names: ['Exemple/Setup.exe'], total: 1 }
+            : { state: 'pret', name: 'Film', files: 2, names: [], total: 0 };
     },
     torrent_action: ({ id, action }) => {
         const i = torrents.findIndex((t) => t.id === id);

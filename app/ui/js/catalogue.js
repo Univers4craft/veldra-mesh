@@ -12,6 +12,7 @@ import { renderShowcase } from './catalogue-showcase.js';
 import { seedboxButton } from './seedbox.js';
 import { locale, t } from './i18n.js';
 import { bindDialog, debounce, el, errorMessage, formatBytes, formatDate, icon, toast } from './ui.js';
+import { executablesCheck } from './fiche-executables.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
@@ -334,6 +335,7 @@ function ficheView(f) {
     });
 
     const torrentFile = torrentFileButton(f);
+    const exeCheck = executablesCheck(f);
 
     const trailer = ['film', 'serie'].includes(f.category) && el('button', {
         class: 'btn btn--ghost btn--block', type: 'button',
@@ -360,6 +362,7 @@ function ficheView(f) {
         el('div', { class: 'fiche__side' },
             poster(f.category, f.title, f.image_hex),
             download,
+            exeCheck.button,
             torrentFile,
             seedboxButton(f),
             trailer,
@@ -369,6 +372,7 @@ function ficheView(f) {
         el('div', { class: 'fiche__main' },
             el('h3', { class: 'fiche__title', text: f.year ? `${f.title} (${f.year})` : f.title }),
             f.description && el('p', { class: 'fiche__desc', text: f.description }),
+            exeCheck.result,
             f.tags?.length > 0 && el('div', { class: 'fiche__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag }))),
             el('dl', { class: 'kv' }, rows)));
 }

@@ -42,6 +42,8 @@ pub struct TorrentInfo {
     pub missing_bytes: Option<u64>,
     /// Plus gros fichier : bouton « Lire » ou « Ouvrir » de la ligne.
     pub main_file: Option<super::files::MainFile>,
+    /// Exécutables repérés dans le torrent (voir `executables`).
+    pub executables: Option<super::executables::Alert>,
 }
 
 const MIB: f64 = 1024.0 * 1024.0;
@@ -102,6 +104,7 @@ pub fn of(h: &ManagedTorrent, watch: &Watch, listening: bool, now: Instant) -> T
         problem: diagnose::problem(&facts),
         missing_bytes: watch.missing.get(&id).copied(),
         main_file: super::files::main_file(h, &s.file_progress),
+        executables: None,
         id,
     }
 }
@@ -142,5 +145,6 @@ pub fn pending(
         problem: diagnose::problem(&facts),
         missing_bytes: None,
         main_file: None,
+        executables: None,
     }
 }

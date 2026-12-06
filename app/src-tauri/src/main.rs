@@ -157,6 +157,7 @@ fn main() {
             proxy::torrents_list,
             proxy::torrents_health,
             proxy::torrent_add,
+            proxy::torrent_contents,
             proxy::torrent_action,
             torrent_file::torrent_file,
             media::torrent_files,

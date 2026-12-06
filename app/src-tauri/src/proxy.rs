@@ -193,6 +193,18 @@ pub async fn torrent_add(magnet: String) -> CommandResult<Value> {
     .await
 }
 
+/// Fichiers du torrent d'une fiche et exécutables repérés, sans rien
+/// télécharger : à rappeler tant que la réponse est `{"state":"recherche"}`.
+#[tauri::command]
+pub async fn torrent_contents(magnet: String) -> CommandResult<Value> {
+    service(
+        "POST",
+        "/v1/torrents/contenu".into(),
+        Some(json!({ "magnet": magnet })),
+    )
+    .await
+}
+
 #[tauri::command]
 pub async fn torrent_action(id: String, action: String) -> CommandResult<Value> {
     const ACTIONS: [&str; 4] = ["pause", "reprendre", "supprimer", "supprimer-fichiers"];

@@ -72,6 +72,9 @@ pub struct Settings {
     pub cache_limit_gb: Option<u8>,
     pub max_active_downloads: u8,
     pub disk_reserve_gb: u8,
+    /// Met en pause (une seule fois) un téléchargement qui contient un
+    /// exécutable alors que sa fiche n'est ni « Logiciel » ni « Jeu ».
+    pub pause_executables: bool,
     pub start_with_pc: bool,
     pub hide_adult: bool,
     pub appearance: Appearance,
@@ -91,6 +94,7 @@ impl Default for Settings {
             cache_limit_gb: None,
             max_active_downloads: 4,
             disk_reserve_gb: 2,
+            pause_executables: true,
             // La version portable ne s'inscrit pas au démarrage du PC
             // (activable dans les réglages).
             start_with_pc: !paths::is_portable(),

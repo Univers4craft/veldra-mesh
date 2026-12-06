@@ -572,6 +572,16 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let export: Export = body(request)?;
             to_json(s.engine.export_torrent(export.magnet.trim()))
         }
+        // « Voir les fichiers » d'une fiche : exécutables repérés avant tout
+        // téléchargement. À reposer tant que la réponse est « recherche ».
+        (Method::Post, ["v1", "torrents", "contenu"]) => {
+            #[derive(Deserialize)]
+            struct Contents {
+                magnet: String,
+            }
+            let asked: Contents = body(request)?;
+            to_json(s.engine.torrent_contents(asked.magnet.trim()))
+        }
         (Method::Post, ["v1", "torrents", id, action]) => {
             match *action {
                 "pause" => s.engine.pause(id),

@@ -91,6 +91,7 @@ export const api = {
     torrentsHealth: () => call('torrents_health'),
     torrentAdd: (magnet) => call('torrent_add', { magnet }),
     torrentFile: (magnet) => call('torrent_file', { magnet }),
+    torrentContents: (magnet) => call('torrent_contents', { magnet }),
     torrentAction: (id, action) => call('torrent_action', { id, action }),
     torrentFiles: (id) => call('torrent_files', { id }),
     torrentDetail: (id) => call('torrent_detail', { id }),

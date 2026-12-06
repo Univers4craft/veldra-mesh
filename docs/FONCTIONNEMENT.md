@@ -215,6 +215,19 @@ par un superviseur (`supervisor.rs`) :
 - **Place du moteur.** Réglages > Téléchargements affiche la place prise par
   l'état du moteur et par les téléchargements en cours, à part du cache des
   fiches.
+- **Programmes cachés dans un torrent.** Dès que la liste des fichiers est
+  connue, le service repère les programmes et scripts (Windows : `.exe`,
+  `.msi`, `.bat`, `.scr`, `.lnk`, `.ps1`… ; Linux : `.sh`, `.run`,
+  `.AppImage`, `.deb`, `.rpm`… ; macOS : `.app`, `.dmg`, `.pkg`,
+  `.command`… ; Android : `.apk`), ainsi que tout fichier que le torrent
+  marque lui-même exécutable (attribut `x` du BEP 47). Si la fiche n'est ni
+  « Logiciel » ni « Jeu » (ou s'il n'y a pas de fiche), une alerte rouge
+  s'affiche dans Téléchargements et sur la fiche, et le téléchargement est mis
+  en pause une seule fois (Réglages > Téléchargements, activé par défaut) :
+  une reprise par l'utilisateur est respectée, même après un redémarrage.
+  « Vérifier les fichiers » sur une fiche fait la même analyse avant de
+  télécharger, en ne demandant aux pairs que la liste des fichiers. Voir
+  `service/src/torrent/executables.rs`.
 
 `cargo test -p veldrad torrent::endurance` lance deux moteurs reliés en local :
 arrêt brutal en plein téléchargement, liste tronquée et morceau abîmé sur le

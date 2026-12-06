@@ -74,6 +74,19 @@ impl Catalogue {
             .optional()
     }
 
+    /// Catégorie de la fiche d'un torrent (garde des exécutables).
+    pub fn category_of_hash(&self, hash: &str) -> rusqlite::Result<Option<String>> {
+        match self.by_hash(hash)? {
+            Some(id) => self
+                .db
+                .query_row("SELECT category FROM fiches WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })
+                .optional(),
+            None => Ok(None),
+        }
+    }
+
     /// Lien magnet d'une fiche.
     pub fn magnet_of(&self, id: &str) -> rusqlite::Result<Option<String>> {
         self.db
