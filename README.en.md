@@ -120,13 +120,13 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
 - [macOS version](https://github.com/Veldra-opensource/veldra-mesh/issues/39): Apple Silicon and Intel Macs, built and signed on GitHub like the others
-- [Updates visible from 0.3.0](https://github.com/Veldra-opensource/veldra-mesh/issues/31): fix merged (the case of « Veldra-opensource » no longer blocks anything), it reaches you with 0.3.1
 
 Already done:
 
 - [Social layer on Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4): see and reach peers behind CGNAT (4G/5G), with no mandatory external server
 - [What an observer can see](https://github.com/Veldra-opensource/veldra-mesh/issues/20): DHT rendezvous and the private flag explained above
 - [No more flashing console windows](https://github.com/Veldra-opensource/veldra-mesh/issues/30) on Windows
+- [Updates visible from 0.3.0](https://github.com/Veldra-opensource/veldra-mesh/issues/31): the case of « Veldra-opensource » no longer blocks anything, fixed in 0.3.1
 - [Updates signed on GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) after manual approval, peer to peer as fallback
 - [Refuse private torrents](https://github.com/Veldra-opensource/veldra-mesh/issues/6) instead of stripping their private flag
 - [Quotas and stronger proof of work](https://github.com/Veldra-opensource/veldra-mesh/issues/7) for stored mail
