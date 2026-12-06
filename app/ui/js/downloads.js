@@ -8,6 +8,7 @@
 import { api } from './api.js';
 import * as details from './download-details.js';
 import { availabilityLine, problemBox, queueSummary, renderHealth } from './download-problems.js';
+import { executablesBox } from './fiche-executables.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, formatBytes, formatDuration, formatSpeed, icon, setLoading, toast } from './ui.js';
 
@@ -132,7 +133,7 @@ function row(item, { act, askRemove, health, toggle }) {
         item.eta_secs ? t('dl.eta', { time: formatDuration(item.eta_secs) }) : null,
         item.uploaded_bytes ? t('dl.shared', { size: formatBytes(item.uploaded_bytes) }) : null,
     ].filter(Boolean);
-    const warn = item.state === 'erreur' || item.state === 'disque' || Boolean(item.problem);
+    const warn = item.state === 'erreur' || item.state === 'disque' || Boolean(item.problem) || Boolean(item.executables?.unexpected);
     const percent = Math.round(item.progress * 1000) / 10;
     const button = (name, label, onclick) => el('button', {
         class: 'icon-btn', type: 'button', title: label, 'aria-label': label, onclick,
@@ -162,6 +163,7 @@ function row(item, { act, askRemove, health, toggle }) {
         el('div', { class: 'download__meta' }, el('span', { text: `${percent.toLocaleString(locale())} %` }), meta.map((m) => el('span', { text: m }))),
         el('div', { class: 'download__meta' }, availabilityLine(item)),
         problemBox(item, health),
+        executablesBox(item.executables),
         details.panelFor(item));
 }
 

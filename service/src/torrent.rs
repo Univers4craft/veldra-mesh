@@ -24,6 +24,7 @@ pub mod diagnose;
 pub mod disk;
 #[cfg(test)]
 mod endurance;
+pub mod executables;
 pub mod existing;
 pub mod export;
 pub mod files;
@@ -66,6 +67,8 @@ pub struct Engine {
     torrents_dir: PathBuf,
     /// Fichiers .torrent générés depuis une fiche (voir `export`).
     exports: Arc<Mutex<export::Exports>>,
+    /// Exécutables repérés dans les téléchargements (voir `executables`).
+    exe_guard: Arc<Mutex<executables::Guard>>,
 }
 
 struct Pending {
@@ -165,6 +168,9 @@ impl Engine {
             shared: Arc::default(),
             folders,
             watch: Arc::new(Mutex::new(Watch::load(watch::holds_file(&torrents_dir)))),
+            exe_guard: Arc::new(Mutex::new(executables::Guard::load(
+                executables::guard_file(&torrents_dir),
+            ))),
             torrents_dir,
             exports: Arc::default(),
         };
@@ -196,6 +202,12 @@ impl Engine {
             .map(|(_, t)| t)
             .filter(|t| !self.is_shared(&t.id))
             .collect();
+        {
+            let guard = self.exe_guard.lock().unwrap_or_else(|e| e.into_inner());
+            for t in &mut items {
+                t.executables = guard.alert(&t.id);
+            }
+        }
         let pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
         for (hash, p) in pending.iter() {
             if items.iter().any(|t| &t.id == hash) {
@@ -324,6 +336,10 @@ impl Engine {
         self.watch.clone()
     }
 
+    pub(crate) fn exe_guard(&self) -> Arc<Mutex<executables::Guard>> {
+        self.exe_guard.clone()
+    }
+
     pub fn remove(&self, id: &str, delete_files: bool) -> anyhow::Result<()> {
         let removed = self
             .pending
@@ -341,6 +357,10 @@ impl Engine {
             recovery::forget_aside(&self.torrents_dir, id);
         }
         self.watch().forget(id);
+        self.exe_guard
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .forget(id);
         if self.session.get(hash).is_some() {
             return self.rt.block_on(self.session.delete(hash, delete_files));
         }

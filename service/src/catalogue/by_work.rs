@@ -126,5 +126,29 @@ mod tests {
         assert_eq!(c.by_hash(&hash).unwrap(), Some(a.id()));
         assert_eq!(c.by_hash(&hash.to_uppercase()).unwrap(), Some(a.id()));
         assert!(c.magnet_of(&a.id()).unwrap().is_some());
+        assert_eq!(c.category_of_hash(&hash).unwrap().as_deref(), Some("serie"));
+        assert_eq!(c.category_of_hash(&"0".repeat(40)).unwrap(), None);
+    }
+
+    /// Une fausse fiche « Logiciel » publiée par un pair pour la même
+    /// empreinte ne fait pas taire l'alerte des exécutables.
+    #[test]
+    fn categorie_la_plus_stricte_pour_une_empreinte() {
+        let c = Catalogue::in_memory().unwrap();
+        let film = serie(&Identity::generate(), "Piege S01E01", "1", 1);
+        let mut faux = film.body.clone();
+        faux.category = Category::Logiciel;
+        faux.title = "Faux logiciel".into();
+        let pair = Identity::generate();
+        faux.publisher = pair.public_key_hex();
+        let faux = faux.sign(&pair).unwrap();
+        c.insert(&faux, "pair").unwrap();
+        let hash = crate::catalogue::hashes::btih(film.body.magnet.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            c.category_of_hash(&hash).unwrap().as_deref(),
+            Some("logiciel")
+        );
+        c.insert(&film, "src1").unwrap();
+        assert_eq!(c.category_of_hash(&hash).unwrap().as_deref(), Some("serie"));
     }
 }

@@ -8,7 +8,7 @@
 //! au catalogue, avec l'origine « pair ». Les sources que chacun propose
 //! passent par le même chemin (voir `proposals`).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
@@ -22,6 +22,7 @@ use veldra_core::settings::Settings;
 use crate::catalogue::{source_key, Catalogue};
 use crate::messaging::Messaging;
 use crate::proposals::Proposals;
+use crate::quotas::Daily;
 
 pub const ORIGIN: &str = "pair";
 const PAGE: u32 = 40;
@@ -84,6 +85,10 @@ struct Page {
     /// Curseur à redemander pour la suite.
     next: i64,
     more: bool,
+    /// Tampons de preuve de travail des clés de la page (voir `quotas`).
+    /// Absent chez les versions d'avant : la clé a alors le petit quota.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    cles: BTreeMap<String, u64>,
 }
 
 /// Page de compléments TMDB (voir `veldra_core::complement`).
@@ -209,10 +214,19 @@ fn serve(
             .and_then(|v| v.parse::<i64>().ok());
         let response = match since {
             Some(since) if enabled(&settings) => {
-                let fiches = catalogue
+                let (fiches, cles) = catalogue
                     .lock()
                     .ok()
-                    .and_then(|c| c.since(since, PAGE + 1).ok())
+                    .map(|c| {
+                        let fiches = c.since(since, PAGE + 1).unwrap_or_default();
+                        let cles = c.key_works_for(
+                            fiches
+                                .iter()
+                                .take(PAGE as usize)
+                                .map(|(_, f)| f.body.publisher.as_str()),
+                        );
+                        (fiches, cles)
+                    })
                     .unwrap_or_default();
                 let more = fiches.len() > PAGE as usize;
                 let fiches: Vec<(i64, Fiche)> = fiches.into_iter().take(PAGE as usize).collect();
@@ -221,6 +235,7 @@ fn serve(
                     fiches: fiches.into_iter().map(|(_, f)| f).collect(),
                     next,
                     more,
+                    cles,
                 };
                 let mut response =
                     Response::from_string(serde_json::to_string(&page).unwrap_or_default())
@@ -251,18 +266,23 @@ async fn pull_loop(
     };
     // Dernière date reçue de chaque pair, pour ne demander que la suite.
     let mut seen: HashMap<SocketAddrV4, (i64, i64)> = HashMap::new();
+    let daily = Arc::new(Daily::default());
     plan_pull(FIRST_PULL_AFTER);
     tokio::time::sleep(FIRST_PULL_AFTER).await;
     loop {
         if enabled(&settings) {
+            // Tampons de nos propres clés, avant d'en servir les fiches.
+            let own = catalogue.clone();
+            let _ = tokio::task::spawn_blocking(move || crate::quotas::refresh_own(&own)).await;
             let list = usable(&peers);
             let mut tasks = tokio::task::JoinSet::new();
             for peer in list.into_iter().take(MAX_PEERS) {
                 let (since, since_c) = seen.get(&peer).copied().unwrap_or((0, 0));
                 let (client, catalogue) = (client.clone(), catalogue.clone());
                 let (proposals, boutique) = (proposals.clone(), boutique.clone());
+                let daily = daily.clone();
                 tasks.spawn(async move {
-                    let last = pull(&client, &catalogue, peer, since).await;
+                    let last = pull(&client, &catalogue, &daily, peer, since).await;
                     // Les compléments après les fiches qu'ils complètent.
                     let last_c = pull_complements(&client, &catalogue, peer, since_c).await;
                     if let Ok(list) =
@@ -339,9 +359,11 @@ async fn pull_complements(
 }
 
 /// Récupère les fiches d'un pair et renvoie le curseur où reprendre.
+/// Chaque clé de publication est tenue à son quota (voir `quotas`).
 async fn pull(
     client: &reqwest::Client,
     catalogue: &Mutex<Catalogue>,
+    daily: &Daily,
     peer: SocketAddrV4,
     mut since: i64,
 ) -> i64 {
@@ -354,15 +376,27 @@ async fn pull(
             crate::relais_vus::seen(&id, crate::import::text::now());
         }
         since = since.max(page.next);
+        if let Ok(cat) = catalogue.lock() {
+            // Seulement les tampons des clés de la page : un pair ne peut pas
+            // faire écrire des milliers de lignes avec une seule réponse.
+            for (publisher, nonce) in &page.cles {
+                if page.fiches.iter().any(|f| &f.body.publisher == publisher) {
+                    let _ = cat.record_key_work(publisher, *nonce);
+                }
+            }
+        }
+        let now = crate::import::text::now();
         for fiche in &page.fiches {
             let Ok(cat) = catalogue.lock() else {
                 return since;
             };
             let known = source_key(fiche).is_some_and(|k| cat.has_source(&k).unwrap_or(true))
                 || cat.contains(&fiche.id()).unwrap_or(true);
-            if !known {
+            let publisher = &fiche.body.publisher;
+            if !known && daily.admits(&cat, publisher, now) {
                 // `insert` vérifie la signature et rejette toute fiche invalide.
                 if cat.insert(fiche, ORIGIN).is_ok() {
+                    daily.accepted(publisher, now);
                     crate::arrivals::new_fiche();
                 }
             }
@@ -407,27 +441,18 @@ async fn fetch_json<T: serde::de::DeserializeOwned>(
 mod tests {
     use super::*;
 
-    #[test]
-    fn un_pair_recoit_les_fiches_d_un_autre() {
-        let a = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
-        crate::testdata::seed(&a.lock().unwrap()).unwrap();
-        let b = Mutex::new(Catalogue::in_memory().unwrap());
-
+    /// Sert le catalogue `a` sur un port local, comme le ferait un pair.
+    fn serve_local(a: Arc<Mutex<Catalogue>>, rt: &tokio::runtime::Runtime) -> SocketAddrV4 {
         let server = Server::http("127.0.0.1:0").unwrap();
         let addr = match server.server_addr() {
             tiny_http::ListenAddr::IP(std::net::SocketAddr::V4(v4)) => v4,
             _ => unreachable!(),
         };
         let settings = Arc::new(RwLock::new(Settings::default()));
-        let a2 = a.clone();
         let proposals = Arc::new(Proposals::new(veldra_core::Identity::generate()));
         let messaging = Messaging::in_memory();
         let updater = crate::update::Updater::in_dir(tempfile::tempdir().unwrap().keep());
         let mail = crate::creator_mail::CreatorMail::in_memory();
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
         let boutique = crate::boutique::Boutique::new(
             tempfile::tempdir().unwrap().keep(),
             veldra_core::Identity::generate(),
@@ -439,7 +464,7 @@ mod tests {
         std::thread::spawn(move || {
             serve(
                 Arc::new(server),
-                a2,
+                a,
                 settings,
                 proposals,
                 messaging,
@@ -448,14 +473,54 @@ mod tests {
                 boutique,
             )
         });
+        addr
+    }
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn une_cle_sans_tampon_est_tenue_au_petit_quota() {
+        let a = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
+        crate::testdata::seed(&a.lock().unwrap()).unwrap();
+        let b = Mutex::new(Catalogue::in_memory().unwrap());
+        let rt = runtime();
+        // Pas de `refresh_own` : la clé arrive sans preuve de travail.
+        let addr = serve_local(a, &rt);
+        let client = reqwest::Client::new();
+        let daily = Daily::default();
+        rt.block_on(pull(&client, &b, &daily, addr, 0));
+        let n = b.lock().unwrap().since(0, 1000).unwrap().len() as u64;
+        assert_eq!(n, crate::quotas::daily(0));
+        // Le lendemain, la clé reprend jusqu'à son quota total, pas au-delà.
+        let demain = Daily::default();
+        rt.block_on(pull(&client, &b, &demain, addr, 0));
+        let n = b.lock().unwrap().since(0, 1000).unwrap().len() as u64;
+        assert_eq!(n, crate::quotas::total(0));
+    }
+
+    #[test]
+    fn un_pair_recoit_les_fiches_d_un_autre() {
+        let a = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
+        crate::testdata::seed(&a.lock().unwrap()).unwrap();
+        // Le pair calcule le tampon de sa clé et le joint à ses pages.
+        crate::quotas::refresh_own(&a);
+        let b = Mutex::new(Catalogue::in_memory().unwrap());
+        let rt = runtime();
+        let addr = serve_local(a.clone(), &rt);
 
         let client = reqwest::Client::new();
-        let last = rt.block_on(pull(&client, &b, addr, 0));
+        let daily = Daily::default();
+        let last = rt.block_on(pull(&client, &b, &daily, addr, 0));
         assert!(last > 0);
         let n = |c: &Catalogue| c.since(0, 1000).unwrap().len();
         assert_eq!(n(&b.lock().unwrap()), n(&a.lock().unwrap()));
         // Deuxième passage : rien de nouveau, rien en double.
-        assert_eq!(rt.block_on(pull(&client, &b, addr, last)), last);
+        assert_eq!(rt.block_on(pull(&client, &b, &daily, addr, last)), last);
         assert_eq!(n(&b.lock().unwrap()), n(&a.lock().unwrap()));
     }
 }

@@ -771,6 +771,11 @@
                                 </label>
                             </form>
                             <p class="field__help" data-i18n="set.limitsHelp">0 = sans limite. Les changements s'appliquent immédiatement.</p>
+                            <label class="setting switch">
+                                <span class="setting__label" data-i18n="set.pauseExe">Mettre en pause un téléchargement qui contient un programme</span>
+                                <span class="setting__help" data-i18n="set.pauseExeHelp">Un .exe, .msi, .bat, .sh, .AppImage, .dmg, .pkg, .apk… dans un film, une série ou un album est presque toujours un piège. Le téléchargement est mis en pause une seule fois ; vous pouvez le reprendre. Les logiciels et les jeux ne sont pas concernés.</span>
+                                <input class="setting__control" type="checkbox" data-pause-exe>
+                            </label>
                             <p class="field__help" data-i18n="set.queueHelp">Les téléchargements suivants attendent leur tour ; un téléchargement bloqué depuis longtemps ne compte pas. Quand la place libre passe sous la réserve, les téléchargements se mettent en attente et reprennent tout seuls.</p>
                             <p class="muted" data-engine-use></p>
                         </section>

@@ -93,6 +93,13 @@ lecture ajoute les nouveautés sans rien effacer. Couper une source retire ses f
   lecture seule (`0.0.0.0:47812`, route `/v1/fiches?apres=N`) et annonce ce port au
   rendez-vous du jour ; il récupère toutes les 10 minutes les fiches des autres, vérifie
   leur signature et les range avec l'origine « pair » (`service/src/peers.rs`).
+  Chaque clé de publication est tenue à un quota (`service/src/quotas.rs`) :
+  sans preuve de travail, 2 000 fiches au total et 500 par jour ; avec un tampon
+  (`crates/veldra-core/src/key_work.rs`, SHA-256 de la clé et d'un nonce commençant
+  par au moins 20 bits à zéro), 10 000 fiches, doublées à chaque bit de plus
+  (jusqu'à 30 bits), dont la moitié par jour. Chaque service calcule une fois le
+  tampon de ses propres clés, à la mesure de ce qu'il publie, et le joint aux pages
+  `/v1/fiches` (champ `cles`, ignoré par les versions d'avant).
 - **Mes sources** : collection Archive.org ou flux RSS/Atom de torrents ajoutés par
   l'utilisateur. Ces fiches restent sur le PC : elles ne sont jamais transmises.
 - **Sources proposées** : une source cochée « Proposer aux autres » est servie, signée,
@@ -222,6 +229,19 @@ par un superviseur (`supervisor.rs`) :
 - **Place du moteur.** Réglages > Téléchargements affiche la place prise par
   l'état du moteur et par les téléchargements en cours, à part du cache des
   fiches.
+- **Programmes cachés dans un torrent.** Dès que la liste des fichiers est
+  connue, le service repère les programmes et scripts (Windows : `.exe`,
+  `.msi`, `.bat`, `.scr`, `.lnk`, `.ps1`… ; Linux : `.sh`, `.run`,
+  `.AppImage`, `.deb`, `.rpm`… ; macOS : `.app`, `.dmg`, `.pkg`,
+  `.command`… ; Android : `.apk`), ainsi que tout fichier que le torrent
+  marque lui-même exécutable (attribut `x` du BEP 47). Si la fiche n'est ni
+  « Logiciel » ni « Jeu » (ou s'il n'y a pas de fiche), une alerte rouge
+  s'affiche dans Téléchargements et sur la fiche, et le téléchargement est mis
+  en pause une seule fois (Réglages > Téléchargements, activé par défaut) :
+  une reprise par l'utilisateur est respectée, même après un redémarrage.
+  « Vérifier les fichiers » sur une fiche fait la même analyse avant de
+  télécharger, en ne demandant aux pairs que la liste des fichiers. Voir
+  `service/src/torrent/executables.rs`.
 
 `cargo test -p veldrad torrent::endurance` lance deux moteurs reliés en local :
 arrêt brutal en plein téléchargement, liste tronquée et morceau abîmé sur le

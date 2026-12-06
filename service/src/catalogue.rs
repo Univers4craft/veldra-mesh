@@ -21,6 +21,7 @@ pub mod masked;
 pub use by_work::WorkFiche;
 mod meta;
 mod moves;
+mod quotas;
 mod readers;
 mod stats;
 mod suggest;
@@ -293,6 +294,7 @@ impl Catalogue {
         catalogue.init_works()?;
         catalogue.init_hashes()?;
         catalogue.init_moves()?;
+        catalogue.init_quotas()?;
         if version < 3 {
             catalogue.index_all_genres()?;
             catalogue.db.execute_batch("PRAGMA user_version = 3;")?;

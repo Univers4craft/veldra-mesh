@@ -37,6 +37,7 @@ mod peers;
 mod portmap;
 mod proposals;
 mod pseudos;
+mod quotas;
 mod relais;
 mod relais_vus;
 mod release_name;
@@ -251,6 +252,7 @@ fn run() -> std::io::Result<()> {
     startup::step("ports");
     portmap::start(settings.clone(), status.clone());
     torrent::supervisor::start(engine.clone(), settings.clone());
+    torrent::executables::start(engine.clone(), readers.clone(), settings.clone());
 
     let home = home::Home::start(
         &data,
