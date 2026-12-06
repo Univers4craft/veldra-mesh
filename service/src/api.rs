@@ -350,6 +350,35 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             s.importer.start(&sources);
             Ok(json!({ "import": s.importer.status() }))
         }
+        (Method::Get, ["v1", "catalogue", "masques"]) => {
+            let list = s.readers.get().masked_publishers().map_err(internal)?;
+            to_json(list)
+        }
+        (Method::Post, ["v1", "catalogue", "masques"]) => {
+            #[derive(Deserialize)]
+            struct Ask {
+                publisher: String,
+                #[serde(default)]
+                name: String,
+            }
+            let ask: Ask = body(request)?;
+            let removed = s
+                .catalogue
+                .lock()
+                .map_err(internal)?
+                .mask_publisher(&ask.publisher, &ask.name, crate::import::text::now())
+                .map_err(|e| (400, e))?;
+            Ok(json!({ "removed": removed }))
+        }
+        (Method::Delete, ["v1", "catalogue", "masques", key]) => {
+            let found = s
+                .catalogue
+                .lock()
+                .map_err(internal)?
+                .unmask_publisher(key)
+                .map_err(internal)?;
+            Ok(json!({ "found": found }))
+        }
         (Method::Get, ["v1", "catalogue", "proposals"]) => {
             let settings = s.settings.read().map_err(internal)?;
             let per_category = s.readers.get().category_counts().map_err(internal)?;

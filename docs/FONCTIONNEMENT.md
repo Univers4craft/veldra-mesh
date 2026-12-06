@@ -93,6 +93,13 @@ lecture ajoute les nouveautés sans rien effacer. Couper une source retire ses f
   lecture seule (`0.0.0.0:47812`, route `/v1/fiches?apres=N`) et annonce ce port au
   rendez-vous du jour ; il récupère toutes les 10 minutes les fiches des autres, vérifie
   leur signature et les range avec l'origine « pair » (`service/src/peers.rs`).
+  Chaque clé de publication est tenue à un quota (`service/src/quotas.rs`) :
+  sans preuve de travail, 2 000 fiches au total et 500 par jour ; avec un tampon
+  (`crates/veldra-core/src/key_work.rs`, SHA-256 de la clé et d'un nonce commençant
+  par au moins 20 bits à zéro), 10 000 fiches, doublées à chaque bit de plus
+  (jusqu'à 30 bits), dont la moitié par jour. Chaque service calcule une fois le
+  tampon de ses propres clés, à la mesure de ce qu'il publie, et le joint aux pages
+  `/v1/fiches` (champ `cles`, ignoré par les versions d'avant).
 - **Mes sources** : collection Archive.org ou flux RSS/Atom de torrents ajoutés par
   l'utilisateur. Ces fiches restent sur le PC : elles ne sont jamais transmises.
 - **Sources proposées** : une source cochée « Proposer aux autres » est servie, signée,
@@ -129,6 +136,13 @@ leurs empreintes, puis publie la fiche. Un torrent marqué privé (tracker priv�
 refusé : lui retirer ce drapeau enfreindrait les règles de son tracker et exposerait
 l'adresse IP de l'utilisateur sur le DHT. Il n'est ni proposé, ni accepté à la main ;
 un partage public venu d'un tel torrent (anciennes versions) est retiré.
+
+Partageurs masqués (`service/src/catalogue/masked.rs`) : « Masquer tout de… » sur une
+fiche reçue d'un autre utilisateur masque sa **clé de publication** (pas son pseudo,
+que n'importe qui peut reprendre). Ses fiches sont retirées du catalogue de ce PC, ne
+sont donc plus retransmises aux autres, et `Catalogue::insert` refuse les suivantes.
+Ses propres clés ne se masquent pas. La liste est dans Réglages › Catalogue ; ne plus
+masquer laisse les fiches revenir aux relevés suivants.
 
 Demandes de partage (`service/src/wants.rs`) : un téléchargement sans personne pour
 l'envoyer est annoncé sur le DHT à l'adresse SHA-1 de `veldra:demande:v1:<empreinte>`.
@@ -284,6 +298,8 @@ Les paquets sont dans les **Releases** du dépôt, compilés par GitHub
 | Windows portable (sans installation) | `Veldra-Mesh-…-Windows-portable.zip` (aussi `-32bits-portable`, `-ARM64-portable`) | proposées (GitHub, pair à pair en secours) |
 | Linux portable | `veldra-mesh-…-linux-x86_64-portable.tar.gz`, puis `./veldra` | proposées (GitHub, pair à pair en secours) |
 | Linux, toutes distributions | `veldra-mesh-…-linux-x86_64.tar.gz`, puis `./installer.sh` (menu des applications) | proposées (GitHub, pair à pair en secours) |
+| macOS Apple Silicon | `Veldra-Mesh-…-macOS-AppleSilicon.dmg`, glisser dans Applications | proposées (GitHub, pair à pair en secours) |
+| macOS Intel | `Veldra-Mesh-…-macOS-Intel.dmg`, glisser dans Applications | proposées (GitHub, pair à pair en secours) |
 | Debian, Ubuntu, Mint | `sudo apt install ./veldra-mesh_…_amd64.deb` | nouvelle Release |
 | Fedora, openSUSE | `sudo dnf install ./veldra-mesh-….x86_64.rpm` | nouvelle Release |
 | Linux, sans installation | `Veldra-Mesh-…-x86_64.AppImage` | nouvelle Release |

@@ -128,6 +128,32 @@ pub async fn catalogue_import(source: Option<String>) -> CommandResult<Value> {
     service("POST", "/v1/catalogue/import".into(), body).await
 }
 
+/// Partageurs masqués (Réglages › Catalogue).
+#[tauri::command]
+pub async fn catalogue_masked() -> CommandResult<Value> {
+    service("GET", "/v1/catalogue/masques".into(), None).await
+}
+
+/// Masque tout ce qui vient d'un partageur (sa clé de publication).
+#[tauri::command]
+pub async fn catalogue_mask(publisher: String, name: String) -> CommandResult<Value> {
+    if !is_hex(&publisher, 64) {
+        return Err("Partageur inconnu.".into());
+    }
+    let body = json!({ "publisher": publisher.to_ascii_lowercase(), "name": name });
+    service("POST", "/v1/catalogue/masques".into(), Some(body)).await
+}
+
+/// Ne masque plus un partageur.
+#[tauri::command]
+pub async fn catalogue_unmask(publisher: String) -> CommandResult<Value> {
+    if !is_hex(&publisher, 64) {
+        return Err("Partageur inconnu.".into());
+    }
+    let key = publisher.to_ascii_lowercase();
+    service("DELETE", format!("/v1/catalogue/masques/{key}"), None).await
+}
+
 /// Sources proposées par les autres utilisateurs.
 #[tauri::command]
 pub async fn catalogue_proposals() -> CommandResult<Value> {

@@ -198,6 +198,9 @@ const commands = {
         counts: Object.fromEntries([['archive', settings.sources.archive_org ? FICHES.length : 0], ...settings.sources.custom.map((c) => [c.id, 0])]),
     }),
     catalogue_import: () => ({}),
+    catalogue_masked: () => [{ publisher: 'b'.repeat(64), publisher_name: 'Spammeur', publisher_fingerprint: '9C1E', at: Math.floor(Date.now() / 1000) - 86400 }],
+    catalogue_mask: () => ({ removed: 3 }),
+    catalogue_unmask: () => ({ found: true }),
     catalogue_enrich: () => ({}),
     catalogue_proposals: () => [
         { kind: 'archive', name: 'Films noirs', value: 'film_noir', category: 'film', by: ['bob', 'carla', 'dan'] },

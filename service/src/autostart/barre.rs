@@ -94,7 +94,37 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(target_os = "macos")]
+mod imp {
+    use std::fs;
+    use std::io;
+    use std::path::Path;
+
+    use super::super::imp::{agent_path, domain, launchctl, plist, translocated};
+
+    const LABEL: &str = "org.veldra.barre";
+
+    /// Agent launchd lancé à l'ouverture de session, sans relance.
+    pub fn install(app: &Path) -> io::Result<()> {
+        if translocated(app) {
+            return Ok(());
+        }
+        let path = agent_path(LABEL)?;
+        fs::create_dir_all(path.parent().expect("chemin avec parent"))?;
+        fs::write(&path, plist(LABEL, app, super::ARG, false))
+    }
+
+    pub fn remove() -> io::Result<()> {
+        let _ = launchctl(&["bootout", &format!("{}/{LABEL}", domain())]);
+        let path = agent_path(LABEL)?;
+        if path.exists() {
+            fs::remove_file(path)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 mod imp {
     use std::io;
     use std::path::Path;

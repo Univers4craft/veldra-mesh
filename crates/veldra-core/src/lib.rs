@@ -14,6 +14,7 @@ pub mod fsutil;
 pub mod genres;
 pub mod identity;
 pub mod interface;
+pub mod key_work;
 #[cfg(feature = "keychain")]
 pub mod keychain;
 pub mod local_api;

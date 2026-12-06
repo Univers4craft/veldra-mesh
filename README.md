@@ -62,9 +62,18 @@ L'installateur ne demande pas de droits administrateur et ajoute Veldra Mesh au 
 
 Linux demande WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` sous Debian/Ubuntu, `webkit2gtk4.1` sous Fedora), déjà présent sur la plupart des bureaux.
 
+### macOS 11 Big Sur et plus récents (à partir de la prochaine version)
+
+| Votre Mac | Fichier |
+| --- | --- |
+| Apple Silicon (M1, M2, M3, M4…) | `Veldra-Mesh-…-macOS-AppleSilicon.dmg` |
+| Intel | `Veldra-Mesh-…-macOS-Intel.dmg` |
+
+Ouvrez le `.dmg` et glissez Veldra Mesh dans **Applications**. Le service d'arrière-plan démarre avec votre session (agent launchd). L'application n'est pas encore notarisée par Apple : au premier lancement, macOS refuse de l'ouvrir. Allez dans **Réglages Système › Confidentialité et sécurité** et cliquez sur **Ouvrir quand même** (macOS 14 et avant : clic droit sur l'application › **Ouvrir**). Il n'y a plus à le refaire ensuite.
+
 ### Mises à jour
 
-Les versions Windows, l'archive Linux `installer.sh` et les versions portables trouvent les nouvelles versions toutes seules : sur GitHub d'abord, auprès des autres Veldra si GitHub ne répond pas. Une nouvelle version est téléchargée et vérifiée, puis attend votre clic sur **Installer** (Réglages › Mises à jour, où l'installation automatique peut aussi être choisie). Les paquets `.deb`, `.rpm` et AppImage se mettent à jour en installant la nouvelle Release.
+Les versions Windows et macOS, l'archive Linux `installer.sh` et les versions portables trouvent les nouvelles versions toutes seules : sur GitHub d'abord, auprès des autres Veldra si GitHub ne répond pas. Une nouvelle version est téléchargée et vérifiée, puis attend votre clic sur **Installer** (Réglages › Mises à jour, où l'installation automatique peut aussi être choisie). Les paquets `.deb`, `.rpm` et AppImage se mettent à jour en installant la nouvelle Release.
 
 Chaque version est compilée sur GitHub de façon reproductible, puis signée sur GitHub après validation manuelle. Aucun PC ne publie de version. Détails et vérification d'un binaire : [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md).
 
@@ -111,6 +120,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
 - [Réseau social sur Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4) : voir et joindre les pairs derrière un CGNAT (4G/5G), sans serveur externe obligatoire
+- [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : Mac Apple Silicon et Intel, compilée et signée sur GitHub comme les autres
 
 Déjà fait :
 
@@ -122,6 +132,8 @@ Déjà fait :
 - [Démarrage qui ne se fige plus](https://github.com/Veldra-opensource/veldra-mesh/issues/32) quand le fichier .torrent d'un téléchargement a disparu
 - [Preuve de travail pour les messages privés](https://github.com/Veldra-opensource/veldra-mesh/issues/38) déposés chez un autre Veldra
 - [Mises à jour des plugins contrôlées](https://github.com/Veldra-opensource/veldra-mesh/issues/37) : manuelles par défaut, jamais automatiques pour un plugin qui lit vos données et parle à internet, et liste de retrait signée
+- [Quota de fiches par clé](https://github.com/Veldra-opensource/veldra-mesh/issues/24) : une clé ne peut plus inonder le catalogue de tout le monde, et publier beaucoup demande une preuve de travail
+- [Masquer tout ce qui vient d'un partageur](https://github.com/Veldra-opensource/veldra-mesh/issues/23) dans le catalogue (spam, fichiers piégés)
 - [Alerte quand un torrent contient un programme](https://github.com/Veldra-opensource/veldra-mesh/issues/25) (Windows, Linux, macOS, Android) alors que la fiche annonce un film, une série ou un album : alerte rouge, pause automatique, et « Vérifier les fichiers » avant de télécharger
 
 Les idées à l'étude (version NAS, recherche chez les autres Veldra, avis par fiche…) sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.

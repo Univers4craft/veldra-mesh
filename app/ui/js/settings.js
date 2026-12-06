@@ -12,6 +12,7 @@ import { renderApiKeys } from './apikeys.js';
 import { t } from './i18n.js';
 import { CONTINENTS, languagesOf, roomName } from './languages.js';
 import { bindCacheLimit } from './cache-limit.js';
+import { bindMaskedPublishers } from './masked-publishers.js';
 import { bindPorts } from './settings-ports.js';
 import { initVpn } from './settings-vpn.js';
 import { initServeur } from './serveur/index.js';
@@ -133,6 +134,7 @@ export function initSettings({ onRenamed, onDeleted }) {
     });
 
     const cache = bindCacheLimit(view, save);
+    const masked = bindMaskedPublishers(view.querySelector('[data-masked-publishers]'));
 
     view.querySelectorAll('[data-hide-adult]').forEach((box) => box.addEventListener('change', (event) => {
         save({ hide_adult: event.target.checked });
@@ -153,6 +155,7 @@ export function initSettings({ onRenamed, onDeleted }) {
                 cache.fill(current);
                 ports.fill(current, true);
                 api.catalogueSources().then((r) => cache.disk(r)).catch(() => { /* place inconnue : rien d'affiché */ });
+                masked.refresh();
                 if (!view.querySelector('#s-sources').hidden) sources.refresh();
                 api.torrentsHealth().then((h) => {
                     view.querySelector('[data-engine-use]').textContent = t('set.engineUse', {

@@ -678,13 +678,18 @@ pub(crate) fn restart_in_place() {
 }
 
 /// Relance le service sur ses nouveaux fichiers. Sous Linux, systemd le
-/// relance de lui-même ; sous Windows, un nouveau `veldrad` attend que
-/// l'ancien ait libéré le port.
+/// relance de lui-même, et launchd sous macOS ; sinon (Windows, ou macOS
+/// sans démarrage automatique), un nouveau `veldrad` attend que l'ancien
+/// ait libéré le port.
 fn restart_soon(dir: &std::path::Path) {
     let exe = dir.join(format!("veldrad{}", std::env::consts::EXE_SUFFIX));
+    // launchd donne à ses agents leur étiquette dans XPC_SERVICE_NAME.
+    let launchd = cfg!(target_os = "macos")
+        && std::env::var("XPC_SERVICE_NAME").is_ok_and(|n| n == "org.veldra.veldrad");
+    let respawn = cfg!(windows) || (cfg!(target_os = "macos") && !launchd);
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(2));
-        if cfg!(windows) {
+        if respawn {
             let _ = veldra_core::process::command(exe).arg("relance").spawn();
         }
         std::process::exit(RESTART_CODE);

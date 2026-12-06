@@ -215,6 +215,7 @@ export function initCatalogue() {
         else refreshCounts();
     });
     document.addEventListener('catalogue:changed', () => { state.loaded = false; });
+    document.addEventListener('catalogue:reload', () => load());
     document.addEventListener('catalogue:synced', refreshCounts);
 }
 
@@ -308,6 +309,37 @@ function torrentFileButton(f) {
     return button;
 }
 
+/**
+ * « Masquer tout de ce partageur » : sur une fiche reçue d'un autre
+ * utilisateur. Deux clics (le second confirme) ; Réglages › Catalogue
+ * permet de revenir en arrière.
+ */
+function maskButton(f) {
+    if (f.origin !== 'pair' || !f.publisher) return null;
+    const label = el('span', { text: t('cat.mask', { name: f.publisher_name }) });
+    const button = el('button', { class: 'btn btn--ghost btn--sm btn--block', type: 'button' }, icon('shield', 'icon--sm'), label);
+    let armed = false;
+    button.addEventListener('click', async () => {
+        if (!armed) {
+            armed = true;
+            label.textContent = t('cat.maskConfirm', { name: f.publisher_name });
+            return;
+        }
+        button.disabled = true;
+        try {
+            const r = await api.catalogueMask(f.publisher, f.publisher_name);
+            toast(t('cat.masked', { name: f.publisher_name, n: r.removed ?? 0 }));
+            button.closest('dialog')?.close();
+            document.dispatchEvent(new Event('catalogue:changed'));
+            document.dispatchEvent(new Event('catalogue:reload'));
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+            button.disabled = false;
+        }
+    });
+    return button;
+}
+
 function ficheView(f) {
     const rows = [];
     const row = (label, value) => {
@@ -368,6 +400,7 @@ function ficheView(f) {
             trailer,
             allOfWork,
             ...ficheExtras(f),
+            maskButton(f),
             !f.magnet && el('p', { class: 'field__help', text: t('cat.noLink') })),
         el('div', { class: 'fiche__main' },
             el('h3', { class: 'fiche__title', text: f.year ? `${f.title} (${f.year})` : f.title }),
