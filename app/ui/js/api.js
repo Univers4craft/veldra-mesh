@@ -155,6 +155,11 @@ export const api = {
     creatorInbox: () => call('creator_inbox'),
     directSend: (to, text, replyTo, attachment) => call('direct_send', { to, text, replyTo, attachment }),
     torrentPreview: (data) => call('torrent_preview', { data }),
+    ficheChat: (id) => call('fiche_chat', { id }),
+    ficheChatSend: (id, text, replyTo) => call('fiche_chat_send', { id, text, replyTo }),
+    chatHidden: () => call('chat_hidden'),
+    chatHide: (user, pseudo) => call('chat_hide', { user, pseudo }),
+    chatUnhide: (user) => call('chat_unhide', { user }),
 
     apiKeys: () => call('api_keys'),
     setApiKey: (id, value) => call('api_key_set', { id, value }),

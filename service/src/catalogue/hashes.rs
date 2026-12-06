@@ -59,6 +59,29 @@ impl Catalogue {
         )
     }
 
+    /// Salon de discussion de la fiche `id` : l'empreinte de son torrent,
+    /// ou à défaut son identifiant (même cible que les notes et avis).
+    /// `None` si la fiche n'existe pas.
+    pub fn discussion_room(&self, id: &str) -> rusqlite::Result<Option<String>> {
+        let hash: Option<String> = self
+            .db
+            .query_row(
+                "SELECT hash FROM fiche_hashes WHERE id = ?1 ORDER BY hash LIMIT 1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if hash.is_some() {
+            return Ok(hash);
+        }
+        let exists: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM fiches WHERE id = ?1)",
+            [id],
+            |r| r.get(0),
+        )?;
+        Ok(exists.then(|| id.to_lowercase()))
+    }
+
     /// Fiche dont le lien magnet porte cette empreinte (40 caractères hexa).
     /// Les fiches de l'utilisateur, puis celles reçues, passent avant les autres.
     pub fn by_hash(&self, hash: &str) -> rusqlite::Result<Option<String>> {

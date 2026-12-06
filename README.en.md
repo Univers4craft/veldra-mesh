@@ -119,14 +119,11 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
+- [Chat room per listing](https://github.com/Veldra-opensource/veldra-mesh/issues/16): a small discussion for each listing (quality, version, subtitles), text only, signed and encrypted from Veldra to Veldra, with proof of work, quotas and a "Hide" button (ratings and reviews come separately)
 - [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29): collective anti-spam computed locally, with no central server
 - [Local Torznab API](https://github.com/Veldra-opensource/veldra-mesh/issues/61): Prowlarr, Sonarr and Radarr can use Veldra Mesh as an indexer
 - [Add your own trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) to a torrent you already share, by hand, without leaving the app
 - [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63): documentation and API so anyone can connect Veldra Mesh to other software
-
-Planned:
-
-- [Signed ratings and reviews per listing](https://github.com/Veldra-opensource/veldra-mesh/issues/16), with a chat room for each listing
 
 Already done:
 

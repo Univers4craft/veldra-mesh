@@ -4,7 +4,7 @@
 //! Un service derrière une box fermée ne peut pas être joint : il envoie donc
 //! lui-même ses présences aux autres et vient relever ce qui l'attend.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddrV4;
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,6 +12,7 @@ use std::time::Duration;
 use veldra_core::messaging::ChatMessage;
 
 use super::directory::Route;
+use super::fiches::{FicheChat, BACKLOG};
 use super::public::{Envelope, Presences};
 use super::{now, Letter, Messaging};
 use crate::peers::PeerList;
@@ -21,6 +22,9 @@ const FIRST_EXCHANGE_AFTER: Duration = Duration::from_secs(15);
 const DELIVER_EVERY: Duration = Duration::from_secs(15);
 const MAX_PEERS: usize = 50;
 const MAX_REPLY: usize = 16 * 1024 * 1024;
+/// L'historique d'un salon de fiche suivi est relevé chez un même service
+/// au plus une fois par ce délai.
+const FICHE_REFETCH: u64 = 10 * 60;
 
 pub fn start(rt: &tokio::runtime::Handle, m: Arc<Messaging>, peers: PeerList, port: u16) {
     let Ok(client) = crate::safe_http::peer_client(Duration::from_secs(10), Duration::from_secs(4))
@@ -101,9 +105,15 @@ async fn push(
 async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerList, port: u16) {
     // Salons déjà relevés chez chaque service, pour ne pas tout redemander.
     let mut fetched: HashSet<(SocketAddrV4, String)> = HashSet::new();
+    // Salons de fiche suivis : dernière relève chez chaque service.
+    let mut fiche_fetched: HashMap<(SocketAddrV4, String), u64> = HashMap::new();
     tokio::time::sleep(FIRST_EXCHANGE_AFTER).await;
     loop {
         let now = now();
+        let watched = m.watched_fiches(now);
+        fiche_fetched.retain(|(_, room), at| {
+            watched.contains(room) && now.saturating_sub(*at) < FICHE_REFETCH
+        });
         if let Ok(mut d) = m.directory.lock() {
             d.prune(now);
         }
@@ -134,16 +144,29 @@ async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerLi
                     .filter(|r| !fetched.contains(&(peer, (*r).clone())))
                     .cloned()
                     .collect();
+                let fiches: Vec<String> = watched
+                    .iter()
+                    .filter(|r| !fiche_fetched.contains_key(&(peer, (*r).clone())))
+                    .cloned()
+                    .collect();
                 tasks.spawn(async move {
-                    let ok = exchange(&m, &client, peer, &mine, &rooms).await;
-                    (peer, if ok { rooms } else { Vec::new() })
+                    let ok = exchange(&m, &client, peer, &mine, &rooms, &fiches).await;
+                    let done = if ok {
+                        (rooms, fiches)
+                    } else {
+                        Default::default()
+                    };
+                    (peer, done)
                 });
             }
-            while let Some(Ok((peer, rooms))) = tasks.join_next().await {
+            while let Some(Ok((peer, (rooms, fiches)))) = tasks.join_next().await {
                 fetched.extend(rooms.into_iter().map(|r| (peer, r)));
+                fiche_fetched.extend(fiches.into_iter().map(|r| ((peer, r), now)));
             }
         }
-        tokio::time::sleep(EXCHANGE_EVERY).await;
+        // Un salon de fiche ouvert dans l'application n'attend pas le tour
+        // suivant.
+        let _ = tokio::time::timeout(EXCHANGE_EVERY, m.exchange_now.notified()).await;
     }
 }
 
@@ -154,6 +177,7 @@ async fn exchange(
     peer: SocketAddrV4,
     mine: &serde_json::Value,
     rooms: &[String],
+    fiches: &[String],
 ) -> bool {
     let Ok(theirs) = get::<Presences>(client, &format!("http://{peer}/v1/presence")).await else {
         return false;
@@ -184,6 +208,20 @@ async fn exchange(
                 m.receive(Letter::Chat {
                     message: Box::new(message),
                 });
+            }
+        }
+    }
+    for room in fiches {
+        let url = format!("http://{peer}/v1/salon-fiche?noeud={me}&salon={room}");
+        if let Ok(env) = get::<Envelope>(client, &url).await {
+            for chat in m
+                .open_from::<Vec<FicheChat>>(&env.sealed)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|c| &c.message.room == room)
+                .take(BACKLOG)
+            {
+                m.receive_fiche(chat, None);
             }
         }
     }
@@ -253,7 +291,7 @@ mod tests {
 
         // A trouve B au rendez-vous : chacun connaît alors l'autre.
         let mine = serde_json::to_value(a.presences(addr_a.port())).unwrap();
-        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &rooms)));
+        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &rooms, &[])));
         assert_eq!(a.directory.lock().unwrap().remote_nodes_in("fr").len(), 1);
         assert_eq!(b.directory.lock().unwrap().remote_nodes_in("fr").len(), 1);
         // L'historique du salon a été relevé.
@@ -340,7 +378,7 @@ mod tests {
         )
         .unwrap();
         // Sans sa preuve de travail, la lettre n'est pas encore donnée.
-        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[])));
+        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &[])));
         assert_eq!(
             a.store
                 .lock()
@@ -351,7 +389,7 @@ mod tests {
             1
         );
         b.stamp_pending();
-        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[])));
+        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &[])));
         let inbox = a
             .store
             .lock()
@@ -364,6 +402,52 @@ mod tests {
             .map(|m| m.text)
             .collect();
         assert_eq!(texts, ["secret", "reçu"]);
+    }
+
+    #[test]
+    fn salon_de_fiche_entre_deux_pc() {
+        let (a, addr_a) = service();
+        let (b, addr_b) = service();
+        let (alice, bob) = (Identity::generate(), Identity::generate());
+        sign_in(&a, &alice, "alice");
+        sign_in(&b, &bob, "bob");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let client = reqwest::Client::new();
+        let room = "ab".repeat(20);
+        let say = |id: &Identity, who: &str, text: &str| {
+            ChatMessage::new(id, who, &room, text, None, now()).unwrap()
+        };
+
+        // Écrit chez B avant que les deux PC se connaissent.
+        b.post_fiche(say(&bob, "bob", "sous-titres FR ok")).unwrap();
+        // Alice ouvre la fiche : le salon est suivi, son historique relevé.
+        assert!(a.fiche_messages(&room).is_empty());
+        let mine = serde_json::to_value(a.presences(addr_a.port())).unwrap();
+        let fiches = a.watched_fiches(now());
+        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &fiches)));
+        assert_eq!(a.fiche_messages(&room)[0].text, "sous-titres FR ok");
+
+        // Alice écrit : B l'a annoncé, le message part chez lui.
+        a.post_fiche(say(&alice, "alice", "merci !")).unwrap();
+        rt.block_on(deliver_due(&a, &client));
+        let texts: Vec<String> = b
+            .fiche_messages(&room)
+            .into_iter()
+            .map(|m| m.text)
+            .collect();
+        assert_eq!(texts, ["sous-titres FR ok", "merci !"]);
+
+        // Un message de fiche glissé dans le chat ordinaire (sans preuve)
+        // est refusé.
+        let sneaky = Letter::Chat {
+            message: Box::new(say(&alice, "alice", "pub")),
+        };
+        assert!(rt.block_on(push(&a, &client, addr_b, b.node_hex(), &sneaky)));
+        assert_eq!(b.fiche_messages(&room).len(), 2);
+        assert!(b.post_chat(say(&bob, "bob", "x")).is_err());
     }
 
     #[test]

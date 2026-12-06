@@ -123,7 +123,9 @@ impl ChatMessage {
         now: u64,
     ) -> Result<Self, MessageError> {
         let text = clean_text(text, attachment.as_ref())?;
-        if !is_room(room) || reply_to.as_deref().is_some_and(|r| !is_id(r)) {
+        if !room_accepts(room, attachment.as_ref())
+            || reply_to.as_deref().is_some_and(|r| !is_id(r))
+        {
             return Err(MessageError::Invalid);
         }
         let mut m = Self {
@@ -159,7 +161,7 @@ impl ChatMessage {
 
     pub fn is_valid(&self, now: u64) -> bool {
         is_id(&self.id)
-            && is_room(&self.room)
+            && room_accepts(&self.room, self.attachment.as_ref())
             && self.reply_to.as_deref().map_or(true, is_id)
             && crate::pseudo::validate(&self.pseudo).is_ok()
             && text_ok(&self.text, self.attachment.as_ref())
@@ -284,6 +286,19 @@ pub fn is_room(room: &str) -> bool {
     (2..=3).contains(&room.len()) && room.bytes().all(|b| b.is_ascii_lowercase())
 }
 
+/// Salon d'une fiche du catalogue : l'empreinte de son torrent (40
+/// caractères hexadécimaux, en minuscules) ou, pour une fiche sans torrent,
+/// son identifiant (32 caractères). Même cible que les notes et avis.
+pub fn is_fiche_room(room: &str) -> bool {
+    matches!(room.len(), 32 | 40) && room.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Salon de langue (pièces jointes permises) ou salon de fiche (texte seul :
+/// ses messages sont gardés longtemps, chez tout le monde).
+fn room_accepts(room: &str, attachment: Option<&Attachment>) -> bool {
+    is_room(room) || (is_fiche_room(room) && attachment.is_none())
+}
+
 pub fn is_hex_key(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -357,6 +372,28 @@ mod tests {
         let mut moved = m.clone();
         moved.room = "en".into();
         assert!(!moved.is_valid(NOW));
+    }
+
+    #[test]
+    fn salon_de_fiche_texte_seul() {
+        let alice = Identity::generate();
+        let torrent = "ab".repeat(20);
+        let m = ChatMessage::new(&alice, "alice", &torrent, "sous-titres ?", None, NOW).unwrap();
+        assert!(m.is_valid(NOW));
+        assert!(ChatMessage::new(&alice, "alice", &"0".repeat(32), "ok", None, NOW).is_ok());
+        assert!(ChatMessage::new(&alice, "alice", &"AB".repeat(20), "x", None, NOW).is_err());
+        assert!(ChatMessage::new(&alice, "alice", &"a".repeat(33), "x", None, NOW).is_err());
+        let file = Attachment::new(
+            "x.torrent",
+            "application/x-bittorrent",
+            b"d4:infod4:name1:xee",
+        )
+        .unwrap();
+        assert_eq!(
+            ChatMessage::with_attachment(&alice, "alice", &torrent, "", None, Some(file), NOW),
+            Err(MessageError::Invalid)
+        );
+        assert!(is_fiche_room(&torrent) && !is_room(&torrent));
     }
 
     #[test]

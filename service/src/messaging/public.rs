@@ -10,7 +10,7 @@ use std::net::{SocketAddr, SocketAddrV4};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tiny_http::{Header, Method, Request, Response};
-use veldra_core::messaging::{is_hex_key, is_room, Presence};
+use veldra_core::messaging::{is_fiche_room, is_hex_key, is_room, Presence};
 
 use super::{now, Letter, Messaging};
 
@@ -33,6 +33,10 @@ pub struct Presences {
     #[serde(default)]
     pub port: u16,
     pub users: Vec<Announced>,
+    /// Ce service connaît les salons de fiche (les anciennes versions ne
+    /// l'envoient pas : elles ne reçoivent pas ces messages).
+    #[serde(default)]
+    pub fiches: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -85,6 +89,13 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
                     .map(|sealed| json!(Envelope { sealed }))
                     .ok_or(())
             }
+            _ => Err(()),
+        },
+        (Method::Get, "/v1/salon-fiche") => match (param(query, "noeud"), param(query, "salon")) {
+            (Some(node), Some(room)) if is_hex_key(&node) && is_fiche_room(&room) => m
+                .seal_for(&node, &m.fiche_backlog(&room))
+                .map(|sealed| json!(Envelope { sealed }))
+                .ok_or(()),
             _ => Err(()),
         },
         _ => return None,
@@ -157,6 +168,7 @@ impl Messaging {
             node: self.node_hex.clone(),
             port,
             users,
+            fiches: true,
         }
     }
 
@@ -166,6 +178,9 @@ impl Messaging {
             return;
         }
         let now = now();
+        if p.fiches {
+            self.fiche_node_seen(&p.node, now);
+        }
         let valid = p
             .users
             .into_iter()

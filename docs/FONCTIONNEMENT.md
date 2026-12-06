@@ -204,7 +204,8 @@ qu'un partageur est en ligne.
   (`node-key`) et annonce, signée, la présence de ses utilisateurs. Un message
   pour quelqu'un d'éteint attend jusqu'à 30 jours ; un service derrière une box
   fermée vient lui-même relever son courrier. Routes publiques sur le port des
-  fiches : `/v1/presence`, `/v1/courrier`, `/v1/attente`, `/v1/salon`.
+  fiches : `/v1/presence`, `/v1/courrier`, `/v1/attente`, `/v1/salon`,
+  `/v1/salon-fiche`.
 - **Contre le courrier en masse** : un message privé déposé chez un autre
   service porte une preuve de travail (24 bits, un de plus à chaque doublement
   du poids au-delà de 64 Kio, 27 au plus ; `crates/veldra-core/src/work.rs`).
@@ -212,6 +213,24 @@ qu'un partageur est en ligne.
   l'application n'attend pas. Le service qui reçoit la vérifie avant de compter
   la lettre dans les quotas par provenance et par destinataire ; sans elle,
   rien n'est gardé. Les messages entre comptes d'un même PC n'en ont pas besoin.
+- **Salon d'une fiche** (`service/src/messaging/fiches.rs`, bloc « Discussion
+  sur cette fiche ») : chaque fiche a sa petite discussion. Le salon est
+  l'empreinte du torrent (sinon l'identifiant de la fiche), la même cible que
+  les notes et avis : il suit le même torrent publié par plusieurs personnes.
+  Ce sont des messages du chat, signés et scellés de service à service (donc
+  portés par Iroh), mais en texte seul, et gardés sur le disque : 500 par
+  salon, 180 jours, 50 000 en tout. Chaque message porte une preuve de travail
+  de 20 bits, liée au message (son identifiant et sa signature) : elle reste
+  vérifiable quand l'historique passe par un autre service, et un message de
+  fiche glissé dans le chat ordinaire est refusé. Un message part tout de
+  suite vers les services en ligne qui annoncent les salons de fiche (champ
+  `fiches` des présences : les anciennes versions ne reçoivent rien) ; quand
+  l'application ouvre un salon, le service relève son historique chez ses
+  pairs (route `/v1/salon-fiche`, 200 messages, au plus toutes les 10 minutes
+  par pair). Venus d'ailleurs, 300 messages par heure par provenance et 30 par
+  auteur. « Masquer » (sur chaque message, ici et dans le chat de la langue)
+  cache une personne et efface ses messages gardés ; la liste, pour la
+  réafficher, est sous le salon de chaque fiche.
 
 ## Sécurité réseau
 

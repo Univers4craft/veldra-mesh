@@ -19,7 +19,7 @@ const PAGE: i64 = 500;
 const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
 
 pub struct Store {
-    db: Connection,
+    pub(super) db: Connection,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -75,7 +75,8 @@ impl Store {
                 next_try INTEGER NOT NULL DEFAULT 0,
                 tries INTEGER NOT NULL DEFAULT 0
             );",
-        )
+        )?;
+        super::fiches::init(&self.db)
     }
 
     /// Range une enveloppe ; une enveloppe déjà reçue n'est pas doublée.

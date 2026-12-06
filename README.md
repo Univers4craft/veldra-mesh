@@ -119,14 +119,11 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
+- [Salon de discussion par fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/16) : une petite discussion propre à chaque fiche (qualité, version, sous-titres), en texte seul, signée et chiffrée de Veldra en Veldra, avec preuve de travail, quotas et bouton « Masquer » (les notes et avis arrivent à part)
 - [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) : anti-spam collectif calculé chez soi, sans serveur central
 - [API Torznab locale](https://github.com/Veldra-opensource/veldra-mesh/issues/61) : Prowlarr, Sonarr et Radarr peuvent utiliser Veldra Mesh comme indexeur
 - [Ajouter ses propres trackers](https://github.com/Veldra-opensource/veldra-mesh/issues/62) à un torrent déjà partagé, à la main et sans quitter le logiciel
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) : documentation et API pour que chacun relie Veldra Mesh à d'autres logiciels
-
-Prévu :
-
-- [Notes et avis signés par fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/16), avec un salon de discussion par fiche
 
 Déjà fait :
 

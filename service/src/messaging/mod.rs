@@ -15,10 +15,14 @@
 //!   l'expéditeur et vérifiée avant les quotas : en envoyer en masse coûte du
 //!   calcul, même en changeant d'adresse.
 //!
+//! - Chaque fiche du catalogue a aussi son salon (voir `fiches`) : texte
+//!   seul, gardé sur le disque, chaque message avec sa preuve de travail.
+//!
 //! Voir `public` (routes entre services), `relay` (envois et relèves) et
 //! `local` (API de l'application).
 
 mod directory;
+pub mod fiches;
 pub mod local;
 pub mod public;
 pub mod quota;
@@ -32,7 +36,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use veldra_core::messaging::{is_hex_key, ChatMessage, Presence};
+use veldra_core::messaging::{is_hex_key, is_room, ChatMessage, Presence};
 use veldra_core::seal::{self, BoxKey};
 
 use directory::{Directory, Route};
@@ -61,6 +65,11 @@ pub enum Letter {
         /// le message n'a pas quitté ce PC).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         work: Option<Work>,
+    },
+    /// Message du salon d'une fiche, avec sa preuve de travail. Envoyé
+    /// seulement aux services qui l'ont annoncé (voir `public::Presences`).
+    FicheChat {
+        chat: Box<fiches::FicheChat>,
     },
 }
 
@@ -136,8 +145,13 @@ pub struct Messaging {
     store: Mutex<Store>,
     /// Courrier privé reçu des autres services, par heure.
     quota: Mutex<quota::Quota>,
+    /// Salons de fiche : venus d'ailleurs, à l'heure (voir `fiches::LIMITS`).
+    fiche_quota: Mutex<quota::Quota>,
+    fiches: Mutex<fiches::FicheState>,
     /// Réveille la boucle d'envoi dès qu'une lettre attend.
     wake: tokio::sync::Notify,
+    /// Réveille la relève chez les pairs (salon de fiche ouvert).
+    exchange_now: tokio::sync::Notify,
     /// Tests seulement : autorise les adresses locales (127.0.0.1).
     allow_local: bool,
 }
@@ -164,7 +178,10 @@ impl Messaging {
             rooms: Mutex::default(),
             store: Mutex::new(store),
             quota: Mutex::default(),
+            fiche_quota: Mutex::new(quota::Quota::new(fiches::LIMITS)),
+            fiches: Mutex::default(),
             wake: tokio::sync::Notify::new(),
+            exchange_now: tokio::sync::Notify::new(),
             allow_local: false,
         }
     }
@@ -222,7 +239,10 @@ impl Messaging {
     /// `quota::source_of`), ou de ce PC (`None`).
     fn receive_from(&self, letter: Letter, from: Option<&str>) -> bool {
         match letter {
+            // Un salon de fiche passe par `FicheChat`, avec sa preuve.
+            Letter::Chat { message } if !is_room(&message.room) => false,
             Letter::Chat { message } => self.rooms.lock().is_ok_and(|mut r| r.add(*message, now())),
+            Letter::FicheChat { chat } => self.receive_fiche(*chat, from),
             Letter::Direct { to, sealed, work } => {
                 let local = self.directory.lock().is_ok_and(|d| d.is_local(&to));
                 let Ok(raw) = hex::decode(&sealed) else {
@@ -278,7 +298,7 @@ impl Messaging {
     /// services où quelqu'un est en ligne dans ce salon.
     pub fn post_chat(&self, message: ChatMessage) -> Result<(), &'static str> {
         let now = now();
-        if !message.is_valid(now) {
+        if !message.is_valid(now) || !is_room(&message.room) {
             return Err("Message invalide.");
         }
         let nodes = self

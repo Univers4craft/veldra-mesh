@@ -182,6 +182,19 @@ impl Directory {
         nodes
     }
 
+    /// Autres services où quelqu'un est en ligne, quel que soit son salon.
+    pub fn online_remote_nodes(&self) -> Vec<String> {
+        let mut nodes: Vec<String> = self
+            .entries
+            .values()
+            .filter(|e| e.online && e.route != Route::Local)
+            .map(|e| e.presence.node.clone())
+            .collect();
+        nodes.sort();
+        nodes.dedup();
+        nodes
+    }
+
     /// Adresses des autres services connus (y compris ceux qui se sont
     /// annoncés d'eux-mêmes sans être passés par le rendez-vous).
     pub fn remote_routes(&self) -> Vec<SocketAddrV4> {

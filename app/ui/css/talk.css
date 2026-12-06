@@ -23,7 +23,8 @@
 .msg__time { margin-left: var(--space-2); color: var(--color-text-muted); font-size: 0.75rem; }
 .msg__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 .msg__quote { margin: 0 0 var(--space-1); padding-left: var(--space-2); border-left: 3px solid var(--color-primary); color: var(--color-text-muted); font-size: 0.85rem; overflow-wrap: anywhere; }
-.msg__reply { grid-column: 3; align-self: start; opacity: 0; transition: opacity var(--duration-fast) var(--easing); }
+.msg__actions { grid-column: 3; align-self: start; display: flex; gap: var(--space-1); }
+.msg__reply { opacity: 0; transition: opacity var(--duration-fast) var(--easing); }
 .msg:hover .msg__reply, .msg__reply:focus-visible { opacity: 1; }
 
 .composer { grid-row: 3; display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); background: var(--color-surface); }

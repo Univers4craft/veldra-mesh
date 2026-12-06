@@ -363,6 +363,16 @@ const commands = {
         setTimeout(() => chat.push(message(PEOPLE[0].user, PEOPLE[0].pseudo, 'Bien reçu !', m.id)), 1500);
         return m;
     },
+    // Salon d'une fiche : deux messages déjà là, une personne masquable.
+    fiche_chat: () => ({ room: 'ab'.repeat(20), me: ME, messages: ficheChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) }),
+    fiche_chat_send: ({ text, replyTo }) => {
+        const sent = { ...message(ME, session?.pseudo ?? 'moi', text, replyTo), room: 'ab'.repeat(20) };
+        ficheChatMessages.push(sent);
+        return { room: sent.room, sent, messages: ficheChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) };
+    },
+    chat_hidden: () => chatHidden,
+    chat_hide: ({ user, pseudo }) => { chatHidden = [...chatHidden.filter((h) => h.user !== user), { user, pseudo }]; return chatHidden; },
+    chat_unhide: ({ user }) => { chatHidden = chatHidden.filter((h) => h.user !== user); return chatHidden; },
     direct_messages: ({ after }) => ({ me: ME, last: direct.length, messages: direct.filter((m) => m.row > after) }),
     vpn_status: () => ({ state: settings.network?.vpn_interface ? 'actif' : 'aucun', interface: settings.network?.vpn_interface ?? '', detected: true, cards: [{ name: 'wg0', vpn: true }, { name: 'enp3s0', vpn: false }, { name: 'wlan0', vpn: false }], tunnels: wgTunnels, wireguard: true, wireguard_missing: false }),
     vpn_wireguard_import: () => { const tunnel = { interface: `vwg-fr-${wgTunnels.length + 12}`, endpoint: 'fr-12.protonvpn.net', active: false }; wgTunnels.push(tunnel); return tunnel; },
@@ -401,6 +411,11 @@ const chatRoomOf = () => (interfacePrefs.locale ?? 'fr').split('-')[0];
 const nowSecs = () => Math.floor(Date.now() / 1000);
 const randomId = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 const message = (from, pseudo, text, replyTo, ago = 0) => ({ id: randomId(), from, pseudo, text, sent_at: nowSecs() - ago, reply_to: replyTo ?? null });
+let chatHidden = [];
+const ficheChatMessages = [
+    message(PEOPLE[0].user, PEOPLE[0].pseudo, 'Quelqu\'un a des sous-titres FR synchronisés pour cette version ?', null, 2 * 86400),
+    message(PEOPLE[1].user, PEOPLE[1].pseudo, 'Oui, ceux de la VOSTFR WEB collent parfaitement, aucun décalage.', null, 86400),
+];
 const chat = [
     message(PEOPLE[1].user, 'Tom_42', 'Salut tout le monde ! Quelqu’un a déjà essayé la collection Prelinger ?', null, 1800),
     message(PEOPLE[0].user, 'Margaux', 'Oui, il y a de vraies pépites. Je partage aussi des concerts libres.', null, 1500),

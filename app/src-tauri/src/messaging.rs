@@ -225,3 +225,71 @@ pub async fn torrent_preview(data: String) -> CommandResult<Value> {
     )
     .await
 }
+
+/// Adresse du salon d'une fiche (l'identifiant passe dans l'URL).
+fn fiche_salon_path(id: &str) -> CommandResult<String> {
+    if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(format!("/v1/catalogue/fiche/{id}/salon"))
+    } else {
+        Err("Fiche introuvable.".into())
+    }
+}
+
+/// Salon de discussion d'une fiche : son nom (empreinte du torrent ou
+/// identifiant de la fiche) et ses messages.
+#[tauri::command]
+pub async fn fiche_chat(id: String, state: State<'_, AppState>) -> CommandResult<Value> {
+    let path = fiche_salon_path(&id)?;
+    let me = with_session(&state, |s| Ok(s.identity.public_key_hex())).unwrap_or_default();
+    let mut reply = service("GET", path, None).await?;
+    reply["me"] = json!(me);
+    Ok(reply)
+}
+
+/// Écrit dans le salon d'une fiche (texte seul). Le service fait la preuve
+/// de travail avant de l'envoyer aux autres.
+#[tauri::command]
+pub async fn fiche_chat_send(
+    id: String,
+    text: String,
+    reply_to: Option<String>,
+    state: State<'_, AppState>,
+) -> CommandResult<Value> {
+    let path = fiche_salon_path(&id)?;
+    let current = service("GET", path.clone(), None).await?;
+    let room = current["room"].as_str().unwrap_or_default().to_owned();
+    let message = with_session(&state, |s| {
+        ChatMessage::new(&s.identity, &s.pseudo, &room, &text, reply_to, now())
+            .map_err(|e| e.to_string())
+    })?;
+    let mut reply = service("POST", path, Some(json!({ "message": message }))).await?;
+    reply["sent"] = json!(message);
+    Ok(reply)
+}
+
+/// Personnes masquées dans les salons (langue et fiches).
+#[tauri::command]
+pub async fn chat_hidden() -> CommandResult<Value> {
+    service("GET", "/v1/messagerie/masques".into(), None).await
+}
+
+#[tauri::command]
+pub async fn chat_hide(user: String, pseudo: String) -> CommandResult<Value> {
+    if !is_hex_key(&user) {
+        return Err("Personne inconnue.".into());
+    }
+    service(
+        "POST",
+        "/v1/messagerie/masques".into(),
+        Some(json!({ "user": user, "pseudo": pseudo })),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn chat_unhide(user: String) -> CommandResult<Value> {
+    if !is_hex_key(&user) {
+        return Err("Personne inconnue.".into());
+    }
+    service("DELETE", format!("/v1/messagerie/masques/{user}"), None).await
+}
