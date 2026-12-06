@@ -188,6 +188,12 @@ L'interface s'ouvre aussi dans un navigateur, avec un faux service en mémoire :
 | `app/ui` | Interface HTML/CSS/JS, sans framework. |
 | `docs` | [Fonctionnement détaillé](docs/FONCTIONNEMENT.md), [mises à jour](docs/MISES-A-JOUR.md), [relais serveur](docs/RELAIS.md), [Boutique](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
 
+## Contributeurs
+
+Merci à celles et ceux qui ont participé au code :
+
+- **Geoffrey Vogel** ([@GeoffreyVogel1](https://github.com/GeoffreyVogel1)) : mot de réseau facultatif pour le rendez-vous DHT (#33).
+
 ## Licence
 
 Veldra Mesh est un logiciel libre sous licence **GNU GPL version 3**. Voir [LICENSE](LICENSE).

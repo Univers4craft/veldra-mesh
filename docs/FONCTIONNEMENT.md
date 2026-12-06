@@ -313,6 +313,12 @@ veldrad uninstall   # retire le démarrage automatique et arrête le service
   qui peut l'interroger sur le DHT mainline et lister les IP:port des Veldra en ligne
   ce jour-là. La rotation quotidienne limite seulement le suivi d'une adresse fixe
   dans le temps (voir « Ce qu'un observateur peut voir » dans le README, issue #20).
+  Les relais Iroh ont leur propre rendez-vous, `veldra:relais-iroh:v1:AAAA-MM-JJ`.
+  Un **mot de réseau** facultatif (Réglages › Réseau, issue #33) déplace les deux :
+  `…:v1:mot:<mot>:AAAA-MM-JJ`. Seuls les Veldra qui ont le même mot se trouvent ;
+  ce PC ne s'annonce plus au rendez-vous public, ni comme pair ni comme relais, et
+  ne rejoint donc plus le réseau public. Restent visibles : les voisins du réseau
+  local, et les demandes de torrent annoncées au DHT (une par torrent).
 
 ## Installer
 

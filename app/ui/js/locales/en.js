@@ -157,7 +157,7 @@ export const en = {
     'set.portDht': 'DHT network (UDP)',
     'set.rendezvousKey': 'Network word (optional)',
     'set.rendezvousKeyPlaceholder': 'None: public network',
-    'set.rendezvousKeyHelp': "Empty: the usual public network. Filled in, only people who know the exact same word will find you on the DHT — you then no longer join the public network. Share only with people you trust, never in public.",
+    'set.rendezvousKeyHelp': "Empty: the usual public network. Filled in, only people with the exact same word find you, and this PC no longer announces itself at the public meeting point (neither as a peer nor as an Iroh relay): you leave the public network, search and chat included. Share only with people you trust. Takes effect when the service restarts.",
     'set.portsManualText': 'In your router settings, forward these ports to this PC\'s local address:',
     'set.portsFirewall': 'If a firewall runs on this PC (ufw on Linux, Windows Firewall), allow these ports there too. With ufw:',
     'set.portsRestartText': 'The new ports take effect when the service restarts.',

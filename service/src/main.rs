@@ -283,6 +283,7 @@ fn run() -> std::io::Result<()> {
                 status: status.clone(),
                 dht: dht.clone(),
                 relay: relay_local,
+                rendezvous_key: network.rendezvous_key.clone(),
             },
         );
     }

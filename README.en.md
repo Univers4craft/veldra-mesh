@@ -188,6 +188,12 @@ The UI also opens in a browser with an in-memory fake service: `cd app/ui && pyt
 | `app/ui` | HTML/CSS/JS UI, no framework. |
 | `docs` | Detailed docs (in French): [how it works](docs/FONCTIONNEMENT.md), [updates](docs/MISES-A-JOUR.md), [server relay](docs/RELAIS.md), [Shop](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
 
+## Contributors
+
+Thanks to everyone who contributed code:
+
+- **Geoffrey Vogel** ([@GeoffreyVogel1](https://github.com/GeoffreyVogel1)): optional network word for the DHT rendezvous (#33).
+
 ## License
 
 Veldra Mesh is free software under the **GNU GPL version 3**. See [LICENSE](LICENSE).

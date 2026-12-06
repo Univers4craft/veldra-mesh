@@ -159,6 +159,7 @@ pub struct Quic {
     relay: Arc<relay::Local>,
     /// Faux derrière un VPN : les relais ne passeraient pas par lui.
     relays_allowed: bool,
+    rendezvous_key: String,
     state: Mutex<State>,
     client: reqwest::Client,
     allow_local: bool,
@@ -186,6 +187,9 @@ pub struct Start {
     pub status: SharedStatus,
     pub dht: mainline::Dht,
     pub relay: Arc<relay::Local>,
+    /// Mot de réseau (Réglages › Réseau) : déplace aussi le rendez-vous des
+    /// relais. Vide : réseau public.
+    pub rendezvous_key: String,
 }
 
 /// Démarre Iroh. Sans réseau (VPN coupé) ou en cas d'échec, le service
@@ -268,6 +272,7 @@ impl Quic {
             dht: s.dht,
             relay: s.relay,
             relays_allowed,
+            rendezvous_key: s.rendezvous_key,
             state: Mutex::new(State::default()),
             client,
             allow_local: std::env::var_os("VELDRA_IROH_LOCAL").is_some(),
@@ -861,11 +866,12 @@ impl Quic {
         let port = self.fiche_port;
         let dht = self.dht.clone();
         let announce = own.is_some();
+        let key = self.rendezvous_key.clone();
         let found = tokio::task::spawn_blocking(move || {
             if announce {
-                relay::announce(&dht, port);
+                relay::announce(&dht, port, &key);
             }
-            relay::discover(&dht, port)
+            relay::discover(&dht, port, &key)
         })
         .await
         .unwrap_or_default();

@@ -24,11 +24,18 @@ const PREFIX: &str = "veldra:relais-iroh:v1:";
 /// Débit relayé par client (les échanges sociaux sont légers).
 const CLIENT_BPS: u32 = 2 * 1024 * 1024;
 
-/// Adresse DHT du rendez-vous des relais pour une date (AAAA-MM-JJ).
-pub fn info_hash_for(date: &str) -> [u8; 20] {
-    sha1_smol::Sha1::from(format!("{PREFIX}{date}"))
-        .digest()
-        .bytes()
+/// Adresse DHT du rendez-vous des relais pour une date (AAAA-MM-JJ) et un
+/// mot de réseau (voir `crate::rendezvous`). Mot vide : rendez-vous public.
+/// Avec un mot, un PC relais ne s'annonce plus au rendez-vous public (qui
+/// donnerait son adresse à n'importe qui) et n'y cherche plus ses relais :
+/// seuls les Veldra qui ont le même mot se retrouvent.
+pub fn info_hash_for(date: &str, network_key: &str) -> [u8; 20] {
+    let value = if network_key.is_empty() {
+        format!("{PREFIX}{date}")
+    } else {
+        format!("{PREFIX}mot:{network_key}:{date}")
+    };
+    sha1_smol::Sha1::from(value).digest().bytes()
 }
 
 /// Adresse d'un relais Veldra : HTTP simple sur le port de fiches. Le
@@ -187,8 +194,8 @@ impl rustls::client::danger::ServerCertVerifier for AnyCert {
 
 /// S'annonce au rendez-vous des relais du jour (fil bloquant).
 #[allow(deprecated)]
-pub fn announce(dht: &Dht, port: u16) {
-    let target = Id::from(info_hash_for(&crate::rendezvous::today_utc()));
+pub fn announce(dht: &Dht, port: u16, network_key: &str) {
+    let target = Id::from(info_hash_for(&crate::rendezvous::today_utc(), network_key));
     if let Err(e) = dht.announce_peer(target, Some(port)) {
         eprintln!("relais Iroh : annonce au DHT impossible : {e}");
     }
@@ -196,12 +203,12 @@ pub fn announce(dht: &Dht, port: u16) {
 
 /// Relais annoncés aujourd'hui et hier (le jour change à minuit UTC), sauf
 /// ce PC lui-même (fil bloquant).
-pub fn discover(dht: &Dht, own_port: u16) -> Vec<SocketAddrV4> {
+pub fn discover(dht: &Dht, own_port: u16, network_key: &str) -> Vec<SocketAddrV4> {
     let today = crate::rendezvous::today_utc();
     let yesterday = crate::rendezvous::yesterday_utc();
     let mut found = Vec::new();
     for date in [today, yesterday] {
-        let target = Id::from(info_hash_for(&date));
+        let target = Id::from(info_hash_for(&date, network_key));
         for peer in crate::node::others_at(dht, target, own_port) {
             if veldra_core::network::is_public_ipv4(*peer.ip())
                 && peer.port() >= 1024
@@ -233,11 +240,30 @@ mod tests {
 
     #[test]
     fn un_rendez_vous_de_relais_par_jour() {
-        assert_ne!(info_hash_for("2026-12-05"), info_hash_for("2026-12-06"));
         assert_ne!(
-            info_hash_for("2026-12-05"),
-            crate::rendezvous::info_hash_for("2026-12-05")
+            info_hash_for("2026-12-05", ""),
+            info_hash_for("2026-12-06", "")
         );
+        assert_ne!(
+            info_hash_for("2026-12-05", ""),
+            crate::rendezvous::info_hash_for("2026-12-05", "")
+        );
+    }
+
+    #[test]
+    fn le_mot_de_reseau_deplace_aussi_le_rendez_vous_des_relais() {
+        assert_eq!(
+            info_hash_for("2026-12-05", ""),
+            sha1_smol::Sha1::from("veldra:relais-iroh:v1:2026-12-05")
+                .digest()
+                .bytes(),
+            "sans mot, rien ne change pour le réseau public"
+        );
+        let public = info_hash_for("2026-12-05", "");
+        let a = info_hash_for("2026-12-05", "tilleul");
+        assert_ne!(public, a);
+        assert_ne!(a, info_hash_for("2026-12-05", "platane"));
+        assert_ne!(a, crate::rendezvous::info_hash_for("2026-12-05", "tilleul"));
     }
 
     #[test]
