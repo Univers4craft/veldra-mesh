@@ -18,9 +18,11 @@
     padding: 0;
     overflow: hidden;
     border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--color-surface-raised) 92%, transparent);
-    backdrop-filter: blur(18px) saturate(140%);
-    box-shadow: var(--shadow-lg);
+    /* Opaque : les affiches de la grille ne doivent pas se voir à travers
+       (sous Windows, le flou les étalait en taches colorées sous les options). */
+    border-color: color-mix(in srgb, var(--color-text) 16%, var(--color-border));
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-lg), 0 0 0 1px rgb(0 0 0 / 12%);
 }
 .filter-pop__panel.fpanel[hidden] { display: none; }
 .fpanel__head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border); color: var(--color-primary); }
@@ -35,7 +37,7 @@
 @media (max-width: 600px) { .fpanel__body { grid-template-columns: minmax(0, 1fr); } }
 
 /* Chaque groupe : une petite carte claire. */
-.fgroup { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-background) 45%, transparent); }
+.fgroup { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-background) 45%, var(--color-surface-raised)); }
 .fgroup__title { float: left; width: 100%; padding: 0 0 var(--space-1); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-text-muted); }
 .fgroup .input { min-height: 34px; width: 100%; }
 .frange { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-2); color: var(--color-text-muted); }
