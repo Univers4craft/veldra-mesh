@@ -100,3 +100,9 @@
 .backup-parts { display: grid; gap: var(--space-3); border: 0; padding: 0; margin: 0; }
 .backup-parts legend { margin-bottom: var(--space-3); }
 .source-x { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-3); border: 1px dashed var(--color-border); border-radius: var(--radius-md); }
+
+/* Réglages › Catalogue : partageurs masqués. */
+.masked-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.masked-list__item { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.masked-list__name { font-weight: 600; }
+.masked-list__item .btn { margin-left: auto; }

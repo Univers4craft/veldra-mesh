@@ -130,6 +130,13 @@ refusé : lui retirer ce drapeau enfreindrait les règles de son tracker et expo
 l'adresse IP de l'utilisateur sur le DHT. Il n'est ni proposé, ni accepté à la main ;
 un partage public venu d'un tel torrent (anciennes versions) est retiré.
 
+Partageurs masqués (`service/src/catalogue/masked.rs`) : « Masquer tout de… » sur une
+fiche reçue d'un autre utilisateur masque sa **clé de publication** (pas son pseudo,
+que n'importe qui peut reprendre). Ses fiches sont retirées du catalogue de ce PC, ne
+sont donc plus retransmises aux autres, et `Catalogue::insert` refuse les suivantes.
+Ses propres clés ne se masquent pas. La liste est dans Réglages › Catalogue ; ne plus
+masquer laisse les fiches revenir aux relevés suivants.
+
 Demandes de partage (`service/src/wants.rs`) : un téléchargement sans personne pour
 l'envoyer est annoncé sur le DHT à l'adresse SHA-1 de `veldra:demande:v1:<empreinte>`.
 Chaque service consulte ces adresses pour ses propres partages et prévient son

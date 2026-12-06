@@ -17,6 +17,7 @@ mod enrich;
 mod filters;
 mod fts;
 pub mod hashes;
+pub mod masked;
 pub use by_work::WorkFiche;
 mod meta;
 mod moves;
@@ -245,6 +246,7 @@ impl Catalogue {
         // Version 2 : chaque fiche a une origine. Les fiches d'avant n'en
         // avaient pas (elles venaient des anciens imports) : on les retire,
         // les sources actives les réimportent.
+        masked::init(&db)?;
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS fiche_genres (id TEXT NOT NULL, genre TEXT NOT NULL);
              CREATE INDEX IF NOT EXISTS fiche_genres_genre ON fiche_genres(genre, id);
@@ -399,6 +401,9 @@ impl Catalogue {
         fiche.verify().map_err(|e| e.to_string())?;
         if fiche.body.published_at > unix_now() + MAX_FUTURE_SECS {
             return Err("Fiche datée dans le futur.".into());
+        }
+        if self.is_masked(&fiche.body.publisher).unwrap_or(false) {
+            return Err("Partageur masqué.".into());
         }
         let b = &fiche.body;
         let id = fiche.id();
