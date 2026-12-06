@@ -70,6 +70,7 @@
 .field { display: grid; gap: var(--space-1); }
 .field__label { font-weight: 600; font-size: 0.9rem; }
 .field__help { font-size: 0.82rem; color: var(--color-text-muted); min-height: 1.2em; }
+.field__error { font-size: 0.82rem; color: var(--color-danger); }
 .field__help[data-state="error"] { color: var(--color-danger); }
 .field__help[data-state="ok"] { color: var(--color-success); }
 

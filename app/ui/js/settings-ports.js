@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { errorMessage, toast } from './ui.js';
+import { PORT_MAX, PORT_MIN, parsePort } from './port-field.js';
 
 /**
  * Ouverture des ports : automatique (UPnP) ou manuelle. Un changement de
@@ -20,15 +21,42 @@ export function bindPorts(form, save, settings) {
         form.querySelector('[data-ports-restart]').hidden = running === null || running === portsOf(n);
     };
 
+    const PORT_FIELDS = ['torrent_port', 'fiche_port', 'dht_port'];
+    const error = form.querySelector('[data-ports-error]');
+    /**
+     * Ports lus dans les champs, ou null (champ fautif signalé) si l'un est
+     * invalide. `tidy` réécrit le champ nettoyé ; pas pendant la frappe :
+     * changer la valeur par script empêcherait l'événement « change ».
+     */
+    const readPorts = (tidy) => {
+        const ports = {};
+        let bad = null;
+        for (const name of PORT_FIELDS) {
+            const port = parsePort(f[name].value);
+            f[name].setAttribute('aria-invalid', String(port === null));
+            if (port === null) bad ??= f[name];
+            else if (tidy) f[name].value = String(port); // « 47 813⏎ » collé devient « 47813 »
+            ports[name] = port;
+        }
+        error.hidden = !bad;
+        error.textContent = bad ? t('set.portInvalid', { min: PORT_MIN, max: PORT_MAX }) : '';
+        return bad ? null : ports;
+    };
+    for (const name of PORT_FIELDS) {
+        f[name].addEventListener('input', () => {
+            if (!error.hidden) readPorts(false);
+        });
+    }
+
     form.addEventListener('change', async () => {
-        const port = (name) => Number.parseInt(f[name].value, 10) || 0;
+        // Port vide ou invalide : rien n'est envoyé tant qu'il n'est pas corrigé.
+        const ports = readPorts(true);
+        if (!ports) return;
         await save({
             network: {
                 ...settings().network,
                 upnp: f.mode.value === 'upnp',
-                torrent_port: port('torrent_port'),
-                fiche_port: port('fiche_port'),
-                dht_port: port('dht_port'),
+                ...ports,
                 rendezvous_key: f.rendezvous_key.value,
             },
         });
@@ -105,6 +133,8 @@ export function bindPorts(form, save, settings) {
             f.fiche_port.value = s.network.fiche_port;
             f.dht_port.value = s.network.dht_port;
             f.rendezvous_key.value = s.network.rendezvous_key;
+            for (const name of PORT_FIELDS) f[name].removeAttribute('aria-invalid');
+            error.hidden = true;
             show(s.network);
         },
     };

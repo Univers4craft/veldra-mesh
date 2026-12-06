@@ -893,6 +893,7 @@ export const fr = {
     'genre.systeme': 'Système',
     'genre.internet': 'Internet',
     'genre.securite': 'Sécurité',
+    'set.portInvalid': "Indiquez un numéro de port entre {min} et {max} (chiffres seulement).",
     'set.portsFirewall': "Si un pare-feu tourne sur ce PC, autorisez-y aussi ces ports.",
     'set.portsFirewallUfw': "Le pare-feu ufw de ce PC doit aussi laisser entrer ces ports : bouton « Autoriser dans le pare-feu » ci-dessous, ou à la main :",
     'set.portsFirewallFirewalld': "Le pare-feu firewalld de ce PC doit aussi laisser entrer ces ports : bouton « Autoriser dans le pare-feu » ci-dessous, ou à la main :",

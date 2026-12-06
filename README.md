@@ -130,6 +130,7 @@ Prévu :
 
 Déjà fait :
 
+- [Coller un port sous Linux ne fait plus planter l'appli](https://github.com/Veldra-opensource/veldra-mesh/issues/77) : champs de port en texte dans Réglages › Réseau et Serveur, collage avec espaces ou « hôte:port » accepté, port invalide signalé au lieu d'être enregistré
 - [Connexion Iroh affichée](https://github.com/Veldra-opensource/veldra-mesh/issues/73) : « Iroh : en direct » ou « via relais » au lieu de « Joignable », qui devient « Ports ouverts » (torrents, relais)
 - [Supprimer un partage](https://github.com/Veldra-opensource/veldra-mesh/issues/72) depuis Mes partages, même en erreur : il n'est plus partagé, sa fiche est retirée, et les fichiers restent sur le disque
 - [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : .dmg Apple Silicon et Intel, compilés et signés sur GitHub, mises à jour comprises (depuis la 0.3.3)

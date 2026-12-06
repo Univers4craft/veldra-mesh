@@ -8,6 +8,7 @@ import { fillCategories } from '../catalogue.js';
 import { t } from '../i18n.js';
 import { el, errorMessage, formatBytes, icon, setLoading, toast } from '../ui.js';
 import { field } from './connexion.js';
+import { PORT_INPUT_ATTRS, PORT_MAX, PORT_MIN, parsePort } from '../port-field.js';
 
 const GB = 1024;
 
@@ -22,7 +23,7 @@ export function relayConfigForm({ onApplied }) {
     const upnp = toggle();
     const refresh = el('select', { class: 'input select' },
         ...['jour', 'semaine', 'mois'].map((v) => new Option(t(`srv.every.${v}`), v)));
-    const port = () => el('input', { class: 'input', type: 'number', min: '1024', max: '65535', inputmode: 'numeric' });
+    const port = () => el('input', { class: 'input', ...PORT_INPUT_ATTRS });
     const fichePort = port();
     const torrentPort = port();
     const dhtPort = port();
@@ -103,6 +104,17 @@ export function relayConfigForm({ onApplied }) {
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const num = (input, def) => Number.parseInt(input.value, 10) || def;
+        const ports = [fichePort, torrentPort, dhtPort].map((input) => {
+            const p = parsePort(input.value);
+            input.setAttribute('aria-invalid', String(p === null));
+            if (p !== null) input.value = String(p);
+            return p;
+        });
+        if (ports.includes(null)) {
+            toast(t('set.portInvalid', { min: PORT_MIN, max: PORT_MAX }), 'error');
+            return;
+        }
+        const [fiche, torrent, dht] = ports;
         setLoading(apply, true);
         try {
             await api.serveurConfig({
@@ -114,9 +126,9 @@ export function relayConfigForm({ onApplied }) {
                 refresh: refresh.value,
                 custom,
                 upnp: upnp.checked,
-                fiche_port: num(fichePort, 47812),
-                torrent_port: num(torrentPort, 47813),
-                dht_port: num(dhtPort, 47814),
+                fiche_port: fiche,
+                torrent_port: torrent,
+                dht_port: dht,
             });
             toast(t('srv.applied'));
             onApplied();

@@ -159,6 +159,7 @@ export const en = {
     'set.portTorrent': 'Torrents (TCP)',
     'set.portFiche': 'Listings (TCP)',
     'set.portDht': 'DHT network (UDP)',
+    'set.portInvalid': 'Enter a port number between {min} and {max} (digits only).',
     'set.rendezvousKey': 'Network word (optional)',
     'set.rendezvousKeyPlaceholder': 'None: public network',
     'set.rendezvousKeyHelp': "Empty: the usual public network. Filled in, only people with the exact same word find you, and this PC no longer announces itself at the public meeting point (neither as a peer nor as an Iroh relay): you leave the public network, search and chat included. Share only with people you trust. Takes effect when the service restarts.",

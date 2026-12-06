@@ -815,17 +815,18 @@
                                 <div class="form form--inline">
                                     <label class="field">
                                         <span class="field__label" data-i18n="set.portTorrent">Torrents (TCP)</span>
-                                        <input class="input" type="number" name="torrent_port" min="1024" max="65535" inputmode="numeric">
+                                        <input class="input" type="text" name="torrent_port" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="ports-error">
                                     </label>
                                     <label class="field">
                                         <span class="field__label" data-i18n="set.portFiche">Fiches (TCP)</span>
-                                        <input class="input" type="number" name="fiche_port" min="1024" max="65535" inputmode="numeric">
+                                        <input class="input" type="text" name="fiche_port" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="ports-error">
                                     </label>
                                     <label class="field">
                                         <span class="field__label" data-i18n="set.portDht">Réseau DHT (UDP)</span>
-                                        <input class="input" type="number" name="dht_port" min="1024" max="65535" inputmode="numeric">
+                                        <input class="input" type="text" name="dht_port" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="ports-error">
                                     </label>
                                 </div>
+                                <p class="field__error" id="ports-error" data-ports-error hidden></p>
                                 <label class="field">
                                     <span class="field__label" data-i18n="set.rendezvousKey">Mot de réseau (facultatif)</span>
                                     <input class="input" type="text" name="rendezvous_key" maxlength="128" autocomplete="off" data-i18n-placeholder="set.rendezvousKeyPlaceholder" placeholder="Aucun : réseau public" aria-label="Mot de réseau">

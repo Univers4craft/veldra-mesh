@@ -63,6 +63,7 @@ américain ensemble (`chat_room` dans `crates/veldra-core/src/interface.rs`).
 
 ```sh
 node app/ui/tests/i18n-check.mjs   # vérifie qu'aucun texte ne manque
+node app/ui/tests/port-check.mjs   # lecture des ports collés (Réglages › Réseau, Serveur)
 ```
 
 ## Clés d'API
