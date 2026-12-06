@@ -5,6 +5,11 @@
 # - Linux : .deb (Debian, Ubuntu, Mint…), .rpm (Fedora, openSUSE…), AppImage
 #   (toutes distributions) et archive .tar.gz avec un installateur pour
 #   l'utilisateur (seule forme Linux qui se met à jour toute seule).
+# - macOS : image disque .dmg pour Mac Apple Silicon (M1…) et pour Mac Intel,
+#   signée « ad hoc » seulement (pas de compte Apple Developer : ni identité
+#   de développeur ni notarisation, macOS demande une autorisation au premier
+#   lancement). L'application se met à jour toute seule une fois glissée dans
+#   Applications.
 # Lancé par une étiquette vX.Y.Z, ou à la main : avec un numéro de version,
 # la Release est publiée (et son étiquette créée) ; sans, c'est un brouillon.
 #
@@ -63,6 +68,18 @@ jobs:
             bundles: nsis
             platform: windows-aarch64
             installer: Windows-ARM64-installateur
+          # Plateformes nommées comme release::platform() : « macos-<arch> ».
+          - os: macos-15
+            triple: aarch64-apple-darwin
+            bundles: app,dmg
+            platform: macos-aarch64
+            installer: macOS-AppleSilicon
+          # Dernière image Intel de GitHub (prévue jusqu'en août 2027).
+          - os: macos-15-intel
+            triple: x86_64-apple-darwin
+            bundles: app,dmg
+            platform: macos-x86_64
+            installer: macOS-Intel
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -102,8 +119,9 @@ jobs:
         with:
           node-version: 20
 
-      # Windows : compilation pour une cible explicite (x64, 32 bits, ARM64),
-      # rangée dans target/<cible>/release. Linux : target/release.
+      # Windows et macOS : compilation pour une cible explicite (x64, 32 bits,
+      # ARM64, Apple Silicon, Intel), rangée dans target/<cible>/release.
+      # Linux : target/release.
       # Compilation reproductible : les chemins de la machine sont remplacés
       # par des chemins neutres, et Windows n'inscrit pas l'heure dans l'exe
       # (/Brepro). RUSTFLAGS remplace .cargo/config.toml : le CRT statique
@@ -117,6 +135,10 @@ jobs:
             echo "CIBLE=--target ${{ matrix.triple }}" >> "$GITHUB_ENV"
             echo "R=target/${{ matrix.triple }}/release" >> "$GITHUB_ENV"
             FLAGS="$FLAGS -C target-feature=+crt-static -C link-arg=/Brepro -C link-arg=/PDBALTPATH:%_PDB%"
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            echo "CIBLE=--target ${{ matrix.triple }}" >> "$GITHUB_ENV"
+            echo "R=target/${{ matrix.triple }}/release" >> "$GITHUB_ENV"
+            echo "MACOSX_DEPLOYMENT_TARGET=11.0" >> "$GITHUB_ENV"
           else
             echo "CIBLE=" >> "$GITHUB_ENV"
             echo "R=target/release" >> "$GITHUB_ENV"
@@ -166,6 +188,19 @@ jobs:
             zipper portable "$P.zip"
             # Mises à jour : binaires nus et leur manifeste (signé plus loin).
             node outils/github/manifeste-maj.mjs ${{ matrix.platform }} sortie $R/veldrad.exe $R/veldra.exe $R/veldrad.exe
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            APP="$B/macos/Veldra Mesh.app"
+            # Les deux binaires doivent être pour ce Mac, et signés (sans
+            # signature, un Mac Apple Silicon refuse de les lancer).
+            ARCH="${{ matrix.triple }}"; ARCH="${ARCH%%-*}"; [ "$ARCH" = aarch64 ] && ARCH=arm64
+            for f in "$APP/Contents/MacOS/veldra" "$APP/Contents/MacOS/veldrad"; do
+              [ "$(lipo -archs "$f")" = "$ARCH" ] || { echo "::error::$f n'est pas pour $ARCH"; exit 1; }
+            done
+            codesign --verify --deep --strict "$APP"
+            cp $B/dmg/*.dmg "sortie/Veldra-Mesh-${VERSION}-${{ matrix.installer }}.dmg"
+            # Mises à jour : les binaires tels qu'ils sont dans l'application
+            # (déjà signés ad hoc), et leur manifeste (signé plus loin).
+            node outils/github/manifeste-maj.mjs ${{ matrix.platform }} sortie "$APP/Contents/MacOS/veldrad" "$APP/Contents/MacOS/veldrad" "$APP/Contents/MacOS/veldra"
           else
             cp $B/deb/*.deb "sortie/veldra-mesh_${VERSION}_amd64.deb"
             cp $B/rpm/*.rpm "sortie/veldra-mesh-${VERSION}.x86_64.rpm"
@@ -314,6 +349,9 @@ jobs:
             - **Fedora, openSUSE, RHEL** : `sudo dnf install ./veldra-mesh-….x86_64.rpm`
             - **AppImage** : rendez le fichier exécutable (`chmod +x`) puis lancez-le.
             - **Portable** : décompressez `veldra-mesh-…-linux-x86_64-portable.tar.gz` et lancez `./veldra` ; les données restent dans le dossier `donnees` à côté.
+
+            **macOS** (11 Big Sur ou plus récent) : téléchargez `Veldra-Mesh-…-macOS-AppleSilicon.dmg` (Mac M1, M2, M3, M4…) ou `Veldra-Mesh-…-macOS-Intel.dmg` (Mac Intel), ouvrez-le et glissez Veldra Mesh dans Applications. En cas de doute : menu Pomme › « À propos de ce Mac » › « Puce » ou « Processeur ».
+            L'application n'est pas notarisée par Apple : au premier lancement, macOS refuse de l'ouvrir. Ouvrez Réglages Système › Confidentialité et sécurité, puis « Ouvrir quand même » en bas de la page (sur macOS 14 et avant : clic droit sur l'application › Ouvrir). Ensuite, elle se met à jour toute seule.
 
             Les paquets .deb, .rpm et AppImage se mettent à jour en téléchargeant la nouvelle version ici.
             Les fichiers `maj-…` servent aux mises à jour : `maj-signee.json` est la fiche de version signée (empreinte SHA-256 de chaque binaire) ; ces binaires sont recompilables à l'identique (voir docs/MISES-A-JOUR.md). Inutile de les télécharger.

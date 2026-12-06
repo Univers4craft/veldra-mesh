@@ -62,9 +62,18 @@ The installer needs no administrator rights and adds Veldra Mesh to the Start me
 
 Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu, `webkit2gtk4.1` on Fedora), already present on most desktops.
 
+### macOS 11 Big Sur and later (from the next release)
+
+| Your Mac | File |
+| --- | --- |
+| Apple Silicon (M1, M2, M3, M4…) | `Veldra-Mesh-…-macOS-AppleSilicon.dmg` |
+| Intel | `Veldra-Mesh-…-macOS-Intel.dmg` |
+
+Open the `.dmg` and drag Veldra Mesh into **Applications**. The background service starts with your session (launchd agent). The app is not notarized by Apple yet: on first launch, macOS refuses to open it. Go to **System Settings › Privacy & Security** and click **Open Anyway** (macOS 14 and earlier: right-click the app › **Open**). You only need to do this once.
+
 ### Updates
 
-Windows builds, the Linux `installer.sh` archive and portable builds find new releases on their own: on GitHub first, from other Veldra peers if GitHub does not answer. A new release is downloaded and verified, then waits for you to click **Install** (Settings › Updates, where automatic installation can also be chosen). The `.deb`, `.rpm` and AppImage packages update by installing the new Release.
+Windows and macOS builds, the Linux `installer.sh` archive and portable builds find new releases on their own: on GitHub first, from other Veldra peers if GitHub does not answer. A new release is downloaded and verified, then waits for you to click **Install** (Settings › Updates, where automatic installation can also be chosen). The `.deb`, `.rpm` and AppImage packages update by installing the new Release.
 
 Every release is built reproducibly on GitHub, then signed on GitHub after manual approval. No PC publishes releases. Details and how to verify a binary (French): [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md).
 
@@ -111,6 +120,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
 - [Social layer on Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4): see and reach peers behind CGNAT (4G/5G), with no mandatory external server
+- [macOS version](https://github.com/Veldra-opensource/veldra-mesh/issues/39): Apple Silicon and Intel Macs, built and signed on GitHub like the others
 
 Already done:
 

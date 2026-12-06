@@ -64,6 +64,9 @@ pub fn run() {
     context.config_mut().app.windows.clear();
     let built = tauri::Builder::default()
         .setup(move |app| {
+            // macOS : l'icône vit dans la barre des menus, sans icône dans le Dock.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle().clone();
             // AppIndicator absent (Linux) : la bibliothèque panique au
             // chargement. Pas d'icône possible, on s'arrête sans bruit.

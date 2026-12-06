@@ -52,7 +52,38 @@ pub fn install(store: &Store, package: &Package, dir: &Path) -> std::io::Result<
         }
         done.push(target);
     }
+    #[cfg(target_os = "macos")]
+    reseal(dir);
     Ok(())
+}
+
+/// macOS : les binaires remplacés ne correspondent plus au sceau de
+/// l'application (« Veldra Mesh.app »). Elle est donc signée à nouveau, sans
+/// identité (signature « ad hoc », comme à la compilation), avec l'outil
+/// `codesign` fourni avec macOS. Les anciens binaires sont retirés d'abord :
+/// codesign refuse des fichiers en trop dans Contents/MacOS. Les processus
+/// en cours gardent leur copie ouverte jusqu'au redémarrage.
+#[cfg(target_os = "macos")]
+fn reseal(dir: &Path) {
+    let Some(bundle) = dir
+        .ends_with("Contents/MacOS")
+        .then(|| dir.parent().and_then(Path::parent))
+        .flatten()
+    else {
+        return;
+    };
+    cleanup(dir);
+    let ok = veldra_core::process::command("/usr/bin/codesign")
+        .args(["--force", "--deep", "--sign", "-"])
+        .arg(bundle)
+        .status()
+        .is_ok_and(|s| s.success());
+    if !ok {
+        eprintln!(
+            "mise à jour : nouvelle signature de {} impossible",
+            bundle.display()
+        );
+    }
 }
 
 fn swap(target: &Path) -> std::io::Result<()> {

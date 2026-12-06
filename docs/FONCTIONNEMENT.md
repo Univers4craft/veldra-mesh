@@ -264,6 +264,8 @@ Les paquets sont dans les **Releases** du dépôt, compilés par GitHub
 | Windows portable (sans installation) | `Veldra-Mesh-…-Windows-portable.zip` (aussi `-32bits-portable`, `-ARM64-portable`) | proposées (GitHub, pair à pair en secours) |
 | Linux portable | `veldra-mesh-…-linux-x86_64-portable.tar.gz`, puis `./veldra` | proposées (GitHub, pair à pair en secours) |
 | Linux, toutes distributions | `veldra-mesh-…-linux-x86_64.tar.gz`, puis `./installer.sh` (menu des applications) | proposées (GitHub, pair à pair en secours) |
+| macOS Apple Silicon | `Veldra-Mesh-…-macOS-AppleSilicon.dmg`, glisser dans Applications | proposées (GitHub, pair à pair en secours) |
+| macOS Intel | `Veldra-Mesh-…-macOS-Intel.dmg`, glisser dans Applications | proposées (GitHub, pair à pair en secours) |
 | Debian, Ubuntu, Mint | `sudo apt install ./veldra-mesh_…_amd64.deb` | nouvelle Release |
 | Fedora, openSUSE | `sudo dnf install ./veldra-mesh-….x86_64.rpm` | nouvelle Release |
 | Linux, sans installation | `Veldra-Mesh-…-x86_64.AppImage` | nouvelle Release |
