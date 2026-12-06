@@ -12,6 +12,7 @@
 #   Applications.
 # Lancé par une étiquette vX.Y.Z, ou à la main : avec un numéro de version,
 # la Release est publiée (et son étiquette créée) ; sans, c'est un brouillon.
+# Une PR qui touche à la fabrication des paquets compile tout, sans publier.
 #
 # Mises à jour (voir docs/MISES-A-JOUR.md) :
 # - les binaires sont compilés ici, jamais sur un PC, de façon reproductible
@@ -27,6 +28,16 @@ name: Paquets
 on:
   push:
     tags: ["v*"]
+  # Proposition de modification (PR) qui touche à la fabrication des paquets :
+  # tout est compilé pour vérifier, rien n'est publié ni signé.
+  pull_request:
+    paths:
+      - ".github/workflows/paquets.yml"
+      - "app/src-tauri/**"
+      - "outils/github/**"
+      - "service/src/autostart.rs"
+      - "service/src/autostart/**"
+      - "service/src/update/**"
   workflow_dispatch:
     inputs:
       version:
@@ -263,7 +274,7 @@ jobs:
   # Essai (lancement à la main sans numéro) : brouillon, rien n'est signé.
   brouillon:
     needs: [paquets, reproductible]
-    if: ${{ !startsWith(github.ref, 'refs/tags/v') && inputs.version == '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.version == '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -283,7 +294,7 @@ jobs:
   # signe la fiche de version, puis publie la Release.
   publication:
     needs: [paquets, reproductible]
-    if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.version != '' }}
+    if: ${{ github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || inputs.version != '') }}
     runs-on: ubuntu-latest
     environment: CLE_SIGNATURE_MAJ
     permissions:
