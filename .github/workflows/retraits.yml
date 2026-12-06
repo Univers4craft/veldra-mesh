@@ -1,0 +1,60 @@
+# Liste de retrait des plugins de la Boutique (voir docs/PLUGINS.md,
+# « Retrait d'un plugin »).
+#
+# Lancé à la main seulement. Lit boutique/retraits.json sur la branche
+# choisie, attend la validation du créateur (même environnement protégé que
+# les mises à jour, « CLE_SIGNATURE_MAJ »), signe la liste avec la clé de
+# publication et la dépose dans la Release « retraits » (pré-version : elle
+# n'est jamais prise pour la dernière version du logiciel). Les Veldra la
+# relèvent toutes les 6 heures et se la passent de pair en pair.
+name: Retraits de plugins
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  signer:
+    runs-on: ubuntu-latest
+    environment: CLE_SIGNATURE_MAJ
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            outils/github
+            boutique
+            crates/veldra-core/signature-maj.pub
+      # Même garde-fou que pour les mises à jour : sans relecteur
+      # obligatoire, on ne signe rien.
+      - name: Environnement protégé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/CLE_SIGNATURE_MAJ" > env.json
+          jq -e '[.protection_rules[]? | select(.type == "required_reviewers")] | length > 0' env.json \
+            || { echo "::error::L'environnement « CLE_SIGNATURE_MAJ » n'exige pas de validation : signature refusée."; exit 1; }
+      - name: Signer la liste
+        env:
+          CLE_SIGNATURE_MAJ: ${{ secrets.CLE_SIGNATURE_MAJ }}
+        run: |
+          mkdir -p sortie
+          node outils/github/signer-retraits.mjs boutique/retraits.json crates/veldra-core/signature-maj.pub sortie/retraits-plugins.json
+      - name: Release « retraits »
+        uses: softprops/action-gh-release@v2
+        with:
+          files: sortie/retraits-plugins.json
+          tag_name: retraits
+          target_commitish: ${{ github.sha }}
+          name: Retraits de plugins
+          prerelease: true
+          make_latest: false
+          draft: false
+          body: |
+            Liste signée des plugins de la Boutique retirés de toutes les Veldra (`retraits-plugins.json`). Ce n'est pas une version du logiciel : rien à télécharger ici. Voir docs/PLUGINS.md.

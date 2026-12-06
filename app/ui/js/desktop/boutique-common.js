@@ -64,6 +64,7 @@ export function stateLabel(item) {
     const soft = item.form === 'logiciel';
     if (item.etat === 'telechargement') return t('boutique.state.downloading');
     if (item.etat === 'erreur') return t('boutique.state.error');
+    if (item.revoked !== undefined && item.etat !== 'absent') return t('plugins.state.revoked');
     if (item.etat === 'maj') return t('boutique.state.update');
     if (item.etat === 'installe') return t(soft ? 'boutique.state.downloaded' : 'boutique.state.installed');
     return '';

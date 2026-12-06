@@ -15,6 +15,7 @@ use crate::identity::{verify_hex, Identity};
 
 mod package;
 pub mod plugin;
+pub mod revocation;
 pub mod zip;
 pub use package::{check_package, sniff, Scene};
 

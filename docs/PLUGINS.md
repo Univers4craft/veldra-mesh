@@ -46,9 +46,18 @@ articles (forme inconnue).
   `package_b64` (l'archive), `preview_b64`. Version et permissions sont
   lues dans le manifeste.
 - Installation, diffusion de pair à pair, masquage : comme les fonds.
-- **Mise à jour automatique seulement si la nouvelle version ne demande
-  pas de permission en plus** (`Installed.permissions` garde celles
-  acceptées) ; sinon l'article reste en `maj` jusqu'à l'accord.
+- **Mises à jour manuelles par défaut** (issue #37) : une nouvelle version
+  reste en `maj` et attend l'accord de l'utilisateur, qui voit d'abord ce
+  qui change (version, taille, permissions gagnées ou perdues). Une
+  notification `plugin_maj` la signale une fois par version. Les plugins
+  installés avant ce réglage repassent en manuel (`Installed.auto_choisi`).
+- Le mode automatique, s'il est choisi, n'installe que les versions qui ne
+  demandent **aucune permission de plus** (`Installed.permissions` garde
+  celles acceptées).
+- **Jamais automatique pour un plugin qui peut faire sortir des données**
+  (`internet` avec `catalogue` ou `downloads`, voir `plugin::can_leak`) :
+  `POST /v1/boutique/<id>/auto` est refusé et le service l'ignore même si
+  le fichier dit le contraire.
 - `GET /v1/boutique/plugins` : plugins installés (et l'essai) avec leur
   manifeste.
 - `GET /v1/boutique/<id>/plugin/<chemin>` : un fichier de l'archive
@@ -56,6 +65,35 @@ articles (forme inconnue).
 - Essai sans publier : `POST /v1/boutique/plugins/essai { package_b64 }`
   (fichier `data_dir/boutique/essai.zip`, identifiant réservé
   `000…0`), `DELETE /v1/boutique/plugins/essai`.
+
+## Retrait d'un plugin
+
+Si un plugin (ou une de ses versions) s'avère malveillant, il peut être
+retiré de toutes les Veldra :
+
+1. Ajouter une ligne dans `boutique/retraits.json` et augmenter `numero`
+   (il ne fait que monter ; une liste plus ancienne est refusée) :
+
+       { "numero": 2, "plugins": [
+         { "id": "<32 caractères hex de l'article>", "versions": [3, 4],
+           "raison": "envoie le catalogue à un site tiers" } ] }
+
+   `versions` vide : toutes les versions. La raison (300 octets au plus)
+   est montrée à l'utilisateur.
+2. Pousser sur `main`, puis lancer le workflow **Retraits de plugins** et
+   valider (Review deployments › CLE_SIGNATURE_MAJ › Approve and deploy).
+   La liste est signée avec la clé des mises à jour (`signature-maj.pub`)
+   et déposée dans la Release `retraits` (pré-version, jamais prise pour
+   la dernière version du logiciel).
+3. Chaque Veldra la relève sur GitHub toutes les 6 heures et la passe à
+   ses pairs (`GET /v1/boutique/retraits`). Seule une liste signée par une
+   clé de publication du logiciel est acceptée.
+
+Effet chez l'utilisateur : le plugin retiré ne s'ouvre plus (ni page, ni
+fichiers servis), ne s'installe plus, ne se met plus à jour ; une
+notification `plugin_retire` le prévient avec la raison, et la fiche lui
+propose de le désinstaller. Une version corrigée (non retirée) peut de
+nouveau s'installer.
 
 ## Application Tauri (`app/src-tauri/src/plugins.rs`)
 
@@ -83,7 +121,8 @@ articles (forme inconnue).
   le cœur ; tout s'en va à la désinstallation.
 - `js/desktop/boutique-plugins.js` : onglet Plugins, accord obligatoire
   (case à cocher, permissions expliquées, avertissement de Damien) avant
-  installation et avant une mise à jour.
+  installation et avant chaque mise à jour, avec « Ce qui change »
+  (`changes()`).
 - `js/desktop/plugin-guide.js` : « Comment créer mon plugin ».
 
 ## Ce qu'un plugin n'a jamais

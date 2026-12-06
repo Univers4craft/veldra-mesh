@@ -13,11 +13,12 @@ mod fetch;
 pub mod plugins;
 pub mod public;
 mod publish;
+mod retraits;
 mod store;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicU64, AtomicUsize};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 use serde_json::{json, Value};
@@ -51,6 +52,11 @@ pub struct Boutique {
     rt: tokio::runtime::Handle,
     /// Paquets envoyés aux pairs en ce moment (voir `public`).
     serving: AtomicUsize,
+    /// Dernière consultation de la liste de retrait sur GitHub.
+    retraits_checked: AtomicU64,
+    /// Essais : clés de publication acceptées pour la liste de retrait.
+    #[cfg(test)]
+    test_release_keys: RwLock<Vec<String>>,
 }
 
 impl Boutique {
@@ -80,6 +86,9 @@ impl Boutique {
             engine,
             rt,
             serving: AtomicUsize::new(0),
+            retraits_checked: AtomicU64::new(0),
+            #[cfg(test)]
+            test_release_keys: RwLock::default(),
         })
     }
 
@@ -139,6 +148,28 @@ impl Boutique {
                 json!(installed.map(|i| i.version)),
             );
             map.insert("auto".into(), json!(installed.is_some_and(|i| i.auto)));
+            if let Some(i) = installed.filter(|_| item.body.form == Form::Plugin) {
+                // Ce qu'une mise à jour change, montré avant de l'installer.
+                map.insert("installed_permissions".into(), json!(i.permissions));
+                map.insert("installed_size".into(), json!(i.size));
+                map.insert(
+                    "installed_software_version".into(),
+                    json!(i.software_version),
+                );
+            }
+            if item.body.form == Form::Plugin {
+                let leak = veldra_core::boutique::plugin::can_leak(&item.body.permissions)
+                    || installed
+                        .is_some_and(|i| veldra_core::boutique::plugin::can_leak(&i.permissions));
+                map.insert("auto_locked".into(), json!(leak));
+                let version = installed.map_or(item.body.version, |i| i.version);
+                if let Some(reason) = store.revoked(id, version) {
+                    map.insert("revoked".into(), json!(reason));
+                }
+                if let Some(reason) = store.revoked(id, item.body.version) {
+                    map.insert("latest_revoked".into(), json!(reason));
+                }
+            }
             map.insert("mine".into(), json!(store.is_mine(item)));
             map.insert("hidden".into(), json!(store.is_hidden(item)));
             map.insert("author_hidden".into(), json!(store.author_hidden(item)));
@@ -234,11 +265,22 @@ impl Boutique {
     }
 
     pub fn set_auto(&self, id: &str, auto: bool) -> Result<(), &'static str> {
-        self.store()
-            .installed
-            .get_mut(id)
-            .ok_or("Ce fond n'est pas installé.")?
-            .auto = auto;
+        {
+            let mut store = self.store();
+            let leak = store.get(id).is_some_and(|item| {
+                item.body.form == Form::Plugin
+                    && veldra_core::boutique::plugin::can_leak(&item.body.permissions)
+            });
+            let inst = store
+                .installed
+                .get_mut(id)
+                .ok_or("Ce fond n'est pas installé.")?;
+            if auto && (leak || veldra_core::boutique::plugin::can_leak(&inst.permissions)) {
+                return Err("Ce plugin lit vos données et parle à internet : ses mises à jour attendent toujours votre accord.");
+            }
+            inst.auto = auto;
+            inst.auto_choisi = true;
+        }
         self.save(false);
         Ok(())
     }
@@ -320,6 +362,10 @@ impl Installed {
             package: item.body.package_sha256.clone(),
             mime: item.body.mime.clone(),
             permissions: item.body.permissions.clone(),
+            auto_choisi: false,
+            size: item.body.package_size,
+            software_version: item.body.software_version.clone(),
+            maj_signalee: 0,
         }
     }
 }

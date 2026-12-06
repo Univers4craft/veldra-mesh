@@ -1,11 +1,11 @@
 /**
  * Plugins dans la Boutique : avertissement, permissions expliquées,
- * accord de l'utilisateur avant l'installation (et avant une mise à jour
- * qui demande plus), plugin à l'essai, et ouverture d'un plugin installé.
+ * accord de l'utilisateur avant l'installation et avant chaque mise à jour
+ * (avec ce qui change), plugin à l'essai, et ouverture d'un plugin installé.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { el, errorMessage, icon, toast } from '../ui.js';
+import { el, errorMessage, formatBytes, icon, toast } from '../ui.js';
 import { installedPlugins, viewName } from '../plugins/mount.js';
 
 /** Bandeau en tête de l'onglet Plugins. */
@@ -48,10 +48,11 @@ export function confirmPlugin(item, update) {
         const ok = el('button', { class: 'btn btn--primary', type: 'button', disabled: true, text: t(update ? 'boutique.update' : 'boutique.install'), onclick: () => dialog.close('yes') });
         check.addEventListener('change', () => { ok.disabled = !check.checked; });
         const dialog = el('dialog', { class: 'modal plugin-confirm' },
-            el('div', { class: 'modal__head' }, el('h2', { class: 'modal__title', text: t('plugins.confirm.title', { name: item.name }) })),
+            el('div', { class: 'modal__head' }, el('h2', { class: 'modal__title', text: t(update ? 'plugins.confirm.titleUpdate' : 'plugins.confirm.title', { name: item.name }) })),
             el('div', { class: 'modal__body' },
                 el('p', { class: 'boutique__warn' }, icon('shield', 'icon--sm'), t('plugins.confirm.warning')),
                 el('p', { text: t('plugins.confirm.by', { name: item.publisher_name, version: item.software_version }) }),
+                update ? changes(item) : null,
                 el('h3', { class: 'plugin-confirm__sub', text: t('plugins.confirm.asks') }),
                 permissionList(item.permissions),
                 el('p', { class: 'plugin-confirm__never', text: t('plugins.confirm.never') }),
@@ -63,6 +64,32 @@ export function confirmPlugin(item, update) {
         document.body.append(dialog);
         dialog.showModal();
     });
+}
+
+/**
+ * Ce qu'une mise à jour change : version, taille, permissions gagnées ou
+ * perdues. Montré avant d'accepter, pour qu'une nouvelle version ne
+ * s'installe jamais à l'aveugle.
+ */
+export function changes(item) {
+    const before = item.installed_permissions ?? [];
+    const added = (item.permissions ?? []).filter((p) => !before.includes(p));
+    const removed = before.filter((p) => !(item.permissions ?? []).includes(p));
+    const from = item.installed_software_version || String(item.installed_version ?? '?');
+    const to = item.software_version || String(item.version);
+    const rows = [
+        [t('plugins.change.version'), `${from} → ${to}`],
+        [t('plugins.change.size'), item.installed_size ? `${formatBytes(item.installed_size)} → ${formatBytes(item.package_size)}` : formatBytes(item.package_size)],
+    ];
+    return el('section', { class: 'plugin-changes' },
+        el('h3', { class: 'plugin-confirm__sub', text: t('plugins.change.title') }),
+        el('dl', { class: 'boutique-detail__facts' }, rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])),
+        added.length
+            ? el('div', { class: 'plugin-changes__added' },
+                el('p', { class: 'boutique__warn boutique__warn--small' }, icon('shield', 'icon--sm'), t('plugins.change.added')),
+                permissionList(added))
+            : el('p', { class: 'plugin-changes__same', text: t('plugins.change.samePerms') }),
+        removed.length ? el('p', { class: 'plugin-changes__removed', text: t('plugins.change.removed', { list: removed.map((p) => t(`plugins.perm.${p}`)).join(', ') }) }) : null);
 }
 
 /** Bouton « Ouvrir » : sa page du menu, sinon son appli de l'accueil. */

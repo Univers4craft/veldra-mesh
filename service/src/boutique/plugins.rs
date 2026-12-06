@@ -30,10 +30,12 @@ impl Boutique {
         let sha = {
             let store = self.store();
             let item = store.get(id)?;
-            if item.body.form != Form::Plugin {
+            let inst = store.installed.get(id)?;
+            // Un plugin retiré de toutes les Veldra ne s'ouvre plus.
+            if item.body.form != Form::Plugin || store.revoked(id, inst.version).is_some() {
                 return None;
             }
-            store.installed.get(id)?.package.clone()
+            inst.package.clone()
         };
         std::fs::read(self.package_path(&sha)).ok()
     }
@@ -45,6 +47,7 @@ impl Boutique {
             store
                 .installed
                 .iter()
+                .filter(|(id, inst)| store.revoked(id, inst.version).is_none())
                 .filter_map(|(id, inst)| Some((store.get(id)?.clone(), inst.package.clone())))
                 .filter(|(item, _)| item.body.form == Form::Plugin)
                 .collect()

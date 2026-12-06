@@ -288,3 +288,11 @@ pub fn read_file(bytes: &[u8], path: &str) -> Option<(&'static str, Vec<u8>)> {
 #[cfg(test)]
 #[path = "plugin_tests.rs"]
 mod tests;
+
+/// Un plugin qui peut à la fois lire des données de l'utilisateur
+/// (catalogue, téléchargements) et parler à internet pourrait les envoyer
+/// ailleurs : ses mises à jour ne s'installent jamais sans accord.
+pub fn can_leak<S: AsRef<str>>(permissions: &[S]) -> bool {
+    let has = |p: &str| permissions.iter().any(|q| q.as_ref() == p);
+    has("internet") && (has("catalogue") || has("downloads"))
+}

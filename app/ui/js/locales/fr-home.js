@@ -14,6 +14,8 @@ export const frHome = {
     'notif.maj_prete': "Mise à jour prête à installer : version {version}",
     'notif.maj_github_off': "Mise à jour via GitHub désactivée car dépôt inaccessible",
     'notif.plugin': "{name} : {text}",
+    'notif.plugin_maj': "Nouvelle version du plugin {name} ({version}) : elle attend votre accord dans la Boutique",
+    'notif.plugin_retire': "Plugin {name} retiré de toutes les Veldra : {reason}",
 
     'home.w.series': "Suivi de séries",
     'home.w.seasons': "Saisons à compléter",

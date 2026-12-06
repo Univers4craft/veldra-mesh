@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use veldra_core::boutique::Item;
+use veldra_core::boutique::revocation::Revocations;
+use veldra_core::boutique::{Form, Item};
 
 /// Articles gardés par auteur, et en tout.
 pub const PER_PUBLISHER: usize = 30;
@@ -14,6 +15,8 @@ pub const TOTAL: usize = 2_000;
 /// Un article qu'aucun pair ne sert plus est oublié au bout de 30 jours,
 /// sauf s'il est installé ou à moi.
 const FORGET_AFTER: u64 = 30 * 86_400;
+/// Liste de retrait des plugins, gardée telle que reçue (signée).
+const RETRAITS: &str = "retraits.json";
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Stored {
@@ -33,6 +36,19 @@ pub struct Installed {
     /// Plugin : permissions acceptées à l'installation.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<String>,
+    /// Le mode automatique a été choisi par l'utilisateur (un plugin
+    /// installé avant ce réglage repasse en mises à jour manuelles).
+    #[serde(default)]
+    pub auto_choisi: bool,
+    /// Taille du paquet et version affichée, pour montrer ce qu'une mise à
+    /// jour change.
+    #[serde(default)]
+    pub size: u64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub software_version: String,
+    /// Dernière version d'une mise à jour de plugin déjà signalée.
+    #[serde(default)]
+    pub maj_signalee: u32,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -58,6 +74,8 @@ pub struct Store {
     pub installed: BTreeMap<String, Installed>,
     pub masks: Masks,
     pub software: BTreeMap<String, MySoftware>,
+    /// Dernière liste de retrait des plugins (signature vérifiée).
+    pub retraits: Option<Revocations>,
 }
 
 /// Contenu à écrire, préparé sous le verrou et écrit après.
@@ -84,18 +102,54 @@ impl Store {
     pub fn open(dir: &Path, me: String) -> Self {
         let articles: BTreeMap<String, Stored> = read(&dir.join("articles.json"));
         // Un fichier abîmé ou modifié à la main ne fait rien entrer d'invalide.
-        let articles = articles
+        let articles: BTreeMap<String, Stored> = articles
             .into_iter()
             .filter(|(id, s)| &s.item.body.id == id && s.item.verify())
             .collect();
+        let mut installed: BTreeMap<String, Installed> = read(&dir.join("installes.json"));
+        // Les plugins se mettent à jour à la main, sauf choix contraire de
+        // l'utilisateur (avant, le mode automatique était mis d'office).
+        for (id, inst) in installed.iter_mut() {
+            let plugin = articles
+                .get(id)
+                .is_some_and(|s: &Stored| s.item.body.form == Form::Plugin);
+            if plugin && !inst.auto_choisi {
+                inst.auto = false;
+            }
+        }
+        let retraits = std::fs::read(dir.join(RETRAITS))
+            .ok()
+            .and_then(|raw| serde_json::from_slice::<Revocations>(&raw).ok())
+            .filter(Revocations::verify);
         Self {
             dir: dir.to_owned(),
             me,
             articles,
-            installed: read(&dir.join("installes.json")),
+            installed,
             masks: read(&dir.join("masques.json")),
             software: read_software(dir),
+            retraits,
         }
+    }
+
+    /// Raison du retrait de cette version d'un article, s'il est retiré.
+    pub fn revoked(&self, id: &str, version: u32) -> Option<String> {
+        self.retraits
+            .as_ref()?
+            .reason(id, version)
+            .map(str::to_owned)
+    }
+
+    /// Garde une liste de retrait plus récente que la nôtre (déjà vérifiée).
+    pub fn accept_retraits(&mut self, list: Revocations) -> bool {
+        let newer = self
+            .retraits
+            .as_ref()
+            .map_or(true, |old| list.body.numero > old.body.numero);
+        if newer {
+            self.retraits = Some(list);
+        }
+        newer
     }
 
     pub fn is_mine(&self, item: &Item) -> bool {
@@ -199,12 +253,16 @@ impl Store {
     }
 
     pub fn snapshot(&self) -> Snapshot {
-        Snapshot(vec![
+        let mut files = vec![
             (self.dir.join("articles.json"), json(&self.articles)),
             (self.dir.join("installes.json"), json(&self.installed)),
             (self.dir.join("masques.json"), json(&self.masks)),
             (self.dir.join("logiciels.json"), json(&self.software)),
-        ])
+        ];
+        if let Some(list) = &self.retraits {
+            files.push((self.dir.join(RETRAITS), json(list)));
+        }
+        Snapshot(files)
     }
 
     /// Comme `snapshot`, sans la liste des articles (la plus lourde).
@@ -329,6 +387,10 @@ mod tests {
                 package,
                 mime: "image/png".into(),
                 permissions: Vec::new(),
+                auto_choisi: true,
+                size: 10,
+                software_version: String::new(),
+                maj_signalee: 0,
             },
         );
         s.masks.auteurs.insert(alice.public_key_hex());

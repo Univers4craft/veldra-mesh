@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use veldra_core::boutique::plugin::read_manifest;
+use veldra_core::boutique::plugin::{can_leak, read_manifest};
 use veldra_core::boutique::{check_package, sniff, Form, Item, MAX_SCREENSHOT};
 
 use super::{Boutique, Installed, Job};
@@ -71,35 +71,56 @@ impl Boutique {
         if changed > 0 {
             self.save(true);
         }
+        self.pull_retraits(client, peer).await;
     }
 
-    /// Après un relevé : oubli des vieux articles et mises à jour automatiques.
+    /// Après un relevé : oubli des vieux articles, mises à jour
+    /// automatiques, et plugins dont une mise à jour attend l'accord.
     pub fn after_pull(self: &Arc<Self>) {
-        let (gone, updates) = {
+        self.check_retraits_github();
+        let (gone, updates, waiting) = {
             let mut store = self.store();
             let gone = store.forget_old(now());
             let updates: Vec<String> = store
                 .installed
                 .iter()
-                .filter(|(id, inst)| {
-                    inst.auto
-                        && store.get(id).is_some_and(|i| {
-                            // Un plugin qui demande plus qu'avant attend l'accord de l'utilisateur.
-                            i.body.version > inst.version
-                                && i.body
-                                    .permissions
-                                    .iter()
-                                    .all(|p| inst.permissions.contains(p))
-                        })
-                })
+                .filter(|(id, inst)| store.get(id).is_some_and(|i| auto_update(&store, i, inst)))
                 .map(|(id, _)| id.clone())
                 .collect();
-            (gone, updates)
+            // Une mise à jour de plugin qui attend : signalée une fois par version.
+            let waiting: Vec<(String, String, String)> = store
+                .installed
+                .iter()
+                .filter_map(|(id, inst)| {
+                    let i = store.get(id)?;
+                    let b = &i.body;
+                    (b.form == Form::Plugin
+                        && b.version > inst.version
+                        && b.version > inst.maj_signalee
+                        && !updates.contains(id)
+                        && store.revoked(id, b.version).is_none())
+                    .then(|| (id.clone(), b.name.clone(), shown_version(i)))
+                })
+                .collect();
+            for (id, _, _) in &waiting {
+                let version = store.get(id).map(|i| i.body.version).unwrap_or_default();
+                if let Some(inst) = store.installed.get_mut(id) {
+                    inst.maj_signalee = version;
+                }
+            }
+            (gone, updates, waiting)
         };
         self.remove_packages(gone);
         self.save(true);
         for id in updates {
             let _ = self.install(&id);
+        }
+        for (_, name, version) in waiting {
+            crate::home::notify::push(
+                "plugin_maj",
+                &[("name", &name), ("version", &version)],
+                Some("app:boutique"),
+            );
         }
     }
 
@@ -113,6 +134,9 @@ impl Boutique {
             .ok_or("Article introuvable.")?;
         if item.body.form == Form::Logiciel {
             return self.install_software(&item);
+        }
+        if let Some(reason) = self.store().revoked(id, item.body.version) {
+            return Err(retired_message(&reason));
         }
         if self.has_package(&item.body.package_sha256) {
             self.mark_installed(&item);
@@ -153,10 +177,16 @@ impl Boutique {
     fn mark_installed(&self, item: &Item) {
         let unused = {
             let mut store = self.store();
-            let auto = store.installed.get(&item.body.id).map_or(true, |i| i.auto);
-            let old = store
-                .installed
-                .insert(item.body.id.clone(), Installed::of(item, auto));
+            // Un fond se met à jour seul ; un plugin, seulement si
+            // l'utilisateur l'a choisi (voir `auto_update`).
+            let previous = store.installed.get(&item.body.id);
+            let mut inst = Installed::of(
+                item,
+                previous.map_or(item.body.form != Form::Plugin, |i| i.auto),
+            );
+            inst.auto_choisi = previous.is_some_and(|i| i.auto_choisi);
+            inst.maj_signalee = previous.map_or(0, |i| i.maj_signalee);
+            let old = store.installed.insert(item.body.id.clone(), inst);
             old.map(|o| o.package)
                 .filter(|p| !p.is_empty() && !store.is_used(p))
         };
@@ -275,7 +305,47 @@ impl Boutique {
     }
 }
 
-async fn get_bytes(client: &reqwest::Client, url: &str, max: usize) -> anyhow::Result<Vec<u8>> {
+/// Une mise à jour s'installe-t-elle sans demander ? Seulement en mode
+/// automatique, pour une version non retirée ; et pour un plugin, si elle ne
+/// demande rien de plus et que le plugin ne peut pas faire sortir les
+/// données de l'utilisateur (internet + catalogue ou téléchargements).
+fn auto_update(store: &super::store::Store, item: &Item, inst: &Installed) -> bool {
+    let b = &item.body;
+    if !inst.auto || b.version <= inst.version || store.revoked(&b.id, b.version).is_some() {
+        return false;
+    }
+    if b.form != Form::Plugin {
+        return true;
+    }
+    inst.auto_choisi
+        && !can_leak(&b.permissions)
+        && !can_leak(&inst.permissions)
+        && b.permissions.iter().all(|p| inst.permissions.contains(p))
+}
+
+/// Version montrée à l'utilisateur : celle du créateur, sinon le numéro.
+fn shown_version(item: &Item) -> String {
+    let b = &item.body;
+    if b.software_version.is_empty() {
+        b.version.to_string()
+    } else {
+        b.software_version.clone()
+    }
+}
+
+fn retired_message(reason: &str) -> String {
+    if reason.is_empty() {
+        "Cette version a été retirée de toutes les Veldra.".into()
+    } else {
+        format!("Cette version a été retirée de toutes les Veldra : {reason}")
+    }
+}
+
+pub(super) async fn get_bytes(
+    client: &reqwest::Client,
+    url: &str,
+    max: usize,
+) -> anyhow::Result<Vec<u8>> {
     let mut resp = client.get(url).send().await?.error_for_status()?;
     let mut raw = Vec::new();
     while let Some(chunk) = resp.chunk().await? {

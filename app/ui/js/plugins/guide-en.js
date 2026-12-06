@@ -143,9 +143,11 @@ change the look (theme).
              Without it, no connection is possible.
 
 Ask only for what you need: the user sees the list before installing.
-A new version asking for one more permission is NOT installed by itself:
-the user must accept it. A new version with the same permissions (or
-fewer) installs itself if the user kept automatic updates.
+By default, each new version waits for the user's approval, and the user
+sees what changes (version, size, permissions). If they choose automatic
+updates, only a version with the same permissions (or fewer) installs by
+itself. A plugin holding "internet" with "catalogue" or "downloads" NEVER
+updates by itself. A malicious plugin can be pulled from every Veldra.
 
 
 =====================================================================

@@ -251,9 +251,19 @@ fn plugins_publies_installes_et_servis() {
     assert!(b.plugin_file(&id, "../articles.json").is_none());
     assert!(b.plugin_file(&id, "manifest.json").is_some());
 
-    // Même permissions : mise à jour automatique.
+    // Un plugin se met à jour à la main par défaut.
+    let view = &b.list(Some(veldra_core::boutique::Form::Plugin), "")[0];
+    assert_eq!(view["auto"], false);
+    assert_eq!(view["installed_permissions"], json!(["storage"]));
+    assert_eq!(view["installed_software_version"], "1.0.0");
     publish(&a, plugin(Some(&id), &plugin_zip("1.1.0", r#""storage""#))).unwrap();
     rt.block_on(b.pull_peer(&client, addr));
+    b.after_pull();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(plugin_state(&b), ("maj".to_owned(), Some(1)));
+    assert_eq!(b.plugin_file(&id, "js/app.js").unwrap().1, b"1.0.0");
+    // Mode automatique choisi, mêmes permissions : installée seule.
+    b.set_auto(&id, true).unwrap();
     b.after_pull();
     wait_plugin(&b, "installe");
     assert_eq!(b.plugin_file(&id, "js/app.js").unwrap().1, b"1.1.0");
@@ -296,4 +306,146 @@ fn plugin_a_l_essai() {
         .is_empty());
     a.remove_test();
     assert!(a.plugins().is_empty());
+}
+
+/// Liste de retrait signée par une clé de publication d'essai.
+fn retraits(b: &Boutique, key: &Identity, numero: u64, id: &str, versions: Vec<u32>) -> Vec<u8> {
+    use veldra_core::boutique::revocation::{RevocationsBody, Revoked};
+    b.test_release_keys
+        .write()
+        .unwrap()
+        .push(key.public_key_hex());
+    let list = RevocationsBody {
+        numero,
+        publiee_le: 1,
+        plugins: vec![Revoked {
+            id: id.into(),
+            versions,
+            raison: "envoie le catalogue ailleurs".into(),
+        }],
+    }
+    .sign(key);
+    serde_json::to_vec(&list).unwrap()
+}
+
+#[test]
+fn plugin_qui_peut_faire_sortir_des_donnees_jamais_automatique() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let a = boutique(&rt, PeerList::default());
+    let perms = r#""catalogue","internet""#;
+    let v1 = publish(&a, plugin(None, &plugin_zip("1.0.0", perms))).unwrap();
+    let id = v1.body.id.clone();
+    let addr = serve(a.clone());
+    let b = boutique(&rt, Arc::new(RwLock::new(vec![addr])));
+    let client = reqwest::Client::new();
+    rt.block_on(b.pull_peer(&client, addr));
+    b.install(&id).unwrap();
+    wait_plugin(&b, "installe");
+    let view = &b.list(Some(veldra_core::boutique::Form::Plugin), "")[0];
+    assert_eq!(view["auto_locked"], true);
+    // Le mode automatique est refusé, même demandé.
+    assert!(b.set_auto(&id, true).is_err());
+    // Même s'il avait été mis à la main dans le fichier.
+    b.store().installed.get_mut(&id).unwrap().auto = true;
+    b.store().installed.get_mut(&id).unwrap().auto_choisi = true;
+    publish(&a, plugin(Some(&id), &plugin_zip("1.0.1", perms))).unwrap();
+    rt.block_on(b.pull_peer(&client, addr));
+    b.after_pull();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(plugin_state(&b), ("maj".to_owned(), Some(1)));
+    // La mise à jour en attente n'est signalée qu'une fois.
+    assert_eq!(b.store().installed[&id].maj_signalee, 2);
+}
+
+#[test]
+fn plugin_retire_de_toutes_les_veldra() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let a = boutique(&rt, PeerList::default());
+    let v1 = publish(&a, plugin(None, &plugin_zip("1.0.0", r#""storage""#))).unwrap();
+    let id = v1.body.id.clone();
+    let addr = serve(a.clone());
+    let b = boutique(&rt, Arc::new(RwLock::new(vec![addr])));
+    let client = reqwest::Client::new();
+    rt.block_on(b.pull_peer(&client, addr));
+    b.install(&id).unwrap();
+    wait_plugin(&b, "installe");
+    assert_eq!(b.plugins().len(), 1);
+
+    // Une liste signée par une clé inconnue est ignorée.
+    let stranger = Identity::generate();
+    let forged = {
+        use veldra_core::boutique::revocation::{RevocationsBody, Revoked};
+        serde_json::to_vec(
+            &RevocationsBody {
+                numero: 9,
+                publiee_le: 1,
+                plugins: vec![Revoked {
+                    id: id.clone(),
+                    versions: vec![],
+                    raison: String::new(),
+                }],
+            }
+            .sign(&stranger),
+        )
+        .unwrap()
+    };
+    assert!(!b.receive_retraits(&forged));
+    assert_eq!(b.plugins().len(), 1);
+
+    // La version 1 est retirée : le plugin ne s'ouvre plus chez B.
+    let key = Identity::generate();
+    let list = retraits(&b, &key, 2, &id, vec![1]);
+    assert!(b.receive_retraits(&list));
+    assert!(b.plugins().is_empty());
+    assert!(b.plugin_file(&id, "index.html").is_none());
+    let view = &b.list(Some(veldra_core::boutique::Form::Plugin), "")[0];
+    assert_eq!(view["revoked"], "envoie le catalogue ailleurs");
+    assert!(b.install(&id).is_err());
+    // Une liste plus ancienne ne revient pas en arrière.
+    let older = retraits(&b, &key, 1, &"f".repeat(32), vec![]);
+    assert!(!b.receive_retraits(&older));
+
+    // A relaie la liste de B à un autre Veldra (de pair en pair).
+    let addr_b = serve(b.clone());
+    let c = boutique(&rt, Arc::new(RwLock::new(vec![addr_b])));
+    c.test_release_keys
+        .write()
+        .unwrap()
+        .push(key.public_key_hex());
+    rt.block_on(c.pull_peer(&client, addr_b));
+    assert!(c.store().revoked(&id, 1).is_some());
+    assert!(c.store().revoked(&id, 2).is_none());
+
+    // Une version corrigée (2) s'installe et s'ouvre de nouveau.
+    publish(&a, plugin(Some(&id), &plugin_zip("1.0.1", r#""storage""#))).unwrap();
+    rt.block_on(b.pull_peer(&client, addr));
+    b.install(&id).unwrap();
+    wait_plugin(&b, "installe");
+    assert_eq!(b.plugins().len(), 1);
+
+    // Gardée sur le disque, vérifiée à la réouverture (clé du logiciel :
+    // ici aucune ne correspond, la liste d'essai n'est donc pas reprise).
+    b.save(false);
+    assert!(b.dir.join("retraits.json").is_file());
+    let again = super::store::Store::open(&b.dir, String::new());
+    assert!(again.retraits.is_none());
+}
+
+#[test]
+fn anciens_plugins_repassent_en_manuel() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let a = boutique(&rt, PeerList::default());
+    let p = publish(&a, plugin(None, &plugin_zip("1.0.0", ""))).unwrap();
+    let w = publish(&a, image(None, &png(1))).unwrap();
+    for id in [&p.body.id, &w.body.id] {
+        let mut store = a.store();
+        let inst = store.installed.get_mut(id).unwrap();
+        inst.auto = true;
+        inst.auto_choisi = false;
+    }
+    a.save(true);
+    let again = super::store::Store::open(&a.dir, String::new());
+    // Le plugin repasse en manuel, le fond reste automatique.
+    assert!(!again.installed[&p.body.id].auto);
+    assert!(again.installed[&w.body.id].auto);
 }

@@ -1,7 +1,8 @@
 //! Partie publique de la Boutique, sur le serveur des pairs :
 //! - `GET /v1/boutique` : index des articles connus (id, version, date) ;
 //! - `GET /v1/boutique/article/<id>` : un article signé ;
-//! - `GET /v1/boutique/paquet/<sha256>` : un paquet, s'il est ici.
+//! - `GET /v1/boutique/paquet/<sha256>` : un paquet, s'il est ici ;
+//! - `GET /v1/boutique/retraits` : la liste de retrait des plugins, signée.
 //!
 //! On relaie les articles des autres pour qu'ils se répandent.
 
@@ -42,6 +43,13 @@ pub fn handle(boutique: &Arc<Boutique>, request: Request, enabled: bool) -> Opti
             .collect();
         let body = serde_json::to_string(&index).unwrap_or_default();
         let _ = request.respond(Response::from_string(body).with_header(json()));
+        return None;
+    }
+    if url == "/v1/boutique/retraits" {
+        let _ = match boutique.retraits_json() {
+            Some(body) => request.respond(Response::from_string(body).with_header(json())),
+            None => request.respond(not_found()),
+        };
         return None;
     }
     if let Some(id) = url.strip_prefix("/v1/boutique/article/") {

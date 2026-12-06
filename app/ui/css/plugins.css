@@ -28,3 +28,9 @@
 .plugin-guide { display: grid; gap: var(--space-3); }
 .plugin-guide__lead { color: var(--color-text-muted); }
 .plugin-guide__text { margin: 0; padding: var(--space-4); overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.5; white-space: pre-wrap; }
+
+/* Mise à jour d'un plugin : ce qui change, et plugin retiré. */
+.plugin-changes { display: grid; gap: var(--space-2); }
+.plugin-changes__same, .plugin-changes__removed { font-size: 0.85rem; color: var(--color-text-muted); }
+.plugin-revoked { border-color: var(--color-danger, var(--color-warning)); }
+.boutique-detail__auto--locked { color: var(--color-text-muted); }

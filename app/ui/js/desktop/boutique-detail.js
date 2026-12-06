@@ -36,13 +36,15 @@ export function buildDetail(root, item, { back, changed }) {
         item.description && el('p', { class: 'boutique-detail__desc', text: item.description }),
         item.tags?.length ? el('div', { class: 'boutique-detail__tags' }, item.tags.map((tag) => el('span', { class: 'boutique-tag', text: tag }))) : null,
         soft ? el('p', { class: 'boutique__warn boutique__warn--small' }, icon('shield', 'icon--sm'), t('boutique.soft.never')) : null,
+        plugin && installed && item.revoked !== undefined ? el('p', { class: 'boutique__warn plugin-revoked' }, icon('shield', 'icon--sm'),
+            t(item.revoked ? 'plugins.revoked' : 'plugins.revokedNoReason', { reason: item.revoked })) : null,
         plugin ? el('section', { class: 'boutique-detail__perms' },
             el('h4', { text: t('plugins.confirm.asks') }), permissionList(item.permissions),
             el('p', { class: 'boutique__warn boutique__warn--small' }, icon('shield', 'icon--sm'), t('plugins.reminder'))) : null,
         actions(),
         el('div', { class: 'boutique-detail__minor' },
             !soft && installed && autoToggle(),
-            plugin && installed && item.etat === 'maj' && el('span', { class: 'boutique-detail__note', text: t('plugins.updateNote') }),
+            plugin && installed && item.etat === 'maj' && item.latest_revoked === undefined && el('span', { class: 'boutique-detail__note', text: t('plugins.updateNote') }),
             !item.mine && el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('boutique.hide'), onclick: () => run(api.boutiqueHide(item.id, true), leave) }),
             !item.mine && el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('boutique.hideAuthor', { name: item.publisher_name }), onclick: () => run(api.boutiqueHideAuthor(item.publisher, true), leave) }))));
 
@@ -60,12 +62,14 @@ export function buildDetail(root, item, { back, changed }) {
         const bar = el('div', { class: 'boutique-detail__actions' });
         if (item.etat === 'telechargement') {
             bar.append(el('button', { class: 'btn btn--primary', type: 'button', disabled: true, text: t('boutique.state.downloading') }));
+        } else if (!installed && item.latest_revoked !== undefined) {
+            bar.append(el('button', { class: 'btn btn--primary', type: 'button', disabled: true, text: t('plugins.state.revoked') }));
         } else if (!installed) {
             bar.append(el('button', { class: 'btn btn--primary', type: 'button', onclick: () => install(false) },
                 icon('download', 'icon--sm'), t(soft ? 'boutique.download' : 'boutique.install')));
         } else {
-            if (item.etat === 'maj') bar.append(el('button', { class: 'btn btn--primary', type: 'button', text: t('boutique.update'), onclick: () => install(true) }));
-            if (plugin) bar.append(openButton(mountedPlugin(item.id)) ?? '');
+            if (item.etat === 'maj' && item.latest_revoked === undefined) bar.append(el('button', { class: 'btn btn--primary', type: 'button', text: t('boutique.update'), onclick: () => install(true) }));
+            if (plugin && item.revoked === undefined) bar.append(openButton(mountedPlugin(item.id)) ?? '');
             if (!soft && !plugin) {
                 bar.append(el('button', { class: `btn ${item.etat === 'maj' ? 'btn--ghost' : 'btn--primary'}`, type: 'button', onclick: apply },
                     icon('palette', 'icon--sm'), t('boutique.apply')));
@@ -93,10 +97,18 @@ export function buildDetail(root, item, { back, changed }) {
         toast(t('boutique.applied', { name: item.name }));
     }
 
+    /**
+     * Mises à jour automatiques. Un plugin est en manuel par défaut ; s'il lit
+     * vos données et parle à internet, il le reste toujours.
+     */
     function autoToggle() {
-        const box = el('input', { type: 'checkbox', checked: item.auto !== false });
-        box.addEventListener('change', () => run(api.boutiqueAuto(item.id, box.checked)));
-        return el('label', { class: 'boutique-detail__auto' }, box, el('span', { text: t('boutique.auto') }));
+        if (plugin && item.auto_locked) {
+            return el('span', { class: 'boutique-detail__auto boutique-detail__auto--locked', title: t('plugins.autoLockedWhy') },
+                icon('shield', 'icon--sm'), t('plugins.autoLocked'));
+        }
+        const box = el('input', { type: 'checkbox', checked: plugin ? item.auto === true : item.auto !== false });
+        box.addEventListener('change', () => run(api.boutiqueAuto(item.id, box.checked), null, () => { box.checked = !box.checked; }));
+        return el('label', { class: 'boutique-detail__auto', title: plugin ? t('plugins.autoWhy') : null }, box, el('span', { text: t('boutique.auto') }));
     }
 
     async function showFile(target) {
@@ -135,11 +147,12 @@ export function buildDetail(root, item, { back, changed }) {
         return strip;
     }
 
-    async function run(promise, after) {
+    async function run(promise, after, failed) {
         try {
             await promise;
             after?.();
         } catch (err) {
+            failed?.();
             toast(errorMessage(err), 'error');
         }
     }

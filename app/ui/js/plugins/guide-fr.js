@@ -157,10 +157,12 @@ seulement changer l'apparence (theme).
              vidéos). Sans elle, aucune connexion n'est possible.
 
 Ne demandez que ce dont vous avez besoin : l'utilisateur voit la liste
-avant d'installer. Une nouvelle version qui demande une permission de
-plus n'est PAS installée toute seule : l'utilisateur doit l'accepter.
-Une nouvelle version avec les mêmes permissions (ou moins) s'installe
-toute seule si l'utilisateur a laissé les mises à jour automatiques.
+avant d'installer. Par défaut, chaque nouvelle version attend l'accord
+de l'utilisateur, qui voit ce qui change (version, taille, permissions).
+S'il choisit les mises à jour automatiques, seule une version avec les
+mêmes permissions (ou moins) s'installe toute seule. Un plugin qui a
+« internet » avec « catalogue » ou « downloads » ne se met JAMAIS à jour
+tout seul. Un plugin malveillant peut être retiré de toutes les Veldra.
 
 
 =====================================================================

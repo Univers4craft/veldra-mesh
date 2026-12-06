@@ -1,0 +1,27 @@
+{
+  "body": {
+    "numero": 7,
+    "publiee_le": 1796550000,
+    "plugins": [
+      {
+        "id": "0123456789abcdef0123456789abcdef",
+        "versions": [
+          2,
+          3
+        ],
+        "raison": "Envoie le catalogue à un site tiers — « exemple »"
+      },
+      {
+        "id": "fedcba9876543210fedcba9876543210",
+        "versions": [],
+        "raison": ""
+      }
+    ]
+  },
+  "signatures": [
+    {
+      "cle": "361fc6442aab0904cb50a6185dfa4e5911aed435bcf3201584ab8afe2a210f95",
+      "sig": "913408ad0c83f71f14d50cf1d0f901981fb2f9a34cfb6a48e4e6a3672888c6b62de0dded7b57eaa19375f2f5492682f6fcd060314feb962de67a845dcd888604"
+    }
+  ]
+}

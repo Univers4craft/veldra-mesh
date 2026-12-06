@@ -14,6 +14,8 @@ export const enHome = {
     'notif.maj_prete': "Update ready to install: version {version}",
     'notif.maj_github_off': "GitHub updates turned off because the repository is unreachable",
     'notif.plugin': "{name}: {text}",
+    'notif.plugin_maj': "New version of the plugin {name} ({version}): it waits for your approval in the Boutique",
+    'notif.plugin_retire': "Plugin {name} pulled from every Veldra: {reason}",
 
     'home.w.series': "Series tracker",
     'home.w.seasons': "Seasons to complete",
