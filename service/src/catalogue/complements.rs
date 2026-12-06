@@ -33,6 +33,11 @@ impl Catalogue {
         c.verify().map_err(|e| e.to_string())?;
         let b = &c.body;
         let db = &self.db;
+        // Clé en minuscules seulement (voir `insert`), et pas d'un partageur
+        // masqué.
+        if !super::masked::is_key(&b.publisher) || self.is_masked(&b.publisher).unwrap_or(false) {
+            return Ok(false);
+        }
         // Date dans le futur : refusée, pour qu'aucun éditeur ne passe devant
         // les autres en trichant sur l'heure.
         if b.published_at > crate::import::text::now() + MAX_CLOCK_SKEW {

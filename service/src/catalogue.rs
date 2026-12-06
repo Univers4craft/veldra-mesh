@@ -402,6 +402,12 @@ impl Catalogue {
         if fiche.body.published_at > unix_now() + MAX_FUTURE_SECS {
             return Err("Fiche datée dans le futur.".into());
         }
+        // Une seule écriture de la clé (hexadécimal minuscule, comme
+        // `public_key_hex`) : la même clé en majuscules ne contourne pas un
+        // masque.
+        if !masked::is_key(&fiche.body.publisher) {
+            return Err("Clé de partageur invalide.".into());
+        }
         if self.is_masked(&fiche.body.publisher).unwrap_or(false) {
             return Err("Partageur masqué.".into());
         }
@@ -1107,7 +1113,9 @@ mod tests {
             body.published_at = at;
             body.sign(&id).unwrap()
         };
-        assert!(c.insert(&signed_at(unix_now() + 2 * 24 * 3600), "pair").is_err());
+        assert!(c
+            .insert(&signed_at(unix_now() + 2 * 24 * 3600), "pair")
+            .is_err());
         assert!(c.insert(&signed_at(i64::MAX as u64), "pair").is_err());
         assert!(c.insert(&signed_at(unix_now() + 60), "pair").is_ok());
     }

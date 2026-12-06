@@ -72,7 +72,15 @@ impl Catalogue {
                 params![publisher, name, now as i64],
             )
             .map_err(|e| e.to_string())?;
-        self.remove_where("publisher = ?1", publisher)
+        // Ses compléments greffés sur les fiches des autres partent aussi.
+        self.db
+            .execute(
+                "DELETE FROM complements WHERE lower(publisher) = ?1",
+                [publisher],
+            )
+            .map_err(|e| e.to_string())?;
+        // `lower` : des fiches gardées avant le refus des clés en majuscules.
+        self.remove_where("lower(publisher) = ?1", publisher)
             .map_err(|e| e.to_string())
     }
 
@@ -177,6 +185,57 @@ mod tests {
         assert!(c.masked_publishers().unwrap().is_empty());
         c.insert(&fiche(&spam, "Piège 3"), "pair").unwrap();
         assert_eq!(total(&c), 2);
+    }
+
+    #[test]
+    fn la_meme_cle_en_majuscules_ne_contourne_pas_le_masque() {
+        let c = Catalogue::in_memory().unwrap();
+        let spam = Identity::generate();
+        c.insert(&fiche(&spam, "Piège 1"), "pair").unwrap();
+        c.mask_publisher(&spam.public_key_hex(), "", 10).unwrap();
+        // Même clé écrite en majuscules : signature valide, mais refusée.
+        let mut body = fiche(&spam, "Piège 2").body;
+        body.publisher = spam.public_key_hex().to_ascii_uppercase();
+        let upper = body.sign(&spam).unwrap();
+        assert!(upper.verify().is_ok());
+        assert!(c.insert(&upper, "pair").is_err());
+        assert_eq!(total(&c), 0);
+    }
+
+    #[test]
+    fn ses_complements_partent_et_sont_refuses() {
+        use veldra_core::complement::{ComplementBody, COMPLEMENT_VERSION};
+        let c = Catalogue::in_memory().unwrap();
+        let (spam, other) = (Identity::generate(), Identity::generate());
+        let target = fiche(&other, "Bon film");
+        c.insert(&target, "pair").unwrap();
+        let complement = |at: u64, upper: bool| {
+            let key = spam.public_key_hex();
+            ComplementBody {
+                version: COMPLEMENT_VERSION,
+                fiche: target.id(),
+                tmdb: 603,
+                kind: "movie".into(),
+                original_title: "Piège".into(),
+                original_language: "en".into(),
+                year: None,
+                genres: Vec::new(),
+                runtime: None,
+                overview: "Lien piégé.".into(),
+                image_hex: None,
+                publisher: if upper { key.to_ascii_uppercase() } else { key },
+                published_at: at,
+            }
+            .sign(&spam)
+            .unwrap()
+        };
+        assert_eq!(c.insert_complement(&complement(1, false)), Ok(true));
+        c.mask_publisher(&spam.public_key_hex(), "", 10).unwrap();
+        assert!(c.complement_for(&target.id()).unwrap().is_none());
+        assert_eq!(c.insert_complement(&complement(2, false)), Ok(false));
+        assert_eq!(c.insert_complement(&complement(3, true)), Ok(false));
+        // La fiche de l'autre partageur reste.
+        assert_eq!(total(&c), 1);
     }
 
     #[test]
