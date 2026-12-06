@@ -163,6 +163,18 @@ pub struct FicheDetail {
     /// Œuvre TMDB (« tv:1403 »), pour voir tous ses torrents.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub work: Option<String>,
+    /// Ce qui distingue cette version (« 1080p · MULTI »), comme dans la grille.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
+    /// Genres de la fiche.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub genres: Vec<String>,
+    /// Dernier relevé DHT de son torrent (ce PC ou un pair).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub health: Option<health::FicheHealth>,
+    /// NFO du partageur, recollé depuis les détails « nfo.1 »… (voir `crate::nfo`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nfo: Option<String>,
     #[serde(flatten)]
     pub fiche: Fiche,
 }
@@ -956,6 +968,19 @@ impl Catalogue {
 
     /// Note qu'une fiche vient d'être ouverte (elle reste plus longtemps
     /// dans le cache des fiches des pairs).
+    /// Genres d'une fiche (vide si la table manque ou si rien n'est classé).
+    fn genres_of_fiche(&self, id: &str) -> Vec<String> {
+        let Ok(mut stmt) = self
+            .db
+            .prepare_cached("SELECT genre FROM fiche_genres WHERE id = ?1 ORDER BY genre")
+        else {
+            return Vec::new();
+        };
+        stmt.query_map([id], |r| r.get(0))
+            .map(|rows| rows.filter_map(Result::ok).collect())
+            .unwrap_or_default()
+    }
+
     pub fn mark_opened(&self, id: &str) {
         let _ = self.db.execute(
             "UPDATE fiches SET last_opened = unixepoch() WHERE id = ?1",
@@ -972,6 +997,8 @@ impl Catalogue {
             .optional()?;
         let complement = self.complement_for(id)?;
         let work = self.work_of(id)?;
+        let health = self.health_of(id);
+        let genres = self.genres_of_fiche(id);
         Ok(row.and_then(|(json, origin)| {
             let mut fiche: Fiche = serde_json::from_str(&json).ok()?;
             // Affichage seulement : la fiche signée reste intacte en base.
@@ -984,6 +1011,16 @@ impl Catalogue {
                 publisher_fingerprint: fingerprint_hex(&fiche.body.publisher),
                 detail_keys: fiche.body.category.detail_keys().to_vec(),
                 work,
+                variant: variant::of(
+                    fiche
+                        .body
+                        .details
+                        .get("torrent")
+                        .map_or(&fiche.body.title, |t| t),
+                ),
+                genres,
+                health,
+                nfo: crate::nfo::from_details(&fiche.body.details),
                 fiche,
             })
         }))

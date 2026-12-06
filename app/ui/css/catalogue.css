@@ -66,18 +66,10 @@
 
 .load-more { justify-self: center; }
 
-/* Fiche détaillée */
-.fiche { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-6); }
-.fiche__side { display: grid; gap: var(--space-3); align-content: start; }
-.fiche__main { display: grid; gap: var(--space-4); align-content: start; }
+/* Fiche détaillée : voir fiche.css */
 .fiche__title { font-size: 1.5rem; line-height: 1.2; }
 .fiche__desc { white-space: pre-line; color: var(--color-text-muted); }
 .fiche__tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.fiche .kv { font-size: 0.9rem; }
-@media (max-width: 640px) {
-    .fiche { grid-template-columns: 1fr; }
-    .fiche__side { max-width: 200px; }
-}
 
 /* Téléchargements */
 .add-magnet { display: flex; gap: var(--space-3); }
@@ -117,7 +109,7 @@
 .share__meta { grid-column: 2; font-size: 0.82rem; color: var(--color-text-muted); overflow-wrap: anywhere; }
 .share__progress { grid-column: 2; }
 .share__wanted { color: var(--color-warning); font-weight: 600; }
-.share__actions { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: var(--space-2); }
+.share__actions { grid-column: 3; grid-row: 1 / span 4; display: flex; gap: var(--space-2); }
 .textarea { min-height: 96px; padding-block: var(--space-2); resize: vertical; }
 
 /* Sous-catégories (genres) */

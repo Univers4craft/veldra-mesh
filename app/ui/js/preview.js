@@ -29,7 +29,12 @@ let settings = {
     start_with_pc: true,
     hide_adult: true,
     sources: { archive_org: true, peers: true, custom: [], refresh: 'semaine' },
-    shares: [],
+    // `?partages=exemple` : trois partages déjà là (le premier en préparation).
+    shares: params.get('partages') === 'exemple' ? [
+        { path: '/home/alice/Vidéos/Nosferatu (1922)', category: 'film', title: '', description: '', pseudo: 'alice', torrent: null, library: false, tmdb: '' },
+        { path: '/home/alice/Vidéos/Nosferatu (1922) Restauré', category: 'film', title: 'Nosferatu', description: '', pseudo: 'alice', torrent: null, library: false, tmdb: '' },
+        { path: '/home/alice/Livres/Les Misérables', category: 'livre', title: '', description: '', pseudo: 'alice', torrent: null, library: false, tmdb: '' },
+    ] : [],
     network: { upnp: false, torrent_port: 47813, fiche_port: 47812, dht_port: 47814 },
     appearance: { theme: 'sombre', accent: 'bleu', density: 'confortable', text_size: 'normal', animations: true },
 };
@@ -45,6 +50,31 @@ const fiche = (id, category, title, year, subtitle, size, details, description) 
     tags: [], licence: 'Domaine public', published_at: 1764720000, magnet: null,
 });
 const GENRES = { a1: ['horreur', 'muet'], a2: ['science_fiction', 'muet'], a3: ['animation', 'comedie'], a4: ['animation', 'fantastique'], a5: ['science_fiction', 'drame'], a6: ['electronique'], a7: ['classique'], a8: ['roman', 'historique'], a9: ['roman', 'aventure'] };
+/** Aperçu de la fiche : santé, version, genres et NFO (comme le service les envoie). */
+const NFO_DEMO = String.raw`  ███╗   ██╗ ██████╗ ███████╗███████╗
+  ████╗  ██║██╔═══██╗██╔════╝██╔════╝
+  ██╔██╗ ██║██║   ██║███████╗█████╗
+  ██║╚██╗██║██║   ██║╚════██║██╔══╝
+  ██║ ╚████║╚██████╔╝███████║██║
+  ╚═╝  ╚═══╝ ╚═════╝ ╚══════╝╚═╝   1922
+
+  Réalisation .. F. W. Murnau
+  Source ....... Restauration 35 mm, domaine public
+  Vidéo ........ H.264 · 1440x1080 · 18 im/s
+  Audio ........ AAC 2.0 · partition de 1922
+  Sous-titres .. Intertitres FR, EN (SRT)`;
+const SHARE_MEDIA = { resolution: '1080p', codec: 'HEVC 10 bits', audio: 'AAC 2.0', langues: 'Muet', sous_titres: 'FR, EN', 'nfo.1': NFO_DEMO };
+function ficheExtra(f) {
+    const now = Math.floor(Date.now() / 1000);
+    const key = f.id.slice(0, 2);
+    const ws = '&ws=https%3A%2F%2Farchive.org%2Fdownload%2Fexemple%2F&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce';
+    const extra = {
+        a1: { variant: '1080p · VOSTFR', genres: GENRES.a1, nfo: NFO_DEMO, health: { peers: 0, checked_at: now - 7200, alive_at: now - 4 * 86400 }, origin: 'pair', publisher_name: 'Lecteur_77', publisher_fingerprint: 'E41B', publisher: 'c'.repeat(64) },
+        a5: { variant: '720p · VOSTFR · WEB', genres: GENRES.a5, health: { peers: 37, checked_at: now - 900, alive_at: now - 900 }, magnet: `magnet:?xt=urn:btih:${'a5'.repeat(20)}&dn=Pioneer.One.S01${ws}` },
+        b2: { variant: 'x64 · Multi', health: { peers: 6, checked_at: now - 600, alive_at: now - 600 }, magnet: `magnet:?xt=urn:btih:${'b2'.repeat(20)}&dn=Blender${ws}` },
+    }[key];
+    return extra ?? { genres: GENRES[key] ?? [] };
+}
 const FICHES = [
     fiche('a1', 'film', 'Nosferatu', 1922, 'F. W. Murnau', 1.4 * GB, { realisation: 'F. W. Murnau', duree: '94 min' }, 'Le comte Orlok, vampire des Carpates, quitte son château pour Wisborg.'),
     fiche('a2', 'film', 'Le Voyage dans la Lune', 1902, 'Georges Méliès', 180 * MB, { realisation: 'Georges Méliès', duree: '14 min' }, 'Des savants partent pour la Lune à bord d’un obus.'),
@@ -185,7 +215,7 @@ const commands = {
         const keys = { film: ['realisation', 'duree'], serie: ['saison', 'episodes'], musique: ['artiste', 'pistes'], livre: ['auteur', 'format'], document: ['format'], logiciel: ['version', 'systemes'], jeu: ['studio'], image: ['nombre'] };
         // Nosferatu : torrent piégé (un .exe), pour l'alerte des exécutables.
         const magnet = f.id === FICHES[0].id ? 'magnet:?xt=urn:btih:6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766&dn=Exemple' : f.magnet;
-        return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [] };
+        return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...ficheExtra(f) };
     },
     catalogue_torrent: ({ hash }) => {
         if (hash !== torrents[0]?.id) throw 'Aucune fiche pour ce téléchargement.';
@@ -211,7 +241,7 @@ const commands = {
     shares_list: () => settings.shares.map((s, i) => (i === 0
         ? { path: s.path, status: 'preparation', total_bytes: 6.6 * GB, done_bytes: 4.3 * GB, error: null }
         : i === 2 ? { path: s.path, status: 'erreur', info_hash: '', total_bytes: 0, error: 'lecture impossible : accès refusé' }
-        : { path: s.path, status: 'partage', info_hash: String(i).padStart(40, '0'), total_bytes: (1.1 + i * 0.7) * GB, error: null, wanted: i === 1, info: { year: 1990 + i * 3 } })),
+        : { path: s.path, status: 'partage', info_hash: String(i).padStart(40, '0'), total_bytes: (1.1 + i * 0.7) * GB, error: null, wanted: i === 1, info: { year: 1990 + i * 3 }, media: i === 1 ? SHARE_MEDIA : {} })),
 
     torrents_list: () => { tick(); decorate(torrents); return torrents; },
     torrents_health: () => ({

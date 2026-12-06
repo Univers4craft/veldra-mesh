@@ -14,6 +14,7 @@ import { seedboxButton } from './seedbox.js';
 import { locale, t } from './i18n.js';
 import { bindDialog, debounce, el, errorMessage, formatBytes, formatDate, icon, toast } from './ui.js';
 import { executablesCheck } from './fiche-executables.js';
+import { genreTags, healthBlock, healthPill, nfoBlock, publisherBlock, reviewsBlock, variantTags } from './fiche-parts.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
@@ -393,6 +394,26 @@ function maskButton(f) {
     return button;
 }
 
+/** Ligne sous le titre : année, durée, saison, version, taille. */
+function metaLine(f) {
+    const d = f.details ?? {};
+    const bits = [f.year, d.duree, d.saison && t('fiche.season', { n: d.saison }), d.episodes && t('fiche.episodes', { n: d.episodes }),
+        d.version && t('fiche.version', { v: d.version }), d.artiste, d.auteur, f.size_bytes ? formatBytes(f.size_bytes) : null].filter(Boolean);
+    return el('div', { class: 'fp-meta' }, bits.map((b) => el('span', { text: String(b) })));
+}
+
+const box = (title, ...body) => {
+    const content = body.flat().filter(Boolean);
+    if (!content.length) return null;
+    return el('section', { class: 'fb-card' }, title && el('h4', { class: 'fb-card__title' }, title), ...content);
+};
+
+/**
+ * Fiche « tableau de bord » : tout visible d'un coup, en trois colonnes.
+ * À gauche l'affiche et les actions ; au centre la présentation, les
+ * détails, le NFO et le salon ; à droite la santé, le partageur et les
+ * avis.
+ */
 function ficheView(f) {
     const rows = [];
     const row = (label, value) => {
@@ -402,8 +423,6 @@ function ficheView(f) {
     for (const key of f.detail_keys) row(t(`detail.${key}`), f.details?.[key]);
     row(t('cat.size'), f.size_bytes ? formatBytes(f.size_bytes) : null);
     row(t('cat.licence'), f.licence);
-    row(t('cat.publisher'), `${f.publisher_name} · ${f.publisher_fingerprint}`);
-    row(t('cat.origin'), originLabel(f.origin));
     row(t('cat.published'), f.published_at ? formatDate(f.published_at) : null);
 
     const download = el('button', { class: 'btn btn--primary btn--block', type: 'button' }, icon('download', 'icon--sm'), t('cat.download'));
@@ -419,7 +438,6 @@ function ficheView(f) {
         }
     });
 
-    const torrentFile = torrentFileButton(f);
     const exeCheck = executablesCheck(f);
 
     const trailer = ['film', 'serie'].includes(f.category) && el('button', {
@@ -437,29 +455,40 @@ function ficheView(f) {
     }, icon('play', 'icon--sm'), t('cat.trailer'));
 
     const allOfWork = ['film', 'serie'].includes(f.category) && el('button', {
-        class: 'btn btn--ghost btn--sm btn--block fiche__work', type: 'button',
+        class: 'btn btn--ghost btn--block fiche__work', type: 'button',
         onclick: () => document.dispatchEvent(new CustomEvent('catalogue:work', {
             detail: { work: f.work ?? null, title: f.year ? `${f.title} (${f.year})` : f.title },
         })),
     }, icon('grid', 'icon--sm'), t(f.category === 'serie' ? 'cat.workSerie' : 'cat.workFilm'));
 
-    return el('div', { class: 'fiche' },
-        el('div', { class: 'fiche__side' },
-            poster(f.category, f.title, f.image_hex),
-            download,
-            exeCheck.button,
-            torrentFile,
-            seedboxButton(f),
-            trailer,
-            allOfWork,
-            ...ficheExtras(f),
-            maskButton(f),
-            !f.magnet && el('p', { class: 'field__help', text: t('cat.noLink') })),
-        el('div', { class: 'fiche__main' },
-            el('h3', { class: 'fiche__title', text: f.year ? `${f.title} (${f.year})` : f.title }),
-            f.description && el('p', { class: 'fiche__desc', text: f.description }),
-            exeCheck.result,
-            f.tags?.length > 0 && el('div', { class: 'fiche__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag }))),
-            el('dl', { class: 'kv' }, rows),
-            ficheChat(f)));
+    const extras = ficheExtras(f);
+    const owned = extras.pop();
+    const actions = el('div', { class: 'fb-actions' },
+        trailer, torrentFileButton(f), seedboxButton(f), exeCheck.button, allOfWork, ...extras);
+    actions.querySelectorAll('.btn').forEach((b) => b.classList.add('btn--sm'));
+
+    const head = el('header', { class: 'fb-head' },
+        el('div', { class: 'fb-head__text' },
+            el('h3', { class: 'fiche__title fb-title', text: f.title }),
+            metaLine(f)),
+        el('div', { class: 'fb-head__tags' }, variantTags(f), healthPill(f)));
+
+    const left = el('div', { class: 'fb-col fb-col--left' },
+        poster(f.category, f.title, f.image_hex), download, actions, owned,
+        !f.magnet && el('p', { class: 'field__help', text: t('cat.noLink') }));
+
+    const center = el('div', { class: 'fb-col fb-col--center' },
+        exeCheck.result,
+        box(null, f.description && el('p', { class: 'fiche__desc', text: f.description }), genreTags(f),
+            f.tags?.length > 0 && el('div', { class: 'fiche__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag })))),
+        box(t('fiche.details'), rows.length > 0 && el('dl', { class: 'kv' }, rows)),
+        box([icon('info', 'icon--sm'), t('fiche.nfo')], nfoBlock(f)),
+        ficheChat(f));
+
+    const right = el('div', { class: 'fb-col fb-col--right' },
+        box(null, healthBlock(f)),
+        box(t('fiche.publisher'), publisherBlock(f, maskButton(f))),
+        box(t('fiche.reviews'), reviewsBlock(f)));
+
+    return el('div', { class: 'fiche fiche-b' }, head, el('div', { class: 'fb-cols' }, left, center, right));
 }

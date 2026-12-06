@@ -179,6 +179,21 @@ Chaque service consulte ces adresses pour ses propres partages et prévient son
 utilisateur (« quelqu'un attend ce fichier ») ; le téléchargement reprend seul dès
 qu'un partageur est en ligne.
 
+### Fiche et NFO
+
+La fiche s'affiche en « tableau de bord » : à gauche l'affiche et les actions,
+au centre la présentation, les détails, le NFO et le salon, à droite la santé
+du torrent (dernier relevé DHT, sources web `ws=` et trackers `tr=` du magnet),
+le partageur et les avis. Un bloc sans donnée n'apparaît pas.
+
+Un partage publie le `.nfo` trouvé dans son dossier (ou à côté du fichier
+partagé), décodé en page de code 437 s'il n'est pas en UTF-8. Comme un détail
+de fiche est limité à 1 000 caractères et qu'un champ nouveau casserait la
+signature chez les anciennes versions, le texte est découpé en détails
+`nfo.1`, `nfo.2`… (6 000 caractères au plus) et recollé par le service
+(`service/src/nfo.rs`). Mes partages › Infos montre le NFO et les détails
+techniques de chaque partage.
+
 ## Chat et messages privés
 
 - **Chat** : un salon par langue (francophones ensemble, anglophones ensemble…).

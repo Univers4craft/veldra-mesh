@@ -39,3 +39,12 @@
 .seedbox__item[data-state="erreur"] .seedbox__item-meta { color: var(--color-danger); }
 .seedbox__forget { margin-right: auto; color: var(--color-danger); }
 .seedbox__forget[hidden] { display: none; }
+
+/* Infos d'un partage : résumé technique, pastille NFO, fenêtre d'infos */
+.share__tech { color: var(--color-accent); }
+.share__nfo { margin-inline-start: var(--space-2); padding: 0 6px; border-radius: var(--radius-sm); font-size: 0.68rem; font-weight: 700; vertical-align: middle; color: var(--color-accent); border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent); }
+.share-info__body { display: grid; gap: var(--space-4); }
+.share-info__kv dd { overflow-wrap: anywhere; }
+.share-info__overview { margin: 0; color: var(--color-text-muted); }
+.share-info__nfo { display: grid; gap: var(--space-2); }
+.share-info__title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-muted); }

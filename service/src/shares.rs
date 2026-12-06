@@ -84,6 +84,9 @@ pub struct ShareState {
     /// Vrai une fois les détails techniques lus.
     #[serde(default)]
     media_tried: bool,
+    /// Vrai une fois le .nfo cherché (il va dans `media`, voir `crate::nfo`).
+    #[serde(default)]
+    nfo_tried: bool,
     /// Un autre utilisateur attend ce fichier (voir `wants`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wanted: bool,
@@ -172,6 +175,20 @@ impl Shares {
         for (path, torrent) in missing {
             this.describe(path, torrent);
         }
+        // Partages d'une version sans NFO : seulement le .nfo, sans tout relire.
+        let without_nfo: Vec<PathBuf> = this
+            .state
+            .lock()
+            .map(|s| {
+                s.values()
+                    .filter(|s| s.media_tried && !s.nfo_tried && s.items.is_none())
+                    .map(|s| s.path.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !without_nfo.is_empty() {
+            this.read_nfos(without_nfo);
+        }
         let rescan = this.clone();
         this.rt.spawn(async move {
             loop {
@@ -197,17 +214,61 @@ impl Shares {
                 .as_deref()
                 .and_then(Path::file_stem)
                 .map(|s| s.to_string_lossy().into_owned());
-            let media = crate::mediainfo::describe(&path, release.as_deref()).await;
+            let mut media = crate::mediainfo::describe(&path, release.as_deref()).await;
+            let nfo_path = path.clone();
+            let nfo = tokio::task::spawn_blocking(move || crate::nfo::read(&nfo_path))
+                .await
+                .ok()
+                .flatten();
+            if let Some(text) = &nfo {
+                crate::nfo::add_to(&mut media, text);
+            }
             let mut state = this.state.lock().unwrap_or_else(|e| e.into_inner());
             let Some(entry) = state.get_mut(&path) else {
                 return;
             };
             entry.media = media;
             entry.media_tried = true;
+            entry.nfo_tried = true;
             if let Some(share) = entry.published.clone() {
                 let mut copy = entry.clone();
                 this.publish(&mut copy, &share);
                 *entry = copy;
+            }
+            save(&state);
+        });
+    }
+
+    /// Cherche le .nfo de partages déjà décrits, puis republie leur fiche.
+    fn read_nfos(&self, paths: Vec<PathBuf>) {
+        let this = self.clone();
+        self.rt.spawn(async move {
+            let found = tokio::task::spawn_blocking(move || {
+                paths
+                    .into_iter()
+                    .map(|p| {
+                        let text = crate::nfo::read(&p);
+                        (p, text)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .await
+            .unwrap_or_default();
+            let mut state = this.state.lock().unwrap_or_else(|e| e.into_inner());
+            for (path, text) in found {
+                let Some(entry) = state.get_mut(&path) else {
+                    continue;
+                };
+                entry.nfo_tried = true;
+                let Some(text) = text else {
+                    continue;
+                };
+                crate::nfo::add_to(&mut entry.media, &text);
+                if let Some(share) = entry.published.clone() {
+                    let mut copy = entry.clone();
+                    this.publish(&mut copy, &share);
+                    *entry = copy;
+                }
             }
             save(&state);
         });
@@ -439,6 +500,7 @@ impl Shares {
                 entry.error = None;
                 entry.error_code = None;
                 entry.media_tried = false;
+                entry.nfo_tried = false;
                 let mut copy = entry.clone();
                 self.publish(&mut copy, share);
                 *entry = copy;
@@ -536,6 +598,8 @@ fn fiche_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> Fich
     if let Some(info) = &state.info {
         crate::enrich::apply(&mut body, &info.found());
     }
+    // Les infos TMDB passent avant le NFO s'il faut faire de la place.
+    crate::nfo::fit(&mut body.details);
     body
 }
 
@@ -686,6 +750,7 @@ fn library_summary(path: &Path, list: &[ShareState]) -> ShareState {
         items: Some(items),
         info_tried: true,
         media_tried: true,
+        nfo_tried: true,
         ..Default::default()
     }
 }
@@ -763,6 +828,15 @@ mod tests {
         assert_eq!(body.title, "Mon film");
         assert_eq!(body.publisher_name, "alice");
         assert!(!body.external_ids.contains_key("tmdb"));
+        assert!(body.sign(&id).is_ok());
+
+        // Avec un long NFO : découpé dans les détails, la fiche reste valide.
+        let mut with_nfo = state.clone();
+        crate::nfo::add_to(&mut with_nfo.media, &"██ NFO ██\n".repeat(900));
+        let body = fiche_body(&share, &with_nfo, &id.public_key_hex());
+        assert!(crate::nfo::from_details(&body.details)
+            .unwrap()
+            .starts_with("██ NFO ██"));
         assert!(body.sign(&id).is_ok());
 
         // Partage choisi pour répondre à une demande : relié à son œuvre.

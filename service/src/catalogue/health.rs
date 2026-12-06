@@ -39,7 +39,40 @@ pub struct Observation {
     pub t: u64,
 }
 
+/// Santé d'un torrent telle que la fiche l'affiche.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct FicheHealth {
+    /// Sources vues sur le DHT au dernier relevé.
+    pub peers: u32,
+    /// Date du dernier relevé (0 : jamais relevé, seulement signalé).
+    pub checked_at: u64,
+    /// Dernière fois qu'on l'a vu vivant (ce PC ou un pair), 0 si jamais.
+    pub alive_at: u64,
+}
+
 impl Catalogue {
+    /// Dernier relevé connu du torrent d'une fiche, s'il y en a un.
+    pub fn health_of(&self, id: &str) -> Option<FicheHealth> {
+        self.db
+            .query_row(
+                "SELECT t.peers, t.checked_at, t.alive_at FROM fiche_hashes h
+                 JOIN torrent_health t ON t.hash = h.hash
+                 WHERE h.id = ?1 ORDER BY t.checked_at DESC LIMIT 1",
+                [id],
+                |r| {
+                    Ok(FicheHealth {
+                        peers: r.get(0)?,
+                        checked_at: r.get::<_, i64>(1)?.max(0) as u64,
+                        alive_at: r.get::<_, i64>(2)?.max(0) as u64,
+                    })
+                },
+            )
+            .optional()
+            .ok()
+            .flatten()
+            .filter(|h| h.checked_at > 0 || h.alive_at > 0)
+    }
+
     pub(super) fn init_health(&self) -> rusqlite::Result<()> {
         self.db.execute_batch(
             "CREATE TABLE IF NOT EXISTS torrent_health (
@@ -267,6 +300,15 @@ mod tests {
             })
             .unwrap();
         found.items.iter().any(|f| f.id == id)
+    }
+
+    #[test]
+    fn la_fiche_montre_le_dernier_releve() {
+        let (c, hash, id) = setup();
+        assert_eq!(c.get(&id).unwrap().unwrap().health, None);
+        c.record_check(&hash, 7, NOW).unwrap();
+        let h = c.get(&id).unwrap().unwrap().health.unwrap();
+        assert_eq!((h.peers, h.checked_at, h.alive_at), (7, NOW, NOW));
     }
 
     #[test]
