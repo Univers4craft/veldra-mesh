@@ -121,12 +121,19 @@ const TICK: Duration = Duration::from_secs(5);
 
 /// Vrai si ce fichier lance quelque chose quand on l'ouvre.
 ///
-/// Le nom est d'abord ramené à ce que Windows enregistrera : sans flux
-/// NTFS (`Codec.exe:flux`), sans points ni espaces de fin (`Codec.exe.`,
-/// `Codec.exe  `), que Windows retire de lui-même.
+/// Chaque forme que le nom peut prendre sur le disque est examinée : le nom
+/// entier (Linux et macOS gardent les « : »), et chaque morceau séparé par
+/// « : » (Windows enregistre `Codec.exe:flux` comme `Codec.exe`, avec un
+/// flux NTFS). Les points et espaces de fin sont retirés, comme le fait
+/// Windows (`Codec.exe.`, `Codec.exe  `).
 pub fn is_executable(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
-    let name = name.split(':').next().unwrap_or(name);
+    std::iter::once(name)
+        .chain(name.split(':'))
+        .any(has_program_extension)
+}
+
+fn has_program_extension(name: &str) -> bool {
     let name = name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
     match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => {
@@ -442,6 +449,9 @@ mod tests {
             "Film/Codec.exe  ",
             "Film/Codec.exe:flux",
             "Film\\Codec.EXE:Zone.Identifier:$DATA",
+            // Linux et macOS : « : » est un caractère comme un autre.
+            "Film/x:setup.sh",
+            "Film/a:b.apk",
         ] {
             assert!(is_executable(p), "{p}");
         }
@@ -454,6 +464,7 @@ mod tests {
             ".exe",
             "Le.film.exe.mkv",
             "NFO.txt",
+            "Film/Bonus:making-of.mkv",
         ] {
             assert!(!is_executable(p), "{p}");
         }

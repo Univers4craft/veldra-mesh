@@ -122,6 +122,7 @@ Déjà fait :
 - [Démarrage qui ne se fige plus](https://github.com/Veldra-opensource/veldra-mesh/issues/32) quand le fichier .torrent d'un téléchargement a disparu
 - [Preuve de travail pour les messages privés](https://github.com/Veldra-opensource/veldra-mesh/issues/38) déposés chez un autre Veldra
 - [Mises à jour des plugins contrôlées](https://github.com/Veldra-opensource/veldra-mesh/issues/37) : manuelles par défaut, jamais automatiques pour un plugin qui lit vos données et parle à internet, et liste de retrait signée
+- [Alerte quand un torrent contient un programme](https://github.com/Veldra-opensource/veldra-mesh/issues/25) (Windows, Linux, macOS, Android) alors que la fiche annonce un film, une série ou un album : alerte rouge, pause automatique, et « Vérifier les fichiers » avant de télécharger
 
 Les idées à l'étude (version NAS, recherche chez les autres Veldra, avis par fiche…) sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.
 
