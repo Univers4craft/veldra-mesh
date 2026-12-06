@@ -18,7 +18,7 @@ mod imp {
     use std::fs;
     use std::io;
     use std::path::{Path, PathBuf};
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
 
     const UNIT: &str = "veldrad.service";
 
@@ -29,7 +29,7 @@ mod imp {
     }
 
     fn systemctl(args: &[&str]) -> io::Result<()> {
-        let ok = Command::new("systemctl")
+        let ok = veldra_core::process::command("systemctl")
             .arg("--user")
             .args(args)
             .status()?
@@ -60,7 +60,7 @@ mod imp {
         // Démarrage avec le PC, avant toute ouverture de session. Refusé sur
         // certains systèmes : le service démarrera alors à la connexion.
         if let Ok(user) = std::env::var("USER") {
-            let _ = Command::new("loginctl")
+            let _ = veldra_core::process::command("loginctl")
                 .args(["enable-linger", &user])
                 .status();
         }
@@ -82,7 +82,7 @@ mod imp {
         let path = desktop_path()?;
         fs::create_dir_all(path.parent().expect("chemin avec parent"))?;
         fs::write(path, entry)?;
-        Command::new(exe)
+        veldra_core::process::command(exe)
             .arg("run")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -115,7 +115,7 @@ mod imp {
                 return Ok(());
             }
         }
-        Command::new(exe)
+        veldra_core::process::command(exe)
             .arg("run")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -146,20 +146,20 @@ mod imp {
     use std::io;
     use std::os::windows::process::CommandExt;
     use std::path::Path;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
+
+    pub(super) use veldra_core::process::CREATE_NO_WINDOW;
 
     pub(super) const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
     const VALUE: &str = "Veldra";
     const DETACHED_PROCESS: u32 = 0x0000_0008;
-    pub(super) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     pub fn install(exe: &Path) -> io::Result<()> {
         let command = format!("\"{}\" run", exe.display());
-        let ok = Command::new("reg")
+        let ok = veldra_core::process::command("reg")
             .args([
                 "add", RUN_KEY, "/v", VALUE, "/t", "REG_SZ", "/d", &command, "/f",
             ])
-            .creation_flags(CREATE_NO_WINDOW)
             .status()?
             .success();
         if !ok {
@@ -171,7 +171,7 @@ mod imp {
     }
 
     pub fn start(exe: &Path) -> io::Result<()> {
-        Command::new(exe)
+        veldra_core::process::command(exe)
             .arg("run")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -188,9 +188,8 @@ mod imp {
     pub fn stop() {}
 
     pub fn uninstall() -> io::Result<()> {
-        let _ = Command::new("reg")
+        let _ = veldra_core::process::command("reg")
             .args(["delete", RUN_KEY, "/v", VALUE, "/f"])
-            .creation_flags(CREATE_NO_WINDOW)
             .status();
         Ok(())
     }
@@ -218,7 +217,7 @@ mod imp {
     pub fn stop() {}
 
     pub fn start(exe: &Path) -> io::Result<()> {
-        std::process::Command::new(exe)
+        veldra_core::process::command(exe)
             .arg("run")
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())

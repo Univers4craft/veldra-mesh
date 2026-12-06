@@ -34,9 +34,8 @@
 
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
-use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use super::wireguard::{parse, write_private, Parsed, Tunnel, MAX_FILE, PREFIX};
 use super::wireguard_windows_scripts::{
@@ -45,7 +44,6 @@ use super::wireguard_windows_scripts::{
 
 /// Page officielle de téléchargement de WireGuard.
 pub const DOWNLOAD: &str = "https://www.wireguard.com/install/";
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Le temps d'accepter la demande d'autorisation et de monter le tunnel.
 const ELEVATED_WAIT_MS: u32 = 4 * 60 * 1000;
 /// `sc start` : le service tourne déjà.
@@ -145,12 +143,11 @@ pub fn up(name: &str) -> Result<(), String> {
     if !conf_path(name).is_file() {
         return Err("Tunnel introuvable.".into());
     }
-    let status = Command::new("sc")
+    let status = veldra_core::process::command("sc")
         .args(["start", &format!("WireGuardTunnel${name}")])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
         .status()
         .map_err(|_| "Gestionnaire de services introuvable.".to_owned())?;
     match status.code() {

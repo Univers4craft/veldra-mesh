@@ -65,21 +65,18 @@ mod imp {
 #[cfg(windows)]
 mod imp {
     use std::io;
-    use std::os::windows::process::CommandExt;
     use std::path::Path;
-    use std::process::Command;
 
-    use super::super::imp::{CREATE_NO_WINDOW, RUN_KEY};
+    use super::super::imp::RUN_KEY;
 
     const VALUE: &str = "Veldra barre";
 
     pub fn install(app: &Path) -> io::Result<()> {
         let command = format!("\"{}\" {}", app.display(), super::ARG);
-        let ok = Command::new("reg")
+        let ok = veldra_core::process::command("reg")
             .args([
                 "add", RUN_KEY, "/v", VALUE, "/t", "REG_SZ", "/d", &command, "/f",
             ])
-            .creation_flags(CREATE_NO_WINDOW)
             .status()?
             .success();
         if ok {
@@ -90,9 +87,8 @@ mod imp {
     }
 
     pub fn remove() -> io::Result<()> {
-        let _ = Command::new("reg")
+        let _ = veldra_core::process::command("reg")
             .args(["delete", RUN_KEY, "/v", VALUE, "/f"])
-            .creation_flags(CREATE_NO_WINDOW)
             .status();
         Ok(())
     }

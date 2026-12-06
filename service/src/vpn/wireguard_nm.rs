@@ -2,7 +2,7 @@
 //! pour le réglage « Veldra seul » (table à part et règle par adresse).
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use super::wireguard::{write_private, Parsed, Tunnel, PREFIX};
 
@@ -11,7 +11,7 @@ const TABLE: u32 = 51_820;
 const RULE_PRIORITY: u32 = 31_000;
 
 fn nmcli(args: &[&str]) -> Result<String, String> {
-    let out = Command::new("nmcli")
+    let out = veldra_core::process::command("nmcli")
         .args(args)
         .stdin(Stdio::null())
         .output()

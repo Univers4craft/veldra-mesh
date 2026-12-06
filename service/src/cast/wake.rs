@@ -24,13 +24,8 @@ fn arp_table() -> Option<String> {
 
 #[cfg(not(target_os = "linux"))]
 fn arp_table() -> Option<String> {
-    let mut cmd = std::process::Command::new("arp");
+    let mut cmd = veldra_core::process::command("arp");
     cmd.arg("-a");
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // pas de fenêtre de console
-    }
     let out = cmd.output().ok()?;
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
 }

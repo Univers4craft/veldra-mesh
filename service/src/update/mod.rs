@@ -683,7 +683,7 @@ fn restart_soon(dir: &std::path::Path) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(2));
         if cfg!(windows) {
-            let _ = std::process::Command::new(exe).arg("relance").spawn();
+            let _ = veldra_core::process::command(exe).arg("relance").spawn();
         }
         std::process::exit(RESTART_CODE);
     });

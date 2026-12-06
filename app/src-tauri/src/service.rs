@@ -5,7 +5,7 @@
 //! la fenêtre ne l'arrête pas.
 
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -96,7 +96,7 @@ pub fn ensure_running() {
 /// Lance une commande de `veldrad` (install, start, disable…).
 pub fn spawn(action: &str) -> std::io::Result<std::process::Child> {
     let exe = service_exe().ok_or_else(|| std::io::Error::other("veldrad introuvable"))?;
-    Command::new(exe)
+    veldra_core::process::command(exe)
         .arg(action)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

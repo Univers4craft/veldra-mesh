@@ -20,6 +20,7 @@ pub mod local_api;
 pub mod messaging;
 pub mod network;
 pub mod paths;
+pub mod process;
 pub mod profile;
 pub mod proposal;
 pub mod pseudo;

@@ -1,7 +1,6 @@
 //! Essai réel avec FFmpeg (passé s'il n'est pas installé) : un MKV en HEVC
 //! avec son AC3 devient un MP4 H.264 + AAC lisible.
 
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use librqbit::{AddTorrent, AddTorrentOptions};
@@ -21,7 +20,7 @@ fn convertit_un_mkv_hevc_en_mp4_lisible() {
     let folder = root.join("src/Film");
     std::fs::create_dir_all(&folder).unwrap();
     let mkv = folder.join("film.mkv");
-    let made = Command::new("ffmpeg")
+    let made = veldra_core::process::command("ffmpeg")
         .args([
             "-v",
             "error",

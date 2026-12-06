@@ -79,7 +79,7 @@ fn scan(path: &Path) -> (usize, Option<PathBuf>) {
 
 async fn ffprobe(file: &Path) -> Option<Value> {
     let ffprobe = crate::compat::install::tool("ffprobe")?;
-    let run = tokio::process::Command::new(ffprobe)
+    let run = tokio::process::Command::from(veldra_core::process::command(ffprobe))
         .args([
             "-v",
             "quiet",

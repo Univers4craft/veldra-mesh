@@ -2,7 +2,6 @@
 //! l'interface et clés d'API personnelles (dans le trousseau).
 
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -71,7 +70,7 @@ pub fn open_folder(path: String) -> CommandResult<()> {
     } else {
         "xdg-open"
     };
-    Command::new(opener)
+    veldra_core::process::command(opener)
         .arg(dir)
         .spawn()
         .map(|_| ())
@@ -106,11 +105,11 @@ pub fn open_wireguard_download() -> CommandResult<()> {
 fn open_in_browser(url: &str) -> CommandResult<()> {
     let mut command = if cfg!(windows) {
         // `start` lit `&` comme un séparateur : rundll32 ouvre l'adresse telle quelle.
-        let mut c = Command::new("rundll32");
+        let mut c = veldra_core::process::command("rundll32");
         c.arg("url.dll,FileProtocolHandler");
         c
     } else {
-        Command::new("xdg-open")
+        veldra_core::process::command("xdg-open")
     };
     command
         .arg(url)

@@ -5,7 +5,7 @@
 //! part, seul ce lecteur se ferme : Veldra Mesh reste ouvert, et la
 //! bande-annonce part alors dans le navigateur du système.
 
-use std::process::{Child, Command};
+use std::process::Child;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -48,7 +48,7 @@ pub fn open(url: &str) -> CommandResult<()> {
         let _ = old.kill();
         let _ = old.wait();
     }
-    let Ok(child) = Command::new(exe).arg(ARG).arg(url).spawn() else {
+    let Ok(child) = veldra_core::process::command(exe).arg(ARG).arg(url).spawn() else {
         return open_youtube(url);
     };
     *player = Some(child);
@@ -131,11 +131,11 @@ fn open_in_browser(url: &str) -> CommandResult<()> {
         return Err(String::new());
     }
     let mut command = if cfg!(windows) {
-        let mut c = Command::new("rundll32");
+        let mut c = veldra_core::process::command("rundll32");
         c.arg("url.dll,FileProtocolHandler");
         c
     } else {
-        Command::new("xdg-open")
+        veldra_core::process::command("xdg-open")
     };
     command
         .arg(url)

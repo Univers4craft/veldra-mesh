@@ -6,8 +6,6 @@
 //! contrôle de compte d'utilisateur (UAC) sous Windows. Les ports viennent
 //! des réglages : ce sont des nombres, jamais du texte libre.
 
-use std::process::Command;
-
 use serde::Serialize;
 use veldra_core::network::NetworkSettings;
 use veldra_core::settings::Settings;
@@ -48,7 +46,7 @@ fn detect() -> FirewallState {
         };
     }
     let ok = |cmd: &str, args: &[&str]| {
-        Command::new(cmd)
+        veldra_core::process::command(cmd)
             .args(args)
             .output()
             .is_ok_and(|o| o.status.success())
@@ -129,7 +127,7 @@ fn firewalld_script(n: &NetworkSettings) -> String {
 
 /// Lance un script en administrateur ; le système demande le mot de passe.
 fn pkexec(script: &str) -> CommandResult<()> {
-    let status = Command::new("pkexec")
+    let status = veldra_core::process::command("pkexec")
         .args(["/bin/sh", "-c", script])
         .status()
         .map_err(|_| {
@@ -157,7 +155,7 @@ fn windows_allow() -> CommandResult<()> {
          'advfirewall firewall add rule name=\"Veldra Mesh\" dir=in action=allow enable=yes program=\"{path}\"'"
     );
     let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    let status = Command::new("powershell")
+    let status = veldra_core::process::command("powershell")
         .args([
             "-NoProfile",
             "-NonInteractive",

@@ -3,12 +3,11 @@
 //! sans perte), ou la convertir en H.264 + AAC.
 
 use std::path::Path;
-use std::process::Command;
 
 use serde::Serialize;
 use serde_json::Value;
 
-use super::install::{hide_window, tool};
+use super::install::tool;
 
 /// Vidéos lues partout (WebView2, WebKitGTK, télés).
 const VIDEO_OK: [&str; 3] = ["h264", "vp8", "vp9"];
@@ -41,7 +40,7 @@ pub struct Probe {
 /// Analyse le fichier ; `lang` : langue préférée pour le son (« fr »…).
 pub fn probe(file: &Path, lang: &str) -> anyhow::Result<Probe> {
     let ffprobe = tool("ffprobe").ok_or_else(|| anyhow::anyhow!("ffprobe absent"))?;
-    let mut cmd = Command::new(ffprobe);
+    let mut cmd = veldra_core::process::command(ffprobe);
     cmd.args([
         "-v",
         "error",
@@ -51,7 +50,6 @@ pub fn probe(file: &Path, lang: &str) -> anyhow::Result<Probe> {
         "-show_format",
     ])
     .arg(file);
-    hide_window(&mut cmd);
     let out = cmd.output()?;
     anyhow::ensure!(out.status.success(), "Vidéo illisible, même par FFmpeg.");
     let json: Value = serde_json::from_slice(&out.stdout)?;

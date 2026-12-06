@@ -3,9 +3,9 @@
 
 use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
-use super::install::{hide_window, tool};
+use super::install::tool;
 use super::probe::{Plan, Probe};
 
 /// Arguments FFmpeg selon le plan.
@@ -71,11 +71,10 @@ pub fn run(
     mut progress: impl FnMut(f64),
 ) -> anyhow::Result<()> {
     let ffmpeg = tool("ffmpeg").ok_or_else(|| anyhow::anyhow!("FFmpeg absent."))?;
-    let mut cmd = Command::new(ffmpeg);
+    let mut cmd = veldra_core::process::command(ffmpeg);
     cmd.args(args(p, input, output))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    hide_window(&mut cmd);
     let mut child = cmd.spawn()?;
     // Les messages d'erreur sont lus à part, pour ne pas bloquer FFmpeg.
     let stderr = child.stderr.take();

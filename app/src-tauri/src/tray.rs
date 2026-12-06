@@ -9,7 +9,7 @@
 use std::net::TcpListener;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, SystemTime};
 
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
@@ -44,18 +44,12 @@ pub fn launch() {
 
 /// Lance un processus sans console, attendu dans un fil à part (pas de zombie).
 fn spawn(exe: PathBuf, args: &[&str]) {
-    let mut command = Command::new(exe);
+    let mut command = veldra_core::process::command(exe);
     command
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
     if let Ok(mut child) = command.spawn() {
         std::thread::spawn(move || child.wait());
     }

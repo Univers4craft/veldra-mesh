@@ -8,7 +8,6 @@
 //! convertir : rien n'est lié au code de Veldra.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -46,21 +45,9 @@ fn dir() -> PathBuf {
 }
 
 fn works(program: &Path) -> bool {
-    let mut cmd = Command::new(program);
+    let mut cmd = veldra_core::process::command(program);
     cmd.arg("-version");
-    hide_window(&mut cmd);
     cmd.output().is_ok_and(|o| o.status.success())
-}
-
-/// Pas de fenêtre de console sous Windows.
-pub fn hide_window(cmd: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
-    #[cfg(not(windows))]
-    let _ = cmd;
 }
 
 /// Outils déjà trouvés (seuls les succès sont retenus).
@@ -152,9 +139,8 @@ async fn install() -> anyhow::Result<()> {
         "Le fichier téléchargé est abîmé (empreinte différente). Réessayez."
     );
 
-    let mut tar = Command::new("tar");
+    let mut tar = veldra_core::process::command("tar");
     tar.arg("-xf").arg(&archive).arg("-C").arg(&work);
-    hide_window(&mut tar);
     anyhow::ensure!(
         tar.status()?.success(),
         "Impossible d'extraire FFmpeg (outil « tar » absent ?)."

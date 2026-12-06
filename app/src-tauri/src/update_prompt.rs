@@ -5,17 +5,40 @@
 //! prochaine ouverture et le service est relancé dessus.
 
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
+use std::sync::Mutex;
+use std::time::SystemTime;
 
 use serde_json::{json, Value};
 use veldra_core::release;
 
 use crate::commands::{blocking, CommandResult};
 
+/// Dernière lecture de `veldrad build-id`, avec la taille et la date du
+/// fichier lu : tant qu'il n'a pas changé, inutile de relancer `veldrad`.
+static LAST_READ: Mutex<Option<(u64, SystemTime, Option<u64>)>> = Mutex::new(None);
+
 /// Numéro de la version installée sur le disque (`veldrad build-id`).
+///
+/// L'interface pose la question toutes les minutes : `veldrad` n'est relancé
+/// que si son fichier a changé (nouvelle version installée).
 fn installed_build() -> Option<u64> {
     let exe = crate::service::service_exe()?;
-    let out = Command::new(exe)
+    let meta = std::fs::metadata(&exe).ok()?;
+    let key = (meta.len(), meta.modified().ok()?);
+    let mut last = LAST_READ.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((len, modified, build)) = *last {
+        if (len, modified) == key {
+            return build;
+        }
+    }
+    let build = read_build(&exe);
+    *last = Some((key.0, key.1, build));
+    build
+}
+
+fn read_build(exe: &std::path::Path) -> Option<u64> {
+    let out = veldra_core::process::command(exe)
         .arg("build-id")
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -60,7 +83,7 @@ pub async fn update_pending() -> CommandResult<Value> {
 pub fn update_restart(app: tauri::AppHandle) -> CommandResult<()> {
     let exe = installed_app().ok_or("Nouvelle version introuvable.")?;
     restart_service_if_old();
-    Command::new(exe)
+    veldra_core::process::command(exe)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
