@@ -326,7 +326,8 @@ impl Updater {
         }
     }
 
-    /// Demande la dernière Release à GitHub. Vrai si GitHub a répondu.
+    /// Demande la dernière Release à GitHub. Vrai si GitHub a donné une
+    /// version signée ; faux sinon (les autres Veldra prennent alors le relais).
     async fn check_github(&self) -> bool {
         let client = match github::client() {
             Ok(c) => c,
@@ -365,7 +366,8 @@ impl Updater {
             }
         };
         let Some(found) = found else {
-            // Le dépôt répond, mais pas encore de version signée pour ce système.
+            // Le dépôt répond, mais sans version signée lisible pour ce
+            // système : les autres Veldra sont consultés aussi, au cas où.
             if let Ok(mut s) = self.status.lock() {
                 s.github = None;
                 if s.state == "erreur" {
@@ -373,7 +375,7 @@ impl Updater {
                     s.message.clear();
                 }
             }
-            return true;
+            return false;
         };
         self.remember(&found.release);
         if let Ok(mut s) = self.status.lock() {

@@ -124,7 +124,7 @@ pub async fn latest(client: &reqwest::Client, platform: &str) -> Result<Option<F
     let assets: HashMap<String, String> = api
         .assets
         .into_iter()
-        .filter(|a| a.browser_download_url.starts_with(&prefix))
+        .filter(|a| starts_with_ignore_case(&a.browser_download_url, &prefix))
         .map(|a| (a.name, a.browser_download_url))
         .collect();
     let Some(url) = assets.get(SIGNED) else {
@@ -153,6 +153,13 @@ pub async fn latest(client: &reqwest::Client, platform: &str) -> Result<Option<F
         )));
     }
     Ok(Some(Found { release, assets }))
+}
+
+/// GitHub renvoie le nom du compte avec sa casse d'origine
+/// (« Veldra-opensource ») : la comparaison ignore donc la casse.
+fn starts_with_ignore_case(text: &str, prefix: &str) -> bool {
+    text.get(..prefix.len())
+        .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
 }
 
 async fn repo_exists(client: &reqwest::Client) -> Result<(), Failure> {
@@ -216,5 +223,17 @@ mod tests {
             asset_name("windows-x86", "veldra.exe"),
             "maj-windows-x86-veldra.exe"
         );
+    }
+
+    #[test]
+    fn liens_de_telechargement_sans_tenir_compte_de_la_casse() {
+        let prefix = format!("https://github.com/{REPO}/releases/download/");
+        let url = "https://github.com/Veldra-opensource/veldra-mesh/releases/download/v0.3.0/maj-signee.json";
+        assert!(starts_with_ignore_case(url, &prefix));
+        assert!(!starts_with_ignore_case(
+            "https://github.com/autre/veldra-mesh/releases/download/v0.3.0/maj-signee.json",
+            &prefix
+        ));
+        assert!(!starts_with_ignore_case("https://github.com/é", &prefix));
     }
 }
