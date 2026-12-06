@@ -127,6 +127,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 Already done:
 
+- [Hourly speed schedule](https://github.com/Veldra-opensource/veldra-mesh/issues/18): a 7 days × 24 hours grid in Settings › Downloads to limit upload and download speeds at certain hours (full speed at night, limited during the day…), without restarting downloads
 - [Archive.org torrents no longer stuck at 0%](https://github.com/Veldra-opensource/veldra-mesh/issues/82): when nobody shares them, pieces come straight from Archive.org's servers (the .torrent's web seeds), each one verified before it is written, then the file is shared peer to peer
 - [Answer a request with an existing share](https://github.com/Veldra-opensource/veldra-mesh/issues/75): "I have it" lists your shares, closest matches first; the one you pick is linked to the requested work and the requester is notified
 - [Pasting a port on Linux no longer crashes the app](https://github.com/Veldra-opensource/veldra-mesh/issues/77): port fields are text fields in Settings › Network and Server, pasting with spaces or “host:port” works, an invalid port is flagged instead of being saved
@@ -156,7 +157,7 @@ Already done:
 - [Optional network word](https://github.com/Veldra-opensource/veldra-mesh/issues/33): a DHT rendezvous (and Iroh relay rendezvous) that only those who know the word can compute
 - [Warning when a torrent contains a program](https://github.com/Veldra-opensource/veldra-mesh/issues/25) (Windows, Linux, macOS, Android) while the listing claims a movie, a series or an album: red warning, automatic pause, and "Check the files" before downloading
 
-Ideas under consideration (NAS build, speed schedule…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
+Ideas under consideration are in the board's **Idées** column. Your opinion matters, comment on the issues.
 
 ## Project status
 

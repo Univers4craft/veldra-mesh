@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::network::NetworkSettings;
 use crate::sources::{sanitize_shares, CatalogueSources, SharedFolder};
+use crate::speed_schedule::{ActiveLimits, SpeedSchedule};
 use crate::{fsutil, paths};
 
 pub const CACHE_MIN_MB: u32 = 400;
@@ -65,6 +66,8 @@ pub struct Settings {
     /// Limites en Ko/s ; 0 = illimité.
     pub download_limit_kib: u32,
     pub upload_limit_kib: u32,
+    /// Planning de vitesse par heure (désactivé par défaut).
+    pub speed_schedule: SpeedSchedule,
     /// Place réservée aux fiches du catalogue, en Mo.
     pub cache_limit_mb: u32,
     /// Ancien réglage en Go, lu une fois puis converti en Mo.
@@ -90,6 +93,7 @@ impl Default for Settings {
             download_dir: default_download_dir(),
             download_limit_kib: 0,
             upload_limit_kib: 0,
+            speed_schedule: SpeedSchedule::default(),
             cache_limit_mb: CACHE_MIN_MB,
             cache_limit_gb: None,
             max_active_downloads: 4,
@@ -126,6 +130,26 @@ impl Settings {
             }
         }
         sources
+    }
+
+    /// Limites de vitesse en vigueur le jour `weekday` (0 = lundi) à l'heure
+    /// `hour`, heure locale : celles du planning s'il est actif et que la
+    /// case est « limitée », sinon les limites habituelles.
+    pub fn limits_at(&self, weekday: u32, hour: u32) -> ActiveLimits {
+        let plan = &self.speed_schedule;
+        if plan.enabled && plan.is_limited(weekday, hour) {
+            ActiveLimits {
+                download_limit_kib: plan.download_limit_kib,
+                upload_limit_kib: plan.upload_limit_kib,
+                scheduled: true,
+            }
+        } else {
+            ActiveLimits {
+                download_limit_kib: self.download_limit_kib,
+                upload_limit_kib: self.upload_limit_kib,
+                scheduled: false,
+            }
+        }
     }
 
     pub fn load() -> Self {
@@ -167,6 +191,7 @@ impl Settings {
             .clamp(DISK_RESERVE_RANGE.0, DISK_RESERVE_RANGE.1);
         self.download_limit_kib = self.download_limit_kib.min(MAX_LIMIT_KIB);
         self.upload_limit_kib = self.upload_limit_kib.min(MAX_LIMIT_KIB);
+        self.speed_schedule = self.speed_schedule.sanitized(MAX_LIMIT_KIB);
         self.sources = self.sources.sanitized();
         self.shares = sanitize_shares(self.shares);
         self.network = self.network.sanitized();
@@ -241,6 +266,60 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"cache_limit_mb": 500}"#).unwrap();
         assert_eq!(s.cache_limit_mb, 500);
         assert!(s.start_with_pc);
+    }
+
+    #[test]
+    fn ancien_fichier_sans_planning() {
+        let s: Settings =
+            serde_json::from_str(r#"{"download_limit_kib": 800, "upload_limit_kib": 100}"#)
+                .unwrap();
+        let s = s.sanitized();
+        assert_eq!(s.speed_schedule, SpeedSchedule::default());
+        assert!(!s.speed_schedule.enabled);
+        // Planning inactif : les limites habituelles, à toute heure.
+        for (day, hour) in [(0, 3), (2, 14), (6, 23)] {
+            let l = s.limits_at(day, hour);
+            assert_eq!((l.download_limit_kib, l.upload_limit_kib), (800, 100));
+            assert!(!l.scheduled);
+        }
+    }
+
+    #[test]
+    fn limite_selon_l_heure() {
+        let mut s = Settings {
+            download_limit_kib: 0,
+            upload_limit_kib: 500,
+            ..Settings::default()
+        };
+        s.speed_schedule.enabled = true;
+        s.speed_schedule.download_limit_kib = 300;
+        s.speed_schedule.upload_limit_kib = 50;
+        // Grille par défaut : limité de 8 h à 23 h.
+        let jour = s.limits_at(1, 10);
+        assert_eq!((jour.download_limit_kib, jour.upload_limit_kib), (300, 50));
+        assert!(jour.scheduled);
+        let nuit = s.limits_at(1, 2);
+        assert_eq!((nuit.download_limit_kib, nuit.upload_limit_kib), (0, 500));
+        assert!(!nuit.scheduled);
+    }
+
+    #[test]
+    fn planning_partiel_complete() {
+        let s: Settings = serde_json::from_str(
+            r#"{"speed_schedule": {"enabled": true, "hours": "11", "upload_limit_kib": 9999999}}"#,
+        )
+        .unwrap();
+        let s = s.sanitized();
+        let p = &s.speed_schedule;
+        assert!(p.enabled);
+        assert_eq!(p.hours.len(), crate::speed_schedule::SLOTS);
+        assert!(s.limits_at(0, 1).scheduled);
+        assert!(!s.limits_at(0, 2).scheduled);
+        assert_eq!(
+            p.download_limit_kib,
+            SpeedSchedule::default().download_limit_kib
+        );
+        assert_eq!(p.upload_limit_kib, MAX_LIMIT_KIB);
     }
 
     #[test]

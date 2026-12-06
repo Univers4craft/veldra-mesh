@@ -305,6 +305,17 @@ par un superviseur (`supervisor.rs`) :
   rien ne part quand le VPN est coupé. Après un redémarrage en plein milieu,
   les morceaux déjà écrits sont relus et gardés.
 
+- **Planning de vitesse** (`torrent/planning.rs`, réglages dans
+  `veldra-core/src/speed_schedule.rs`). Désactivé par défaut. Une grille de
+  7 × 24 cases (lundi 0 h en premier, heure locale du PC) dit, pour chaque
+  heure, si les limites habituelles s'appliquent ou un second jeu de limites
+  (réception et envoi). Le service réévalue la limite au début de chaque
+  minute et la change dans le moteur sans arrêter ni relancer les torrents.
+  Une limite non nulle vaut au moins 16 Kio/s, la taille d'un bloc : en
+  dessous, le moteur ne pourrait plus rien échanger. Sur un relais
+  (`VELDRA_RELAIS=1`), le planning est ignoré : l'application n'y règle que
+  la limite d'envoi, appliquée à toute heure.
+
 `cargo test -p veldrad torrent::endurance` lance deux moteurs reliés en local :
 arrêt brutal en plein téléchargement, liste tronquée et morceau abîmé sur le
 disque (le fichier final doit être identique à l'original), puis file

@@ -34,6 +34,7 @@ pub mod info;
 mod lecture_essai;
 pub mod local;
 mod magnet;
+pub mod planning;
 pub mod readonly;
 pub mod recovery;
 mod seed;
@@ -180,13 +181,19 @@ impl Engine {
         Ok(engine)
     }
 
+    /// Applique les limites de vitesse en vigueur (planning compris), sans
+    /// toucher aux torrents. Ne fait rien si elles n'ont pas changé.
     pub fn apply(&self, settings: &Settings) {
-        self.session
-            .ratelimits
-            .set_download_bps(limit(settings.download_limit_kib));
-        self.session
-            .ratelimits
-            .set_upload_bps(limit(settings.upload_limit_kib));
+        let now = planning::limits_now(settings);
+        let limits = &self.session.ratelimits;
+        let down = limit(now.download_limit_kib);
+        let up = limit(now.upload_limit_kib);
+        if limits.get_download_bps() != down {
+            limits.set_download_bps(down);
+        }
+        if limits.get_upload_bps() != up {
+            limits.set_upload_bps(up);
+        }
     }
 
     pub fn list(&self) -> Vec<TorrentInfo> {
@@ -436,9 +443,12 @@ fn options_normal(
         persistence: Some(SessionPersistenceConfig::Json {
             folder: Some(torrents_dir),
         }),
-        ratelimits: librqbit::limits::LimitsConfig {
-            download_bps: limit(settings.download_limit_kib),
-            upload_bps: limit(settings.upload_limit_kib),
+        ratelimits: {
+            let now = planning::limits_now(settings);
+            librqbit::limits::LimitsConfig {
+                download_bps: limit(now.download_limit_kib),
+                upload_bps: limit(now.upload_limit_kib),
+            }
         },
         client_name_and_version: Some(format!("Veldra {}", env!("CARGO_PKG_VERSION"))),
         peer_limit: Some(PEERS_PER_TORRENT),
@@ -446,11 +456,30 @@ fn options_normal(
     }
 }
 
+/// Plus petite limite utile : le moteur réserve les débits par blocs de
+/// 16 Kio ; une limite plus basse ferait échouer chaque bloc.
+const MIN_LIMIT_KIB: u32 = 16;
+
 fn limit(kib: u32) -> Option<NonZeroU32> {
-    NonZeroU32::new(kib.saturating_mul(1024))
+    if kib == 0 {
+        return None;
+    }
+    NonZeroU32::new(kib.max(MIN_LIMIT_KIB).saturating_mul(1024))
 }
 
 fn parse_hash(hex: &str) -> anyhow::Result<Id20> {
     hex.parse()
         .map_err(|_| anyhow::anyhow!("Identifiant invalide."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn limite_jamais_sous_un_bloc() {
+        assert_eq!(limit(0), None);
+        assert_eq!(limit(1).map(NonZeroU32::get), Some(16 * 1024));
+        assert_eq!(limit(500).map(NonZeroU32::get), Some(500 * 1024));
+    }
 }

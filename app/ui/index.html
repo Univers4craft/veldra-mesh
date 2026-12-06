@@ -772,6 +772,32 @@
                                 </label>
                             </form>
                             <p class="field__help" data-i18n="set.limitsHelp">0 = sans limite. Les changements s'appliquent immédiatement.</p>
+                            <div class="section__group speed-plan" data-speed-plan>
+                                <label class="setting switch">
+                                    <span class="setting__label" data-i18n="set.planTitle">Planning de vitesse</span>
+                                    <span class="setting__help" data-i18n="set.planHelp">Selon le jour et l'heure de ce PC, applique d'autres limites : par exemple pleine vitesse la nuit et limitée en journée. Les téléchargements continuent sans redémarrer.</span>
+                                    <input class="setting__control" type="checkbox" data-plan-enabled>
+                                </label>
+                                <div class="speed-plan__body" data-plan-body>
+                                    <form class="form form--inline" data-form="plan-limits">
+                                        <label class="field">
+                                            <span class="field__label" data-i18n="set.planDown">Réception aux heures limitées (Kio/s)</span>
+                                            <input class="input" type="number" name="download_limit_kib" min="0" max="10000000" step="50" inputmode="numeric">
+                                        </label>
+                                        <label class="field">
+                                            <span class="field__label" data-i18n="set.planUp">Envoi aux heures limitées (Kio/s)</span>
+                                            <input class="input" type="number" name="upload_limit_kib" min="0" max="10000000" step="50" inputmode="numeric">
+                                        </label>
+                                    </form>
+                                    <div class="speed-plan__legend">
+                                        <span><i class="speed-plan__key"></i> <span data-i18n="set.planNormal">Vitesse habituelle</span></span>
+                                        <span><i class="speed-plan__key speed-plan__key--limited"></i> <span data-i18n="set.planLimited">Limitée</span></span>
+                                    </div>
+                                    <div class="speed-plan__grid" data-plan-grid></div>
+                                    <p class="field__help" data-i18n="set.planGridHelp">Cliquez sur une case ou faites glisser pour en changer plusieurs ; un clic sur un jour ou une heure change toute la ligne ou la colonne.</p>
+                                </div>
+                                <p class="speed-plan__now" data-plan-now></p>
+                            </div>
                             <label class="setting switch">
                                 <span class="setting__label" data-i18n="set.pauseExe">Mettre en pause un téléchargement qui contient un programme</span>
                                 <span class="setting__help" data-i18n="set.pauseExeHelp">Un .exe, .msi, .bat, .sh, .AppImage, .dmg, .pkg, .apk… dans un film, une série ou un album est presque toujours un piège. Le téléchargement est mis en pause une seule fois ; vous pouvez le reprendre. Les logiciels et les jeux ne sont pas concernés.</span>

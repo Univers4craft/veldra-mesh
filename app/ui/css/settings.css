@@ -108,3 +108,21 @@
 .masked-list__item { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .masked-list__name { font-weight: 600; }
 .masked-list__item .btn { margin-left: auto; }
+
+/* Planning de vitesse : 7 jours × 24 heures. */
+.speed-plan__body { display: grid; gap: var(--space-3); }
+.speed-plan__body[hidden] { display: none; }
+.speed-plan__legend { display: flex; flex-wrap: wrap; gap: var(--space-4); font-size: 0.82rem; color: var(--color-text-muted); }
+.speed-plan__key { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background-color: var(--color-background); }
+.speed-plan__key--limited { border-color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 70%, transparent); }
+.speed-plan__grid { display: grid; grid-template-columns: 3rem repeat(24, minmax(0, 1fr)); gap: 2px; touch-action: none; user-select: none; }
+.speed-plan__head { min-height: 1.2em; padding: 0; border: 0; background: none; color: var(--color-text-muted); font: inherit; font-size: 0.72rem; font-variant-numeric: tabular-nums; text-align: start; cursor: pointer; }
+.speed-plan__head:hover { color: var(--color-text); }
+.speed-plan__head--day { text-align: start; }
+.speed-plan__cell { height: 22px; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background-color: var(--color-background); cursor: pointer; transition: background-color var(--duration-base) var(--easing); }
+.speed-plan__cell:hover { border-color: var(--color-text-muted); }
+.speed-plan__cell.is-limited { border-color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 70%, transparent); }
+.speed-plan__cell.is-now { outline: 2px solid var(--color-text); outline-offset: 1px; }
+.speed-plan__cell:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.speed-plan__now { font-size: 0.9rem; color: var(--color-text-muted); }
+.speed-plan__now.is-limited { color: var(--color-text); }

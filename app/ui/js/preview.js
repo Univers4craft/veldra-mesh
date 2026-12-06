@@ -22,6 +22,12 @@ let settings = {
     download_dir: '/home/alice/Téléchargements/Veldra',
     download_limit_kib: 0,
     upload_limit_kib: 0,
+    speed_schedule: {
+        enabled: false,
+        hours: Array.from({ length: 168 }, (_, i) => (i % 24 >= 8 && i % 24 < 23 ? '1' : '0')).join(''),
+        download_limit_kib: 1024,
+        upload_limit_kib: 256,
+    },
     cache_limit_mb: 400,
     max_active_downloads: 4,
     disk_reserve_gb: 2,

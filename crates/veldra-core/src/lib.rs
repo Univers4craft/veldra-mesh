@@ -31,6 +31,7 @@ pub mod seal;
 pub mod secrets;
 pub mod settings;
 pub mod sources;
+pub mod speed_schedule;
 pub mod vault;
 pub mod wish;
 pub mod work;

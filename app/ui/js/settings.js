@@ -17,6 +17,7 @@ import { bindPorts } from './settings-ports.js';
 import { initVpn } from './settings-vpn.js';
 import { initServeur } from './serveur/index.js';
 import { initSources } from './sources.js';
+import { bindSpeedPlan } from './speed-plan.js';
 import { errorMessage, formatBytes, prefs, toast } from './ui.js';
 
 /** Dernière apparence enregistrée, appliquée avant la réponse du service. */
@@ -33,12 +34,14 @@ export function initSettings({ onRenamed, onDeleted }) {
             fill(view, current);
             sources.fill(current);
             cache.fill(current);
+            plan.fill(current);
             document.dispatchEvent(new CustomEvent('settings:changed', { detail: current }));
         } catch (err) {
             toast(errorMessage(err), 'error');
             fill(view, current);
             sources.fill(current);
             cache.fill(current);
+            plan.fill(current);
         }
     }
     const sources = initSources(view.querySelector('#s-sources'), save);
@@ -51,6 +54,7 @@ export function initSettings({ onRenamed, onDeleted }) {
         fill(view, current);
         sources.fill(current);
         cache.fill(current);
+        plan.fill(current);
     });
 
     // Sommaire : chaque rubrique a sa propre page.
@@ -134,6 +138,7 @@ export function initSettings({ onRenamed, onDeleted }) {
     });
 
     const cache = bindCacheLimit(view, save);
+    const plan = bindSpeedPlan(view, save);
     const masked = bindMaskedPublishers(view.querySelector('[data-masked-publishers]'));
 
     view.querySelectorAll('[data-hide-adult]').forEach((box) => box.addEventListener('change', (event) => {
@@ -153,6 +158,7 @@ export function initSettings({ onRenamed, onDeleted }) {
                 fill(view, current);
                 sources.fill(current);
                 cache.fill(current);
+                plan.fill(current);
                 ports.fill(current, true);
                 api.catalogueSources().then((r) => cache.disk(r)).catch(() => { /* place inconnue : rien d'affiché */ });
                 masked.refresh();

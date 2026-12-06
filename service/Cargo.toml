@@ -12,6 +12,8 @@ serde.workspace = true
 serde_json.workspace = true
 mainline = "8"
 tiny_http = "0.12"
+# Heure locale du planning de vitesse.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 sha1_smol = "1"
 dirs = "6"
 rusqlite = { version = "0.32", features = ["bundled", "functions"] }

@@ -799,6 +799,12 @@ export const fr = {
     'dl.problem.erreur.title': 'Erreur du moteur torrent',
     'dl.problem.erreur.text': "Veldra réessaiera tout seul et revérifiera les fichiers déjà reçus.",
     'set.maxActive': 'Téléchargements en même temps',
+    'set.planDays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',
+    'set.planHour': '{h} h',
+    'set.planKib': '{n} Kio/s',
+    'set.planUnlimited': 'sans limite',
+    'set.planNowNormal': 'En ce moment : vitesse habituelle (réception {down}, envoi {up}).',
+    'set.planNowLimited': 'En ce moment : heure limitée par le planning (réception {down}, envoi {up}).',
     'set.diskReserve': 'Place à garder libre (Go)',
     'set.engineUse': 'Moteur torrent : {engine} pour la liste et la reprise · {partial} de téléchargements en cours · {free} libres',
 

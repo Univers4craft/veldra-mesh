@@ -127,6 +127,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 Déjà fait :
 
+- [Planning de vitesse par heure](https://github.com/Veldra-opensource/veldra-mesh/issues/18) : une grille de 7 jours × 24 heures dans Réglages › Téléchargements, pour limiter l'envoi et la réception à certaines heures (pleine vitesse la nuit, limitée en journée…), sans redémarrer les téléchargements
 - [Torrents d'Archive.org qui ne restent plus à 0 %](https://github.com/Veldra-opensource/veldra-mesh/issues/82) : quand personne ne les partage, les morceaux arrivent directement des serveurs d'Archive.org (sources web du .torrent), chacun vérifié avant d'être écrit, puis le fichier se partage en pair à pair
 - [Répondre à une demande avec un partage existant](https://github.com/Veldra-opensource/veldra-mesh/issues/75) : « Je l'ai » propose vos partages, les plus ressemblants d'abord ; celui choisi est relié à l'œuvre demandée et le demandeur est prévenu
 - [Coller un port sous Linux ne fait plus planter l'appli](https://github.com/Veldra-opensource/veldra-mesh/issues/77) : champs de port en texte dans Réglages › Réseau et Serveur, collage avec espaces ou « hôte:port » accepté, port invalide signalé au lieu d'être enregistré
@@ -156,7 +157,7 @@ Déjà fait :
 - [Mot de réseau facultatif](https://github.com/Veldra-opensource/veldra-mesh/issues/33) : un rendez-vous DHT (et relais Iroh) que seuls ceux qui connaissent le mot peuvent calculer
 - [Alerte quand un torrent contient un programme](https://github.com/Veldra-opensource/veldra-mesh/issues/25) (Windows, Linux, macOS, Android) alors que la fiche annonce un film, une série ou un album : alerte rouge, pause automatique, et « Vérifier les fichiers » avant de télécharger
 
-Les idées à l'étude (version NAS, planning de vitesse…) sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.
+Les idées à l'étude sont dans la colonne **Idées** du tableau. Votre avis compte, commentez les issues.
 
 ## État du projet
 
