@@ -249,6 +249,16 @@ impl Shares {
                 }
                 Some(s) if s.status == "partage" && self.engine.has(&s.info_hash) => {
                     let mut s = s.clone();
+                    // Autre titre, catégorie ou œuvre choisie : les infos TMDB
+                    // trouvées avant ne valent plus, on les recherche.
+                    if s.published
+                        .as_ref()
+                        .is_some_and(|p| needs_new_info(p, share))
+                    {
+                        s.info = None;
+                        s.info_tried = false;
+                        self.wake.notify_one();
+                    }
                     self.publish(&mut s, share);
                     state.insert(share.path.clone(), s);
                 }
@@ -435,15 +445,27 @@ fn base_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> Fiche
     } else {
         share.title.clone()
     };
+    let category = Category::parse(&share.category).unwrap_or(Category::Autre);
+    let mut external_ids = BTreeMap::from([("partage".to_owned(), state.info_hash.clone())]);
+    // Œuvre choisie à la main : la fiche y est reliée tout de suite, même
+    // sans clé TMDB (la demande correspondante passe en « Disponible »).
+    if let Some((kind, id)) = veldra_core::sources::parse_tmdb_work(&share.tmdb) {
+        if matches!(
+            (kind, category),
+            ("movie", Category::Film) | ("tv", Category::Serie)
+        ) {
+            external_ids.insert("tmdb".to_owned(), id.to_string());
+        }
+    }
     FicheBody {
         version: FORMAT_VERSION,
-        category: Category::parse(&share.category).unwrap_or(Category::Autre),
+        category,
         title,
         year: None,
         description: share.description.clone(),
         tags: Vec::new(),
         details: state.media.clone(),
-        external_ids: BTreeMap::from([("partage".to_owned(), state.info_hash.clone())]),
+        external_ids,
         size_bytes: state.total_bytes,
         magnet: Some(state.magnet.clone()),
         image_hex: None,
@@ -456,6 +478,11 @@ fn base_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> Fiche
         },
         published_at: now(),
     }
+}
+
+/// Ce qui sert à trouver l'œuvre TMDB d'un partage a changé.
+fn needs_new_info(before: &SharedFolder, after: &SharedFolder) -> bool {
+    before.title != after.title || before.category != after.category || before.tmdb != after.tmdb
 }
 
 pub fn folder_name(path: &Path) -> String {
@@ -512,6 +539,7 @@ mod tests {
             description: "Mon court métrage.".into(),
             pseudo: "alice".into(),
             torrent: None,
+            tmdb: String::new(),
         };
         let state = ShareState {
             info_hash: "ab".repeat(20),
@@ -523,6 +551,33 @@ mod tests {
         let body = fiche_body(&share, &state, &id.public_key_hex());
         assert_eq!(body.title, "Mon film");
         assert_eq!(body.publisher_name, "alice");
+        assert!(!body.external_ids.contains_key("tmdb"));
         assert!(body.sign(&id).is_ok());
+
+        // Partage choisi pour répondre à une demande : relié à son œuvre.
+        let linked = SharedFolder {
+            tmdb: "movie:603".into(),
+            ..share.clone()
+        };
+        let body = fiche_body(&linked, &state, &id.public_key_hex());
+        assert_eq!(
+            body.external_ids.get("tmdb").map(String::as_str),
+            Some("603")
+        );
+        let wrong = SharedFolder {
+            tmdb: "tv:1399".into(),
+            ..share.clone()
+        };
+        assert!(!fiche_body(&wrong, &state, &id.public_key_hex())
+            .external_ids
+            .contains_key("tmdb"));
+        assert!(needs_new_info(&share, &linked));
+        assert!(!needs_new_info(
+            &share,
+            &SharedFolder {
+                description: "Autre".into(),
+                ..share.clone()
+            }
+        ));
     }
 }

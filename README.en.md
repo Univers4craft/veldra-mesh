@@ -130,6 +130,7 @@ Planned:
 
 Already done:
 
+- [Answer a request with an existing share](https://github.com/Veldra-opensource/veldra-mesh/issues/75): "I have it" lists your shares, closest matches first; the one you pick is linked to the requested work and the requester is notified
 - [Pasting a port on Linux no longer crashes the app](https://github.com/Veldra-opensource/veldra-mesh/issues/77): port fields are text fields in Settings › Network and Server, pasting with spaces or “host:port” works, an invalid port is flagged instead of being saved
 - [Iroh connection shown](https://github.com/Veldra-opensource/veldra-mesh/issues/73): "Iroh: direct" or "via relay" instead of "Reachable", which becomes "Open ports" (torrents, relay)
 - [Delete a share](https://github.com/Veldra-opensource/veldra-mesh/issues/72) from My shares, even one in error: it stops being shared, its listing is withdrawn, and the files stay on disk

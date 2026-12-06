@@ -24,6 +24,8 @@ export function initShares() {
     let settings = null;
     let states = [];
     let editing = null;
+    /** Œuvre TMDB d'un partage ajouté depuis une demande (« movie:603 »). */
+    let prefillWork = '';
     let timer = null;
     const browser = sharesBrowser(view, { onChange: () => render(), open: openItem });
     const seedbox = initSeedbox(view);
@@ -99,6 +101,7 @@ export function initShares() {
 
     function openDialog(share) {
         editing = share;
+        prefillWork = '';
         form.reset();
         const f = form.elements;
         f.path.value = share?.path ?? '';
@@ -149,6 +152,7 @@ export function initShares() {
             description: f.description.value.trim(),
             torrent: f.torrent.value || null,
             pseudo: state.session?.pseudo ?? '',
+            tmdb: editing?.tmdb ?? prefillWork,
         };
         const others = settings.shares.filter((s) => s.path !== (editing?.path ?? share.path));
         if (!editing && others.length !== settings.shares.length) {
@@ -231,13 +235,17 @@ export function initShares() {
                 button('trash', t('shares.remove'), () => confirmDelete(share))));
     }
 
-    // « Je l'ai » sur une demande : l'ajout d'un partage, déjà rempli.
+    // « Je l'ai » sur une demande : l'ajout d'un nouveau partage, déjà rempli.
     document.addEventListener('share:prefill', async (event) => {
         if (!settings) await refresh();
         openDialog(null);
         fillCategories(form.elements.category, event.detail.category);
         form.elements.title.value = event.detail.title ?? '';
+        prefillWork = event.detail.tmdb ?? '';
     });
+
+    // Un partage relié à une demande depuis Catalogue › Demandes.
+    document.addEventListener('shares:changed', () => { if (settings) refresh(); });
 
     document.addEventListener('view:show', (event) => {
         if (event.detail === 'partages') {

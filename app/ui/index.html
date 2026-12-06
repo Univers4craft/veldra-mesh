@@ -1275,6 +1275,20 @@
         <ul class="wish-found" data-wish-found></ul>
     </div>
 </dialog>
+<dialog class="modal" id="wish-have-dialog" aria-labelledby="wish-have-title">
+    <div class="modal__head">
+        <h2 class="modal__title" id="wish-have-title" data-i18n="wish.haveTitle">Lequel de vos partages ?</h2>
+        <button class="icon-btn" type="button" data-close data-i18n-title="common.close" title="Fermer" aria-label="Fermer"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal__body form">
+        <p class="field__help" data-wish-have-help></p>
+        <input class="input" type="search" data-wish-have-filter data-i18n-placeholder="wish.haveFilter" placeholder="Chercher dans mes partages…" aria-label="Chercher dans mes partages">
+        <ul class="wish-found" data-wish-have-list></ul>
+    </div>
+    <div class="modal__foot">
+        <button class="btn btn--ghost" type="button" data-wish-have-new data-i18n="wish.haveNew">Ajouter un nouveau partage</button>
+    </div>
+</dialog>
 <dialog class="modal" id="share-dialog" aria-labelledby="share-title">
     <form class="form" method="dialog" data-form="share" novalidate>
         <div class="modal__head">
