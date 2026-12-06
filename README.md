@@ -133,6 +133,7 @@ Déjà fait :
 - [Preuve de travail pour les messages privés](https://github.com/Veldra-opensource/veldra-mesh/issues/38) déposés chez un autre Veldra
 - [Mises à jour des plugins contrôlées](https://github.com/Veldra-opensource/veldra-mesh/issues/37) : manuelles par défaut, jamais automatiques pour un plugin qui lit vos données et parle à internet, et liste de retrait signée
 - [Quota de fiches par clé](https://github.com/Veldra-opensource/veldra-mesh/issues/24) : une clé ne peut plus inonder le catalogue de tout le monde, et publier beaucoup demande une preuve de travail
+- [Seedbox qBittorrent 5](https://github.com/Veldra-opensource/veldra-mesh/issues/53) : connexion aux qBittorrent récents, et messages d'erreur qui disent la vraie cause (HTTPS, certificat, port, IP bannie)
 - [Masquer tout ce qui vient d'un partageur](https://github.com/Veldra-opensource/veldra-mesh/issues/23) dans le catalogue (spam, fichiers piégés)
 - [Recherche chez les autres Veldra](https://github.com/Veldra-opensource/veldra-mesh/issues/15) : quand votre recherche trouve peu de fiches, une vingtaine de Veldra connectés sont interrogés
 - [Santé partagée des torrents](https://github.com/Veldra-opensource/veldra-mesh/issues/17) : les Veldra se partagent leurs relevés du DHT, et les fiches dont le torrent est mort sont cachées jusqu'à ce qu'il revive

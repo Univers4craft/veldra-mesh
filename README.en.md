@@ -133,6 +133,7 @@ Already done:
 - [Proof of work for private messages](https://github.com/Veldra-opensource/veldra-mesh/issues/38) left with another Veldra
 - [Plugin updates under control](https://github.com/Veldra-opensource/veldra-mesh/issues/37): manual by default, never automatic for a plugin that reads your data and talks to the internet, and a signed pull list
 - [Per-key listing quota](https://github.com/Veldra-opensource/veldra-mesh/issues/24): one key can no longer flood everyone's catalogue, and publishing a lot takes proof of work
+- [qBittorrent 5 seedbox](https://github.com/Veldra-opensource/veldra-mesh/issues/53): recent qBittorrent versions connect again, and error messages give the real cause (HTTPS, certificate, port, banned IP)
 - [Hide everything from a sharer](https://github.com/Veldra-opensource/veldra-mesh/issues/23) in the catalogue (spam, booby-trapped files)
 - [Search other Veldra](https://github.com/Veldra-opensource/veldra-mesh/issues/15): when your search finds few listings, about twenty connected Veldra are asked
 - [Shared torrent health](https://github.com/Veldra-opensource/veldra-mesh/issues/17): Veldra share their DHT checks, and listings whose torrent is dead are hidden until it comes back
