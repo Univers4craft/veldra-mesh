@@ -10,7 +10,7 @@ import { bindDialog, el, errorMessage, formatBytes, formatSpeed, icon, setLoadin
 
 const REFRESH_MS = 5000;
 const ratioText = (r) => r.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const KIND_LABEL = { qbittorrent: 'qBittorrent', transmission: 'Transmission', deluge: 'Deluge' };
+const KIND_LABEL = { qbittorrent: 'qBittorrent', transmission: 'Transmission', deluge: 'Deluge', rtorrent: 'rTorrent' };
 
 /** Réglage connu, pour le bouton « Envoyer à la seedbox » des fiches. */
 let config = { configured: false };

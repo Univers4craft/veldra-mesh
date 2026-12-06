@@ -1,11 +1,12 @@
 //! Seedbox de l'utilisateur (qBittorrent WebUI, Transmission RPC, Deluge
-//! web) : état des torrents, débits, ratio et place libre, et envoi d'un
+//! web, rTorrent XML-RPC ou ruTorrent) : état des torrents, débits, ratio et place libre, et envoi d'un
 //! magnet. L'adresse et l'identifiant sont dans `seedbox.json` ; le mot de
 //! passe reste dans le trousseau du système, jamais dans un fichier.
 
 pub mod api;
 mod deluge;
 mod qbittorrent;
+mod rtorrent;
 mod transmission;
 
 use std::sync::Mutex;
@@ -25,6 +26,8 @@ pub enum Kind {
     Qbittorrent,
     Transmission,
     Deluge,
+    /// rTorrent, directement ou derrière ruTorrent.
+    Rtorrent,
 }
 
 /// Réglage enregistré (sans le mot de passe).
@@ -37,7 +40,7 @@ pub struct Config {
     pub username: String,
 }
 
-/// Un torrent de la seedbox, présenté de la même façon pour les trois logiciels.
+/// Un torrent de la seedbox, présenté de la même façon pour tous les logiciels.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Torrent {
     pub hash: String,
@@ -180,6 +183,7 @@ pub fn run(rt: &tokio::runtime::Handle, ask: Ask<'_>) -> Result<Answer, String> 
             Kind::Qbittorrent => qbittorrent::run(&login, ask).await,
             Kind::Transmission => transmission::run(&login, ask).await,
             Kind::Deluge => deluge::run(&login, ask).await,
+            Kind::Rtorrent => rtorrent::run(&login, ask).await,
         }
     })
 }
