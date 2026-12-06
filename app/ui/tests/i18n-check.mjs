@@ -11,8 +11,10 @@ const { frHome } = await import(join(ui, 'js/locales/fr-home.js'));
 const { enHome } = await import(join(ui, 'js/locales/en-home.js'));
 const { frServeur } = await import(join(ui, 'js/locales/fr-serveur.js'));
 const { enServeur } = await import(join(ui, 'js/locales/en-serveur.js'));
-const fr = { ...frBase, ...frHome, ...frServeur };
-const en = { ...enBase, ...enHome, ...enServeur };
+const { frTorznab } = await import(join(ui, 'js/locales/fr-torznab.js'));
+const { enTorznab } = await import(join(ui, 'js/locales/en-torznab.js'));
+const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab };
+const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab };
 
 const html = readFileSync(join(ui, 'index.html'), 'utf8');
 const htmlKeys = [...html.matchAll(/data-i18n(?:-placeholder|-title)?="([^"]+)"/g)].map((m) => m[1]);

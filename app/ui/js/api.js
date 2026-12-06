@@ -116,6 +116,9 @@ export const api = {
 
     settings: () => call('settings_get'),
     saveSettings: (settings) => call('settings_put', { settings }),
+    torznab: () => call('torznab_get'),
+    torznabRenewKey: () => call('torznab_renew_key'),
+    torznabSetLan: (lan) => call('torznab_set_lan', { lan }),
     serveur: () => call('serveur_get'),
     serveurSave: (config) => call('serveur_save', { config }),
     serveurForget: () => call('serveur_forget'),

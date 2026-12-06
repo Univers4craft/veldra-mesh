@@ -60,6 +60,7 @@ mod testdata;
 mod tmdb;
 mod torrent;
 mod torrent_maker;
+mod torznab;
 mod trailer;
 mod update;
 mod vpn;
@@ -328,6 +329,17 @@ fn run() -> std::io::Result<()> {
         rt.clone(),
     );
 
+    let torznab = torznab::Torznab::start(
+        &data,
+        torznab::Context {
+            readers: readers.clone(),
+            catalogue: catalogue.clone(),
+            settings: settings.clone(),
+            peers: found_for_api.clone(),
+            rt: rt.clone(),
+        },
+    );
+
     let services = api::Services {
         status,
         catalogue,
@@ -348,6 +360,7 @@ fn run() -> std::io::Result<()> {
         peers: found_for_api,
         boutique,
         home,
+        torznab,
         rt: rt.clone(),
     };
     startup::done();

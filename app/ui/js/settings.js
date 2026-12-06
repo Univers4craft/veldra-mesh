@@ -16,6 +16,7 @@ import { bindMaskedPublishers } from './masked-publishers.js';
 import { bindPorts } from './settings-ports.js';
 import { initVpn } from './settings-vpn.js';
 import { initServeur } from './serveur/index.js';
+import { initTorznab } from './torznab.js';
 import { initSources } from './sources.js';
 import { bindSpeedPlan } from './speed-plan.js';
 import { errorMessage, formatBytes, prefs, toast } from './ui.js';
@@ -47,6 +48,7 @@ export function initSettings({ onRenamed, onDeleted }) {
     const sources = initSources(view.querySelector('#s-sources'), save);
     initVpn();
     initServeur();
+    initTorznab();
     // Réglage changé ailleurs (contenu X depuis le catalogue, par exemple).
     document.addEventListener('settings:changed', (event) => {
         if (event.detail === current) return;

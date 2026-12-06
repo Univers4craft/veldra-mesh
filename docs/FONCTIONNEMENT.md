@@ -80,6 +80,37 @@ qu'une fois ; une correspondance n'est retenue que si le titre ou l'année conco
 (`service/src/enrich.rs`, `service/src/tmdb.rs`). Les fiches reçues d'autres
 utilisateurs ne sont pas modifiées : c'est à leur auteur de les compléter.
 
+## API Torznab (Prowlarr, Sonarr, Radarr)
+
+Le service sert une API au format Torznab pour que Prowlarr (et, à travers lui, Sonarr
+et Radarr) cherche dans le catalogue de fiches comme dans un indexeur
+(`service/src/torznab/`). Rien ne part sur Internet : Prowlarr interroge le catalogue de
+ce PC.
+
+- Adresse : `http://127.0.0.1:47811/torznab`, chemin `/api` (le port de l'API locale).
+  Dans Prowlarr : Indexers › Add Indexer › « Generic Torznab », puis l'URL, le chemin et
+  la clé affichés dans Réglages › Torznab.
+- Clé propre à Torznab (`apikey`), 128 bits aléatoires dans `torznab.json` (dossier de
+  données, lisible par le seul utilisateur), distincte du jeton de l'application : elle
+  ne donne accès qu'à la recherche, jamais au reste de l'API. « Changer la clé » invalide
+  l'ancienne aussitôt.
+- Fonctions : `t=caps`, `search`, `tvsearch` (`season`, `ep`, `tmdbid`), `movie` (`tmdbid`,
+  année écrite à la fin de `q` traitée comme un filtre), `music`, `book`, avec `cat`,
+  `offset` et `limit` (100 au plus). Les fiches ne portent que l'identifiant TMDB : une
+  demande par IMDb ou TVDB seul ne renvoie rien plutôt que n'importe quoi.
+- Chaque résultat : nom du torrent (celui que lisent Sonarr et Radarr), taille, date,
+  catégorie Torznab (films 2000, séries 5000, musique 3000, livres 7000, logiciels 4000,
+  jeux 4050, le reste 8000), lien magnet et empreinte, sources vues au dernier relevé de
+  santé (#17) quand il existe, identifiant TMDB.
+- Mêmes règles que le catalogue : partageurs masqués, contenu X (si masqué) et torrents
+  morts exclus, fiches sans lien magnet jamais rendues. Quand le catalogue trouve moins
+  de 5 fiches, la question part chez les autres Veldra comme avec le bouton de recherche
+  (#15), si l'échange avec les pairs est activé.
+- Réseau local (choix explicite dans les Réglages, coupé par défaut) : un second serveur
+  écoute sur TCP 47818, ne sert que `/torznab/api`, et refuse toute adresse qui n'est
+  pas locale (10/8, 172.16/12, 192.168/16, 100.64/10 de Tailscale, fc00::/7, fe80::/10).
+  La clé reste exigée.
+
 ## Sources du catalogue
 
 Réglables dans Réglages > Sources du catalogue, toutes lues en parallèle chaque jour,
@@ -342,7 +373,9 @@ Réglages > Réseau : redirection manuelle (par défaut) ou ouverture automatiqu
 box (UPnP, renouvelée toutes les 20 minutes, à activer soi-même). Ports par défaut, modifiables : TCP 47813
 (torrents), TCP 47812 (fiches et relais Iroh), UDP 47814 (DHT). Iroh utilise en plus
 UDP 47812 (connexions directes) et UDP 47817 (découverte d'adresse du relais) : ouverts
-par UPnP s'il est activé, sinon Iroh passe par le hole punching ou un relais. Un
+par UPnP s'il est activé, sinon Iroh passe par le hole punching ou un relais. L'API
+Torznab ouverte au réseau local (Réglages › Torznab) écoute sur TCP 47818, jamais
+ouvert par UPnP. Un
 changement de port s'applique au redémarrage du service (bouton dans les réglages).
 
 ## Service d'arrière-plan

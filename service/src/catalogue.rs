@@ -27,11 +27,15 @@ mod quotas;
 mod readers;
 mod stats;
 mod suggest;
+mod torznab;
 mod variant;
 mod works;
 pub use enrich::Todo;
 pub use meta::TRIED_PREFIX as META_TRIED_PREFIX;
 pub use readers::Readers;
+#[cfg(test)]
+pub(crate) use torznab::add_for_tests;
+pub use torznab::TorznabRow;
 pub use works::is_valid as is_valid_work;
 
 pub const PAGE_MAX: u32 = 96;

@@ -1,5 +1,6 @@
 /**
- * Faux service de l'aperçu : seedbox (réglage en mémoire, torrents inventés).
+ * Faux service de l'aperçu : seedbox (réglage en mémoire, torrents inventés)
+ * et Réglages › Torznab.
  */
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
@@ -27,5 +28,17 @@ export const seedboxCommands = {
         const name = new URLSearchParams(magnet.split('?')[1]).get('dn') ?? 'Nouveau torrent';
         torrents.unshift({ hash: String(Date.now()), name, size: 0, progress: 0, down_bps: 0, up_bps: 0, ratio: 0, state: 'attente' });
         return { sent: true };
+    },
+};
+
+const randomKey = () => Array.from({ length: 32 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+let torznab = { key: randomKey(), url: 'http://127.0.0.1:47811/torznab', api_path: '/api', lan: false, lan_open: false, lan_port: 47818, lan_urls: [], lan_error: null };
+
+export const torznabCommands = {
+    torznab_get: () => torznab,
+    torznab_renew_key: () => { torznab = { ...torznab, key: randomKey() }; return torznab; },
+    torznab_set_lan: ({ lan }) => {
+        torznab = { ...torznab, lan, lan_open: lan, lan_urls: lan ? ['http://192.168.1.20:47818/torznab'] : [] };
+        return torznab;
     },
 };

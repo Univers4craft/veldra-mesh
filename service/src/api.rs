@@ -48,6 +48,8 @@ pub struct Services {
     pub boutique: Arc<crate::boutique::Boutique>,
     /// Notifications, suivi de séries, objectifs, doublons et demandes.
     pub home: Arc<crate::home::Home>,
+    /// API Torznab (Prowlarr, Sonarr, Radarr), avec sa propre clé.
+    pub torznab: Arc<crate::torznab::Torznab>,
     pub rt: tokio::runtime::Handle,
 }
 
@@ -176,6 +178,11 @@ fn starting(request: Request) {
 }
 
 fn answer(mut request: Request, expected: &str, services: &Services) {
+    // Torznab : pas de jeton de l'application, mais sa propre clé (`apikey`).
+    if crate::torznab::Torznab::handles(request.url()) {
+        services.torznab.answer(request);
+        return;
+    }
     let authorized = request
         .headers()
         .iter()
@@ -284,6 +291,16 @@ fn route(request: &mut Request, s: &Services) -> Reply {
 
     match (method, parts.as_slice()) {
         (Method::Get, _) if url == STATUS_PATH => status(s),
+        (Method::Get, ["v1", "torznab"]) => Ok(s.torznab.state()),
+        (Method::Post, ["v1", "torznab", "cle"]) => s.torznab.renew_key().map_err(|e| (500, e)),
+        (Method::Put, ["v1", "torznab"]) => {
+            #[derive(Deserialize)]
+            struct Ask {
+                lan: bool,
+            }
+            let ask: Ask = body(request)?;
+            s.torznab.set_lan(ask.lan).map_err(|e| (500, e))
+        }
         (Method::Get, ["v1", "maillage", "relais"]) => Ok(serde_json::json!({
             "relais": crate::relais_vus::list(crate::import::text::now()),
         })),

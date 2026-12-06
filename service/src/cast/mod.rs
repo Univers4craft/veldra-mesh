@@ -4,7 +4,7 @@
 //! Tout reste sur le réseau local ; rien ne passe par Internet.
 
 mod control;
-mod discover;
+pub(crate) mod discover;
 mod http;
 pub mod serve;
 mod wake;

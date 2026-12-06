@@ -12,11 +12,13 @@ import { frHome } from './locales/fr-home.js';
 import { enHome } from './locales/en-home.js';
 import { frServeur } from './locales/fr-serveur.js';
 import { enServeur } from './locales/en-serveur.js';
+import { frTorznab } from './locales/fr-torznab.js';
+import { enTorznab } from './locales/en-torznab.js';
 import { TRANSLATED, chatRoom } from './languages.js';
 
 // Accueil, suivi de séries et demandes : textes rangés à part.
-const fr = { ...frBase, ...frHome, ...frServeur };
-const en = { ...enBase, ...enHome, ...enServeur };
+const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab };
+const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab };
 const DICTIONARIES = { fr, en };
 
 let current = 'fr-FR';

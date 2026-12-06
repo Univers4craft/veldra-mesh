@@ -1,0 +1,22 @@
+/** English texts: Settings › Torznab (Prowlarr, Sonarr, Radarr). */
+export const enTorznab = {
+    'tz.title': "Torznab (Prowlarr)",
+    'tz.text': "Prowlarr, Sonarr, Radarr and other software that reads the Torznab format can search your Veldra Mesh catalogue, like an indexer. Everything stays on this PC: they query your local catalogue.",
+    'tz.url': "Address (URL)",
+    'tz.path': "API path",
+    'tz.key': "API key",
+    'tz.lanUrl': "From the local network",
+    'tz.copy': "Copy",
+    'tz.copied': "Copied.",
+    'tz.copyFailed': "Could not copy.",
+    'tz.renew': "Change the key",
+    'tz.renewed': "New key created: the old one no longer works. Remember to update it in Prowlarr.",
+    'tz.lan': "Open to the local network",
+    'tz.lanHelp': "For a Prowlarr running on another device at home (NAS, server). Only local network (and Tailscale) addresses are accepted, with the key. The PC firewall may ask you to allow port 47818.",
+    'tz.howTitle': "Add Veldra Mesh to Prowlarr",
+    'tz.how1': "In Prowlarr: Indexers › Add Indexer, then choose “Generic Torznab”.",
+    'tz.how2': "URL: paste the address above; API Path: /api.",
+    'tz.how3': "API Key: paste the key above.",
+    'tz.how4': "Click Test then Save. Prowlarr then passes the indexer on to Sonarr and Radarr.",
+    'tz.rules': "Catalogue rules apply: hidden publishers, hidden X content and dead torrents do not appear. This key only gives access to search, never to the rest of Veldra Mesh.",
+};

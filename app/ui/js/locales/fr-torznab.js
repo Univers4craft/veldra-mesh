@@ -1,0 +1,22 @@
+/** Textes français : Réglages › Torznab (Prowlarr, Sonarr, Radarr). */
+export const frTorznab = {
+    'tz.title': "Torznab (Prowlarr)",
+    'tz.text': "Prowlarr, Sonarr, Radarr et les autres logiciels qui lisent le format Torznab peuvent chercher dans votre catalogue Veldra Mesh, comme dans un indexeur. Tout reste sur ce PC : ils interrogent votre catalogue local.",
+    'tz.url': "Adresse (URL)",
+    'tz.path': "Chemin de l'API",
+    'tz.key': "Clé d'API",
+    'tz.lanUrl': "Depuis le réseau local",
+    'tz.copy': "Copier",
+    'tz.copied': "Copié.",
+    'tz.copyFailed': "Copie impossible.",
+    'tz.renew': "Changer la clé",
+    'tz.renewed': "Nouvelle clé créée : l'ancienne ne marche plus. Pensez à la changer dans Prowlarr.",
+    'tz.lan': "Ouvrir au réseau local",
+    'tz.lanHelp': "Pour un Prowlarr installé sur un autre appareil de la maison (NAS, serveur). Seules les adresses du réseau local (et de Tailscale) sont acceptées, avec la clé. Le pare-feu du PC peut demander d'autoriser le port 47818.",
+    'tz.howTitle': "Ajouter Veldra Mesh dans Prowlarr",
+    'tz.how1': "Dans Prowlarr : Indexers › Add Indexer, puis choisissez « Generic Torznab ».",
+    'tz.how2': "URL : collez l'adresse ci-dessus ; API Path : /api.",
+    'tz.how3': "API Key : collez la clé ci-dessus.",
+    'tz.how4': "Cliquez sur Test puis Save. Prowlarr transmet ensuite l'indexeur à Sonarr et Radarr.",
+    'tz.rules': "Les règles du catalogue s'appliquent : partageurs masqués, contenu X masqué et torrents morts n'apparaissent pas. Cette clé ne donne accès qu'à la recherche, jamais au reste de Veldra Mesh.",
+};

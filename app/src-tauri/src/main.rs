@@ -26,6 +26,7 @@ mod service;
 mod state;
 mod system;
 mod torrent_file;
+mod torznab;
 mod trailer;
 mod tray;
 mod tray_status;
@@ -164,6 +165,9 @@ fn main() {
             seedbox::seedbox_forget,
             seedbox::seedbox_status,
             seedbox::seedbox_send,
+            torznab::torznab_get,
+            torznab::torznab_renew_key,
+            torznab::torznab_set_lan,
             serveur::serveur_get,
             serveur::serveur_save,
             serveur::serveur_forget,
