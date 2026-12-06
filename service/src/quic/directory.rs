@@ -25,8 +25,15 @@ pub const MAX_LISTED: usize = 200;
 pub const MAX_RELAYS: usize = 32;
 pub const MAX_ADDRS: usize = 8;
 /// Premier délai avant de réessayer un pair injoignable (doublé à chaque échec).
-const RETRY: u64 = 60;
+const RETRY: u64 = 30;
 const MAX_RETRY: u64 = 30 * 60;
+/// Plafond pour un pair qu'on vient d'entendre (sa carte circule encore) :
+/// il est sans doute vivant, juste en train de démarrer ou de rejoindre
+/// son relais.
+const MAX_RETRY_HEARD: u64 = 2 * 60;
+/// Une carte reçue depuis moins de ce délai compte comme « entendue » (un
+/// pair HTTP qui parle Iroh redonne sa carte tous les quarts d'heure).
+const HEARD: u64 = 20 * 60;
 
 /// Comment joindre un pair Iroh.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,7 +190,9 @@ impl Directory {
     pub fn failed(&mut self, id: &str, now: u64) {
         if let Some(e) = self.entries.get_mut(id) {
             e.fails = e.fails.saturating_add(1);
-            let wait = RETRY.saturating_mul(1 << e.fails.min(5)).min(MAX_RETRY);
+            let heard = now.saturating_sub(e.learned.max(e.verified)) < HEARD;
+            let cap = if heard { MAX_RETRY_HEARD } else { MAX_RETRY };
+            let wait = RETRY.saturating_mul(1 << (e.fails - 1).min(6)).min(cap);
             e.next_try = now + wait;
         }
     }
@@ -372,7 +381,17 @@ mod tests {
         assert_eq!(d.due(0, &none, 10).len(), 1);
         d.failed(&other.id, 0);
         assert!(d.due(10, &none, 10).is_empty());
-        assert_eq!(d.due(10_000, &none, 10).len(), 1);
+        assert_eq!(d.due(30, &none, 10).len(), 1);
+        // Carte entendue récemment : jamais plus de 2 min entre deux essais.
+        for _ in 0..10 {
+            d.failed(&other.id, 100);
+        }
+        assert!(d.due(219, &none, 10).is_empty());
+        assert_eq!(d.due(220, &none, 10).len(), 1);
+        // Plus de nouvelles depuis longtemps : on espace jusqu'à 30 min.
+        d.failed(&other.id, 5_000);
+        assert!(d.due(5_000 + 29 * 60, &none, 10).is_empty());
+        assert_eq!(d.due(5_000 + 30 * 60, &none, 10).len(), 1);
     }
 
     #[test]
