@@ -9,6 +9,7 @@
 //! attendre que chaque PC le trouve au rendez-vous.
 
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::{Mutex, OnceLock};
 
 use sha2::{Digest, Sha256};
@@ -18,7 +19,8 @@ pub const HEADER: &str = "X-Veldra-Relais";
 const FRESH: u64 = 30 * 60;
 const MAX: usize = 2000;
 
-static SEEN: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+/// Relais vus : identifiant → (date, adresse d'où il a été vu).
+static SEEN: Mutex<Option<HashMap<String, (u64, IpAddr)>>> = Mutex::new(None);
 static OWN: OnceLock<String> = OnceLock::new();
 
 /// Retient l'identifiant de ce relais (mode relais seulement).
@@ -41,17 +43,22 @@ fn valid(id: &str) -> bool {
     id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Note un relais qui vient de répondre.
-pub fn seen(id: &str, now: u64) {
+/// Note un relais qui vient de répondre ou de se présenter depuis `from`.
+/// Une adresse ne compte qu'un relais : un nouvel identifiant venu de la
+/// même adresse remplace le précédent, ce qui empêche une seule machine de
+/// remplir le Maillage de faux relais.
+pub fn seen(id: &str, from: IpAddr, now: u64) {
     let id = id.trim().to_ascii_lowercase();
     if !valid(&id) {
         return;
     }
     if let Ok(mut map) = SEEN.lock() {
         let map = map.get_or_insert_with(HashMap::new);
-        map.retain(|_, at| now.saturating_sub(*at) < FRESH);
+        map.retain(|other, (at, ip)| {
+            now.saturating_sub(*at) < FRESH && (*ip != from || *other == id)
+        });
         if map.len() < MAX || map.contains_key(&id) {
-            map.insert(id, now);
+            map.insert(id, (now, from));
         }
     }
 }
@@ -64,7 +71,7 @@ pub fn list(now: u64) -> Vec<String> {
     let mut ids: Vec<String> = map
         .iter()
         .flatten()
-        .filter(|(_, at)| now.saturating_sub(**at) < FRESH)
+        .filter(|(_, (at, _))| now.saturating_sub(*at) < FRESH)
         .map(|(id, _)| id.clone())
         .collect();
     ids.sort();
@@ -79,9 +86,21 @@ mod tests {
     fn relays_are_kept_then_forgotten() {
         let id = own_id("abcd");
         assert_eq!(id.len(), 16);
-        seen(&id, 1_000);
-        seen("pas-un-id", 1_000);
+        let ip: IpAddr = "203.0.113.7".parse().unwrap();
+        seen(&id, ip, 1_000);
+        seen("pas-un-id", ip, 1_000);
         assert!(list(1_100).contains(&id));
         assert!(!list(1_000 + FRESH + 1).contains(&id));
+    }
+
+    #[test]
+    fn one_relay_per_address() {
+        let ip: IpAddr = "198.51.100.9".parse().unwrap();
+        let (a, b) = (own_id("faux-1"), own_id("faux-2"));
+        seen(&a, ip, 1_200);
+        seen(&b, ip, 1_201);
+        let now = list(1_202);
+        assert!(now.contains(&b));
+        assert!(!now.contains(&a));
     }
 }
