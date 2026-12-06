@@ -225,7 +225,6 @@ mod moteur {
     #[test]
     fn partage_un_torrent_public_et_refuse_un_prive() {
         let root = std::env::temp_dir().join(format!("veldra-seed-{}", std::process::id()));
-        std::env::set_var("XDG_DATA_HOME", root.join("data"));
         let dir = root.join("Mon film (2002)");
         std::fs::create_dir_all(dir.join("Sub")).unwrap();
         std::fs::write(dir.join("film.mkv"), vec![7u8; 5_000_000]).unwrap();
@@ -251,7 +250,16 @@ mod moteur {
             ..Default::default()
         };
         settings.network.torrent_port = 0;
-        let engine = Engine::start(rt.handle().clone(), &settings, Vec::new()).unwrap();
+        // État du moteur dans le dossier du test : changer XDG_DATA_HOME
+        // déplaçait le dossier de données de tout le processus, et l'essai
+        // FFmpeg (compat::essai), lancé en même temps, perdait sa copie.
+        let engine = Engine::start_in(
+            rt.handle().clone(),
+            &settings,
+            Vec::new(),
+            root.join("data"),
+        )
+        .unwrap();
         let refused = rt
             .block_on(engine.seed_existing(&dir, &private, Arc::new(Progress::default())))
             .err()
