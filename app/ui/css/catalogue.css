@@ -98,7 +98,7 @@
 .download-health { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .download__health { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .availability { font-weight: 500; }
-.availability--verifie { color: var(--color-success); }
+.availability--verifie, .availability--web { color: var(--color-success); }
 .availability--connectes, .availability--vus, .availability--aucun { color: var(--color-warning); }
 
 /* Mini-liste du panneau de droite */

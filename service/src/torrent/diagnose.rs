@@ -42,6 +42,9 @@ pub struct Facts<'a> {
     pub finished: bool,
     /// Le moteur écoute les connexions entrantes.
     pub listening: bool,
+    /// Morceaux introuvables chez les sources web (fichiers modifiés sur le
+    /// site depuis la création du torrent).
+    pub web_stale: u32,
 }
 
 /// Disponibilité affichée : du plus sûr au moins sûr.
@@ -68,11 +71,14 @@ pub fn problem(f: &Facts) -> Option<&'static str> {
     }
     match f.hold {
         Some(Hold::Disque) => return Some("espace_disque"),
-        Some(Hold::File) => return None,
+        Some(Hold::File) | Some(Hold::Web) => return None,
         None => {}
     }
     if f.finished {
         return None;
+    }
+    if f.web_stale > 0 {
+        return Some("source_web_perimee");
     }
     if f.pending_for.is_some_and(|d| d >= METADATA) {
         return Some("metadonnees_introuvables");
@@ -247,6 +253,14 @@ mod tests {
         };
         assert_eq!(problem(&f), Some("metadonnees_introuvables"));
         assert_eq!(availability(&f), "aucun");
+        let f = Facts {
+            hold: Some(Hold::Web),
+            ..Facts::default()
+        };
+        assert_eq!(problem(&f), None, "en cours depuis les sources web");
+        let mut f = live(1);
+        f.web_stale = 2;
+        assert_eq!(problem(&f), Some("source_web_perimee"));
     }
 
     #[test]

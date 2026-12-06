@@ -271,6 +271,20 @@ par un superviseur (`supervisor.rs`) :
   « Vérifier les fichiers » sur une fiche fait la même analyse avant de
   télécharger, en ne demandant aux pairs que la liste des fichiers. Voir
   `service/src/torrent/executables.rs`.
+- **Sources web** (`webseed.rs`, BEP 19). Le moteur librqbit ignore la clé
+  `url-list` d'un .torrent, alors que les torrents d'Archive.org comptent
+  dessus : presque personne ne les partage en pair à pair. Quand un
+  téléchargement a des sources web et que les pairs n'envoient rien (ou moins
+  de 100 Kio/s) depuis une minute, le superviseur le met de côté dans le
+  moteur, demande les morceaux manquants en HTTP (`Range`, 4 à la fois, en
+  répartissant entre les sources), vérifie chaque morceau par son empreinte
+  SHA-1 avant de l'écrire, puis rend le torrent au moteur, qui revérifie les
+  fichiers, termine et partage. Un morceau dont l'empreinte ne correspond chez
+  aucune source (fichier modifié sur le site après la création du torrent)
+  n'est jamais écrit : il est signalé et attend un pair. Les adresses passent
+  par `safe_http` (jamais le réseau local), la limite de débit est respectée et
+  rien ne part quand le VPN est coupé. Après un redémarrage en plein milieu,
+  les morceaux déjà écrits sont relus et gardés.
 
 `cargo test -p veldrad torrent::endurance` lance deux moteurs reliés en local :
 arrêt brutal en plein téléchargement, liste tronquée et morceau abîmé sur le

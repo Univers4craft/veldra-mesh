@@ -39,6 +39,7 @@ pub mod recovery;
 mod seed;
 pub mod supervisor;
 pub mod watch;
+pub mod webseed;
 
 pub use info::TorrentInfo;
 use watch::{Hold, Watch};
@@ -288,6 +289,7 @@ impl Engine {
         let held = {
             let mut w = self.watch();
             w.forced.remove(id);
+            w.stop_web(id);
             w.release(id).is_some()
         };
         match self.rt.block_on(self.session.pause(&h)) {

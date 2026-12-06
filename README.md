@@ -130,6 +130,7 @@ Prévu :
 
 Déjà fait :
 
+- [Torrents d'Archive.org qui ne restent plus à 0 %](https://github.com/Veldra-opensource/veldra-mesh/issues/82) : quand personne ne les partage, les morceaux arrivent directement des serveurs d'Archive.org (sources web du .torrent), chacun vérifié avant d'être écrit, puis le fichier se partage en pair à pair
 - [Répondre à une demande avec un partage existant](https://github.com/Veldra-opensource/veldra-mesh/issues/75) : « Je l'ai » propose vos partages, les plus ressemblants d'abord ; celui choisi est relié à l'œuvre demandée et le demandeur est prévenu
 - [Coller un port sous Linux ne fait plus planter l'appli](https://github.com/Veldra-opensource/veldra-mesh/issues/77) : champs de port en texte dans Réglages › Réseau et Serveur, collage avec espaces ou « hôte:port » accepté, port invalide signalé au lieu d'être enregistré
 - [Connexion Iroh affichée](https://github.com/Veldra-opensource/veldra-mesh/issues/73) : « Iroh : en direct » ou « via relais » au lieu de « Joignable », qui devient « Ports ouverts » (torrents, relais)

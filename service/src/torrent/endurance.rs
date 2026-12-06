@@ -207,6 +207,8 @@ fn file_d_attente_et_disque_plein() {
         max_active: 1,
         reserve_bytes: 0,
         free_bytes: Some(1 << 40),
+        download_bps: 0,
+        web: true,
     };
     tick(&engine, &roomy, Instant::now());
     assert_eq!(state(&ha).state, "actif");
@@ -217,6 +219,8 @@ fn file_d_attente_et_disque_plein() {
         max_active: 5,
         reserve_bytes: 0,
         free_bytes: Some(4 * MB as u64),
+        download_bps: 0,
+        web: true,
     };
     tick(&engine, &tight, Instant::now());
     assert_eq!(state(&ha).state, "actif");

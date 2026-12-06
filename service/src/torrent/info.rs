@@ -34,7 +34,7 @@ pub struct TorrentInfo {
     pub peers_seen: u32,
     /// Pairs connectés qui ont le fichier complet.
     pub seeders: u32,
-    /// « complet », « verifie », « connectes », « vus » ou « aucun ».
+    /// « complet », « web », « verifie », « connectes », « vus » ou « aucun ».
     pub availability: &'static str,
     /// Code du problème à expliquer (voir `diagnose`), traduit par l'interface.
     pub problem: Option<&'static str>,
@@ -44,6 +44,8 @@ pub struct TorrentInfo {
     pub main_file: Option<super::files::MainFile>,
     /// Exécutables repérés dans le torrent (voir `executables`).
     pub executables: Option<super::executables::Alert>,
+    /// Site d'où les morceaux arrivent en ce moment (sources web).
+    pub web_host: Option<String>,
 }
 
 const MIB: f64 = 1024.0 * 1024.0;
@@ -79,8 +81,10 @@ pub fn of(h: &ManagedTorrent, watch: &Watch, listening: bool, now: Instant) -> T
         private: h.with_metadata(|m| m.info.info().private).unwrap_or(false),
         finished: s.finished,
         listening,
+        web_stale: watch.web_stale.get(&id).copied().unwrap_or(0),
     };
-    TorrentInfo {
+    let web = watch.web.get(&id);
+    let mut info = TorrentInfo {
         name: h
             .name()
             .unwrap_or_else(|| "Récupération des informations…".into()),
@@ -106,8 +110,30 @@ pub fn of(h: &ManagedTorrent, watch: &Watch, listening: bool, now: Instant) -> T
         missing_bytes: watch.missing.get(&id).copied(),
         main_file: super::files::main_file(h, &s.file_progress),
         executables: None,
+        web_host: None,
         id,
+    };
+    // Morceaux reçus des sources web : le moteur, mis de côté, ne les voit
+    // pas encore ; on montre l'avancée réelle.
+    if let Some(job) = web {
+        let done = job.done().min(job.total);
+        let speed = job.speed();
+        let remaining = job.total - done;
+        info.state = "actif";
+        info.progress = if job.total > 0 {
+            done as f64 / job.total as f64
+        } else {
+            0.0
+        };
+        info.downloaded_bytes = done;
+        info.total_bytes = info.total_bytes.max(job.total);
+        info.download_bps = speed;
+        info.eta_secs = (speed > 0 && remaining > 0).then(|| remaining / speed);
+        info.availability = "web";
+        info.problem = None;
+        info.web_host = Some(job.host.clone());
     }
+    info
 }
 
 /// Lien magnet dont le moteur cherche encore les métadonnées.
@@ -147,5 +173,6 @@ pub fn pending(
         missing_bytes: None,
         main_file: None,
         executables: None,
+        web_host: None,
     }
 }

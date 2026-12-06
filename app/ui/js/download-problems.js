@@ -34,7 +34,7 @@ const PROBLEM_ACTION = {
 /** Pairs vus et connectés, et si des données vérifiées arrivent vraiment. */
 export function availabilityLine(item) {
     if (!['actif', 'metadonnees'].includes(item.state) || item.availability === 'complet') return null;
-    const parts = [t(`dl.avail.${item.availability}`, { n: item.peers, seen: item.peers_seen })];
+    const parts = [t(`dl.avail.${item.availability}`, { n: item.peers, seen: item.peers_seen, host: item.web_host || '' })];
     if (item.seeders > 0) parts.push(t('dl.seeders', { n: item.seeders }));
     return el('span', { class: `availability availability--${item.availability}`, text: parts.join(' · ') });
 }

@@ -10,6 +10,9 @@
 //!   pas bloquer ceux qui pourraient avancer ;
 //! - **reprise après erreur** : nouvel essai de plus en plus espacé, le
 //!   moteur revérifiant alors les fichiers partiels ;
+//! - **sources web** : un téléchargement qui n'avance pas et dont le
+//!   .torrent donne des adresses web (Archive.org) est complété en HTTP
+//!   (voir `webseed`) ;
 //! - **suivi** : pairs et données vérifiées, pour `diagnose`.
 //!
 //! Une pause demandée par l'utilisateur n'est jamais levée ici.
@@ -23,6 +26,7 @@ use veldra_core::settings::Settings;
 
 use super::diagnose::{self, STALL};
 use super::watch::{Hold, Retry, Track, Watch};
+use super::webseed::{Layout, WEB_AFTER, WEB_SLOW_BPS};
 use super::{disk, Engine};
 
 const TICK: Duration = Duration::from_secs(5);
@@ -54,6 +58,10 @@ pub struct Limits {
     pub reserve_bytes: u64,
     /// `None` : place libre inconnue, on ne bloque rien.
     pub free_bytes: Option<u64>,
+    /// Débit maximum de téléchargement (octets/s), 0 = libre.
+    pub download_bps: u64,
+    /// Sources web permises (faux quand le VPN est coupé).
+    pub web: bool,
 }
 
 impl From<&Settings> for Limits {
@@ -62,6 +70,8 @@ impl From<&Settings> for Limits {
             max_active: usize::from(s.max_active_downloads),
             reserve_bytes: u64::from(s.disk_reserve_gb) * GB,
             free_bytes: disk::available(&s.download_dir),
+            download_bps: u64::from(s.download_limit_kib) * 1024,
+            web: !crate::vpn::is_cut(),
         }
     }
 }
@@ -72,6 +82,8 @@ enum Action {
     Nothing,
     Hold,
     Start,
+    /// Compléter depuis les sources web.
+    Web(Box<Layout>),
 }
 
 pub(super) fn tick(engine: &Engine, limits: &Limits, now: Instant) {
@@ -100,6 +112,7 @@ pub(super) fn tick(engine: &Engine, limits: &Limits, now: Instant) {
         match action {
             Action::Hold => engine.hold(&h),
             Action::Start => engine.restart(&h),
+            Action::Web(layout) => engine.start_web(h, *layout, limits.download_bps),
             Action::Nothing => {}
         }
     }
@@ -109,6 +122,7 @@ struct Plan {
     /// Place encore disponible pour finir les téléchargements.
     budget: Option<u64>,
     slots: usize,
+    web: bool,
 }
 
 impl Plan {
@@ -116,13 +130,20 @@ impl Plan {
         Self {
             budget: l.free_bytes.map(|f| f.saturating_sub(l.reserve_bytes)),
             slots: l.max_active.max(1),
+            web: l.web,
         }
     }
 
     fn decide(&mut self, w: &mut Watch, hash: &str, h: &ManagedTorrent, now: Instant) -> Action {
         let s = h.stats();
         follow(w, hash, &s, now);
+        // Téléchargement web en cours : il occupe une place de la file.
+        if w.web.contains_key(hash) {
+            self.slots = self.slots.saturating_sub(1);
+            return Action::Nothing;
+        }
         if s.finished {
+            w.web_stale.remove(hash);
             w.release(hash);
             w.retries.remove(hash);
             return Action::Nothing;
@@ -179,11 +200,38 @@ impl Plan {
             return retry(w, hash, now);
         }
         if was_held && paused {
-            Action::Start
-        } else {
-            Action::Nothing
+            return Action::Start;
         }
+        if running && self.web {
+            if let Some(layout) = web_wanted(w, hash, h, now) {
+                return Action::Web(Box::new(layout));
+            }
+        }
+        Action::Nothing
     }
+}
+
+/// Sources web à utiliser : le torrent en a, et les pairs n'envoient rien
+/// (ou presque) depuis une minute.
+fn web_wanted(w: &mut Watch, hash: &str, h: &ManagedTorrent, now: Instant) -> Option<Layout> {
+    if w.no_web.contains(hash) || w.web_retry.get(hash).is_some_and(|t| now < *t) {
+        return None;
+    }
+    let t = w.tracks.get(hash)?;
+    let live = now.duration_since(t.since);
+    if live < WEB_AFTER {
+        return None;
+    }
+    let quiet = now.duration_since(t.verified_at.unwrap_or(t.since)) >= WEB_AFTER;
+    let slow = t.checked / live.as_secs().max(1) < WEB_SLOW_BPS;
+    if !quiet && !slow {
+        return None;
+    }
+    let layout = Engine::web_layout(h);
+    if layout.is_none() && h.with_metadata(|_| ()).is_ok() {
+        w.no_web.insert(hash.to_owned());
+    }
+    layout
 }
 
 /// Nouvel essai si le délai est passé.

@@ -8,10 +8,13 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use veldra_core::fsutil;
+
+use super::webseed::Job;
 
 /// Pourquoi le superviseur a mis un téléchargement de côté.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,6 +24,9 @@ pub enum Hold {
     File,
     /// Pas assez de place sur le disque de destination.
     Disque,
+    /// Mis de côté dans le moteur pendant qu'il se télécharge depuis ses
+    /// sources web (voir `webseed`). Après un redémarrage, il est relancé.
+    Web,
 }
 
 impl Hold {
@@ -28,6 +34,7 @@ impl Hold {
         match self {
             Hold::File => "file",
             Hold::Disque => "disque",
+            Hold::Web => "actif",
         }
     }
 }
@@ -68,6 +75,14 @@ pub struct Watch {
     pub retries: HashMap<String, Retry>,
     /// Repris à la main alors qu'ils attendaient leur tour : jamais remis en file.
     pub forced: HashSet<String>,
+    /// Téléchargements en cours depuis leurs sources web.
+    pub web: HashMap<String, Arc<Job>>,
+    /// Morceaux modifiés sur le site d'origine depuis la création du torrent.
+    pub web_stale: HashMap<String, u32>,
+    /// Prochain essai des sources web permis.
+    pub web_retry: HashMap<String, Instant>,
+    /// Torrents sans source web : inutile de relire leur .torrent.
+    pub no_web: HashSet<String>,
     file: Option<PathBuf>,
 }
 
@@ -108,6 +123,17 @@ impl Watch {
         self.tracks.remove(hash);
         self.retries.remove(hash);
         self.forced.remove(hash);
+        self.stop_web(hash);
+        self.web_stale.remove(hash);
+        self.web_retry.remove(hash);
+        self.no_web.remove(hash);
+    }
+
+    /// Arrête un téléchargement web en cours (pause ou retrait voulus).
+    pub fn stop_web(&mut self, hash: &str) {
+        if let Some(job) = self.web.remove(hash) {
+            job.cancel();
+        }
     }
 
     fn save(&self) {
