@@ -9,8 +9,9 @@
 //! « pair », et l'interface relance sa recherche.
 //!
 //! Limites anti-abus :
-//! - côté serveur, `PER_ADDRESS` recherches par minute et par adresse, et
-//!   `GLOBAL` en tout ; au-delà, réponse 429 ;
+//! - côté serveur, `PER_ADDRESS` recherches par minute et par demandeur
+//!   (son adresse IP, ou son identifiant Iroh vérifié quand la demande
+//!   arrive par le tunnel), et `GLOBAL` en tout ; au-delà, réponse 429 ;
 //! - côté demandeur, une recherche distante à la fois, au plus une toutes
 //!   les `MIN_GAP`, et la même question n'est pas reposée avant `REPEAT`.
 
@@ -66,15 +67,38 @@ struct Answer {
 
 // ---------------------------------------------------------------- serveur
 
+/// Qui pose la question : une adresse IP (voie HTTP directe) ou un pair
+/// Iroh (identifiant vérifié par le tunnel).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Caller {
+    Address(IpAddr),
+    Peer([u8; 32]),
+}
+
+impl Caller {
+    /// Demandeur d'une requête reçue par le serveur de fiches. Toutes les
+    /// requêtes arrivent de 127.0.0.1 (porte d'entrée ou tunnel Iroh) :
+    /// l'origine réelle est celle notée par `quic::front`.
+    fn of(request: &Request) -> Option<Self> {
+        match crate::quic::front::origin(request.remote_addr())? {
+            crate::quic::front::Origin::Direct(a) if !a.ip().is_loopback() => {
+                Some(Self::Address(a.ip()))
+            }
+            crate::quic::front::Origin::Direct(_) => None,
+            crate::quic::front::Origin::Iroh(id) => Some(Self::Peer(id)),
+        }
+    }
+}
+
 /// Fenêtres glissantes des recherches reçues.
 #[derive(Default)]
 struct Limiter {
     all: VecDeque<Instant>,
-    by_address: HashMap<IpAddr, VecDeque<Instant>>,
+    by_address: HashMap<Caller, VecDeque<Instant>>,
 }
 
 impl Limiter {
-    fn allow(&mut self, from: Option<IpAddr>, now: Instant) -> bool {
+    fn allow(&mut self, from: Option<Caller>, now: Instant) -> bool {
         let expired = |q: &mut VecDeque<Instant>| {
             while q.front().is_some_and(|t| now.duration_since(*t) >= WINDOW) {
                 q.pop_front();
@@ -143,12 +167,7 @@ pub fn handle(request: Request, enabled: bool) -> Option<Request> {
         reply(request, 400, "{}".into());
         return None;
     };
-    // Derrière un tunnel (Iroh), toutes les requêtes viennent de ce PC : la
-    // limite globale protège alors seule.
-    let from = request
-        .remote_addr()
-        .map(|a| a.ip())
-        .filter(|ip| !ip.is_loopback());
+    let from = Caller::of(&request);
     let allowed = limiter()
         .lock()
         .map(|mut l| l.allow(from, Instant::now()))
@@ -355,12 +374,20 @@ mod tests {
     fn la_limite_par_adresse_et_globale_tient() {
         let mut l = Limiter::default();
         let t = Instant::now();
-        let a: IpAddr = "203.0.113.1".parse().unwrap();
+        let a = Caller::Address("203.0.113.1".parse().unwrap());
         for _ in 0..PER_ADDRESS {
             assert!(l.allow(Some(a), t));
         }
         assert!(!l.allow(Some(a), t));
-        assert!(l.allow(Some("203.0.113.2".parse().unwrap()), t));
+        assert!(l.allow(Some(Caller::Address("203.0.113.2".parse().unwrap())), t));
+        // Chaque pair Iroh a sa propre fenêtre, même s'ils passent tous par
+        // le même tunnel local.
+        let p = Caller::Peer([7; 32]);
+        for _ in 0..PER_ADDRESS {
+            assert!(l.allow(Some(p), t));
+        }
+        assert!(!l.allow(Some(p), t));
+        assert!(l.allow(Some(Caller::Peer([8; 32])), t));
         // Une minute plus tard, la fenêtre est libre.
         assert!(l.allow(Some(a), t + WINDOW));
         let mut g = Limiter::default();
@@ -380,6 +407,35 @@ mod tests {
         );
         assert_eq!(may_ask("essai-unique", t + MIN_GAP), Err("deja-posee"));
         assert_eq!(may_ask("autre-question", t + MIN_GAP * 2), Ok(()));
+    }
+
+    /// Une requête passée par le tunnel Iroh est comptée pour son pair, pas
+    /// pour 127.0.0.1.
+    #[test]
+    fn le_demandeur_est_le_pair_iroh_pas_le_tunnel() {
+        use tokio::io::AsyncWriteExt;
+        let server = Server::http("127.0.0.1:0").unwrap();
+        let internal = server.server_addr().to_ip().unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let id = [42u8; 32];
+        let caller = rt.block_on(async {
+            let (mut stream, _noted) = crate::quic::front::connect_internal(
+                internal,
+                crate::quic::front::Origin::Iroh(id),
+            )
+            .await
+            .unwrap();
+            stream
+                .write_all(b"GET /v1/recherche?q=essai HTTP/1.1\r\nHost: x\r\n\r\n")
+                .await
+                .unwrap();
+            let request = server.recv().unwrap();
+            Caller::of(&request)
+        });
+        assert_eq!(caller, Some(Caller::Peer(id)));
     }
 
     /// Un Veldra sert ses fiches ; un autre les trouve par la recherche.

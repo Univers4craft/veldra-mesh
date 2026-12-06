@@ -110,7 +110,8 @@ lecture ajoute les nouveautés sans rien effacer. Couper une source retire ses f
   dans ce qu'il transmet déjà au relevé, depuis ses propres connexions de lecture.
   Les fiches reçues passent par le même contrôle que le relevé (signature, quota par
   clé, `peers::admit`) et entrent avec l'origine « pair ». Limites : côté serveur,
-  10 recherches par minute et par adresse et 120 en tout (réponse 429 au-delà) ;
+  10 recherches par minute et par demandeur (adresse IP, ou identifiant Iroh vérifié
+  quand la demande arrive par le tunnel) et 120 en tout (réponse 429 au-delà) ;
   côté demandeur, une recherche distante à la fois, au plus une toutes les 3 s, et
   la même question pas reposée avant 2 minutes.
 - **Santé partagée des torrents** (`service/src/sante.rs`, `catalogue/health.rs`) :
