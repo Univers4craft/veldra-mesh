@@ -160,9 +160,7 @@ mod tests {
         let list: Revocations = serde_json::from_str(raw).unwrap();
         let key = list.signatures[0].cle.clone();
         assert!(list.verify_with(&[&key]));
-        assert!(list
-            .reason("0123456789abcdef0123456789abcdef", 2)
-            .is_some());
+        assert!(list.reason("0123456789abcdef0123456789abcdef", 2).is_some());
     }
 
     #[test]
