@@ -1102,7 +1102,9 @@ mod tests {
             body.published_at = at;
             body.sign(&id).unwrap()
         };
-        assert!(c.insert(&signed_at(unix_now() + 2 * 24 * 3600), "pair").is_err());
+        assert!(c
+            .insert(&signed_at(unix_now() + 2 * 24 * 3600), "pair")
+            .is_err());
         assert!(c.insert(&signed_at(i64::MAX as u64), "pair").is_err());
         assert!(c.insert(&signed_at(unix_now() + 60), "pair").is_ok());
     }
