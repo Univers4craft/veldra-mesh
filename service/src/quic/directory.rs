@@ -116,7 +116,7 @@ struct Entry {
 }
 
 /// Premier nouvel essai d'un pair HTTP qui n'a pas donné sa carte Iroh.
-const ASK_RETRY: u64 = 90;
+const ASK_RETRY: u64 = 60;
 
 #[derive(Default)]
 pub struct Directory {
@@ -257,13 +257,15 @@ impl Directory {
     }
 
     /// Vrai si ce pair HTTP doit être (re)interrogé : tous les `every` s'il
-    /// a répondu, plus tôt s'il n'a pas répondu (pas encore à jour, pas
-    /// prêt) : 90 s, puis 3 min, 6 min… sans dépasser `every`.
+    /// a répondu, bien plus tôt s'il n'a pas répondu (pas encore à jour,
+    /// en train de redémarrer, saturé) : 60 s, puis toutes les 2 min. Une
+    /// demande coûte une petite requête HTTP.
     pub fn should_ask(&self, peer: SocketAddrV4, now: u64, every: u64) -> bool {
         self.asked.get(&peer).is_none_or(|(at, misses)| {
             let wait = match misses {
                 0 => every,
-                n => (ASK_RETRY << (n - 1).min(8)).min(every),
+                1 => ASK_RETRY.min(every),
+                _ => (2 * ASK_RETRY).min(every),
             };
             now.saturating_sub(*at) >= wait
         })
@@ -324,15 +326,16 @@ mod tests {
         let every = 15 * 60;
         assert!(d.should_ask(p, 0, every));
         d.asked(p, None, 0);
-        assert!(!d.should_ask(p, 89, every));
-        assert!(d.should_ask(p, 90, every));
-        d.asked(p, None, 90);
-        assert!(!d.should_ask(p, 90 + 179, every));
-        assert!(d.should_ask(p, 90 + 180, every));
+        assert!(!d.should_ask(p, 59, every));
+        assert!(d.should_ask(p, 60, every));
+        d.asked(p, None, 60);
+        assert!(!d.should_ask(p, 60 + 119, every));
+        assert!(d.should_ask(p, 60 + 120, every));
         for i in 0..20 {
             d.asked(p, None, 1000 + i);
         }
-        assert!(d.should_ask(p, 1019 + every, every));
+        // Jamais plus de 2 min d'attente tant qu'il ne répond pas.
+        assert!(d.should_ask(p, 1019 + 120, every));
         d.asked(p, Some("abc"), 5000);
         assert!(!d.should_ask(p, 5000 + every - 1, every));
         assert!(d.should_ask(p, 5000 + every, every));

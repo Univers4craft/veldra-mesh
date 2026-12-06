@@ -62,7 +62,13 @@ const MAX_LISTING_BYTES: usize = 512 * 1024;
 fn debug(args: std::fmt::Arguments) {
     static ON: OnceLock<bool> = OnceLock::new();
     if *ON.get_or_init(|| std::env::var_os("VELDRA_IROH_DEBUG").is_some()) {
-        eprintln!("Iroh : {args}");
+        let t = now() % 86_400;
+        eprintln!(
+            "Iroh [{:02}:{:02}:{:02}] : {args}",
+            t / 3600,
+            t / 60 % 60,
+            t % 60
+        );
     }
 }
 
@@ -276,6 +282,7 @@ impl Quic {
     /// pairs du même réseau.
     fn my_card(&self, lan: bool) -> Card {
         let mut card = Card::from_addr(&self.endpoint.addr());
+        card.relay = self.relay_as_seen(card.relay.take(), true);
         card.addrs.retain(|a| match a {
             SocketAddr::V4(v4) => {
                 !v4.ip().is_loopback()
@@ -294,6 +301,32 @@ impl Quic {
             }
         }
         card
+    }
+
+    /// Adresse de son propre relais par la boucle locale.
+    fn own_local_relay(&self) -> Option<RelayUrl> {
+        relay::url_for(SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.fiche_port))
+    }
+
+    /// Adresse de relais telle que les autres la voient (publique) ↔ telle
+    /// que ce PC la rejoint (locale), pour son propre relais seulement.
+    fn relay_as_seen(&self, raw: Option<String>, outward: bool) -> Option<String> {
+        let raw = raw?;
+        let st = self.state.lock().ok();
+        let public = st
+            .as_ref()
+            .and_then(|s| s.own_relay.as_ref())
+            .map(|u| u.to_string());
+        let local = self.own_local_relay().map(|u| u.to_string());
+        let (from, to) = if outward {
+            (local, public)
+        } else {
+            (public, local)
+        };
+        match (from, to) {
+            (Some(from), Some(to)) if raw == from => Some(to),
+            _ => Some(raw),
+        }
     }
 
     /// Adresse UDP publique d'Iroh quand ce PC est relais (même IP que son
@@ -372,6 +405,13 @@ impl Quic {
                 }
             });
         }
+        debug(format_args!(
+            "liaison avec {} fermée : {}",
+            &id[..10],
+            conn.close_reason()
+                .map(|r| r.to_string())
+                .unwrap_or_else(|| "?".into())
+        ));
         if let Ok(mut st) = self.state.lock() {
             if st
                 .conns
@@ -410,7 +450,9 @@ impl Quic {
     }
 
     async fn connect(self: &Arc<Self>, card: Card) -> Option<Connection> {
-        let addr: EndpointAddr = card.to_addr()?;
+        let mut local = card.clone();
+        local.relay = self.relay_as_seen(local.relay.take(), false);
+        let addr: EndpointAddr = local.to_addr()?;
         {
             let mut st = self.state.lock().ok()?;
             if !st.connecting.insert(card.id.clone()) {
@@ -858,10 +900,18 @@ impl Quic {
             let Ok(st) = self.state.lock() else {
                 return;
             };
-            let mut wanted: Vec<RelayUrl> = st.own_relay.iter().cloned().collect();
+            // Son propre relais, Iroh le rejoint par la boucle locale : par
+            // l'IP publique, il faudrait que la box renvoie vers l'intérieur
+            // ses propres paquets, ce que beaucoup ne font pas (ou mal).
+            let mut wanted: Vec<RelayUrl> = st
+                .own_relay
+                .as_ref()
+                .and_then(|_| self.own_local_relay())
+                .into_iter()
+                .collect();
             for raw in st.dir.relays(now()) {
                 if let Some(url) = relay::parse_url(&raw, self.allow_local) {
-                    if !wanted.contains(&url) {
+                    if Some(&url) != st.own_relay.as_ref() && !wanted.contains(&url) {
                         wanted.push(url);
                     }
                 }
