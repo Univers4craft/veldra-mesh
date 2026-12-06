@@ -120,10 +120,13 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
 - [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : Mac Apple Silicon et Intel, compilée et signée sur GitHub comme les autres
+- [Mises à jour visibles depuis la 0.3.0](https://github.com/Veldra-opensource/veldra-mesh/issues/31) : correctif fusionné (la casse de « Veldra-opensource » ne bloque plus rien), il arrivera chez vous avec la 0.3.1
 
 Déjà fait :
 
 - [Réseau social sur Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4) : voir et joindre les pairs derrière un CGNAT (4G/5G), sans serveur externe obligatoire
+- [Ce qu'un observateur peut voir](https://github.com/Veldra-opensource/veldra-mesh/issues/20) : rendez-vous DHT et drapeau « privé » expliqués plus haut
+- [Plus de fenêtres de console qui clignotent](https://github.com/Veldra-opensource/veldra-mesh/issues/30) sous Windows
 - [Mises à jour signées sur GitHub](https://github.com/Veldra-opensource/veldra-mesh/issues/5) après validation manuelle, pair à pair en secours
 - [Refus des torrents privés](https://github.com/Veldra-opensource/veldra-mesh/issues/6) au lieu de retirer leur drapeau « privé »
 - [Quotas et preuve de travail plus forte](https://github.com/Veldra-opensource/veldra-mesh/issues/7) pour le courrier stocké
