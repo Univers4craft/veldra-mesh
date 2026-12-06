@@ -120,7 +120,6 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
 - [Version macOS](https://github.com/Veldra-opensource/veldra-mesh/issues/39) : Mac Apple Silicon et Intel, compilée et signée sur GitHub comme les autres
-- [Corrections après le test de la 0.3.2 sous Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/64) : version et licence dans À propos, libellés écrasés, instruction de pare-feu propre à chaque système, diagnostic de téléchargement, chiffres du maillage, une seule fenêtre au lancement
 
 Prévu :
 
@@ -131,6 +130,7 @@ Prévu :
 
 Déjà fait :
 
+- [Corrections après le test de la 0.3.2 sous Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/64) : version et licence dans À propos, libellés écrasés, instruction de pare-feu propre à chaque système, diagnostic de téléchargement, chiffres du maillage, une seule fenêtre au lancement
 - [Réseau social sur Iroh](https://github.com/Veldra-opensource/veldra-mesh/issues/4) : voir et joindre les pairs derrière un CGNAT (4G/5G), sans serveur externe obligatoire
 - [Ce qu'un observateur peut voir](https://github.com/Veldra-opensource/veldra-mesh/issues/20) : rendez-vous DHT et drapeau « privé » expliqués plus haut
 - [Plus de fenêtres de console qui clignotent](https://github.com/Veldra-opensource/veldra-mesh/issues/30) sous Windows
