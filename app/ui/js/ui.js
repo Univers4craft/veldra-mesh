@@ -35,10 +35,65 @@ export function icon(name, extra = '') {
     return svg;
 }
 
+const TOAST_MS = 4500;
+const TOAST_ICONS = { error: 'alert', success: 'check-circle', info: 'info' };
+/** Écart entre la barre de recherche et la notification, en pixels. */
+const TOAST_GAP = 12;
+/** Largeur minimale à côté de la recherche ; sinon, juste en dessous. */
+const TOAST_MIN = 240;
+
+/**
+ * Place la notification à droite de la barre de recherche, à la même
+ * hauteur ; sans barre (écran de connexion), en haut au centre. CSSOM :
+ * la CSP refuse les attributs style.
+ */
+function placeToasts(box) {
+    const search = document.querySelector('.topbar .search');
+    const r = search?.getBoundingClientRect();
+    const s = box.style;
+    s.right = 'auto';
+    s.bottom = 'auto';
+    if (!r || r.width === 0) {
+        box.dataset.place = 'top';
+        s.top = '';
+        s.left = '';
+        s.maxWidth = '';
+        return;
+    }
+    const account = document.querySelector('.topbar .account')?.getBoundingClientRect();
+    const limit = account && account.width > 0 ? account.left : window.innerWidth;
+    const room = limit - r.right - 2 * TOAST_GAP;
+    box.dataset.place = 'search';
+    if (room >= TOAST_MIN) {
+        s.top = `${r.top}px`;
+        s.left = `${r.right + TOAST_GAP}px`;
+        s.maxWidth = `${room}px`;
+    } else {
+        s.top = `${r.bottom + 8}px`;
+        s.left = `${r.left}px`;
+        s.maxWidth = `${Math.max(r.width, TOAST_MIN)}px`;
+    }
+}
+
+/**
+ * Notification brève, à côté de la barre de recherche. Une seule à la
+ * fois : la plus récente remplace la précédente, et un message identique
+ * (« service occupé » répété par plusieurs appels) prolonge celle qui est
+ * affichée au lieu de s'empiler.
+ */
 export function toast(message, kind = 'info') {
     const box = document.querySelector('[data-toasts]');
-    const node = el('div', { class: 'toast', dataset: { kind }, text: message });
-    box.append(node);
+    if (!box) return;
+    const text = String(message ?? '');
+    let node = [...box.children].find((n) => n.dataset.kind === kind && n.dataset.text === text);
+    if (!node) {
+        node = el('div', {
+            class: 'toast', role: kind === 'error' ? 'alert' : 'status', title: text,
+            dataset: { kind, text },
+        }, icon(TOAST_ICONS[kind] ?? 'info', 'icon--sm toast__icon'), el('span', { class: 'toast__text', text }));
+        box.replaceChildren(node);
+    }
+    placeToasts(box);
     // Au-dessus des fenêtres ouvertes (<dialog>), qui passent sinon devant :
     // on la remet en tête à chaque message.
     if (box.showPopover) {
@@ -47,12 +102,16 @@ export function toast(message, kind = 'info') {
             box.showPopover();
         } catch { /* ancien moteur : position fixe habituelle */ }
     }
-    setTimeout(() => {
-        node.remove();
-        if (!box.childElementCount && box.hidePopover) {
-            try { box.hidePopover(); } catch { /* déjà fermée */ }
-        }
-    }, 4500);
+    clearTimeout(node.toastTimer);
+    node.toastTimer = setTimeout(() => {
+        node.classList.add('is-leaving');
+        setTimeout(() => {
+            node.remove();
+            if (!box.childElementCount && box.hidePopover) {
+                try { box.hidePopover(); } catch { /* déjà fermée */ }
+            }
+        }, 180);
+    }, TOAST_MS);
 }
 
 export function setLoading(button, loading) {
