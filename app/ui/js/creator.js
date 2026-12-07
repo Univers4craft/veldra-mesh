@@ -10,6 +10,8 @@ import { bindDialog, el, errorMessage, formatDate, toast } from './ui.js';
 
 const MAX_IMAGES = 3;
 const INBOX_EVERY = 5 * 60_000;
+/** Identifiants des lettres déjà lues sur ce PC (la clé du créateur n'y vit qu'à un endroit). */
+const READ_KEY = 'veldra.creator.read';
 
 export function initCreator() {
     const dialog = document.getElementById('creator-dialog');
@@ -80,23 +82,39 @@ function initInbox() {
     const notes = dialog.querySelector('[data-creator-notes]');
     bindDialog(dialog);
     let last = [];
+    let read = loadRead();
+
+    function showCount() {
+        const unread = last.filter((note) => !read.has(note.id)).length;
+        count.textContent = String(unread);
+        count.hidden = unread === 0;
+    }
 
     async function refresh() {
         try {
             const inbox = await api.creatorInbox();
             button.hidden = !inbox.creator;
             last = inbox.notes ?? [];
-            count.textContent = String(last.length);
-            count.hidden = last.length === 0;
+            // Oublie les lettres expirées pour que la liste des lues reste petite.
+            const present = new Set(last.map((note) => note.id));
+            if ([...read].some((id) => !present.has(id))) {
+                read = new Set([...read].filter((id) => present.has(id)));
+                saveRead(read);
+            }
+            showCount();
         } catch {
             /* service indisponible : nouvel essai au prochain tour */
         }
     }
 
     button.addEventListener('click', () => {
-        notes.replaceChildren(...last.map(noteNode));
+        notes.replaceChildren(...last.map((note) => noteNode(note, !read.has(note.id))));
         dialog.querySelector('[data-creator-empty]').hidden = last.length > 0;
         dialog.showModal();
+        // Ouvrir la liste vaut lecture : la pastille disparaît.
+        last.forEach((note) => read.add(note.id));
+        saveRead(read);
+        showCount();
         refresh();
     });
     document.addEventListener('view:show', (e) => { if (e.detail === 'messages') refresh(); });
@@ -104,8 +122,25 @@ function initInbox() {
     refresh();
 }
 
-function noteNode(note) {
-    return el('li', { class: 'creator-note card' },
+function loadRead() {
+    try {
+        const ids = JSON.parse(localStorage.getItem(READ_KEY) ?? '[]');
+        return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
+    } catch {
+        return new Set();
+    }
+}
+
+function saveRead(read) {
+    try {
+        localStorage.setItem(READ_KEY, JSON.stringify([...read]));
+    } catch {
+        /* stockage plein ou interdit : la pastille reviendra au prochain lancement */
+    }
+}
+
+function noteNode(note, unread = false) {
+    return el('li', { class: `creator-note card${unread ? ' creator-note--new' : ''}` },
         el('p', { class: 'creator-note__meta muted', text: t('creator.meta', { date: formatDate(note.at), build: note.version || '?' }) }),
         note.text && el('p', { class: 'creator-note__text', text: note.text }),
         note.images?.length > 0 && el('div', { class: 'creator__images' }, note.images

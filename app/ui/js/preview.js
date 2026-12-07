@@ -414,7 +414,11 @@ const commands = {
     vpn_wireguard_import: () => { const tunnel = { interface: `vwg-fr-${wgTunnels.length + 12}`, endpoint: 'fr-12.protonvpn.net', active: false }; wgTunnels.push(tunnel); return tunnel; },
     vpn_wireguard_remove: ({ name }) => { wgTunnels = wgTunnels.filter((x) => x.interface !== name); return {}; },
     creator_write: () => ({}),
-    creator_inbox: () => ({ creator: true, notes: [{ id: 'a', text: 'Le filtre 4K ne trouve rien dans les séries.', images: [], version: '20261204', at: Math.floor(Date.now() / 1000) - 3600 }] }),
+    creator_inbox: () => ({ creator: true, notes: [
+        { id: 'a', text: 'Le filtre 4K ne trouve rien dans les séries.', images: [], version: '20261204', at: Math.floor(Date.now() / 1000) - 3600 },
+        { id: 'b', text: 'Merci pour le suivi de séries, il est top !', images: [], version: '20261205', at: Math.floor(Date.now() / 1000) - 7200 },
+        { id: 'c', text: 'Le plein écran se ferme quand je change de chaîne.', images: [], version: '20261206', at: Math.floor(Date.now() / 1000) - 86400 },
+    ] }),
     direct_send: ({ to, text, replyTo, attachment }) => {
         const m = { ...message(ME, session?.pseudo ?? 'moi', text, replyTo), attachment: fakeAttachment(attachment), to, row: direct.length + 1 };
         direct.push(m);
