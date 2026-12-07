@@ -43,7 +43,7 @@ pub fn dir_size(path: &Path) -> u64 {
 /// chaque connexion en consomment un, et la limite par défaut de Linux
 /// (1024) est vite atteinte avec quelques gros torrents.
 #[cfg(unix)]
-const WANTED_FILES: u64 = 16_384;
+const WANTED_FILES: u64 = 65_536;
 
 /// Relève la limite de fichiers ouverts du processus, sans dépasser le
 /// plafond fixé par le système.

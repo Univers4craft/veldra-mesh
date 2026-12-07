@@ -284,7 +284,7 @@ pub fn start(engine: Engine, readers: Readers, settings: Arc<RwLock<Settings>>) 
         .spawn(move || loop {
             let pause = settings.read().map(|s| s.pause_executables).unwrap_or(true);
             check(&engine, pause, |hash| {
-                readers.get().category_of_hash(hash).ok().flatten()
+                readers.heavy().category_of_hash(hash).ok().flatten()
             });
             thread::sleep(TICK);
         });

@@ -18,6 +18,7 @@ mod filters;
 mod fts;
 pub mod hashes;
 pub mod health;
+mod index_vues;
 pub mod masked;
 pub use by_work::WorkFiche;
 mod meta;
@@ -31,8 +32,9 @@ mod torznab;
 mod variant;
 mod works;
 pub use enrich::Todo;
+pub use index_vues::build_in_background as build_indexes_in_background;
 pub use meta::TRIED_PREFIX as META_TRIED_PREFIX;
-pub use readers::Readers;
+pub use readers::{is_interrupted, Readers};
 #[cfg(test)]
 pub(crate) use torznab::add_for_tests;
 pub use torznab::TorznabRow;

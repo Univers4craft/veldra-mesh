@@ -271,7 +271,19 @@ fn run() -> std::io::Result<()> {
             eprintln!("port de fiches {} indisponible : {e}", network.fiche_port);
         }
     }
-    messaging::start(&rt, messaging.clone(), found.clone(), network.fiche_port);
+    // Messagerie sur ses propres fils : le moteur torrent, quand il attend
+    // le disque, ne retarde plus l'envoi d'un message.
+    let messaging_runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .thread_name("veldra-messages")
+        .build()?;
+    messaging::start(
+        messaging_runtime.handle(),
+        messaging.clone(),
+        found.clone(),
+        network.fiche_port,
+    );
     refresh_sources(importer.clone(), settings.clone());
     lan::start(found.clone(), network.fiche_port);
     startup::step("DHT");
@@ -364,8 +376,12 @@ fn run() -> std::io::Result<()> {
         rt: rt.clone(),
     };
     startup::done();
+    // Index des listes du catalogue : plusieurs minutes sur une grosse base,
+    // donc en arrière-plan, service déjà ouvert.
+    catalogue::build_indexes_in_background(&catalogue_path);
     api.ready(services);
     drop(iroh_runtime);
+    drop(messaging_runtime);
     drop(runtime);
     Ok(())
 }

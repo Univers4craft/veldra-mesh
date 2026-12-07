@@ -4,6 +4,7 @@
 //! `{"error": "message lisible"}` avec un code HTTP 4xx/5xx.
 
 use std::io::Read;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use serde::de::DeserializeOwned;
@@ -61,13 +62,60 @@ pub fn bind() -> std::io::Result<Server> {
     Server::http(local_api::address()).map_err(std::io::Error::other)
 }
 
-/// Demandes lentes traitées en même temps (catalogue, statistiques).
-const WORKERS: usize = 8;
+/// Files de demandes, chacune avec ses propres fils : une demande longue
+/// (liste du catalogue, attente du réseau ou du disque) ne peut jamais
+/// occuper les fils des petites demandes de l'interface (ouvrir une fiche,
+/// les réglages), qui restent toujours libres.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// Petites demandes de l'interface : réponse en quelques millisecondes.
+    Quick,
+    /// Lectures longues du catalogue (liste, compteurs, statistiques).
+    Catalogue,
+    /// Demandes qui attendent un autre PC, un serveur ou le disque.
+    Waiting,
+}
+
+/// Fils de chaque file.
+const QUICK_WORKERS: usize = 8;
+const CATALOGUE_WORKERS: usize = 3;
+const WAITING_WORKERS: usize = 6;
+/// Demandes en attente dans une file au-delà desquelles on répond tout de
+/// suite « occupé » : sinon l'interface, qui redemande, empile des milliers
+/// de connexions sans réponse jusqu'à épuiser les fichiers ouverts.
+const MAX_PENDING: usize = 64;
 /// Fils qui reçoivent les demandes : ils répondent eux-mêmes à « tu es
-/// là ? » (`/v1/status`) et passent le reste aux `WORKERS`. Ainsi l'état du
-/// service répond tout de suite même quand tous les autres fils attendent le
-/// catalogue (gros import en cours).
+/// là ? » (`/v1/status`) et passent le reste à la file qui convient.
 const FRONT: usize = 2;
+
+/// File d'une demande, d'après son adresse.
+fn kind(method: &Method, url: &str) -> Kind {
+    let path = url.split('?').next().unwrap_or(url);
+    let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    // Recherches de Sonarr, Radarr ou Prowlarr : lectures longues.
+    if crate::torznab::Torznab::handles(url) {
+        return Kind::Catalogue;
+    }
+    match parts.as_slice() {
+        // Lectures longues, ou attente du verrou d'écriture du catalogue
+        // (tenu par l'import et les sources d'infos).
+        ["v1", "catalogue", "search" | "sources" | "proposals" | "import" | "enrich"]
+        | ["v1", "catalogue", "masques", ..]
+        | ["v1", "doublons", ..] => Kind::Catalogue,
+        ["v1", "catalogue", "recherche-distante" | "bande-annonce", ..]
+        | ["v1", "serveur" | "seedbox" | "calendrier" | "lisible" | "tele" | "boutique", ..]
+        | ["v1", "torrents", _, "lire", _]
+        | ["v1", "torrents", "fichier" | "contenu"]
+        | ["v1", "shares", "torrents" | "sous-dossiers" | "torrent-prive"]
+        | ["v1", "maj", "verifier" | "source" | "installer"]
+        | ["v1", "pseudo", "verifier"]
+        | ["v1", "demandes", "recherche"]
+        | ["v1", "outils", "torrent"]
+        | ["v1", "scan"] => Kind::Waiting,
+        ["v1", "ffmpeg" | "demandes"] if *method == Method::Post => Kind::Waiting,
+        _ => Kind::Quick,
+    }
+}
 
 /// Ouvre l'API tout de suite, avant que le reste du service soit prêt : le
 /// démarrage (moteur torrent, partages) peut prendre plusieurs minutes, et
@@ -79,31 +127,39 @@ pub fn serve_early(server: Server, token: String) -> Starting {
     let ready: Arc<std::sync::OnceLock<Services>> = Default::default();
     let expected = Arc::new(format!("Bearer {token}"));
     let token = Arc::new(token);
-    let (queue, slow) = mpsc::channel::<Request>();
-    let slow = Arc::new(Mutex::new(slow));
-    let mut workers: Vec<_> = (0..WORKERS)
-        .map(|_| {
-            let (slow, ready, expected) = (slow.clone(), ready.clone(), expected.clone());
-            std::thread::spawn(move || loop {
-                let next = slow.lock().map(|rx| rx.recv());
+    let mut workers = Vec::new();
+    let mut queue = |count: usize| {
+        let (tx, rx) = mpsc::channel::<Request>();
+        let rx = Arc::new(Mutex::new(rx));
+        let pending = Arc::new(AtomicUsize::new(0));
+        for _ in 0..count {
+            let (rx, ready, expected) = (rx.clone(), ready.clone(), expected.clone());
+            let pending = pending.clone();
+            workers.push(std::thread::spawn(move || loop {
+                let next = rx.lock().map(|rx| rx.recv());
                 let Ok(Ok(request)) = next else {
                     return;
                 };
+                pending.fetch_sub(1, Ordering::Relaxed);
                 match ready.get() {
                     Some(services) => answer(request, &expected, services),
                     None => starting(request),
                 }
-            })
-        })
-        .collect();
+            }));
+        }
+        Lane { tx, pending }
+    };
+    let quick = queue(QUICK_WORKERS);
+    let catalogue = queue(CATALOGUE_WORKERS);
+    let waiting = queue(WAITING_WORKERS);
     workers.extend((0..FRONT).map(|_| {
-        let (server, ready, expected, queue, token) = (
+        let (server, ready, expected, token) = (
             server.clone(),
             ready.clone(),
             expected.clone(),
-            queue.clone(),
             token.clone(),
         );
+        let (quick, catalogue, waiting) = (quick.clone(), catalogue.clone(), waiting.clone());
         std::thread::spawn(move || {
             while let Ok(request) = server.recv() {
                 // Défi du client, même pendant le démarrage : il vérifie que
@@ -118,7 +174,17 @@ pub fn serve_early(server: Server, token: String) -> Starting {
                         answer(request, &expected, services)
                     }
                     Some(_) => {
-                        if queue.send(request).is_err() {
+                        let to = match kind(request.method(), request.url()) {
+                            Kind::Quick => &quick,
+                            Kind::Catalogue => &catalogue,
+                            Kind::Waiting => &waiting,
+                        };
+                        if to.pending.load(Ordering::Relaxed) >= MAX_PENDING {
+                            busy_now(request);
+                            continue;
+                        }
+                        to.pending.fetch_add(1, Ordering::Relaxed);
+                        if to.tx.send(request).is_err() {
                             return;
                         }
                     }
@@ -127,6 +193,24 @@ pub fn serve_early(server: Server, token: String) -> Starting {
         })
     }));
     Starting { ready, workers }
+}
+
+/// File de demandes : envoi vers ses fils et nombre en attente.
+#[derive(Clone)]
+struct Lane {
+    tx: std::sync::mpsc::Sender<Request>,
+    pending: Arc<AtomicUsize>,
+}
+
+/// File pleine : « occupé » tout de suite, l'interface réessaiera.
+fn busy_now(request: Request) {
+    let header = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let body = json!({ "error": "Le service est très occupé, réessaie dans un instant." });
+    let _ = request.respond(
+        Response::from_string(body.to_string())
+            .with_status_code(503)
+            .with_header(header),
+    );
 }
 
 /// API ouverte, services en cours de démarrage.
@@ -307,7 +391,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         (Method::Post, ["v1", "catalogue", "search"]) => {
             let mut q: SearchQuery = body(request)?;
             q.hide_adult = s.settings.read().map_err(internal)?.hide_adult;
-            let found = s.readers.get().search(&q).map_err(internal)?;
+            let found = s.readers.heavy().search(&q).map_err(busy)?;
             to_json(found)
         }
         // Peu de résultats ici : la question part chez les autres Veldra.
@@ -404,7 +488,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             Ok(json!({ "image_hex": image }))
         }
         (Method::Get, ["v1", "catalogue", "sources"]) => {
-            let counts = s.readers.get().origin_counts().map_err(internal)?;
+            let counts = s.readers.heavy().origin_counts().map_err(busy)?;
             // Total avant le rangement par source : chaque fiche une fois.
             let total: u64 = counts.iter().map(|(_, n)| u64::from(*n)).sum();
             let mut counts: serde_json::Map<String, serde_json::Value> =
@@ -421,7 +505,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             }
             let used = catalogue_bytes();
             // Fiches cachées parce que leur torrent est mort (voir `sante`).
-            let hidden_dead = s.readers.get().hidden_count().unwrap_or(0);
+            let hidden_dead = s.readers.heavy().hidden_count().unwrap_or(0);
             Ok(
                 json!({ "import": s.importer.status(), "counts": counts, "total": total, "used_bytes": used, "max_mb": cache_ceiling(used), "hidden_dead": hidden_dead }),
             )
@@ -445,7 +529,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             Ok(json!({ "import": s.importer.status() }))
         }
         (Method::Get, ["v1", "catalogue", "masques"]) => {
-            let list = s.readers.get().masked_publishers().map_err(internal)?;
+            let list = s.readers.heavy().masked_publishers().map_err(busy)?;
             to_json(list)
         }
         (Method::Post, ["v1", "catalogue", "masques"]) => {
@@ -475,7 +559,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         }
         (Method::Get, ["v1", "catalogue", "proposals"]) => {
             let settings = s.settings.read().map_err(internal)?;
-            let per_category = s.readers.get().category_counts().map_err(internal)?;
+            let per_category = s.readers.heavy().category_counts().map_err(busy)?;
             let mut list = s.proposals.suggestions(&settings);
             list.extend(crate::import::suggest::collections(
                 &settings,
@@ -891,6 +975,19 @@ fn to_json<T: Serialize>(value: T) -> Reply {
     serde_json::to_value(value).map_err(internal)
 }
 
+/// Erreur d'une lecture longue du catalogue : coupée faute de temps, elle
+/// dit à l'interface de réessayer plutôt que « erreur interne ».
+fn busy(e: rusqlite::Error) -> (u16, String) {
+    if crate::catalogue::is_interrupted(&e) {
+        (
+            503,
+            "Le catalogue est très occupé, réessaie dans un instant.".into(),
+        )
+    } else {
+        internal(e)
+    }
+}
+
 fn internal<E: std::fmt::Display>(e: E) -> (u16, String) {
     eprintln!("erreur interne : {e}");
     (500, "Erreur interne du service.".into())
@@ -921,6 +1018,29 @@ fn check_hash(hash: &str) -> Result<(), (u16, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn les_demandes_longues_ont_leur_propre_file() {
+        let get = |u| kind(&Method::Get, u);
+        assert_eq!(get("/v1/catalogue/fiche/abc"), Kind::Quick);
+        assert_eq!(get("/v1/catalogue/image/abc"), Kind::Quick);
+        assert_eq!(get("/v1/messagerie/salon/fr"), Kind::Quick);
+        assert_eq!(get("/v1/settings"), Kind::Quick);
+        assert_eq!(get("/v1/torrents"), Kind::Quick);
+        assert_eq!(kind(&Method::Post, "/v1/catalogue/search"), Kind::Catalogue);
+        assert_eq!(get("/v1/catalogue/sources"), Kind::Catalogue);
+        assert_eq!(
+            kind(&Method::Delete, "/v1/catalogue/masques/k"),
+            Kind::Catalogue
+        );
+        assert_eq!(kind(&Method::Post, "/v1/serveur/connecter"), Kind::Waiting);
+        assert_eq!(
+            get("/v1/catalogue/bande-annonce/x?langue=fr"),
+            Kind::Waiting
+        );
+        assert_eq!(get("/v1/torrents/abc/lire/0?debut=0"), Kind::Waiting);
+        assert_eq!(get("/v1/demandes/recherche?q=x"), Kind::Waiting);
+    }
 
     #[test]
     fn le_service_releve_le_defi_sans_donner_son_jeton() {

@@ -112,7 +112,7 @@ impl Home {
         }
 
         let (found, fulfilled) = {
-            let cat = self.readers.get();
+            let cat = self.readers.heavy();
             (self.follows.check(&cat), self.wishes.fulfilled(&cat))
         };
         for (title, episode, fiche) in &found.notices {
@@ -209,7 +209,7 @@ impl Home {
                     work: None,
                 }),
         );
-        let cat = self.readers.get();
+        let cat = self.readers.heavy();
         for item in &mut list {
             item.work = cat
                 .by_hash(&item.id)

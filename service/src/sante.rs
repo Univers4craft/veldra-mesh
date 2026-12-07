@@ -158,7 +158,7 @@ pub fn handle(request: Request, enabled: bool) -> Option<Request> {
         .filter(|_| enabled)
         .and_then(|after| {
             let readers = crate::recherche::readers()?;
-            let cat = readers.get();
+            let cat = readers.heavy();
             cat.own_checks_since(after, PAGE).ok()
         });
     let response = match list {
