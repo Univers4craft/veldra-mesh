@@ -23,3 +23,5 @@ librqbit-dualstack-sockets = { path = "vendor/librqbit-dualstack-sockets" }
 # Nœud DHT de Veldra lié à la carte du VPN dès la création de son socket
 # (voir vendor/README.md).
 mainline = { path = "vendor/mainline" }
+# Sockets d'Iroh liés à la carte du VPN, recréations comprises (idem).
+netwatch = { path = "vendor/netwatch" }

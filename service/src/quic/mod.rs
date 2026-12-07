@@ -221,6 +221,9 @@ impl Quic {
     async fn bind(s: Start) -> anyhow::Result<Arc<Self>> {
         let secret = load_or_create_key(&s.data_dir.join("iroh-key"))?;
         let vpn = crate::vpn::bind_ip();
+        // VPN actif : chaque socket UDP d'Iroh, recréations comprises, est
+        // lié aussi à la carte du VPN avant d'être ouvert (vpn.rs).
+        crate::vpn::install_iroh_socket_hook();
         let relays_allowed = vpn.is_none();
         let provider = iroh::tls::default_provider();
         let verifier: iroh_relay::tls::ServerCertVerifierBuilder =
@@ -266,20 +269,6 @@ impl Quic {
                     .await?
             }
         };
-        // VPN actif : sockets d'Iroh liés aussi à la carte du VPN (vpn.rs),
-        // avant le premier envoi (sans relais ni recherche d'adresse, Iroh
-        // n'envoie rien tant qu'on ne joint personne). Sinon, rien ne part.
-        if vpn.is_some() && cfg!(any(target_os = "linux", target_os = "macos")) {
-            let bound: usize = endpoint
-                .bound_sockets()
-                .into_iter()
-                .map(crate::vpn::bind_open_udp_sockets)
-                .sum::<std::io::Result<usize>>()?;
-            if bound == 0 {
-                endpoint.close().await;
-                anyhow::bail!("sockets d'Iroh introuvables pour les lier à la carte du VPN");
-            }
-        }
         let client =
             crate::safe_http::peer_client(Duration::from_secs(15), Duration::from_secs(5))?;
         Ok(Arc::new(Self {

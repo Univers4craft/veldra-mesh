@@ -42,6 +42,7 @@ fs4 = { version = "0.13", features = ["sync"] }
 sha2 = "0.10"
 network-interface = "2"
 # Liaison des sockets du nœud DHT et d'Iroh à la carte du VPN (vpn.rs).
+netwatch = "0.20"
 socket2 = { version = "0.6", features = ["all"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 # Réglages › Serveur : connexion SSH au serveur relais de l'utilisateur.

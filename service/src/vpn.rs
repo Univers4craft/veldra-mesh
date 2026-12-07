@@ -177,88 +177,50 @@ pub fn client() -> reqwest::ClientBuilder {
 /// paquets ne peuvent plus sortir par une autre carte, même si la table de
 /// routage les y enverrait. Linux : SO_BINDTODEVICE ; macOS : IP_BOUND_IF.
 /// Windows : rien à faire, l'adresse du VPN suffit (voir en tête).
-pub fn bind_socket(socket: socket2::SockRef<'_>) -> std::io::Result<()> {
+pub fn bind_socket(socket: socket2::SockRef<'_>, v6: bool) -> std::io::Result<()> {
     match device() {
-        Some(name) => bind_socket_to(socket, &name),
+        Some(name) => bind_socket_to(socket, &name, v6),
         None => Ok(()),
     }
 }
 
-/// Pour le nœud DHT de Veldra (`mainline`), appelé avant tout envoi.
+/// Pour le nœud DHT de Veldra (`mainline`, IPv4), appelé avant tout envoi.
 pub fn dht_socket_hook(socket: &std::net::UdpSocket) -> std::io::Result<()> {
-    bind_socket(socket2::SockRef::from(socket))
+    bind_socket(socket2::SockRef::from(socket), false)
+}
+
+/// Pour Iroh : tout socket UDP qu'il crée (`netwatch`), y compris ceux qu'il
+/// recrée après un changement de réseau, est lié à la carte du VPN avant
+/// d'être ouvert. Une erreur fait échouer sa création : rien ne part.
+pub fn install_iroh_socket_hook() {
+    netwatch::set_default_configure(|socket, family| {
+        bind_socket(
+            socket2::SockRef::from(&socket),
+            family == netwatch::IpFamily::V6,
+        )
+    });
 }
 
 #[cfg(target_os = "linux")]
-fn bind_socket_to(socket: socket2::SockRef<'_>, name: &str) -> std::io::Result<()> {
+fn bind_socket_to(socket: socket2::SockRef<'_>, name: &str, _v6: bool) -> std::io::Result<()> {
     socket.bind_device(Some(name.as_bytes()))
 }
 
 #[cfg(target_os = "macos")]
-fn bind_socket_to(socket: socket2::SockRef<'_>, name: &str) -> std::io::Result<()> {
+fn bind_socket_to(socket: socket2::SockRef<'_>, name: &str, v6: bool) -> std::io::Result<()> {
     let cname = std::ffi::CString::new(name).map_err(std::io::Error::other)?;
     let index = std::num::NonZeroU32::new(unsafe { libc::if_nametoindex(cname.as_ptr()) })
         .ok_or_else(std::io::Error::last_os_error)?;
-    match socket.local_addr()?.as_socket() {
-        Some(std::net::SocketAddr::V6(_)) => socket.bind_device_by_index_v6(Some(index)),
-        _ => socket.bind_device_by_index_v4(Some(index)),
+    if v6 {
+        socket.bind_device_by_index_v6(Some(index))
+    } else {
+        socket.bind_device_by_index_v4(Some(index))
     }
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-fn bind_socket_to(_socket: socket2::SockRef<'_>, _name: &str) -> std::io::Result<()> {
+fn bind_socket_to(_socket: socket2::SockRef<'_>, _name: &str, _v6: bool) -> std::io::Result<()> {
     Ok(())
-}
-
-/// Lie à la carte du VPN les sockets UDP de ce processus déjà ouverts sur
-/// `local` (ceux qu'Iroh crée lui-même, sans réglage pour la carte). À
-/// appeler avant le premier envoi. Renvoie le nombre de sockets liés.
-#[cfg(unix)]
-pub fn bind_open_udp_sockets(local: std::net::SocketAddr) -> std::io::Result<usize> {
-    use std::os::fd::BorrowedFd;
-    if device().is_none() {
-        return Ok(0);
-    }
-    let mut bound = 0;
-    for fd in open_fds() {
-        // Seulement un descripteur ouvert ; rien d'autre ne ferme de socket
-        // pendant l'appel (démarrage d'Iroh), et on n'en ferme aucun.
-        if unsafe { libc::fcntl(fd, libc::F_GETFD) } == -1 {
-            continue;
-        }
-        let fd = unsafe { BorrowedFd::borrow_raw(fd) };
-        let socket = socket2::SockRef::from(&fd);
-        let udp_here = socket.r#type().is_ok_and(|t| t == socket2::Type::DGRAM)
-            && socket
-                .local_addr()
-                .ok()
-                .and_then(|a| a.as_socket())
-                .is_some_and(|a| a == local);
-        if udp_here {
-            bind_socket(socket)?;
-            bound += 1;
-        }
-    }
-    Ok(bound)
-}
-
-#[cfg(not(unix))]
-pub fn bind_open_udp_sockets(_local: std::net::SocketAddr) -> std::io::Result<usize> {
-    Ok(0)
-}
-
-#[cfg(unix)]
-fn open_fds() -> Vec<std::os::fd::RawFd> {
-    #[cfg(target_os = "linux")]
-    if let Ok(dir) = std::fs::read_dir("/proc/self/fd") {
-        return dir
-            .flatten()
-            .filter_map(|e| e.file_name().to_str()?.parse().ok())
-            .collect();
-    }
-    // macOS (ou /proc absent) : les numéros possibles, un par un.
-    let max = unsafe { libc::getdtablesize() }.clamp(0, 65_536);
-    (0..max).collect()
 }
 
 pub fn report(configured: &str) -> Report {
