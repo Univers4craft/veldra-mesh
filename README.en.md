@@ -132,6 +132,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 Already done:
 
+- [Security fixes in 0.3.4](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.4), reported by aritmp: the torrent engine is bound to the VPN adapter on Linux, macOS and Windows ([advisory](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-8hww-hwmq-86j9)); private-message routes can no longer be hijacked and pickups are proven ([advisory](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-p3vw-f469-p2v4), partial fix); a magnet link's `.torrent` is only fetched from a public address and verified ([advisory](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-98wv-8xjh-56h6)); the local API token is only sent to the real service ([advisory](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-h963-68w2-4688)); local-network announces are bounded ([advisory](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-8hm5-85cv-5hmq))
 - [Hourly speed schedule](https://github.com/Veldra-opensource/veldra-mesh/issues/18): a 7 days × 24 hours grid in Settings › Downloads to limit upload and download speeds at certain hours (full speed at night, limited during the day…), without restarting downloads
 - [Archive.org torrents no longer stuck at 0%](https://github.com/Veldra-opensource/veldra-mesh/issues/82): when nobody shares them, pieces come straight from Archive.org's servers (the .torrent's web seeds), each one verified before it is written, then the file is shared peer to peer
 - [NAS build (Docker)](https://github.com/Veldra-opensource/veldra-mesh/issues/10): amd64/arm64 Docker image for Synology, QNAP or a home server, managed from Settings › Server over a direct connection (local network only, requests signed with the container's token), with NAS folders to share (see [docs/DOCKER.md](docs/DOCKER.md#english))
@@ -217,7 +218,7 @@ The UI also opens in a browser with an in-memory fake service: `cd app/ui && pyt
 Thanks to everyone who contributed code:
 
 - **Geoffrey Vogel** ([@GeoffreyVogel1](https://github.com/GeoffreyVogel1)): optional network word for the DHT rendezvous (#33).
-- **aritmp** ([@aritmp](https://github.com/aritmp)): private messages from older versions no longer lost (#70), listings dated in the future refused (#36), GitHub Actions pinned to commit SHAs (#35).
+- **aritmp** ([@aritmp](https://github.com/aritmp)): private messages from older versions no longer lost (#70), listings dated in the future refused (#36), GitHub Actions pinned to commit SHAs (#35), five vulnerabilities reported and fixed in 0.3.4 (VPN, private messages, magnet links, local API, local network).
 
 ## License
 

@@ -132,6 +132,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 Déjà fait :
 
+- [Correctifs de sécurité de la 0.3.4](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.4), signalés par aritmp : le moteur torrent est lié à la carte du VPN sous Linux, macOS et Windows ([avis](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-8hww-hwmq-86j9)) ; route des messages privés non détournable et relève prouvée ([avis](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-p3vw-f469-p2v4), correctif partiel) ; `.torrent` d'un lien magnet téléchargé seulement depuis une adresse publique et vérifié ([avis](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-98wv-8xjh-56h6)) ; jeton de l'API locale envoyé seulement au vrai service ([avis](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-h963-68w2-4688)) ; annonces du réseau local bornées ([avis](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/GHSA-8hm5-85cv-5hmq))
 - [Planning de vitesse par heure](https://github.com/Veldra-opensource/veldra-mesh/issues/18) : une grille de 7 jours × 24 heures dans Réglages › Téléchargements, pour limiter l'envoi et la réception à certaines heures (pleine vitesse la nuit, limitée en journée…), sans redémarrer les téléchargements
 - [Torrents d'Archive.org qui ne restent plus à 0 %](https://github.com/Veldra-opensource/veldra-mesh/issues/82) : quand personne ne les partage, les morceaux arrivent directement des serveurs d'Archive.org (sources web du .torrent), chacun vérifié avant d'être écrit, puis le fichier se partage en pair à pair
 - [Version NAS (Docker)](https://github.com/Veldra-opensource/veldra-mesh/issues/10) : image Docker amd64/arm64 pour Synology, QNAP ou serveur maison, pilotée depuis Réglages › Serveur en connexion directe (réseau local seulement, demandes signées avec le jeton du conteneur), avec les dossiers du NAS à partager (voir [docs/DOCKER.md](docs/DOCKER.md))
@@ -217,7 +218,7 @@ L'interface s'ouvre aussi dans un navigateur, avec un faux service en mémoire :
 Merci à celles et ceux qui ont participé au code :
 
 - **Geoffrey Vogel** ([@GeoffreyVogel1](https://github.com/GeoffreyVogel1)) : mot de réseau facultatif pour le rendez-vous DHT (#33).
-- **aritmp** ([@aritmp](https://github.com/aritmp)) : messages privés des anciennes versions qui ne se perdent plus (#70), fiches datées dans le futur refusées (#36), actions GitHub épinglées par empreinte (#35).
+- **aritmp** ([@aritmp](https://github.com/aritmp)) : messages privés des anciennes versions qui ne se perdent plus (#70), fiches datées dans le futur refusées (#36), actions GitHub épinglées par empreinte (#35), cinq failles signalées et corrigées dans la 0.3.4 (VPN, messages privés, liens magnet, API locale, réseau local).
 
 ## Licence
 
