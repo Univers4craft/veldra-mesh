@@ -38,7 +38,7 @@ export const summary = (m) => m.text || (m.attachment ? `📎 ${m.attachment.nam
  * Affiche `messages` (triés par date) dans `list`. Garde la vue en bas si
  * elle y était déjà, pour ne pas sauter pendant qu'on lit plus haut.
  */
-export function renderMessages(list, messages, { me, onReply, onHide = null, toBottom = false }) {
+export function renderMessages(list, messages, { me, onReply, onHide = null, onPerson = null, toBottom = false }) {
     const scroller = list;
     const atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
     const byId = new Map(messages.map((m) => [m.id, m]));
@@ -47,12 +47,19 @@ export function renderMessages(list, messages, { me, onReply, onHide = null, toB
         const grouped = previous && previous.from === m.from && m.sent_at - previous.sent_at < GROUP_SECS && !m.reply_to;
         previous = m;
         const quoted = m.reply_to ? byId.get(m.reply_to) : null;
+        // Clic sur l'avatar ou le pseudo d'un autre : sa carte (écrire, bloquer).
+        const clickable = onPerson && m.from !== me;
+        const avatar = el('span', { class: 'avatar msg__avatar', 'aria-hidden': 'true', text: avatarLetter(m.pseudo) });
+        const author = [el('strong', { class: 'msg__author', text: m.pseudo }), el('span', { class: 'msg__fp', text: `·${fingerprint(m.from)}` })];
+        const personButton = (cls, ...children) => el('button', {
+            class: cls, type: 'button', 'aria-haspopup': 'menu', title: t('block.cardTitle', { pseudo: m.pseudo }),
+            onclick: (event) => onPerson(m, event.currentTarget),
+        }, ...children);
         return el('li', { class: 'msg', dataset: { mine: String(m.from === me), grouped: String(Boolean(grouped)) } },
-            grouped ? null : el('span', { class: 'avatar msg__avatar', 'aria-hidden': 'true', text: avatarLetter(m.pseudo) }),
+            grouped ? null : (clickable ? personButton('msg__avatar-btn', avatar) : avatar),
             el('div', { class: 'msg__body' },
                 grouped ? null : el('p', { class: 'msg__meta' },
-                    el('strong', { class: 'msg__author', text: m.pseudo }),
-                    el('span', { class: 'msg__fp', text: `·${fingerprint(m.from)}` }),
+                    clickable ? personButton('msg__who', ...author) : author,
                     el('time', { class: 'msg__time', text: formatTime(m.sent_at) })),
                 m.reply_to ? el('p', { class: 'msg__quote', text: quoted ? `${quoted.pseudo} : ${excerpt(summary(quoted))}` : t('chat.quoteMissing') }) : null,
                 m.text ? el('p', { class: 'msg__text', text: m.text }) : null,
@@ -66,7 +73,7 @@ export function renderMessages(list, messages, { me, onReply, onHide = null, toB
                     class: 'icon-btn msg__reply', type: 'button',
                     title: t('chat.hide', { pseudo: m.pseudo }), 'aria-label': t('chat.hide', { pseudo: m.pseudo }),
                     onclick: () => onHide(m),
-                }, icon('shield', 'icon--sm')) : null));
+                }, icon('block', 'icon--sm')) : null));
     });
     list.replaceChildren(...items);
     // Une image qui finit de charger après coup garde la vue en bas (voir attach.js).

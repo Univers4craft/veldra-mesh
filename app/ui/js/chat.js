@@ -6,6 +6,7 @@
 import { api } from './api.js';
 import { roomName } from './languages.js';
 import { t } from './i18n.js';
+import { menuItem, openMenu, personHeader } from './person-menu.js';
 import { bindComposer, personRow, renderMessages } from './talk.js';
 import { errorMessage, prefs, setText, toast } from './ui.js';
 
@@ -24,6 +25,8 @@ export function initChat({ onWriteTo }) {
     let timer = null;
     let peopleTimer = null;
     let visible = false;
+    /** Personnes en ligne (tous salons), pour la carte d'un pseudo. */
+    let online = [];
 
     const composer = bindComposer(view.querySelector('[data-chat-form]'), async (text, replyTo, attachment) => {
         try {
@@ -59,13 +62,24 @@ export function initChat({ onWriteTo }) {
     }
 
     function show(toBottom = false) {
-        renderMessages(list, messages, { me, toBottom, onReply: (m) => composer.setReply(m), onHide: hide });
+        renderMessages(list, messages, { me, toBottom, onReply: (m) => composer.setReply(m), onHide: hide, onPerson: showCard });
         view.querySelector('[data-chat-empty]').hidden = messages.length > 0;
         if (visible) markRead();
         else showUnread();
     }
 
-    // Masquer quelqu'un : ses messages disparaissent ici et dans les salons
+    // Carte d'une personne, au clic sur son pseudo : écrire en privé, bloquer.
+    function showCard(m, anchor) {
+        const person = { user: m.from, pseudo: m.pseudo, online: online.some((p) => p.user === m.from) };
+        openMenu(anchor, [
+            personHeader(person),
+            menuItem('mail', t('chat.writeTo', { pseudo: m.pseudo }), () => onWriteTo(person)),
+            menuItem('reply', t('chat.reply'), () => composer.setReply(m)),
+            menuItem('block', t('block.person', { pseudo: m.pseudo }), () => hide(m), { danger: true }),
+        ]);
+    }
+
+    // Bloquer quelqu'un : ses messages disparaissent ici et dans les salons
     // des fiches (la liste, pour revenir en arrière, est sous le salon de
     // chaque fiche).
     async function hide(m) {
@@ -96,6 +110,7 @@ export function initChat({ onWriteTo }) {
     async function refreshPeople() {
         try {
             const everyone = (await api.messagingPeople()).filter((p) => p.online && p.user !== me);
+            online = everyone;
             showContacts(everyone);
             const people = everyone.filter((p) => p.room === room);
             setText('[data-online-count]', String(people.length + 1), view);

@@ -83,3 +83,23 @@
 .creator-note { display: grid; gap: var(--space-2); padding: var(--space-4); }
 .creator-note__meta { font-size: 0.8rem; }
 .creator-note__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Bloquer : bouton de l'en-tête des MP, bandeau, carte d'une personne */
+.talk__who { flex: 1; min-width: 0; }
+.talk__head-actions { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
+.talk__block[data-blocked="true"] { color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 45%, transparent); }
+.talk__blocked { grid-row: 3; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); color: var(--color-text-muted); font-size: 0.85rem; }
+.talk__blocked .icon { flex: none; color: var(--color-danger); }
+.talk__blocked[hidden] { display: none; }
+.msg__who { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: var(--radius-sm); }
+.msg__who:hover .msg__author, .msg__who:focus-visible .msg__author { text-decoration: underline; }
+.msg__avatar-btn { grid-column: 1; align-self: start; padding: 0; border: 0; background: none; border-radius: var(--radius-full); cursor: pointer; }
+
+.pmenu { position: fixed; z-index: 60; min-width: 230px; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); animation: rise var(--duration-fast) var(--easing); }
+.pmenu__head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); margin-bottom: var(--space-1); }
+.pmenu__who { display: grid; min-width: 0; }
+.pmenu__status { font-size: 0.8rem; }
+.pmenu__item { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
+.pmenu__item:hover, .pmenu__item:focus-visible { background: var(--color-surface-raised); outline: none; }
+.pmenu__item--danger { color: var(--color-danger); }
+.pmenu__sep { margin: var(--space-1) 0; border: 0; border-top: 1px solid var(--color-border); }

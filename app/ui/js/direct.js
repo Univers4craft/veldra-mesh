@@ -6,6 +6,7 @@
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { avatarLetter, bindComposer, excerpt, fingerprint, personRow, renderMessages, summary } from './talk.js';
+import { menuItem, menuSeparator, openMenu } from './person-menu.js';
 import { bindDialog, el, errorMessage, prefs, setText, toast } from './ui.js';
 
 const POLL_MS = 3000;
@@ -27,6 +28,8 @@ export function initDirect() {
     const threads = new Map();
     let people = [];
     let read = {};
+    /** Clés bloquées (la même liste que « Bloquer » dans les salons). */
+    let blocked = new Set();
 
     const composer = bindComposer(form, async (text, replyTo, attachment) => {
         try {
@@ -43,10 +46,54 @@ export function initDirect() {
         visible = event.detail === 'messages';
         if (visible) {
             refreshPeople();
+            loadBlocked().then(() => { if (open) showThread(); });
             showConversations();
             if (open) showThread();
         }
     });
+
+    // En-tête d'une conversation : Bloquer / Débloquer, et le menu « ⋯ ».
+    const blockButton = view.querySelector('[data-dm-block]');
+    blockButton.addEventListener('click', () => toggleBlock());
+    view.querySelector('[data-dm-more]').addEventListener('click', (event) => {
+        const person = personOf(open.user);
+        const isBlocked = blocked.has(person.user);
+        openMenu(event.currentTarget, [
+            menuItem('copy', t('block.copyKey'), () => {
+                navigator.clipboard?.writeText(person.user);
+                toast(t('block.keyCopied'));
+            }),
+            menuItem('trash', t('block.clear'), () => toast(t('block.cleared', { pseudo: person.pseudo }))),
+            menuSeparator(),
+            menuItem('block', isBlocked ? t('block.unblock') : t('block.person', { pseudo: person.pseudo }), () => toggleBlock(), { danger: !isBlocked }),
+        ], { align: 'end' });
+    });
+
+    async function loadBlocked() {
+        try {
+            blocked = new Set((await api.chatHidden()).map((h) => h.user));
+        } catch {
+            /* service momentanément injoignable */
+        }
+    }
+
+    async function toggleBlock() {
+        const person = personOf(open.user);
+        try {
+            if (blocked.has(person.user)) {
+                await api.chatUnhide(person.user);
+                blocked.delete(person.user);
+                toast(t('block.unblocked', { pseudo: person.pseudo }));
+            } else {
+                await api.chatHide(person.user, person.pseudo);
+                blocked.add(person.user);
+                toast(t('block.blocked', { pseudo: person.pseudo }));
+            }
+            showThread();
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        }
+    }
 
     view.querySelector('[data-dm-new]').addEventListener('click', async () => {
         await refreshPeople();
@@ -154,7 +201,12 @@ export function initDirect() {
         setText('[data-dm-name]', `${person.pseudo}·${fingerprint(person.user)}`, view);
         setText('[data-dm-status]', person.online ? t('dm.online') : t('dm.offlineNote'), view);
         view.querySelector('[data-dm-placeholder]').hidden = true;
-        form.hidden = false;
+        const isBlocked = blocked.has(person.user);
+        blockButton.dataset.blocked = String(isBlocked);
+        setText('[data-dm-block-label]', isBlocked ? t('block.unblock') : t('block.button'), view);
+        view.querySelector('[data-dm-blocked]').hidden = !isBlocked;
+        setText('[data-dm-blocked-text]', t('block.banner', { pseudo: person.pseudo }), view);
+        form.hidden = isBlocked;
         renderMessages(list, threads.get(open.user) ?? [], { me, toBottom, onReply: (m) => composer.setReply(m) });
         markRead(open.user);
     }
@@ -174,6 +226,7 @@ export function initDirect() {
         start(identity) {
             me = identity.me;
             loadRead();
+            loadBlocked();
             refresh();
             refreshPeople();
             timer = setInterval(refresh, POLL_MS);
@@ -186,6 +239,7 @@ export function initDirect() {
             list.replaceChildren();
             form.hidden = true;
             view.querySelector('[data-dm-head]').hidden = true;
+            view.querySelector('[data-dm-blocked]').hidden = true;
             view.querySelector('[data-dm-placeholder]').hidden = false;
             badge.hidden = true;
         },
