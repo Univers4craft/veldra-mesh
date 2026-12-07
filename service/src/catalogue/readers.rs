@@ -17,7 +17,10 @@ use std::time::{Duration, Instant};
 use super::Catalogue;
 
 /// Lectures courtes servies en même temps.
-const QUICK: usize = 3;
+const QUICK: usize = 4;
+/// Vignettes servies en même temps : une grille en demande des dizaines
+/// d'un coup, elles ne doivent pas retarder l'ouverture d'une fiche.
+const IMAGES: usize = 4;
 /// Lectures longues servies en même temps.
 const HEAVY: usize = 3;
 /// Au-delà, une lecture longue est interrompue (erreur « interrupted »).
@@ -78,6 +81,7 @@ impl Pool {
 #[derive(Clone)]
 pub struct Readers {
     quick: Arc<Pool>,
+    images: Arc<Pool>,
     heavy: Arc<Pool>,
     epoch: Instant,
 }
@@ -87,6 +91,7 @@ impl Readers {
         let epoch = Instant::now();
         Ok(Self {
             quick: Arc::new(Pool::open(path, QUICK, epoch)?),
+            images: Arc::new(Pool::open(path, IMAGES, epoch)?),
             heavy: Arc::new(Pool::open(path, HEAVY, epoch)?),
             epoch,
         })
@@ -95,6 +100,15 @@ impl Readers {
     /// Lecture courte (une fiche, une image, quelques lignes).
     pub fn get(&self) -> Reader<'_> {
         let (guard, _) = self.quick.take();
+        Reader {
+            guard,
+            deadline: None,
+        }
+    }
+
+    /// Lecture d'une vignette, sur ses propres connexions.
+    pub fn images(&self) -> Reader<'_> {
+        let (guard, _) = self.images.take();
         Reader {
             guard,
             deadline: None,

@@ -74,12 +74,15 @@ enum Kind {
     Catalogue,
     /// Demandes qui attendent un autre PC, un serveur ou le disque.
     Waiting,
+    /// Vignettes du catalogue : des dizaines d'un coup par grille.
+    Images,
 }
 
 /// Fils de chaque file.
 const QUICK_WORKERS: usize = 8;
 const CATALOGUE_WORKERS: usize = 3;
 const WAITING_WORKERS: usize = 6;
+const IMAGE_WORKERS: usize = 4;
 /// Demandes en attente dans une file au-delà desquelles on répond tout de
 /// suite « occupé » : sinon l'interface, qui redemande, empile des milliers
 /// de connexions sans réponse jusqu'à épuiser les fichiers ouverts.
@@ -113,6 +116,7 @@ fn kind(method: &Method, url: &str) -> Kind {
         | ["v1", "outils", "torrent"]
         | ["v1", "scan"] => Kind::Waiting,
         ["v1", "ffmpeg" | "demandes"] if *method == Method::Post => Kind::Waiting,
+        ["v1", "catalogue", "image", _] => Kind::Images,
         _ => Kind::Quick,
     }
 }
@@ -152,6 +156,7 @@ pub fn serve_early(server: Server, token: String) -> Starting {
     let quick = queue(QUICK_WORKERS);
     let catalogue = queue(CATALOGUE_WORKERS);
     let waiting = queue(WAITING_WORKERS);
+    let images = queue(IMAGE_WORKERS);
     workers.extend((0..FRONT).map(|_| {
         let (server, ready, expected, token) = (
             server.clone(),
@@ -159,7 +164,12 @@ pub fn serve_early(server: Server, token: String) -> Starting {
             expected.clone(),
             token.clone(),
         );
-        let (quick, catalogue, waiting) = (quick.clone(), catalogue.clone(), waiting.clone());
+        let (quick, catalogue, waiting, images) = (
+            quick.clone(),
+            catalogue.clone(),
+            waiting.clone(),
+            images.clone(),
+        );
         std::thread::spawn(move || {
             while let Ok(request) = server.recv() {
                 // Défi du client, même pendant le démarrage : il vérifie que
@@ -178,6 +188,7 @@ pub fn serve_early(server: Server, token: String) -> Starting {
                             Kind::Quick => &quick,
                             Kind::Catalogue => &catalogue,
                             Kind::Waiting => &waiting,
+                            Kind::Images => &images,
                         };
                         if to.pending.load(Ordering::Relaxed) >= MAX_PENDING {
                             busy_now(request);
@@ -484,7 +495,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             if hidden_adult(s, id).is_err() {
                 return Ok(json!({ "image_hex": null }));
             }
-            let image = s.readers.get().image(id).map_err(internal)?;
+            let image = s.readers.images().image(id).map_err(internal)?;
             Ok(json!({ "image_hex": image }))
         }
         (Method::Get, ["v1", "catalogue", "sources"]) => {
@@ -1023,7 +1034,7 @@ mod tests {
     fn les_demandes_longues_ont_leur_propre_file() {
         let get = |u| kind(&Method::Get, u);
         assert_eq!(get("/v1/catalogue/fiche/abc"), Kind::Quick);
-        assert_eq!(get("/v1/catalogue/image/abc"), Kind::Quick);
+        assert_eq!(get("/v1/catalogue/image/abc"), Kind::Images);
         assert_eq!(get("/v1/messagerie/salon/fr"), Kind::Quick);
         assert_eq!(get("/v1/settings"), Kind::Quick);
         assert_eq!(get("/v1/torrents"), Kind::Quick);
