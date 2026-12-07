@@ -1,0 +1,8 @@
+# Scripts et fichiers lus sur Linux/macOS : toujours en fins de ligne LF,
+# même extraits sur Windows (core.autocrlf), sinon dash échoue sur
+# « set: Illegal option - » (le \r collé à l'option).
+*.sh      text eol=lf
+*.service text eol=lf
+*.timer   text eol=lf
+*.tpl     text eol=lf
+Dockerfile text eol=lf

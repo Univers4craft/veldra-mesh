@@ -18,6 +18,13 @@ use crate::update::Updater;
 /// Script d'installation et de pilotage, installé comme `veldra-relais`.
 const SCRIPT: &str = include_str!("veldra-relais.sh");
 
+/// Le script tel qu'envoyé au serveur : fins de ligne LF uniquement. Compilé
+/// sur Windows, le fichier peut arriver en CRLF (git core.autocrlf) ; le \r
+/// collé à « set -eu » fait échouer sh/dash (« set: Illegal option - »).
+fn script_lf() -> String {
+    SCRIPT.replace("\r\n", "\n")
+}
+
 /// Trouve la commande `veldra-relais` (compte utilisateur ou système).
 fn relay(args: &str) -> String {
     format!(
@@ -267,7 +274,7 @@ fn install_on(
         rt,
         session,
         "umask 077; cat > \"$HOME/.veldra-relais.sh\"",
-        Some(SCRIPT.as_bytes()),
+        Some(script_lf().as_bytes()),
     )?;
     if !out.ok() {
         return Err(out.error());
@@ -392,6 +399,12 @@ pub fn uninstall(rt: tokio::runtime::Handle, with_data: bool) -> Result<(), Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn script_is_sent_without_crlf() {
+        assert!(!script_lf().contains('\r'));
+        assert!(script_lf().starts_with("#!/bin/sh\n"));
+    }
 
     #[test]
     fn platforms_are_read() {
