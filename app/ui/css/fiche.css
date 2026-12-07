@@ -69,13 +69,17 @@
 .fb-title { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.01em; }
 .fb-head__tags { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .fb-cols { display: grid; grid-template-columns: 210px minmax(0, 1fr) 330px; gap: var(--space-4); align-items: start; }
-.fb-col { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+/* minmax(0, 1fr) : sans cela, la piste implicite prend la largeur min-content
+   du contenu le plus large (nom de torrent sans espace) et les cartes de la
+   colonne centrale débordent sous la colonne de droite. */
+.fb-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; min-width: 0; }
 .fb-col--left .poster { border-radius: var(--radius-md); }
 .fb-actions { display: grid; gap: 6px; }
 .fb-actions .btn { justify-content: flex-start; font-size: 0.82rem; min-height: 34px; white-space: normal; text-align: start; }
 .fb-card { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 .fb-card__title { display: flex; align-items: center; gap: 6px; font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-muted); }
-.fb-card .kv { grid-template-columns: repeat(2, max-content 1fr); column-gap: var(--space-4); font-size: 0.86rem; }
+.fb-card .kv { grid-template-columns: repeat(2, max-content minmax(0, 1fr)); column-gap: var(--space-4); font-size: 0.86rem; }
+.fb-card .kv dd { min-width: 0; overflow-wrap: anywhere; }
 .fb-card--nfo .fp-nfo { margin: 0; font-size: 11px; }
 .fiche-b .fiche__desc { color: var(--color-text); line-height: 1.55; }
 .fiche-b .fiche-chat { background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); }
