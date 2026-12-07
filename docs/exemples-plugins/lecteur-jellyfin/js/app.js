@@ -10,7 +10,7 @@
 var form = document.getElementById('form');
 var url = document.getElementById('url');
 var key = document.getElementById('key');
-var status = document.getElementById('status');
+var statusLine = document.getElementById('status');
 
 async function settings() {
   return (await Veldra.call('storage.get', { key: 'jellyfin' })) || null;
@@ -20,25 +20,25 @@ async function settings() {
 // d'API, jamais le nom du téléchargement.
 async function refresh(reason) {
   var s = await settings();
-  if (!s) { status.textContent = 'Indiquez d\'abord l\'adresse et la clé.'; return; }
+  if (!s) { statusLine.textContent = 'Indiquez d\'abord l\'adresse et la clé.'; return; }
   try {
     var r = await fetch(s.url.replace(/\/+$/, '') + '/Library/Refresh', {
       method: 'POST',
       headers: { 'X-Emby-Token': s.key },
     });
     if (!r.ok) throw new Error('réponse ' + r.status);
-    status.textContent = 'Médiathèque relue (' + reason + ') à ' + new Date().toLocaleTimeString();
+    statusLine.textContent = 'Médiathèque relue (' + reason + ') à ' + new Date().toLocaleTimeString();
     Veldra.call('toast', { text: 'Jellyfin relit sa médiathèque.' });
   } catch (err) {
-    status.textContent = 'Jellyfin ne répond pas : ' + err.message;
+    statusLine.textContent = 'Jellyfin ne répond pas : ' + err.message;
   }
 }
 
 form.addEventListener('submit', async function (e) {
   e.preventDefault(); // pas d'envoi de formulaire dans un plugin
-  if (!url.value.startsWith('https://')) { status.textContent = 'L\'adresse doit commencer par https://'; return; }
+  if (!url.value.startsWith('https://')) { statusLine.textContent = 'L\'adresse doit commencer par https://'; return; }
   await Veldra.call('storage.set', { key: 'jellyfin', value: { url: url.value, key: key.value } });
-  status.textContent = 'Enregistré.';
+  statusLine.textContent = 'Enregistré.';
 });
 document.getElementById('test').addEventListener('click', function () { refresh('à la main'); });
 

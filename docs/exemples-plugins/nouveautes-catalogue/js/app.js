@@ -1,9 +1,11 @@
 // Nouveautés du catalogue : un exemple complet de plugin d'intégration.
+// (Attention : pas de variable globale nommée « status » ou « name » :
+// ce sont des propriétés de window, qui changent la valeur en texte.)
 // Permissions : « menu » (la page) et « catalogue » (lire et ouvrir des
 // fiches). Pas d'« internet » : ce plugin ne peut rien envoyer ailleurs.
 
 var list = document.getElementById('list');
-var status = document.getElementById('status');
+var statusLine = document.getElementById('status');
 var category = document.getElementById('category');
 
 var NAMES = { film: 'Film', serie: 'Série', musique: 'Musique', livre: 'Livre',
@@ -39,9 +41,9 @@ async function show() {
       li.append(b);
       list.append(li);
     });
-    status.textContent = r.total + ' fiche(s) au catalogue';
+    statusLine.textContent = r.total + ' fiche(s) au catalogue';
   } catch (err) {
-    status.textContent = 'Erreur : ' + err.message;
+    statusLine.textContent = 'Erreur : ' + err.message;
   }
 }
 
