@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "name": "Nouveautés du catalogue",
+  "version": "1.0.0",
+  "description": "Une page qui montre les dernières fiches arrivées dans le catalogue, par catégorie. Lecture seule : rien ne sort de votre PC.",
+  "permissions": ["menu", "catalogue"],
+  "menu": { "title": "Nouveautés", "section": "discover" }
+}

@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "name": "Fin de téléchargement",
+  "version": "1.0.0",
+  "description": "Une appli de l'Accueil qui prévient quand un téléchargement se termine et garde la liste des derniers terminés. Montre aussi l'état de vos partages. Rien ne sort de votre PC.",
+  "permissions": ["home", "downloads", "shares", "notify", "storage"],
+  "home": { "title": "Terminés", "width": 420, "height": 360 }
+}

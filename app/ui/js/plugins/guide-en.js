@@ -141,12 +141,15 @@ change the look (theme).
              each time).
   internet   May talk to https websites (fetch, images, fonts, videos).
              Without it, no connection is possible.
+  shares     Sees the state of shares: name, status, size, progress.
+             Never their path on the PC. (New: older Veldra Mesh
+             versions refuse it.)
 
 Ask only for what you need: the user sees the list before installing.
 By default, each new version waits for the user's approval, and the user
 sees what changes (version, size, permissions). If they choose automatic
 updates, only a version with the same permissions (or fewer) installs by
-itself. A plugin holding "internet" with "catalogue" or "downloads" NEVER
+itself. A plugin holding "internet" with "catalogue", "downloads" or "shares" NEVER
 updates by itself. A malicious plugin can be pulled from every Veldra.
 
 
@@ -258,7 +261,9 @@ METHODS (name, parameters, answer, permission)
         category (optional): "film", "serie", "musique", "livre",
           "document", "logiciel", "jeu", "image", "autre";
         sort: "recent" (default) or "title"; limit 1 to 50 (default 20).
-      -> { total, items: [ { id, title, year, category } ] }
+      -> { total, items: [ { id, title, year, category, size_bytes,
+                             publisher_name, variant, rating } ] }
+        variant "1080p · MULTI" or null; rating { average, count } or null.
   catalogue.fiche      catalogue  { id } -> the full listing
   catalogue.open       catalogue  { id } opens the listing in the app
   downloads.list       downloads
@@ -267,6 +272,10 @@ METHODS (name, parameters, answer, permission)
   downloads.add        downloads
       { magnet } a "magnet:?..." link. The user is asked first;
       error "refused_by_user" if they say no.
+  shares.list          shares
+      -> [ { name, status, total_bytes, progress } ]
+        name: shared folder or file name (never the path);
+        status "partage" (shared), "preparation" or "erreur" (error).
   theme.set            theme
       { vars } e.g. { "--color-primary": "#22a861" }. Kept for the next
       starts. A refused value is ignored without error.
@@ -275,6 +284,22 @@ METHODS (name, parameters, answer, permission)
 EVENTS (received with Veldra.on)
 
   theme   { theme: "dark" | "light" } when the user changes theme.
+  catalogue.changed  {}  (plugins with "catalogue")
+          New listings arrived: read catalogue.search again.
+  download.finished  { name, size_bytes }  (plugins with "downloads")
+          A download has just finished.
+  Events only reach plugins on screen: a menu page opened at least
+  once, or an open Home app.
+
+INTEGRATIONS WITH OTHER SOFTWARE
+
+  Integrations (media player, media server, home automation...) are
+  built as plugins, not in Veldra Mesh's code. Three complete,
+  commented examples live in the project repository, folder
+  docs/exemples-plugins: catalogue news, a notice when a download
+  finishes, and Veldra Mesh linked to a Jellyfin server.
+  A question, or a need the API does not cover: open an issue with the
+  "Plugins" template ("plugins" label) on the repository.
 
 
 =====================================================================

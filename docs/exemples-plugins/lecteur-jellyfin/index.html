@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Relier à Jellyfin</h1>
+  <p class="muted">Quand un téléchargement se termine, ce plugin demande à votre serveur Jellyfin de relire sa médiathèque. Le dossier de téléchargement de Veldra Mesh doit faire partie de cette médiathèque.</p>
+  <form id="form">
+    <label>Adresse du serveur (https)
+      <input id="url" type="url" placeholder="https://jellyfin.exemple.fr" required>
+    </label>
+    <label>Clé d'API Jellyfin (Tableau de bord › Clés API)
+      <input id="key" type="password" autocomplete="off" required>
+    </label>
+    <div class="row">
+      <button type="submit">Enregistrer</button>
+      <button id="test" type="button">Relire maintenant</button>
+    </div>
+  </form>
+  <p id="status" class="muted"></p>
+  <script src="js/veldra.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

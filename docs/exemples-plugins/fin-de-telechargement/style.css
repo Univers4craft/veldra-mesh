@@ -1,0 +1,9 @@
+body { margin: 0; padding: 14px 16px; font: 14px/1.45 system-ui, sans-serif; background: #0e1117; color: #eef3f9; }
+body.light { background: #ffffff; color: #15181d; }
+h1 { font-size: 1.05rem; margin: 0 0 8px; }
+h2 { font-size: 0.95rem; margin: 14px 0 4px; }
+ul { margin: 0; padding-left: 18px; }
+li { margin: 3px 0; }
+li time { color: #8b96a5; font-size: 0.8rem; margin-left: 6px; }
+.muted { color: #8b96a5; }
+button { margin-top: 10px; padding: 5px 12px; border-radius: 8px; border: 1px solid #3a4250; background: transparent; color: inherit; cursor: pointer; }

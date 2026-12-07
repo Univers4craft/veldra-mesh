@@ -167,6 +167,8 @@ mod tests {
     fn fuite_possible() {
         assert!(super::super::plugin::can_leak(&["internet", "catalogue"]));
         assert!(super::super::plugin::can_leak(&["downloads", "internet"]));
+        assert!(super::super::plugin::can_leak(&["internet", "shares"]));
+        assert!(!super::super::plugin::can_leak(&["shares", "downloads"]));
         assert!(!super::super::plugin::can_leak(&["internet", "theme"]));
         assert!(!super::super::plugin::can_leak(&["catalogue", "downloads"]));
     }

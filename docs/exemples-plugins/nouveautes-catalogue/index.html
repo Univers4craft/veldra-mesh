@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Nouveautés du catalogue</h1>
+    <select id="category" aria-label="Catégorie">
+      <option value="">Tout</option>
+      <option value="film">Films</option>
+      <option value="serie">Séries</option>
+      <option value="musique">Musique</option>
+      <option value="livre">Livres</option>
+      <option value="logiciel">Logiciels</option>
+      <option value="jeu">Jeux</option>
+    </select>
+  </header>
+  <p id="status" class="muted">Chargement…</p>
+  <ul id="list"></ul>
+  <!-- Pas de script dans la page (bloqué) : tout est dans des fichiers. -->
+  <script src="js/veldra.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

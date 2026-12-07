@@ -27,7 +27,8 @@ Un plugin peut :
   - changer l'apparence du logiciel (couleurs, arrondis, taille du texte) ;
   - lire le catalogue, ouvrir une fiche ;
   - voir les téléchargements et en proposer un (l'utilisateur confirme
-    chaque fois) ;
+    chaque fois), être prévenu quand un téléchargement se termine ;
+  - voir l'état des partages (jamais leur emplacement sur le PC) ;
   - afficher de petits messages ;
   - garder ses propres réglages sur le PC de l'utilisateur ;
   - parler à des sites internet en https (s'il le demande).
@@ -155,13 +156,16 @@ seulement changer l'apparence (theme).
              (l'utilisateur confirme à chaque fois).
   internet   Peut parler à des sites en https (fetch, images, polices,
              vidéos). Sans elle, aucune connexion n'est possible.
+  shares     Voit l'état des partages : nom, état, taille, avancement.
+             Jamais leur chemin sur le PC. (Nouvelle : refusée par les
+             Veldra Mesh plus anciennes.)
 
 Ne demandez que ce dont vous avez besoin : l'utilisateur voit la liste
 avant d'installer. Par défaut, chaque nouvelle version attend l'accord
 de l'utilisateur, qui voit ce qui change (version, taille, permissions).
 S'il choisit les mises à jour automatiques, seule une version avec les
 mêmes permissions (ou moins) s'installe toute seule. Un plugin qui a
-« internet » avec « catalogue » ou « downloads » ne se met JAMAIS à jour
+« internet » avec « catalogue », « downloads » ou « shares » ne se met JAMAIS à jour
 tout seul. Un plugin malveillant peut être retiré de toutes les Veldra.
 
 
@@ -295,7 +299,10 @@ MÉTHODES (nom, paramètres, réponse, permission)
                   "document", "logiciel", "jeu", "image", "autre" ;
         sort      "recent" (défaut) ou "title" ;
         limit     1 à 50 (défaut 20) ; offset : à partir de quel résultat.
-      Réponse : { total, items: [ { id, title, year, category } ] }
+      Réponse : { total, items: [ { id, title, year, category,
+                  size_bytes, publisher_name, variant, rating } ] }
+        variant  « 1080p · MULTI » ou null ; rating { average, count }
+                 (notes de 1 à 5) ou null.
   catalogue.fiche            — permission catalogue
       Paramètres : { id }     Réponse : la fiche complète (titre,
       description, catégorie, taille, lien magnet, informations…).
@@ -312,6 +319,12 @@ MÉTHODES (nom, paramètres, réponse, permission)
       Veldra Mesh demande à l'utilisateur s'il veut ce téléchargement.
       Erreur « refused_by_user » s'il refuse.
 
+  shares.list                — permission shares
+      Réponse : [ { name, status, total_bytes, progress } ]
+        name    nom du dossier ou du fichier partagé (jamais le chemin) ;
+        status  "partage", "preparation" ou "erreur" ;
+        progress de 0 à 1 (préparation du torrent).
+
   theme.set                  — permission theme
       Paramètres : { vars }    ex. { "--color-primary": "#22a861" }
       Change l'apparence du logiciel ; gardé pour les prochains
@@ -325,6 +338,23 @@ MÉTHODES (nom, paramètres, réponse, permission)
   theme    { theme: "dark" | "light" } quand l'utilisateur change de
            thème :
                Veldra.on('theme', function (d) { ... });
+  catalogue.changed   {}   — plugins avec « catalogue »
+           De nouvelles fiches sont arrivées (relevé des autres Veldra,
+           import d'une source…). Relisez catalogue.search.
+  download.finished   { name, size_bytes }   — plugins avec « downloads »
+           Un téléchargement vient de se terminer.
+  Les événements n'arrivent qu'aux plugins affichés : page du menu
+  ouverte au moins une fois, ou appli de l'Accueil ouverte.
+
+INTÉGRATIONS AVEC D'AUTRES LOGICIELS
+
+  Les intégrations (lecteur multimédia, serveur de médias, domotique…)
+  se font en plugins, pas dans le code de Veldra Mesh. Trois exemples
+  complets et commentés sont dans le dépôt du projet, dossier
+  docs/exemples-plugins : nouveautés du catalogue, prévenir à la fin
+  d'un téléchargement, relier Veldra Mesh à un serveur Jellyfin.
+  Une question, un besoin que l'API ne couvre pas : ouvrez une issue
+  avec le modèle « Plugins » (étiquette « plugins ») sur le dépôt.
 
 
 =====================================================================
