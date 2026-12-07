@@ -4,6 +4,7 @@ export const frHome = {
 
     'notif.title': "Notifications",
     'notif.clear': "Tout effacer",
+    'notif.unread': "Notifications non lues : {n}",
     'notif.empty': "Aucune notification pour l'instant.",
     'notif.remove': "Retirer",
     'notif.episode': "Nouvel épisode de {title} : {episode}",

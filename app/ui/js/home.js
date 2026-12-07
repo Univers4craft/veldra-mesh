@@ -43,7 +43,8 @@ export function initHome() {
 
     const live = createLiveWallpaper(q('live'), () => !view.hidden && !document.hidden);
     const shop = createBoutiqueWallpaper(root, q('live'), () => !view.hidden && !document.hidden);
-    const notices = createNotifications(q('bell'), q('bell-count'), q('notifs'));
+    const notices = createNotifications(q('bell'), q('bell-count'), q('notifs'),
+        document.querySelector('[data-home-badge]'));
     const wm = createWindowManager(q('windows'), { onChange: save, onFocus: renderTasks });
     const available = () => APPS.filter((a) => isAvailable(state, a.id));
     const icons = createIcons(q('icons'), {
@@ -258,7 +259,8 @@ export function initHome() {
     }
 
     async function tickTray() {
-        if (view.hidden) return;
+        // Toujours : la pastille d'« Accueil » se voit depuis les autres pages.
+        if (view.hidden) return notices.refresh();
         const [net, torrents] = await Promise.all([api.networkStatus(), api.torrents()]);
         const online = net.state === 'connecte';
         q('net').classList.toggle('os-tray__net--on', online);

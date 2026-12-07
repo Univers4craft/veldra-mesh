@@ -3,7 +3,9 @@
  * de l'heure, déjà affichée en grand sur le bureau) et son panneau. Le
  * service les produit (épisode suivi, demande disponible, objectif de
  * partage, téléchargement fini…) ; chaque texte vient de `notif.<kind>`.
- * Une nouvelle notification s'annonce aussi par un petit message.
+ * Une nouvelle notification s'annonce aussi par un petit message, et le
+ * nombre de non lues s'affiche aussi à droite de « Accueil » dans la barre
+ * latérale, pour être vu de partout dans l'appli.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
@@ -43,15 +45,14 @@ function ago(at) {
     return rtf.format(-Math.round(secs / 86_400), 'day');
 }
 
-export function createNotifications(button, count, panel) {
+export function createNotifications(button, count, panel, sideBadge = null) {
     let items = [];
     let lastId = null;
 
     function render() {
         const list = items.slice(0, MAX_SHOWN);
         const unread = items.filter((n) => !n.read).length;
-        count.textContent = unread > 99 ? '99+' : String(unread);
-        count.hidden = unread === 0;
+        showCount(unread);
         button.classList.toggle('os-tray__bell--unread', unread > 0);
         if (panel.hidden) return;
         const action = (label, run) => el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: label, onclick: run });
@@ -62,6 +63,16 @@ export function createNotifications(button, count, panel) {
             list.length
                 ? el('ul', { class: 'os-notifs__list' }, ...list.map(row))
                 : el('p', { class: 'os-notifs__empty', text: t('notif.empty') }));
+    }
+
+    function showCount(unread) {
+        const text = unread > 99 ? '99+' : String(unread);
+        for (const badge of [count, sideBadge]) {
+            if (!badge) continue;
+            badge.textContent = text;
+            badge.hidden = unread === 0;
+        }
+        if (sideBadge) sideBadge.title = unread ? t('notif.unread', { n: unread }) : '';
     }
 
     function row(n) {
@@ -107,7 +118,7 @@ export function createNotifications(button, count, panel) {
         if (items.some((n) => !n.read)) {
             api.notificationsRead().then(() => {
                 items = items.map((n) => ({ ...n, read: true }));
-                count.hidden = true;
+                showCount(0);
                 button.classList.remove('os-tray__bell--unread');
             }).catch(() => {});
         }
