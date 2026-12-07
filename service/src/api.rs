@@ -91,6 +91,9 @@ const MAX_PENDING: usize = 64;
 /// là ? » (`/v1/status`) et passent le reste à la file qui convient.
 const FRONT: usize = 2;
 
+/// Chiffres de l'onglet « Scan » (voir `StatsMemo`).
+static SCAN_STATS: crate::catalogue::StatsMemo = crate::catalogue::StatsMemo::new();
+
 /// File d'une demande, d'après son adresse.
 fn kind(method: &Method, url: &str) -> Kind {
     let path = url.split('?').next().unwrap_or(url);
@@ -692,7 +695,10 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             Ok(json!({}))
         }
         (Method::Get, ["v1", "scan"]) => {
-            let stats = s.readers.get().scan_stats().map_err(internal)?;
+            // Lecture longue : jamais sur les connexions des fiches.
+            let stats = SCAN_STATS
+                .get(|| s.readers.heavy().scan_stats())
+                .map_err(busy)?;
             Ok(json!({
                 "scanners": crate::scan::snapshot(),
                 "categories": stats,
@@ -1042,7 +1048,7 @@ fn to_json<T: Serialize>(value: T) -> Reply {
 
 /// Erreur d'une lecture longue du catalogue : coupée faute de temps, elle
 /// dit à l'interface de réessayer plutôt que « erreur interne ».
-fn busy(e: rusqlite::Error) -> (u16, String) {
+pub(crate) fn busy(e: rusqlite::Error) -> (u16, String) {
     if crate::catalogue::is_interrupted(&e) {
         (
             503,

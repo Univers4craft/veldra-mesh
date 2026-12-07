@@ -2,11 +2,14 @@
 //! fiches ont une affiche, un résumé, et combien attendent encore d'être
 //! cherchées par une source d'infos.
 
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use serde::Serialize;
 
 use super::{meta::TRIED_PREFIX, Catalogue};
 
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct CategoryStats {
     pub category: String,
     pub total: u64,
@@ -41,6 +44,70 @@ impl Catalogue {
     }
 }
 
+/// Durée pendant laquelle les chiffres de l'onglet « Scan » sont resservis
+/// tels quels.
+pub const STATS_KEEP: Duration = Duration::from_secs(30);
+
+/// Chiffres de l'onglet « Scan », calculés une seule fois à la fois et
+/// gardés `STATS_KEEP`. Le calcul parcourt toute la base (une seconde ou
+/// plus sur un gros catalogue) et Réglages › Sources le redemande toutes
+/// les 5 s : sans cela, les calculs s'empilaient jusqu'à prendre toutes les
+/// connexions de lecture et l'ouverture d'une fiche répondait « occupé ».
+pub struct StatsMemo {
+    last: Mutex<Option<(Instant, Vec<CategoryStats>)>>,
+    computing: Mutex<()>,
+}
+
+impl StatsMemo {
+    pub const fn new() -> Self {
+        Self {
+            last: Mutex::new(None),
+            computing: Mutex::new(()),
+        }
+    }
+
+    fn kept(&self, fresh_only: bool) -> Option<Vec<CategoryStats>> {
+        let last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+        last.as_ref()
+            .filter(|(at, _)| !fresh_only || at.elapsed() < STATS_KEEP)
+            .map(|(_, v)| v.clone())
+    }
+
+    /// Chiffres récents, sinon `compute` ; si un calcul est déjà en cours,
+    /// les derniers chiffres connus (vides la toute première fois) plutôt
+    /// qu'un deuxième parcours de la base.
+    pub fn get(
+        &self,
+        compute: impl FnOnce() -> rusqlite::Result<Vec<CategoryStats>>,
+    ) -> rusqlite::Result<Vec<CategoryStats>> {
+        if let Some(v) = self.kept(true) {
+            return Ok(v);
+        }
+        let Ok(_computing) = self.computing.try_lock() else {
+            return Ok(self.kept(false).unwrap_or_default());
+        };
+        // Calculés pendant qu'on attendait le verrou.
+        if let Some(v) = self.kept(true) {
+            return Ok(v);
+        }
+        match compute() {
+            Ok(v) => {
+                *self.last.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some((Instant::now(), v.clone()));
+                Ok(v)
+            }
+            // Calcul coupé (base très occupée) : les derniers chiffres valent mieux qu'une erreur.
+            Err(e) => self.kept(false).ok_or(e),
+        }
+    }
+}
+
+impl Default for StatsMemo {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,5 +121,62 @@ mod tests {
         assert!(stats
             .iter()
             .all(|s| s.with_image <= s.total && s.waiting <= s.total));
+    }
+
+    #[test]
+    fn un_seul_calcul_a_la_fois_et_garde() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        let memo = Arc::new(StatsMemo::new());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let one = || CategoryStats {
+            category: "film".into(),
+            total: 1,
+            with_image: 0,
+            with_description: 0,
+            waiting: 0,
+        };
+        // Un calcul long en cours : les autres demandes n'en lancent pas un
+        // deuxième et repartent tout de suite.
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let slow = {
+            let (memo, calls) = (memo.clone(), calls.clone());
+            std::thread::spawn(move || {
+                memo.get(|| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    started_tx.send(()).unwrap();
+                    go_rx.recv().unwrap();
+                    Ok(vec![one()])
+                })
+                .unwrap()
+            })
+        };
+        started_rx.recv().unwrap();
+        for _ in 0..10 {
+            let got = memo
+                .get(|| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Ok(vec![])
+                })
+                .unwrap();
+            assert!(got.is_empty());
+        }
+        go_tx.send(()).unwrap();
+        assert_eq!(slow.join().unwrap(), vec![one()]);
+        // Ensuite, resservis sans recalcul.
+        let got = memo.get(|| unreachable!("gardés")).unwrap();
+        assert_eq!(got, vec![one()]);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn calcul_coupe_rend_les_derniers_chiffres() {
+        let memo = StatsMemo::new();
+        let err = || rusqlite::Error::InvalidQuery;
+        assert!(memo.get(|| Err(err())).is_err());
+        memo.get(|| Ok(vec![])).unwrap();
+        *memo.last.lock().unwrap() = Some((Instant::now() - STATS_KEEP * 2, vec![]));
+        assert_eq!(memo.get(|| Err(err())).unwrap(), vec![]);
     }
 }

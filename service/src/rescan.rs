@@ -94,10 +94,13 @@ pub fn route(s: &Services, request: &Request) -> Option<Reply> {
 }
 
 fn status(s: &Services) -> Reply {
-    let progress = s.readers.get().rescan_progress().map_err(|e| {
-        eprintln!("rescan : {e}");
-        (500, "Erreur interne du service.".to_owned())
-    })?;
+    // Compte sur toute la base : lecture longue, jamais sur les connexions
+    // réservées à l'ouverture des fiches.
+    let progress = s
+        .readers
+        .heavy()
+        .rescan_progress()
+        .map_err(crate::api::busy)?;
     let state = match &progress {
         _ if PREPARING.load(Ordering::Relaxed) => "preparing",
         None => "idle",

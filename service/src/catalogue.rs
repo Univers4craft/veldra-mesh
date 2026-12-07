@@ -37,6 +37,7 @@ pub use index_vues::build_in_background as build_indexes_in_background;
 pub use meta::TRIED_PREFIX as META_TRIED_PREFIX;
 pub use readers::{is_interrupted, Readers};
 pub use rescan::Progress as RescanProgress;
+pub use stats::StatsMemo;
 #[cfg(test)]
 pub(crate) use torznab::add_for_tests;
 pub use torznab::TorznabRow;

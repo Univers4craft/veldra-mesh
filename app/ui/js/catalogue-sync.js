@@ -10,6 +10,9 @@ export function initCatalogueSync() {
     if (!line) return;
     let next = { at: 0, peers: 0 };
     let n = 0;
+    // Une seule demande à la fois : un service lent n'en reçoit pas une de
+    // plus toutes les 5 s.
+    let asking = false;
 
     function tick() {
         if (!next.at) {
@@ -27,12 +30,15 @@ export function initCatalogueSync() {
     // décompte, l'état du service relu toutes les 5 s.
     setInterval(async () => {
         if (!line.closest('section')?.offsetParent) return;
-        if (n++ % 5 === 0) {
+        if (n++ % 5 === 0 && !asking) {
+            asking = true;
             try {
                 const data = await api.scanStatus();
                 next = { at: data.sync?.next ?? 0, peers: data.sync?.peers ?? 0 };
             } catch {
                 /* service indisponible : nouvel essai au prochain tour */
+            } finally {
+                asking = false;
             }
         }
         tick();
