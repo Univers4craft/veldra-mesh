@@ -23,6 +23,15 @@ const INDEXES: &[(&str, &str)] = &[
         "fiches_par_id",
         "CREATE INDEX IF NOT EXISTS fiches_par_id ON fiches(id, adult, origin)",
     ),
+    // Comptage des fiches de ce PC par clé (`own_publishers`), refait au
+    // début de chaque relevé des pairs. Sans cet index il relisait toute la
+    // base (85 s mesurées sur 100 000 fiches) en tenant le catalogue : le
+    // serveur de fiches ne répondait plus, et les relais venus relever ce
+    // PC n'y apparaissaient pas dans le Maillage.
+    (
+        "fiches_propres",
+        "CREATE INDEX IF NOT EXISTS fiches_propres ON fiches(publisher, origin, demo)",
+    ),
 ];
 
 /// Lance la construction des index manquants sur leur propre fil.
@@ -90,5 +99,29 @@ mod tests {
                 .unwrap();
             assert_eq!(n, 1, "{name}");
         }
+    }
+
+    #[test]
+    fn comptage_par_cle_sans_lire_les_fiches() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.sqlite3");
+        drop(Catalogue::open(&path).unwrap());
+        build(&path).unwrap();
+        let db = Connection::open(&path).unwrap();
+        let plan: Vec<String> = db
+            .prepare(
+                "EXPLAIN QUERY PLAN SELECT publisher, COUNT(*) FROM fiches
+                 WHERE origin != 'pair' AND demo = 0 GROUP BY publisher",
+            )
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(3))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert!(
+            plan.iter()
+                .any(|p| p.contains("COVERING INDEX fiches_propres")),
+            "{plan:?}"
+        );
     }
 }
