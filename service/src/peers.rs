@@ -37,6 +37,8 @@ const MAX_PAGE_BYTES: usize = 32 * 1024 * 1024;
 /// serveur se figeait : plus de présences échangées, donc plus personne dans
 /// le Maillage ni dans le chat, alors que le DHT voyait toujours les pairs.
 const SERVER_WORKERS: usize = 16;
+/// Demandes de pairs en attente au-delà desquelles on répond « occupé ».
+const SERVER_QUEUE: usize = 64;
 const PULL_EVERY: Duration = Duration::from_secs(10 * 60);
 const FIRST_PULL_AFTER: Duration = Duration::from_secs(90);
 
@@ -123,7 +125,7 @@ pub fn start(
             if let tiny_http::ListenAddr::IP(addr) = server.server_addr() {
                 internal = Some(addr);
             }
-            let server = Arc::new(server);
+            let server = bounded(server);
             for i in 0..SERVER_WORKERS {
                 let (server, c, s, p) = (
                     server.clone(),
@@ -148,13 +150,46 @@ pub fn start(
     internal
 }
 
+/// Une file bornée entre la réception et les fils : quand les pairs
+/// demandent plus vite qu'on ne répond, le surplus reçoit « occupé » tout de
+/// suite au lieu de garder sa connexion ouverte (des milliers s'empilaient
+/// jusqu'à épuiser les fichiers ouverts).
+type Queue = Arc<Mutex<std::sync::mpsc::Receiver<tiny_http::Request>>>;
+
+fn bounded(server: Server) -> Queue {
+    let (tx, rx) = std::sync::mpsc::sync_channel::<tiny_http::Request>(SERVER_QUEUE);
+    let _ = std::thread::Builder::new()
+        .name("fiches-reception".into())
+        .spawn(move || {
+            for request in server.incoming_requests() {
+                match tx.try_send(request) {
+                    Ok(()) => {}
+                    Err(std::sync::mpsc::TrySendError::Full(request)) => {
+                        let _ = request.respond(
+                            tiny_http::Response::from_string("occupé").with_status_code(503),
+                        );
+                    }
+                    Err(std::sync::mpsc::TrySendError::Disconnected(_)) => return,
+                }
+            }
+        });
+    Arc::new(Mutex::new(rx))
+}
+
+/// Prochaine demande de pair de la file bornée.
+fn next_request(
+    rx: &Mutex<std::sync::mpsc::Receiver<tiny_http::Request>>,
+) -> Result<tiny_http::Request, ()> {
+    rx.lock().map_err(|_| ())?.recv().map_err(|_| ())
+}
+
 fn enabled(settings: &RwLock<Settings>) -> bool {
     settings.read().map(|s| s.sources.peers).unwrap_or(false)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn serve(
-    server: Arc<Server>,
+    server: Queue,
     catalogue: Arc<Mutex<Catalogue>>,
     settings: Arc<RwLock<Settings>>,
     proposals: Arc<Proposals>,
@@ -170,7 +205,7 @@ fn serve(
         crate::relais_vus::set_own(id.clone());
     }
     let relay = own.and_then(|id| Header::from_bytes(crate::relais_vus::HEADER, id).ok());
-    for request in server.incoming_requests() {
+    while let Ok(request) = next_request(&server) {
         let direct = match crate::quic::front::origin(request.remote_addr()) {
             Some(crate::quic::front::Origin::Direct(from)) => Some(from),
             _ => None,
@@ -527,7 +562,7 @@ mod tests {
         );
         std::thread::spawn(move || {
             serve(
-                Arc::new(server),
+                bounded(server),
                 a,
                 settings,
                 proposals,

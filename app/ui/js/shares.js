@@ -4,6 +4,7 @@
  * partage et publie sa fiche (signée, avec le pseudo de l'utilisateur).
  */
 import { api } from './api.js';
+import { openTrackersDialog } from './trackers-panel.js';
 import { fillCategories } from './catalogue.js';
 import { t } from './i18n.js';
 import { initSeedbox } from './seedbox.js';
@@ -274,6 +275,8 @@ export function initShares() {
                 !share.library && button('info', t('shares.info'), () => openShareInfo(share, state, name)),
                 button('folder', t('shares.open'), () => api.openFolder(share.path).catch((err) => toast(errorMessage(err), 'error'))),
                 button('edit', t('shares.edit'), () => openDialog(share)),
+                status === 'partage' && state?.info_hash
+                    && button('network', t('trk.title'), () => openTrackersDialog(state.info_hash, name)),
                 button('trash', t('shares.remove'), () => confirmDelete(share))));
     }
 

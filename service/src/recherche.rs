@@ -177,7 +177,7 @@ pub fn handle(request: Request, enabled: bool) -> Option<Request> {
         return None;
     }
     let answer = {
-        let cat = readers.get();
+        let cat = readers.heavy();
         let fiches = cat
             .search_public(&query, category, MAX_RESULTS)
             .unwrap_or_default();

@@ -1,0 +1,94 @@
+//! Index des listes du catalogue, construits en arrière-plan.
+//!
+//! Les colonnes `adult`, `origin` et `added_at` sont rangées après `json`,
+//! qui contient l'image : pour les lire, SQLite parcourt toute la fiche.
+//! Les compteurs et la liste du catalogue relisaient ainsi des gigaoctets
+//! (20 s à plusieurs minutes sur une grosse base). Ces index leur servent
+//! seuls. Les construire relit une fois toute la base (plusieurs minutes) :
+//! c'est fait sur une connexion à part, après le démarrage, pour ne jamais
+//! bloquer le service. Coupé en route (arrêt du PC), c'est refait au
+//! démarrage suivant.
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+
+const INDEXES: &[(&str, &str)] = &[
+    (
+        "fiches_vue",
+        "CREATE INDEX IF NOT EXISTS fiches_vue
+             ON fiches(category, adult, added_at, id, origin)",
+    ),
+    (
+        "fiches_par_id",
+        "CREATE INDEX IF NOT EXISTS fiches_par_id ON fiches(id, adult, origin)",
+    ),
+];
+
+/// Lance la construction des index manquants sur leur propre fil.
+pub fn build_in_background(path: &Path) {
+    let path = path.to_owned();
+    let _ = std::thread::Builder::new()
+        .name("index-catalogue".into())
+        .spawn(move || {
+            if let Err(e) = build(&path) {
+                eprintln!("index du catalogue : {e}");
+            }
+        });
+}
+
+fn build(path: &PathBuf) -> rusqlite::Result<()> {
+    let db = Connection::open(path)?;
+    // L'import ou un pair peut écrire en même temps : on attend son tour.
+    db.busy_timeout(std::time::Duration::from_secs(120))?;
+    let mut built = false;
+    for (name, sql) in INDEXES {
+        let exists: bool = db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?1)",
+            [name],
+            |r| r.get(0),
+        )?;
+        if exists {
+            continue;
+        }
+        let start = std::time::Instant::now();
+        db.execute_batch(sql)?;
+        eprintln!(
+            "index du catalogue {name} construit en {} s",
+            start.elapsed().as_secs()
+        );
+        built = true;
+    }
+    if built {
+        // Statistiques rapides (échantillon) : sans elles, SQLite ne choisit
+        // pas toujours les nouveaux index.
+        db.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE fiches;")?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalogue::Catalogue;
+
+    #[test]
+    fn construit_les_index_une_fois() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.sqlite3");
+        drop(Catalogue::open(&path).unwrap());
+        build(&path).unwrap();
+        build(&path).unwrap();
+        let db = Connection::open(&path).unwrap();
+        for (name, _) in INDEXES {
+            let n: i64 = db
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?1",
+                    [name],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(n, 1, "{name}");
+        }
+    }
+}

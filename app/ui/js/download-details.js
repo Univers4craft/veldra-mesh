@@ -10,6 +10,7 @@ import { t } from './i18n.js';
 import { el, formatBytes, icon } from './ui.js';
 import { openCast } from './tv-cast.js';
 import { openViewer } from './viewer.js';
+import { trackersPanel } from './trackers-panel.js';
 
 /** Genres lisibles en cours de route (le moteur suit la lecture). */
 const STREAMABLE = ['video', 'audio'];
@@ -89,11 +90,19 @@ async function fill(item, panel) {
     }
     if (panels.get(item.id) !== panel) return;
     const tabs = el('div', { class: 'download__tabs', role: 'tablist' },
-        ['fichiers', 'sante'].map((tab) => el('button', {
+        ['fichiers', 'sante', 'trackers'].map((tab) => el('button', {
             class: 'chip', type: 'button', role: 'tab', 'aria-selected': String(panel.tab === tab),
             text: t(`dl.tab.${tab}`),
             onclick: () => { panel.tab = tab; fill(item, panel); },
         })));
+    // Le panneau des trackers garde son état (saisie, vérification) d'un
+    // rafraîchissement de la liste à l'autre.
+    if (panel.tab === 'trackers') {
+        panel.trackers ??= trackersPanel(item.id);
+        panel.node.replaceChildren(tabs, panel.trackers);
+        return;
+    }
+    panel.trackers = null;
     const body = !data
         ? el('p', { class: 'muted', text: t('dl.noDetails') })
         : panel.tab === 'fichiers' ? filesView(item, data) : healthView(data);

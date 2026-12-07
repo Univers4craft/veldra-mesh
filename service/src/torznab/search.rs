@@ -247,7 +247,7 @@ fn collect(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Str
             work: plan.work.map(str::to_owned),
             ..Default::default()
         };
-        let found = ctx.readers.get().search(&q).map_err(|e| e.to_string())?;
+        let found = ctx.readers.heavy().search(&q).map_err(|e| e.to_string())?;
         let count = found.items.len();
         if page == 0 && !filtered {
             exact = Some(found.total);

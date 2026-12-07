@@ -367,6 +367,28 @@ arrêt brutal en plein téléchargement, liste tronquée et morceau abîmé sur 
 disque (le fichier final doit être identique à l'original), puis file
 d'attente et disque plein.
 
+### Trackers ajoutés à la main
+
+Onglet « Trackers » du détail d'un téléchargement, et bouton « Trackers » d'un partage
+(Mes partages) : on y colle une ou plusieurs adresses d'annonce (http, https, udp avec
+port), 30 au plus par torrent (`service/src/torrent/trackers.rs`).
+
+- Toujours un geste de l'utilisateur, torrent par torrent : rien n'est ajouté tout seul.
+- Ils restent sur ce PC, dans `trackers-perso.json` (lisible par le seul utilisateur) :
+  le `.torrent` publié, la fiche, le lien magnet et l'empreinte ne changent pas, et ils
+  ne sont jamais transmis aux autres Veldra (une adresse peut contenir une clé
+  personnelle).
+- Le moteur ne sait pas changer les trackers d'un torrent en route : il est retiré puis
+  remis avec la même partie « info », le même dossier, les mêmes fichiers choisis et le
+  même état de pause (reprise rapide, sans tout relire). Si la remise échoue, le
+  torrent est remis tel qu'il était. Seuls les trackers ajoutés à la main peuvent être
+  retirés.
+- Torrents privés refusés, comme partout (#6).
+- « Vérifier » demande à chaque tracker son état pour ce torrent (scrape BEP 48 en
+  http/https, BEP 15 en udp, `service/src/torrent/scrape.rs`) : partageurs et
+  téléchargeurs connus, ou l'erreur. Seulement sur clic, jamais en tâche de fond, par le
+  VPN s'il est réglé, et rien s'il est coupé.
+
 ## Ports
 
 Réglages > Réseau : redirection manuelle (par défaut) ou ouverture automatique par la

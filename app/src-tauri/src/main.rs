@@ -27,6 +27,7 @@ mod state;
 mod system;
 mod torrent_file;
 mod torznab;
+mod trackers;
 mod trailer;
 mod tray;
 mod tray_status;
@@ -191,6 +192,10 @@ fn main() {
             torrent_file::torrent_file,
             media::torrent_files,
             media::torrent_detail,
+            trackers::torrent_trackers,
+            trackers::torrent_trackers_add,
+            trackers::torrent_trackers_remove,
+            trackers::torrent_trackers_check,
             media::compat_status,
             media::ffmpeg_status,
             tv::tv_list,

@@ -16,7 +16,7 @@ tiny_http = "0.12"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 sha1_smol = "1"
 dirs = "6"
-rusqlite = { version = "0.32", features = ["bundled", "functions"] }
+rusqlite = { version = "0.32", features = ["bundled", "functions", "hooks"] }
 hex = "0.4"
 librqbit = { version = "9", default-features = false, features = ["rust-tls"] }
 # Version corrigée (vendor/) : client web des trackers HTTP imposé sous Windows.
