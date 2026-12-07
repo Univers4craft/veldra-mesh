@@ -87,9 +87,10 @@
 /* Bloquer : bouton de l'en-tête des MP, bandeau, carte d'une personne */
 .talk__who { flex: 1; min-width: 0; }
 .talk__head-actions { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
-.talk__block[data-blocked="true"] { color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 45%, transparent); }
 .talk__blocked { grid-row: 3; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); color: var(--color-text-muted); font-size: 0.85rem; }
 .talk__blocked .icon { flex: none; color: var(--color-danger); }
+.talk__blocked span { flex: 1; }
+.talk__blocked .btn { flex: none; }
 .talk__blocked[hidden] { display: none; }
 .msg__who { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: var(--radius-sm); }
 .msg__who:hover .msg__author, .msg__who:focus-visible .msg__author { text-decoration: underline; }

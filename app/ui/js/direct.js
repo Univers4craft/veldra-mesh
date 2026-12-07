@@ -52,9 +52,8 @@ export function initDirect() {
         }
     });
 
-    // En-tête d'une conversation : Bloquer / Débloquer, et le menu « ⋯ ».
-    const blockButton = view.querySelector('[data-dm-block]');
-    blockButton.addEventListener('click', () => toggleBlock());
+    // En-tête d'une conversation : le menu « ⋯ » (dont Bloquer / Débloquer).
+    view.querySelector('[data-dm-unblock]').addEventListener('click', () => toggleBlock());
     view.querySelector('[data-dm-more]').addEventListener('click', (event) => {
         const person = personOf(open.user);
         const isBlocked = blocked.has(person.user);
@@ -202,8 +201,6 @@ export function initDirect() {
         setText('[data-dm-status]', person.online ? t('dm.online') : t('dm.offlineNote'), view);
         view.querySelector('[data-dm-placeholder]').hidden = true;
         const isBlocked = blocked.has(person.user);
-        blockButton.dataset.blocked = String(isBlocked);
-        setText('[data-dm-block-label]', isBlocked ? t('block.unblock') : t('block.button'), view);
         view.querySelector('[data-dm-blocked]').hidden = !isBlocked;
         setText('[data-dm-blocked-text]', t('block.banner', { pseudo: person.pseudo }), view);
         form.hidden = isBlocked;

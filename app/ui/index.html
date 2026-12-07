@@ -516,11 +516,10 @@
                                 <p class="muted talk__status" data-dm-status></p>
                             </div>
                             <div class="talk__head-actions">
-                                <button class="btn btn--ghost btn--sm talk__block" type="button" data-dm-block><svg class="icon icon--sm"><use href="#i-block"/></svg><span data-dm-block-label data-i18n="block.button">Bloquer</span></button>
                                 <button class="icon-btn" type="button" data-dm-more data-i18n-title="block.more" title="Plus d'actions" aria-label="Plus d'actions" aria-haspopup="menu"><svg class="icon"><use href="#i-more"/></svg></button>
                             </div>
                         </div>
-                        <p class="talk__blocked" data-dm-blocked hidden><svg class="icon icon--sm"><use href="#i-block"/></svg><span data-dm-blocked-text></span></p>
+                        <p class="talk__blocked" data-dm-blocked hidden><svg class="icon icon--sm"><use href="#i-block"/></svg><span data-dm-blocked-text></span><button class="btn btn--ghost btn--sm" type="button" data-dm-unblock data-i18n="block.unblock">Débloquer</button></p>
                         <ol class="talk__list" data-dm-list></ol>
                         <p class="talk__empty muted" data-dm-placeholder data-i18n="dm.pick">Choisissez une conversation, ou écrivez à quelqu'un de connecté avec « Nouveau message ».</p>
                         <form class="composer" data-dm-form novalidate hidden>

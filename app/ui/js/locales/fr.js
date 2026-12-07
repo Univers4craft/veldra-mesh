@@ -939,7 +939,6 @@ export const fr = {
     'dm.offline': 'Hors ligne',
     'dm.offlineNote': 'Hors ligne : vos messages lui parviendront à sa prochaine connexion.',
     'dm.open': 'Ouvrir la conversation',
-    'block.button': 'Bloquer',
     'block.unblock': 'Débloquer',
     'block.person': 'Bloquer {pseudo}',
     'block.more': 'Plus d\'actions',

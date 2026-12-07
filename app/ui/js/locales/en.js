@@ -1178,7 +1178,6 @@ export const en = {
     'dm.offline': 'Offline',
     'dm.offlineNote': 'Offline: your messages will reach them next time they sign in.',
     'dm.open': 'Open the conversation',
-    'block.button': 'Block',
     'block.unblock': 'Unblock',
     'block.person': 'Block {pseudo}',
     'block.more': 'More actions',
