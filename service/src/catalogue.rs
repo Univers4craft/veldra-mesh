@@ -36,10 +36,10 @@ pub use enrich::Todo;
 pub use index_vues::build_in_background as build_indexes_in_background;
 pub use meta::TRIED_PREFIX as META_TRIED_PREFIX;
 pub use readers::{is_interrupted, Readers};
+pub use rescan::Progress as RescanProgress;
 #[cfg(test)]
 pub(crate) use torznab::add_for_tests;
 pub use torznab::TorznabRow;
-pub use rescan::Progress as RescanProgress;
 pub use works::is_valid as is_valid_work;
 
 pub const PAGE_MAX: u32 = 96;

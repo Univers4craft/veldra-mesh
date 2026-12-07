@@ -104,6 +104,8 @@ fn kind(method: &Method, url: &str) -> Kind {
         // (tenu par l'import et les sources d'infos).
         ["v1", "catalogue", "search" | "sources" | "proposals" | "import" | "enrich"]
         | ["v1", "catalogue", "masques", ..]
+        // Rescan complet : l'avancement se compte sur toute la base.
+        | ["v1", "catalogue", "rescan", ..]
         | ["v1", "doublons", ..] => Kind::Catalogue,
         ["v1", "catalogue", "recherche-distante" | "bande-annonce", ..]
         | ["v1", "serveur" | "seedbox" | "calendrier" | "lisible" | "tele" | "boutique", ..]
@@ -1043,6 +1045,7 @@ mod tests {
         assert_eq!(get("/v1/torrents"), Kind::Quick);
         assert_eq!(kind(&Method::Post, "/v1/catalogue/search"), Kind::Catalogue);
         assert_eq!(get("/v1/catalogue/sources"), Kind::Catalogue);
+        assert_eq!(get("/v1/catalogue/rescan"), Kind::Catalogue);
         assert_eq!(
             kind(&Method::Delete, "/v1/catalogue/masques/k"),
             Kind::Catalogue
