@@ -72,22 +72,47 @@ export const articles = [
     {
         id: 'serveur',
         icon: 'server',
-        title: "Install a relay on a server or a NAS",
-        summary: "Keep your shares and the network's listings online 24/7, even with your PC off.",
+        title: "Install a relay with Docker (server, NAS or Linux PC)",
+        summary: "Keep your shares and the network's listings online 24/7, even with your PC off: a Docker container is all it takes.",
         blocks: [
-            { p: "A **relay** is Veldra Mesh without a window, installed on a machine that stays on: a rented server (VPS), an old PC running Linux, or a NAS. It keeps the network's listings and serves them to newcomers while PCs are off. On a NAS, it can also share your folders around the clock." },
-            { p: "The relay has **no web page**: it is controlled only from the app, in **Settings › Server**." },
+            { p: "A **relay** is Veldra Mesh without a window, installed on a machine that stays on: a rented server (VPS), an old PC running Linux, or a NAS. It keeps the network's listings and serves them to newcomers while PCs are off. It can also share your folders around the clock." },
+            { p: "The easiest way is **Docker**: a ready-made image, `ghcr.io/veldra-opensource/veldra-mesh` (amd64 and arm64), a `docker-compose.yml` file and one command. The relay has **no web page**: it is controlled only from the app, in **Settings › Server**." },
             { go: "Open Settings › Server", view: 'reglages', page: 's-serveur' },
             { table: [
-                ["Your machine", "Server type to pick"],
-                ["Rented server (VPS) or PC running Debian, Ubuntu…", "**SSH server**"],
-                ["Synology or QNAP NAS… or a machine with Docker", "**NAS (Docker)**"],
+                ["Your machine", "Tab to pick in Settings › Server"],
+                ["Any machine with Docker (server, Linux PC, 64-bit Raspberry Pi…)", "**Docker**"],
+                ["Synology or QNAP NAS", "**NAS**"],
+                ["Debian or Ubuntu server without Docker, reached over SSH", "**Linux (Debian, Ubuntu…)**"],
             ] },
 
-            { h: "On a Debian or Ubuntu server (SSH)" },
+            { h: "With Docker (recommended)" },
+            { p: "In **Settings › Server**, **Docker** tab, enter `PUID` and `PGID` (your account's numbers, `id` command) and, if you like, the folders to share: the `docker-compose.yml` file fills itself in, ready to copy. Otherwise, the project's template:" },
+            { code: "curl -LO https://raw.githubusercontent.com/Veldra-opensource/veldra-mesh/main/docker-compose.yml\ndocker compose up -d\ndocker compose exec veldra-mesh veldrad jeton", copy: true },
+            { steps: [
+                "On the machine, in an empty folder, save the file as `docker-compose.yml` (for the template, set your `PUID` and `PGID`, and add the folders to share under `volumes:`, for example `- /srv/films:/partages/Films:ro`).",
+                "Run `docker compose up -d`.",
+                "`docker compose exec veldra-mesh veldrad jeton` prints the **container token** (it also appears in its log on first start). Copy it.",
+                "In **Settings › Server**, **Docker** tab, enter the machine's **local address** (like `192.168.1.30`, without `http://`), port `47820`, and paste the token.",
+                "Click **Save and connect**. The container's state shows up.",
+                "Under **NAS shared folders**, tick the folders to share, then click **Apply to the relay**.",
+            ] },
+            { warn: "Never open port 47820 on your router: it is only for the app, on the local network. On the router or firewall, open 47812 (TCP and UDP), 47813 (TCP) and 47814 (UDP)." },
+            { tip: "On a rented server, the app cannot reach port 47820 over the Internet: link it through Tailscale (a `100.x.y.z` address), or pick the **Linux** tab instead, which goes over SSH." },
+            { p: "Without docker compose, the **Docker** tab also gives the matching `docker run` command. The container updates by changing image: `docker compose pull` then `docker compose up -d`." },
+
+            { h: "On a Synology or QNAP NAS" },
+            { p: "**NAS** tab of **Settings › Server**: pick **Synology** or **QNAP**, and the steps and the `docker-compose.yml` file adapt to your NAS (`/volume1/…` or `/share/…` paths)." },
+            { list: [
+                "**Synology** (DSM 7.2 or later): install **Container Manager**, create the `docker/veldra-mesh` folder (with `donnees` and `telechargements`), then **Project › Create** and paste the file. The token is in **Container › veldra-mesh › Log**.",
+                "**QNAP**: install **Container Station** (version 3 or later), create `Container/veldra-mesh/donnees` and `telechargements`, then **Applications › Create** and paste the file. The token is in **Containers › veldra-mesh › Logs**.",
+                "Then, as with Docker: the NAS's local address, port `47820`, the token, **Save and connect**.",
+            ] },
+            { p: "Updating: the update button in Container Manager (Project › Action › Build) or Container Station (Recreate)." },
+
+            { h: "Without Docker, on a Debian or Ubuntu server (SSH)" },
             { p: "You need the server's address and an SSH account (username and password, or an SSH key). The server must use systemd, which Debian and Ubuntu do." },
             { steps: [
-                "In **Settings › Server**, pick **SSH server** as the server type.",
+                "In **Settings › Server**, pick the **Linux (Debian, Ubuntu…)** tab.",
                 "Fill in **Server IP address or name**, **SSH port** (often `22`) and **Username**.",
                 "**Method**: **Password**, or **SSH key** (**Choose the key file…** button, plus its passphrase if it has one).",
                 "Click **Save and connect**. On the first connection, Veldra Mesh remembers the server's key: if it ever changes, it will refuse to connect until you accept it.",
@@ -97,20 +122,6 @@ export const articles = [
             ] },
             { tip: "With a regular account, everything stays in that account (the relay keeps running after you log out). With root, Veldra Mesh creates a \"veldra-relais\" system account and opens the ports in ufw itself if it is active." },
             { p: "The SSH password and key are stored in your system's keyring, never in a file." },
-
-            { h: "On a NAS or with Docker" },
-            { p: "The relay then runs in a Docker container, with the `ghcr.io/veldra-opensource/veldra-mesh` image. The project's `docs/DOCKER.md` covers Synology (Container Manager) and QNAP (Container Station) in detail. With docker compose, in an empty folder on the NAS:" },
-            { code: "curl -LO https://raw.githubusercontent.com/Veldra-opensource/veldra-mesh/main/docker-compose.yml\ndocker compose up -d\ndocker compose exec veldra-mesh veldrad jeton", copy: true },
-            { steps: [
-                "Before `docker compose up -d`, open `docker-compose.yml`: set `PUID` and `PGID` to your NAS account's numbers (`id` command), and add the folders to share under `volumes:`, for example `- /volume1/video:/partages/Films:ro`.",
-                "The last command prints the **container token** (it also appears in its log on first start). Copy it.",
-                "In **Settings › Server**, pick **NAS (Docker)**.",
-                "Enter the NAS's **local address** (like `192.168.1.30`, without `http://`), the connection port `47820`, and paste the token.",
-                "Click **Save and connect**. The container's state shows up.",
-                "Under **NAS shared folders**, tick the folders to share, then click **Apply to the relay**.",
-            ] },
-            { warn: "Never open port 47820 on your router: it is only for the app, on the local network. On the router, forward 47812 (TCP and UDP), 47813 (TCP) and 47814 (UDP) to the NAS." },
-            { p: "The container updates by changing image: `docker compose pull` then `docker compose up -d`, or the update button in Container Manager or Container Station." },
 
             { h: "Configure and monitor the relay" },
             { list: [
@@ -141,7 +152,7 @@ export const articles = [
                 "Click **Save**. The share appears as **Preparing the torrent…** with a percentage: Veldra Mesh reads the files once. When it says **Shared**, it's online.",
             ] },
             { tip: "A clear folder name, like `The Title (2021)`, helps Veldra Mesh recognise the work and find its poster and synopsis by itself." },
-            { warn: "Keep Veldra Mesh running: a share is only available while your PC is on. To share around the clock, see the \"Install a relay on a server or a NAS\" guide." },
+            { warn: "Keep Veldra Mesh running: a share is only available while your PC is on. To share around the clock, see the \"Install a relay with Docker (server, NAS or Linux PC)\" guide." },
 
             { h: "A folder full of movies or shows: one torrent per subfolder" },
             { p: "If your folder holds many works (for example `Movies/` with one subfolder per movie), tick **One torrent per subfolder (library)**. Each subfolder then becomes its own torrent, with its own listing and poster, instead of one huge torrent." },

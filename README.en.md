@@ -73,7 +73,7 @@ Open the `.dmg` and drag Veldra Mesh into **Applications**. The background servi
 
 ### NAS and home server (Docker)
 
-To share around the clock without a PC switched on, the service also runs on a NAS (Synology, QNAP…) or a home server, as a Docker image for amd64 and arm64: `ghcr.io/veldra-opensource/veldra-mesh`. The app connects to it in **Settings › Server › NAS (Docker)**, on the local network, with the container's token. Guide (Synology, QNAP, docker compose): [docs/DOCKER.md](docs/DOCKER.md#english).
+To share around the clock without a PC switched on, the service also runs on a NAS (Synology, QNAP…) or a home server, as a Docker image for amd64 and arm64: `ghcr.io/veldra-opensource/veldra-mesh`. The app connects to it in **Settings › Server** (**Docker** or **NAS** tab), on the local network, with the container's token. Guide (Synology, QNAP, docker compose): [docs/DOCKER.md](docs/DOCKER.md#english).
 
 ### Updates
 

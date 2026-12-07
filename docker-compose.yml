@@ -4,7 +4,7 @@
 #   docker compose logs -f        journal
 #   docker compose exec veldra-mesh veldrad jeton
 #                                 jeton à coller dans l'application
-#                                 (Réglages › Serveur › Conteneur Docker)
+#                                 (Réglages › Serveur, onglet Docker ou NAS)
 #   docker compose pull && docker compose up -d
 #                                 mettre à jour
 #

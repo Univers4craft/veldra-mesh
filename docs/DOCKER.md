@@ -9,7 +9,7 @@ les fiches du réseau (comme un [relais](RELAIS.md)) et relaie les autres Veldra
 quand vos PC sont éteints.
 
 Il n'a aucune interface web. L'application de bureau s'y connecte dans
-**Réglages › Serveur › NAS (Docker)**, sur le réseau local, avec le jeton du
+**Réglages › Serveur** (onglet **Docker** ou **NAS**), sur le réseau local, avec le jeton du
 conteneur : état, place gardée pour les fiches, sources, ports, dossiers
 partagés, journal, redémarrage.
 
@@ -142,7 +142,7 @@ lignes `ports:`.
 
 ## Relier l'application
 
-1. Réglages › **Serveur** › Type de serveur : **NAS (Docker)**.
+1. Réglages › **Serveur** : onglet **Docker** ou **NAS** (il écrit aussi le `docker-compose.yml` pour vous).
 2. Adresse : l'adresse **locale** du NAS (celle de son interface web, sans
    `http://` ni port), ou son adresse Tailscale (`100.x.y.z`) pour le
    piloter à distance par Tailscale. Port : `47820`.
@@ -224,7 +224,7 @@ relays other Veldra peers while your PCs are off.
 - Token: shown in the container log on first start, or
   `docker exec veldra-mesh veldrad jeton`. You may set your own with
   `VELDRA_JETON` (32+ characters).
-- In the app: **Settings › Server › NAS (Docker)**, enter the NAS's local
+- In the app: **Settings › Server** (**Docker** or **NAS** tab), enter the NAS's local
   address (or its Tailscale `100.x` address), port 47820 and the token. You
   then see the service's state, change its settings, tick the NAS folders to
   share and read its log.

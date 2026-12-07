@@ -7,6 +7,7 @@
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { el, errorMessage, icon, setLoading, toast } from '../ui.js';
+import { dockerGuide } from './docker-guide.js';
 
 /** Un champ : libellé au-dessus, aide en dessous. */
 export function field(label, input, help) {
@@ -17,11 +18,28 @@ export function field(label, input, help) {
 
 /** Ports par défaut : SSH, et connexion directe d'un conteneur. */
 const PORTS = { ssh: 22, direct: 47820 };
+/**
+ * Onglets : « linux » installe le relais par SSH ; « docker » et « nas »
+ * expliquent comment lancer le conteneur, puis s'y connectent en direct.
+ */
+const TABS = ['linux', 'docker', 'nas'];
+const TAB_KEY = 'veldra.serveurOnglet';
+const kindOf = (tab) => (tab === 'linux' ? 'ssh' : 'direct');
+
+function lastTab() {
+    try {
+        return localStorage.getItem(TAB_KEY);
+    } catch {
+        return null;
+    }
+}
 
 export function connectionForm({ onConnected, onForgotten }) {
     const kindChoice = (value, label) => el('label', {},
         el('input', { type: 'radio', name: 'kind', value }), el('span', { text: label }));
-    const kinds = el('div', { class: 'segmented' }, kindChoice('ssh', t('srv.kindSsh')), kindChoice('direct', t('srv.kindDirect')));
+    const kinds = el('div', { class: 'segmented srv-tabs', role: 'radiogroup', 'aria-label': t('srv.kind') },
+        kindChoice('linux', t('srv.tabLinux')), kindChoice('docker', t('srv.tabDocker')), kindChoice('nas', t('srv.tabNas')));
+    const guides = { docker: dockerGuide('docker'), nas: dockerGuide('nas') };
     const token = el('input', { class: 'input', name: 'token', type: 'password', autocomplete: 'new-password', spellcheck: 'false' });
     const host = el('input', { class: 'input', name: 'host', autocomplete: 'off', spellcheck: 'false', placeholder: '192.168.1.50' });
     const port = el('input', { class: 'input', name: 'port', type: 'number', min: '1', max: '65535', value: '22', inputmode: 'numeric' });
@@ -51,10 +69,10 @@ export function connectionForm({ onConnected, onForgotten }) {
         field(t('srv.token'), token, t('srv.tokenHelp')),
         el('p', { class: 'field__help', text: t('srv.directHelp') }));
     const form = el('form', { class: 'section__group form', novalidate: true },
-        el('h3', { class: 'section__group-title', text: t('srv.connection') }),
-        el('div', { class: 'setting' },
-            el('span', { class: 'setting__label', text: t('srv.kind') }),
-            el('div', { class: 'setting__control' }, kinds)),
+        el('h3', { class: 'section__group-title', text: t('srv.kind') }),
+        kinds,
+        guides.docker.root, guides.nas.root,
+        el('h4', { class: 'srv-subtitle', text: t('srv.connection') }),
         el('div', { class: 'form form--inline' },
             el('div', { class: 'form__wide' }, field(t('srv.host'), host)), portField, userField),
         methodRow, passwordBox, keyBox, sshHelp, directBox,
@@ -62,9 +80,13 @@ export function connectionForm({ onConnected, onForgotten }) {
 
     let saved = { configured: false };
     const auth = () => form.elements.auth.value || 'password';
-    const kind = () => form.elements.kind.value || 'ssh';
+    const tab = () => form.elements.kind.value || 'linux';
+    const kind = () => kindOf(tab());
     const showMethod = () => {
         const direct = kind() === 'direct';
+        guides.docker.root.hidden = tab() !== 'docker';
+        guides.nas.root.hidden = tab() !== 'nas';
+        host.placeholder = direct ? '192.168.1.30' : '192.168.1.50';
         for (const box of [userField, methodRow, sshHelp]) box.hidden = direct;
         passwordBox.hidden = direct || auth() !== 'password';
         keyBox.hidden = direct || auth() !== 'key';
@@ -73,6 +95,9 @@ export function connectionForm({ onConnected, onForgotten }) {
     };
     methods.addEventListener('change', showMethod);
     kinds.addEventListener('change', () => {
+        try {
+            localStorage.setItem(TAB_KEY, tab());
+        } catch { /* stockage indisponible : l'onglet n'est pas retenu */ }
         // Port par défaut de l'autre mode : on le remplace.
         const other = kind() === 'direct' ? PORTS.ssh : PORTS.direct;
         if (Number.parseInt(port.value, 10) === other || !port.value) port.value = String(PORTS[kind()]);
@@ -178,13 +203,25 @@ export function connectionForm({ onConnected, onForgotten }) {
             port.value = String(config.port);
             user.value = config.username;
         }
-        form.elements.kind.value = config.configured ? (config.kind || 'ssh') : (form.elements.kind.value || 'ssh');
+        form.elements.kind.value = chosenTab(config);
+        if (!config.configured && [String(PORTS.ssh), String(PORTS.direct), ''].includes(port.value)) port.value = String(PORTS[kind()]);
         form.elements.auth.value = config.configured ? config.auth : 'password';
         token.placeholder = config.configured && config.has_secret && config.kind === 'direct' ? t('srv.tokenKeep') : '';
         password.placeholder = config.configured && config.has_secret && config.auth === 'password' ? t('srv.passwordKeep') : '';
         key.placeholder = config.configured && config.has_secret && config.auth === 'key' ? t('srv.keyKeep') : '-----BEGIN OPENSSH PRIVATE KEY-----';
         forget.hidden = !config.configured;
         showMethod();
+    }
+
+    /** Onglet à montrer : celui du serveur enregistré, sinon le dernier choisi (Docker par défaut). */
+    function chosenTab(config) {
+        const remembered = lastTab();
+        if (config.configured) {
+            if ((config.kind || 'ssh') === 'ssh') return 'linux';
+            return remembered === 'docker' || remembered === 'nas' ? remembered : 'nas';
+        }
+        if (form.elements.kind.value) return form.elements.kind.value;
+        return TABS.includes(remembered) ? remembered : 'docker';
     }
 
     fill(saved);

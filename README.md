@@ -73,7 +73,7 @@ Ouvrez le `.dmg` et glissez Veldra Mesh dans **Applications**. Le service d'arri
 
 ### NAS et serveur maison (Docker)
 
-Pour partager 24 h/24 sans PC allumé, le service tourne aussi sur un NAS (Synology, QNAP…) ou un serveur maison, en image Docker pour amd64 et arm64 : `ghcr.io/veldra-opensource/veldra-mesh`. L'application s'y connecte dans **Réglages › Serveur › NAS (Docker)**, sur le réseau local, avec le jeton du conteneur. Mode d'emploi (Synology, QNAP, docker compose) : [docs/DOCKER.md](docs/DOCKER.md).
+Pour partager 24 h/24 sans PC allumé, le service tourne aussi sur un NAS (Synology, QNAP…) ou un serveur maison, en image Docker pour amd64 et arm64 : `ghcr.io/veldra-opensource/veldra-mesh`. L'application s'y connecte dans **Réglages › Serveur** (onglet **Docker** ou **NAS**), sur le réseau local, avec le jeton du conteneur. Mode d'emploi (Synology, QNAP, docker compose) : [docs/DOCKER.md](docs/DOCKER.md).
 
 ### Mises à jour
 
