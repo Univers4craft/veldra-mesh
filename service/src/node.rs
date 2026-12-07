@@ -51,7 +51,10 @@ pub fn start(
                 .bootstrap::<std::net::SocketAddr>(&[]);
         }
         Some(ip) => {
-            builder.bind_address(ip);
+            // Lié aussi à la carte du VPN, avant tout envoi (vpn.rs).
+            builder
+                .bind_address(ip)
+                .socket_hook(crate::vpn::dht_socket_hook);
         }
         None => {}
     }

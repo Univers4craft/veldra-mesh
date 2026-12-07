@@ -20,3 +20,6 @@ librqbit-tracker-comms = { path = "vendor/librqbit-tracker-comms" }
 # Sous Windows, librqbit ne savait pas lier ses sockets à la carte du VPN
 # (voir vendor/README.md).
 librqbit-dualstack-sockets = { path = "vendor/librqbit-dualstack-sockets" }
+# Nœud DHT de Veldra lié à la carte du VPN dès la création de son socket
+# (voir vendor/README.md).
+mainline = { path = "vendor/mainline" }
