@@ -4,7 +4,7 @@
 //! `known_hosts`) ; si elle change ensuite, on refuse de se connecter tant
 //! que l'utilisateur ne l'a pas acceptée dans Réglages › Serveur.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use russh::client::{self, Handle};
@@ -14,6 +14,10 @@ use russh::{ChannelMsg, Disconnect};
 use super::{Auth, Config, Secrets};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// Connexion et identification comprises : au-delà, on abandonne au lieu
+/// de laisser l'application attendre (et le serveur compter une connexion
+/// restée sans identification, que sshd pénalise).
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(30);
 /// Bloc envoyé à la fois (binaire du relais) : de quoi suivre la progression.
 const CHUNK: usize = 256 * 1024;
 
@@ -91,7 +95,32 @@ impl Output {
     }
 }
 
+/// Moteur réservé aux échanges avec le serveur (sessions SSH, conteneur en
+/// connexion directe). Celui des torrents peut rester occupé longtemps
+/// (lectures disque) : la réponse du serveur n'y était alors plus lue et
+/// « Enregistrer et se connecter » attendait plusieurs minutes. Une session
+/// doit être menée de bout en bout sur ce moteur-ci.
+pub fn runtime() -> &'static tokio::runtime::Handle {
+    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    RUNTIME
+        .get_or_init(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .thread_name("veldra-serveur")
+                .enable_all()
+                .build()
+                .expect("moteur des connexions SSH")
+        })
+        .handle()
+}
+
 pub async fn connect(config: &Config, secrets: &Secrets) -> Result<Session, String> {
+    tokio::time::timeout(LOGIN_TIMEOUT, login(config, secrets))
+        .await
+        .unwrap_or_else(|_| Err("Le serveur ne répond pas (délai dépassé).".into()))
+}
+
+async fn login(config: &Config, secrets: &Secrets) -> Result<Session, String> {
     let seen = Arc::new(Mutex::new(None));
     let checker = Checker {
         expected: (!config.fingerprint.is_empty()).then(|| config.fingerprint.clone()),

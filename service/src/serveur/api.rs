@@ -129,12 +129,12 @@ pub fn route(cx: &Context<'_>, request: &mut Request, path: &[&str]) -> Reply {
             super::forget().map_err(bad)?;
             Ok(json!({ "configured": false }))
         }
-        (Method::Post, ["tester"]) => distant::test(cx.rt).map_err(remote),
+        (Method::Post, ["tester"]) => distant::test().map_err(remote),
         (Method::Post, ["confiance"]) => {
             let mut config = super::load().ok_or((404, "Aucun serveur.".to_owned()))?;
             config.fingerprint.clear();
             super::store(&config).map_err(bad)?;
-            distant::test(cx.rt).map_err(remote)
+            distant::test().map_err(remote)
         }
         (Method::Post, ["installer"]) => {
             distant::install(cx.rt.clone(), cx.updater.clone(), cx.peers.clone()).map_err(bad)?;
@@ -142,23 +142,23 @@ pub fn route(cx: &Context<'_>, request: &mut Request, path: &[&str]) -> Reply {
         }
         (Method::Post, ["desinstaller"]) => {
             let ask: Uninstall = body(request)?;
-            distant::uninstall(cx.rt.clone(), ask.donnees).map_err(bad)?;
+            distant::uninstall(ask.donnees).map_err(bad)?;
             Ok(job_json())
         }
         (Method::Get, ["tache"]) => Ok(job_json()),
-        (Method::Get, ["etat"]) => distant::state(cx.rt).map_err(remote),
+        (Method::Get, ["etat"]) => distant::state().map_err(remote),
         (Method::Put, ["config"]) => {
             let config: RelayConfig = body(request)?;
-            distant::set_config(cx.rt, &config).map_err(remote)?;
+            distant::set_config(&config).map_err(remote)?;
             Ok(json!({ "saved": true }))
         }
         (Method::Get, ["journal"]) => {
-            let text = distant::journal(cx.rt).map_err(remote)?;
+            let text = distant::journal().map_err(remote)?;
             Ok(json!({ "text": text }))
         }
         (Method::Post, ["action"]) => {
             let ask: Action = body(request)?;
-            distant::action(cx.rt, &ask.action).map_err(remote)?;
+            distant::action(&ask.action).map_err(remote)?;
             Ok(json!({ "done": true }))
         }
         _ => Err((404, "Route inconnue.".into())),

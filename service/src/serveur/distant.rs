@@ -66,33 +66,29 @@ fn step(text: impl Into<String>) {
     update_job(|j| j.steps.push(text));
 }
 
-/// Ouvre une session, retient l'empreinte à la première connexion.
-fn open(rt: &tokio::runtime::Handle, config: &mut Config) -> Result<Session, String> {
+/// Ouvre une session, retient l'empreinte à la première connexion. Tout ce
+/// qui touche à la session passe par le moteur réservé au SSH (`ssh::runtime`).
+fn open(config: &mut Config) -> Result<Session, String> {
     let secrets = super::secrets(config)?;
-    let session = rt.block_on(ssh::connect(config, &secrets))?;
+    let session = ssh::runtime().block_on(ssh::connect(config, &secrets))?;
     super::remember_fingerprint(config, &session.fingerprint);
     Ok(session)
 }
 
-fn run(
-    rt: &tokio::runtime::Handle,
-    session: &Session,
-    command: &str,
-    input: Option<&[u8]>,
-) -> Result<Output, String> {
-    rt.block_on(session.run(command, input, &|_| {}))
+fn run(session: &Session, command: &str, input: Option<&[u8]>) -> Result<Output, String> {
+    ssh::runtime().block_on(session.run(command, input, &|_| {}))
+}
+
+fn close(session: Session) {
+    ssh::runtime().block_on(session.close());
 }
 
 /// Une commande sur le serveur, connexion comprise.
-fn once(
-    rt: &tokio::runtime::Handle,
-    command: &str,
-    input: Option<&[u8]>,
-) -> Result<(Config, Output), String> {
+fn once(command: &str, input: Option<&[u8]>) -> Result<(Config, Output), String> {
     let mut config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
-    let session = open(rt, &mut config)?;
-    let out = run(rt, &session, command, input);
-    rt.block_on(session.close());
+    let session = open(&mut config)?;
+    let out = run(&session, command, input);
+    close(session);
     Ok((config, out?))
 }
 
@@ -105,9 +101,9 @@ const NOT_FOR_CONTAINER: &str =
     "Un conteneur Docker se met à jour et se supprime depuis le NAS (voir docs/DOCKER.md).";
 
 /// Teste la connexion : système du serveur et empreinte de sa clé.
-pub fn test(rt: &tokio::runtime::Handle) -> Result<Value, String> {
+pub fn test() -> Result<Value, String> {
     if let Some(config) = container() {
-        let state = super::direct::call(rt, &config, "GET", "etat", None)?;
+        let state = super::direct::call(ssh::runtime(), &config, "GET", "etat", None)?;
         return Ok(serde_json::json!({
             "system": "Docker",
             "machine": state["platform"],
@@ -117,7 +113,7 @@ pub fn test(rt: &tokio::runtime::Handle) -> Result<Value, String> {
         }));
     }
     let cmd = "uname -sm; (. /etc/os-release 2>/dev/null && echo \"$PRETTY_NAME\") || true; id -un";
-    let (config, out) = once(rt, cmd, None)?;
+    let (config, out) = once(cmd, None)?;
     let lines: Vec<&str> = out.stdout.lines().collect();
     Ok(serde_json::json!({
         "system": lines.get(1).copied().unwrap_or_default(),
@@ -129,14 +125,14 @@ pub fn test(rt: &tokio::runtime::Handle) -> Result<Value, String> {
 }
 
 /// État du relais (JSON du script), ou `{"installed": false}`.
-pub fn state(rt: &tokio::runtime::Handle) -> Result<Value, String> {
+pub fn state() -> Result<Value, String> {
     if let Some(config) = container() {
-        let mut state = super::direct::call(rt, &config, "GET", "etat", None)?;
+        let mut state = super::direct::call(ssh::runtime(), &config, "GET", "etat", None)?;
         state["installed"] = Value::Bool(true);
         state["local_build"] = veldra_core::release::current_build().into();
         return Ok(state);
     }
-    let (mut config, out) = once(rt, &relay("etat"), None)?;
+    let (mut config, out) = once(&relay("etat"), None)?;
     let installed = out.stdout.trim() != "ABSENT";
     if installed != config.installed {
         config.installed = installed;
@@ -155,29 +151,31 @@ pub fn state(rt: &tokio::runtime::Handle) -> Result<Value, String> {
     Ok(state)
 }
 
-pub fn set_config(rt: &tokio::runtime::Handle, relay_config: &RelayConfig) -> Result<(), String> {
+pub fn set_config(relay_config: &RelayConfig) -> Result<(), String> {
     let json = serde_json::to_vec(relay_config).map_err(|e| e.to_string())?;
     if let Some(config) = container() {
-        return super::direct::call(rt, &config, "PUT", "config", Some(&json)).map(|_| ());
+        return super::direct::call(ssh::runtime(), &config, "PUT", "config", Some(&json))
+            .map(|_| ());
     }
-    let (_, out) = once(rt, &relay("config"), Some(&json))?;
+    let (_, out) = once(&relay("config"), Some(&json))?;
     check(&out)
 }
 
-pub fn journal(rt: &tokio::runtime::Handle) -> Result<String, String> {
+pub fn journal() -> Result<String, String> {
     if let Some(config) = container() {
-        let reply = super::direct::call(rt, &config, "GET", "journal", None)?;
+        let reply = super::direct::call(ssh::runtime(), &config, "GET", "journal", None)?;
         return Ok(reply["text"].as_str().unwrap_or_default().to_owned());
     }
-    let (_, out) = once(rt, &relay("journal 300"), None)?;
+    let (_, out) = once(&relay("journal 300"), None)?;
     Ok(out.stdout)
 }
 
-pub fn action(rt: &tokio::runtime::Handle, action: &str) -> Result<(), String> {
+pub fn action(action: &str) -> Result<(), String> {
     if let Some(config) = container() {
         let body = serde_json::to_vec(&serde_json::json!({ "action": action }))
             .map_err(|e| e.to_string())?;
-        return super::direct::call(rt, &config, "POST", "action", Some(&body)).map(|_| ());
+        return super::direct::call(ssh::runtime(), &config, "POST", "action", Some(&body))
+            .map(|_| ());
     }
     let args = match action {
         "demarrer" => "demarrer",
@@ -185,7 +183,7 @@ pub fn action(rt: &tokio::runtime::Handle, action: &str) -> Result<(), String> {
         "redemarrer" => "redemarrer",
         _ => return Err("Action inconnue.".into()),
     };
-    let (_, out) = once(rt, &relay(args), None)?;
+    let (_, out) = once(&relay(args), None)?;
     check(&out)
 }
 
@@ -239,10 +237,10 @@ pub fn install(
     }
     spawn_job("installation", move || {
         step("Connexion au serveur…");
-        let session = open(&rt, &mut config)?;
+        let session = open(&mut config)?;
         let find = |platform: &str| binary_for(&rt, platform, &updater, &peers);
-        let result = install_on(&rt, &session, &config, &find);
-        rt.block_on(session.close());
+        let result = install_on(&session, &config, &find);
+        close(session);
         result?;
         config.installed = true;
         super::store(&config)
@@ -250,12 +248,11 @@ pub fn install(
 }
 
 fn install_on(
-    rt: &tokio::runtime::Handle,
     session: &Session,
     config: &Config,
     find: &dyn Fn(&str) -> Result<std::path::PathBuf, String>,
 ) -> Result<(), String> {
-    let out = run(rt, session, "uname -sm", None)?;
+    let out = run(session, "uname -sm", None)?;
     let platform = platform_of(out.stdout.trim())?;
     step(format!("Serveur {platform} joint."));
     let binary = find(&platform)?;
@@ -265,13 +262,12 @@ fn install_on(
     update_job(|j| j.total = total);
     step("Envoi du service Veldra Mesh…");
     let upload = "umask 077; cat > \"$HOME/.veldra-relais-envoi\"";
-    let out =
-        rt.block_on(session.run(upload, Some(&bytes), &|sent| update_job(|j| j.sent = sent)))?;
+    let out = ssh::runtime()
+        .block_on(session.run(upload, Some(&bytes), &|sent| update_job(|j| j.sent = sent)))?;
     if !out.ok() {
         return Err(format!("Envoi refusé par le serveur : {}", out.error()));
     }
     let out = run(
-        rt,
         session,
         "umask 077; cat > \"$HOME/.veldra-relais.sh\"",
         Some(script_lf().as_bytes()),
@@ -290,7 +286,6 @@ fn install_on(
         password.push(b'\n');
     }
     let out = run(
-        rt,
         session,
         &cmd,
         (!password.is_empty()).then_some(password.as_slice()),
@@ -369,21 +364,21 @@ fn binary_for(
     rt.block_on(updater.package_file(platform, "veldrad", peers))
 }
 
-pub fn uninstall(rt: tokio::runtime::Handle, with_data: bool) -> Result<(), String> {
+pub fn uninstall(with_data: bool) -> Result<(), String> {
     let mut config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
     if config.kind == Kind::Direct {
         return Err(NOT_FOR_CONTAINER.into());
     }
     spawn_job("desinstallation", move || {
         step("Connexion au serveur…");
-        let session = open(&rt, &mut config)?;
+        let session = open(&mut config)?;
         let args = if with_data {
             "desinstaller --donnees"
         } else {
             "desinstaller"
         };
-        let out = run(&rt, &session, &relay(args), None);
-        rt.block_on(session.close());
+        let out = run(&session, &relay(args), None);
+        close(session);
         let out = out?;
         for line in out.stdout.lines().filter_map(|l| l.strip_prefix("ETAPE ")) {
             step(line);
@@ -441,37 +436,37 @@ mod tests {
             installed: false,
         };
         let binary = std::path::PathBuf::from(std::env::var("VELDRA_TEST_BINAIRE").unwrap());
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let rt = runtime.handle().clone();
         let secrets = env_secrets();
-        let session = rt.block_on(ssh::connect(&config, &secrets)).unwrap();
+        let session = ssh::runtime()
+            .block_on(ssh::connect(&config, &secrets))
+            .unwrap();
         println!("empreinte {}", session.fingerprint);
         *JOB.lock().unwrap() = Some(Job::default());
-        let result = install_on(&rt, &session, &config, &|_| Ok(binary.clone()));
+        let result = install_on(&session, &config, &|_| Ok(binary.clone()));
         println!("{:#?}", job().unwrap().steps);
         result.unwrap();
         for cmd in ["etat", "journal 20"] {
-            let out = run(&rt, &session, &relay(cmd), None).unwrap();
+            let out = run(&session, &relay(cmd), None).unwrap();
             println!("{cmd} ({}) : {}\n{}", out.code, out.stdout, out.stderr);
             assert!(out.ok());
         }
         let mut relay_config: RelayConfig = {
-            let out = run(&rt, &session, &relay("etat"), None).unwrap();
+            let out = run(&session, &relay("etat"), None).unwrap();
             let v: Value = serde_json::from_str(out.stdout.trim()).unwrap();
             serde_json::from_value(v["config"].clone()).unwrap()
         };
         relay_config.cache_limit_mb = 2048;
         let json = serde_json::to_vec(&relay_config).unwrap();
-        let out = run(&rt, &session, &relay("config"), Some(&json)).unwrap();
+        let out = run(&session, &relay("config"), Some(&json)).unwrap();
         println!("config : {} {}", out.stdout, out.stderr);
         assert!(out.ok());
-        let out = run(&rt, &session, &relay("etat"), None).unwrap();
+        let out = run(&session, &relay("etat"), None).unwrap();
         assert!(
             out.stdout.contains("\"cache_limit_mb\":2048"),
             "{}",
             out.stdout
         );
-        rt.block_on(session.close());
+        close(session);
     }
 
     #[test]
