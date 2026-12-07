@@ -400,6 +400,10 @@ async fn pull_loop(
                 seen.insert(peer, last);
             }
             trim(&catalogue, &settings);
+            // Réputation des partageurs avec les avis reçus.
+            if let Ok(cat) = catalogue.lock() {
+                let _ = cat.refresh_reputation(crate::import::text::now());
+            }
             boutique.after_pull();
         }
         plan_pull(PULL_EVERY);

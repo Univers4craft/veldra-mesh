@@ -153,6 +153,11 @@ export function initSettings({ onRenamed, onDeleted }) {
         document.dispatchEvent(new Event('catalogue:changed'));
     }));
 
+    view.querySelector('[data-hide-publishers]')?.addEventListener('change', (event) => {
+        save({ hide_publishers: event.target.value });
+        document.dispatchEvent(new Event('catalogue:changed'));
+    });
+
     bindLanguage(view.querySelector('[data-form="language"]'));
     const ports = bindPorts(view.querySelector('[data-form="ports"]'), save, () => current);
 
@@ -216,6 +221,8 @@ function fill(view, s) {
     view.querySelector('[data-autostart]').checked = s.start_with_pc;
     view.querySelector('[data-pause-exe]').checked = s.pause_executables !== false;
     view.querySelectorAll('[data-hide-adult]').forEach((box) => { box.checked = s.hide_adult; });
+    const pubs = view.querySelector('[data-hide-publishers]');
+    if (pubs) pubs.value = s.hide_publishers || 'pieges';
 }
 
 /** Région et langue : appliquer recharge l'interface dans la nouvelle langue. */

@@ -20,6 +20,7 @@ pub mod hashes;
 pub mod health;
 mod index_vues;
 pub mod masked;
+pub mod reputation;
 pub mod reviews;
 pub use by_work::WorkFiche;
 mod meta;
@@ -77,6 +78,10 @@ pub struct SearchQuery {
     /// Fixé par le service d'après les réglages, jamais par le client.
     #[serde(skip)]
     pub hide_adult: bool,
+    /// Cache les fiches des partageurs dont la réputation est au plus ce
+    /// score (voir `reputation`). Fixé par le service, jamais par le client.
+    #[serde(skip)]
+    pub hide_publishers: Option<f64>,
     /// Tous les torrents d'une œuvre TMDB (« tv:1403 »).
     pub work: Option<String>,
     /// Filtres avancés du panneau « Filtres ».
@@ -109,6 +114,9 @@ pub struct FicheSummary {
     /// Moyenne des notes laissées par la communauté.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rating: Option<reviews::Rating>,
+    /// « douteux » ou « pieges » pour un partageur mal noté (voir `reputation`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publisher_rank: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -188,6 +196,10 @@ pub struct FicheDetail {
     /// NFO du partageur, recollé depuis les détails « nfo.1 »… (voir `crate::nfo`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nfo: Option<String>,
+    /// Réputation du partageur (voir `reputation`) ; absente pour ses
+    /// propres partages.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reputation: Option<reputation::Reputation>,
     #[serde(flatten)]
     pub fiche: Fiche,
 }
@@ -322,12 +334,15 @@ impl Catalogue {
         };
         catalogue.init_complements()?;
         catalogue.init_reviews()?;
+        catalogue.init_reputation()?;
         catalogue.init_works()?;
         catalogue.init_hashes()?;
         catalogue.init_health()?;
         catalogue.init_moves()?;
         catalogue.init_quotas()?;
         catalogue.init_rescan()?;
+        // Réputation des partageurs d'après les avis gardés (voir `reputation`).
+        catalogue.refresh_reputation(crate::import::text::now())?;
         if version < 3 {
             catalogue.index_all_genres()?;
             catalogue.db.execute_batch("PRAGMA user_version = 3;")?;
@@ -782,6 +797,11 @@ impl Catalogue {
         }
         // Torrents morts (voir `health`) : cachés jusqu'à ce qu'on les revoie.
         filters.push("f.id NOT IN (SELECT id FROM hidden_fiches)".into());
+        // Partageurs mal notés au-delà du seuil des Réglages (voir `reputation`).
+        if let Some(max) = q.hide_publishers {
+            filters.push(format!("NOT {}", reputation::BELOW_SQL));
+            args.push(max.into());
+        }
         if let Some(work) = q.work.as_deref().filter(|w| works::is_valid(w)) {
             filters.push("f.id IN (SELECT id FROM fiche_works WHERE work = ?)".into());
             args.push(work.to_owned().into());
@@ -857,6 +877,69 @@ impl Catalogue {
             _ => "f.added_at DESC, f.rowid DESC",
         };
         let limit = q.limit.clamp(1, PAGE_MAX);
+        // Les fiches des partageurs douteux passent après toutes les autres
+        // (voir `reputation`) : deux listes l'une après l'autre, chacune dans
+        // l'ordre demandé. Sans partageur douteux, une seule.
+        let demoted: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM fiches_reputation WHERE score <= ?1)",
+            [reputation::DOUBTFUL],
+            |r| r.get(0),
+        )?;
+        let items = if demoted {
+            let mut low = filters.clone();
+            low.push(reputation::BELOW_SQL.into());
+            let mut low_args = args.clone();
+            low_args.push(reputation::DOUBTFUL.into());
+            let low_where = where_clause(&low);
+            let low_total = self
+                .cached_counts(
+                    &format!("SELECT '', COUNT(*) FROM fiches f {low_where}"),
+                    &low_args,
+                )?
+                .first()
+                .map_or(0, |(_, n)| *n);
+            let mut high = filters.clone();
+            high.push(format!("NOT {}", reputation::BELOW_SQL));
+            let mut high_args = args.clone();
+            high_args.push(reputation::DOUBTFUL.into());
+            let high_total = total.saturating_sub(low_total);
+            let mut items = Vec::new();
+            if q.offset < high_total {
+                items = self.page(&where_clause(&high), &high_args, order, limit, q.offset)?;
+            }
+            let room = limit.saturating_sub(items.len() as u32);
+            if room > 0 && low_total > 0 {
+                let skip = q.offset.saturating_sub(high_total);
+                items.extend(self.page(&low_where, &low_args, order, room, skip)?);
+            }
+            items
+        } else {
+            self.page(&full_where, &args, order, limit, q.offset)?
+        };
+
+        let suggestion = if total == 0 && fts.is_some() {
+            self.suggest(&q.query, q.hide_adult)?
+        } else {
+            None
+        };
+        Ok(SearchResult {
+            total,
+            counts,
+            genres,
+            items,
+            suggestion,
+        })
+    }
+
+    /// Une page de la grille : fiches de `full_where`, dans l'ordre `order`.
+    fn page(
+        &self,
+        full_where: &str,
+        args: &[rusqlite::types::Value],
+        order: &str,
+        limit: u32,
+        offset: u32,
+    ) -> rusqlite::Result<Vec<FicheSummary>> {
         let sql = format!(
             "SELECT f.id, f.category, f.title, f.year, f.subtitle, f.size_bytes, f.publisher,
                     f.publisher_name,
@@ -864,9 +947,9 @@ impl Catalogue {
                         AND json_extract(c.json, '$.image_hex') IS NOT NULL),
                     f.origin, json_extract(f.json, '$.details.torrent'),
                     (SELECT group_concat(genre) FROM fiche_genres g WHERE g.id = f.id),
-                    {rating}
-             FROM fiches f {full_where} ORDER BY {order} LIMIT {limit} OFFSET {}",
-            q.offset,
+                    {rating},
+                    (SELECT score FROM fiches_reputation r WHERE r.id = f.id)
+             FROM fiches f {full_where} ORDER BY {order} LIMIT {limit} OFFSET {offset}",
             rating = reviews::RATING_SQL,
         );
         let mut stmt = self.db.prepare(&sql)?;
@@ -883,6 +966,7 @@ impl Catalogue {
                 let variant = variant::of(name);
                 let genres: Option<String> = r.get(11)?;
                 let rating = reviews::parse_rating(r.get(12)?);
+                let score: Option<f64> = r.get(13)?;
                 Ok(FicheSummary {
                     id: r.get(0)?,
                     category,
@@ -900,22 +984,11 @@ impl Catalogue {
                         .map(|g| g.split(',').map(str::to_owned).collect())
                         .unwrap_or_default(),
                     rating,
+                    publisher_rank: score.map(|s| reputation::rank(s, f64::INFINITY)),
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-
-        let suggestion = if total == 0 && fts.is_some() {
-            self.suggest(&q.query, q.hide_adult)?
-        } else {
-            None
-        };
-        Ok(SearchResult {
-            total,
-            counts,
-            genres,
-            items,
-            suggestion,
-        })
+        Ok(items)
     }
 
     /// Ajoute aux fiches existantes la forme simple de leur titre dans
@@ -1021,6 +1094,9 @@ impl Catalogue {
         let genres = self.genres_of_fiche(id);
         Ok(row.and_then(|(json, origin)| {
             let mut fiche: Fiche = serde_json::from_str(&json).ok()?;
+            let reputation = (origin != crate::shares::ORIGIN)
+                .then(|| self.reputation_of(&fiche.body.publisher).ok())
+                .flatten();
             // Affichage seulement : la fiche signée reste intacte en base.
             if let Some(c) = &complement {
                 crate::enrich::apply_complement(&mut fiche.body, &c.body);
@@ -1041,6 +1117,7 @@ impl Catalogue {
                 genres,
                 health,
                 nfo: crate::nfo::from_details(&fiche.body.details),
+                reputation,
                 fiche,
             })
         }))

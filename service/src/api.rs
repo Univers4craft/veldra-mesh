@@ -414,7 +414,12 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         })),
         (Method::Post, ["v1", "catalogue", "search"]) => {
             let mut q: SearchQuery = body(request)?;
-            q.hide_adult = s.settings.read().map_err(internal)?.hide_adult;
+            {
+                let settings = s.settings.read().map_err(internal)?;
+                q.hide_adult = settings.hide_adult;
+                q.hide_publishers =
+                    crate::catalogue::reputation::hide_threshold(&settings.hide_publishers);
+            }
             let found = s.readers.heavy().search(&q).map_err(busy)?;
             to_json(found)
         }
