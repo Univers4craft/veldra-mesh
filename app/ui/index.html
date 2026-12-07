@@ -1373,6 +1373,21 @@
     </form>
 </dialog>
 
+<dialog class="modal" id="dm-clear-dialog" aria-labelledby="dm-clear-title">
+    <form method="dialog">
+        <div class="modal__head">
+            <h2 class="modal__title" id="dm-clear-title" data-dm-clear-title></h2>
+        </div>
+        <div class="modal__body">
+            <p class="field__help" data-i18n="block.clearHelp">Les messages sont effacés de ce PC seulement : votre correspondant garde les siens. C'est définitif.</p>
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" value="cancel" data-i18n="common.cancel">Annuler</button>
+            <button class="btn btn--danger" value="confirm" data-i18n="block.clearConfirm">Effacer</button>
+        </div>
+    </form>
+</dialog>
+
 <dialog class="modal" id="share-delete-dialog" aria-labelledby="share-delete-title">
     <form method="dialog">
         <div class="modal__head">

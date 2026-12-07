@@ -232,6 +232,7 @@ fn main() {
             messaging::chat_send,
             messaging::direct_messages,
             messaging::direct_send,
+            messaging::direct_forget,
             messaging::torrent_preview,
             messaging::fiche_chat,
             messaging::fiche_chat_send,

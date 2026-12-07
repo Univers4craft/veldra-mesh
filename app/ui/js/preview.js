@@ -377,20 +377,29 @@ const commands = {
         return { room: sent.room, sent, messages: ficheChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) };
     },
     chat_hidden: () => chatHidden,
-    chat_hide: ({ user, pseudo }) => { chatHidden = [...chatHidden.filter((h) => h.user !== user), { user, pseudo }]; return chatHidden; },
+    chat_hide: ({ user, pseudo }) => { chatHidden = [...chatHidden.filter((h) => h.user !== user), { user, pseudo, at: nowSecs() }]; return chatHidden; },
     chat_unhide: ({ user }) => { chatHidden = chatHidden.filter((h) => h.user !== user); return chatHidden; },
-    direct_messages: ({ after }) => ({ me: ME, last: direct.length, messages: direct.filter((m) => m.row > after) }),
+    // Comme l'application : les messages d'une personne bloquée, reçus après le blocage, sont refusés.
+    direct_messages: ({ after }) => {
+        const refused = (m) => chatHidden.some((h) => h.user === m.from && m.sent_at >= h.at);
+        direct.splice(0, direct.length, ...direct.filter((m) => !refused(m)));
+        return { me: ME, last: Math.max(after, ...direct.map((m) => m.row), 0), messages: direct.filter((m) => m.row > after) };
+    },
+    direct_forget: ({ rows }) => {
+        direct.splice(0, direct.length, ...direct.filter((m) => !rows.includes(m.row)));
+        return { effaces: rows.length };
+    },
     vpn_status: () => ({ state: settings.network?.vpn_interface ? 'actif' : 'aucun', interface: settings.network?.vpn_interface ?? '', detected: true, cards: [{ name: 'wg0', vpn: true }, { name: 'enp3s0', vpn: false }, { name: 'wlan0', vpn: false }], tunnels: wgTunnels, wireguard: true, wireguard_missing: false }),
     vpn_wireguard_import: () => { const tunnel = { interface: `vwg-fr-${wgTunnels.length + 12}`, endpoint: 'fr-12.protonvpn.net', active: false }; wgTunnels.push(tunnel); return tunnel; },
     vpn_wireguard_remove: ({ name }) => { wgTunnels = wgTunnels.filter((x) => x.interface !== name); return {}; },
     creator_write: () => ({}),
     creator_inbox: () => ({ creator: true, notes: [{ id: 'a', text: 'Le filtre 4K ne trouve rien dans les séries.', images: [], version: '20261204', at: Math.floor(Date.now() / 1000) - 3600 }] }),
     direct_send: ({ to, text, replyTo, attachment }) => {
-        const m = { ...message(ME, session?.pseudo ?? 'moi', text, replyTo), attachment: fakeAttachment(attachment), to, row: direct.length + 1 };
+        const m = { ...message(ME, session?.pseudo ?? 'moi', text, replyTo), attachment: fakeAttachment(attachment), to, row: Math.max(0, ...direct.map((x) => x.row)) + 1 };
         direct.push(m);
         const who = PEOPLE.find((p) => p.user === to);
         if (who?.online) {
-            setTimeout(() => direct.push({ ...message(to, who.pseudo, 'Merci, je regarde ça.', null), to: ME, row: direct.length + 1 }), 2000);
+            setTimeout(() => direct.push({ ...message(to, who.pseudo, 'Merci, je regarde ça.', null), to: ME, row: Math.max(0, ...direct.map((x) => x.row)) + 1 }), 2000);
         }
         return m;
     },

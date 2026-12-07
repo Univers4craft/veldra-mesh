@@ -26,6 +26,8 @@ pub struct Store {
 pub struct Sealed {
     pub row: i64,
     pub sealed: String,
+    /// Heure d'arrivée dans la boîte (0 : arrivé avant la version 0.3.5).
+    pub received: i64,
 }
 
 /// Une lettre en attente de départ.
@@ -76,6 +78,18 @@ impl Store {
                 tries INTEGER NOT NULL DEFAULT 0
             );",
         )?;
+        // Heure d'arrivée, pour refuser les messages d'une personne bloquée
+        // reçus après son blocage (colonne ajoutée en 0.3.5).
+        let has_received: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('boite') WHERE name = 'received')",
+            [],
+            |r| r.get(0),
+        )?;
+        if !has_received {
+            self.db.execute_batch(
+                "ALTER TABLE boite ADD COLUMN received INTEGER NOT NULL DEFAULT 0;",
+            )?;
+        }
         super::fiches::init(&self.db)
     }
 
@@ -83,8 +97,8 @@ impl Store {
     pub fn deposit(&self, owner: &str, sealed: &[u8]) -> rusqlite::Result<bool> {
         let hash = sha1_smol::Sha1::from(sealed).digest().to_string();
         let added = self.db.execute(
-            "INSERT OR IGNORE INTO boite (owner, sealed, hash) VALUES (?1, ?2, ?3)",
-            params![owner, sealed, hash],
+            "INSERT OR IGNORE INTO boite (owner, sealed, hash, received) VALUES (?1, ?2, ?3, ?4)",
+            params![owner, sealed, hash, super::now() as i64],
         )? > 0;
         if added {
             self.db.execute(
@@ -138,12 +152,13 @@ impl Store {
 
     pub fn mailbox(&self, owner: &str, after: i64) -> rusqlite::Result<Vec<Sealed>> {
         let mut stmt = self.db.prepare(
-            "SELECT row, sealed FROM boite WHERE owner = ?1 AND row > ?2 ORDER BY row LIMIT ?3",
+            "SELECT row, sealed, received FROM boite WHERE owner = ?1 AND row > ?2 ORDER BY row LIMIT ?3",
         )?;
         let rows = stmt.query_map(params![owner, after, PAGE], |r| {
             Ok(Sealed {
                 row: r.get(0)?,
                 sealed: hex::encode(r.get::<_, Vec<u8>>(1)?),
+                received: r.get(2)?,
             })
         })?;
         // Pièces jointes : une page reste sous 8 Mo, la suite vient après.
@@ -158,6 +173,19 @@ impl Store {
             page.push(row);
         }
         Ok(page)
+    }
+
+    /// Efface des messages de la boîte de `owner` (conversation effacée,
+    /// ou messages d'une personne bloquée). Renvoie le nombre effacé.
+    pub fn forget(&self, owner: &str, rows: &[i64]) -> rusqlite::Result<usize> {
+        let mut stmt = self
+            .db
+            .prepare("DELETE FROM boite WHERE owner = ?1 AND row = ?2")?;
+        let mut gone = 0;
+        for row in rows {
+            gone += stmt.execute(params![owner, row])?;
+        }
+        Ok(gone)
     }
 
     pub fn enqueue(
@@ -242,6 +270,41 @@ fn pending(r: &rusqlite::Row<'_>) -> rusqlite::Result<Pending> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heure_d_arrivee_et_effacement() {
+        let store = Store::in_memory().unwrap();
+        store.deposit("moi", b"un").unwrap();
+        store.deposit("moi", b"deux").unwrap();
+        store.deposit("autre", b"trois").unwrap();
+        let box_ = store.mailbox("moi", 0).unwrap();
+        assert_eq!(box_.len(), 2);
+        assert!(box_.iter().all(|s| s.received > 0));
+        // Seules les lignes de sa propre boîte s'effacent.
+        let other = store.mailbox("autre", 0).unwrap()[0].row;
+        assert_eq!(store.forget("moi", &[box_[0].row, other]).unwrap(), 1);
+        assert_eq!(store.mailbox("moi", 0).unwrap().len(), 1);
+        assert_eq!(store.mailbox("autre", 0).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn ancienne_boite_sans_heure_d_arrivee() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.db");
+        {
+            let db = Connection::open(&path).unwrap();
+            db.execute_batch(
+                "CREATE TABLE boite (row INTEGER PRIMARY KEY, owner TEXT NOT NULL,
+                    sealed BLOB NOT NULL, hash TEXT NOT NULL UNIQUE);
+                 INSERT INTO boite (owner, sealed, hash) VALUES ('moi', x'00', 'h');",
+            )
+            .unwrap();
+        }
+        let store = Store::open(&path).unwrap();
+        assert_eq!(store.mailbox("moi", 0).unwrap()[0].received, 0);
+        store.deposit("moi", b"neuf").unwrap();
+        assert!(store.mailbox("moi", 0).unwrap()[1].received > 0);
+    }
 
     #[test]
     fn boite_sans_doublon() {

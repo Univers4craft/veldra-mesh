@@ -92,6 +92,8 @@ impl FicheChat {
 pub struct Hidden {
     pub user: String,
     pub pseudo: String,
+    /// Heure du blocage : les messages privés reçus après sont refusés.
+    pub at: u64,
 }
 
 pub(super) fn init(db: &Connection) -> rusqlite::Result<()> {
@@ -180,11 +182,12 @@ impl Store {
     fn hidden(&self) -> rusqlite::Result<Vec<Hidden>> {
         let mut stmt = self
             .db
-            .prepare("SELECT user, pseudo FROM masques ORDER BY at DESC")?;
+            .prepare("SELECT user, pseudo, at FROM masques ORDER BY at DESC")?;
         let rows = stmt.query_map([], |r| {
             Ok(Hidden {
                 user: r.get(0)?,
                 pseudo: r.get(1)?,
+                at: r.get::<_, i64>(2)?.max(0) as u64,
             })
         })?;
         rows.collect()

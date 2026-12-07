@@ -32,6 +32,14 @@ struct Hide {
 }
 
 #[derive(Deserialize)]
+struct Forget {
+    rows: Vec<i64>,
+}
+
+/// Messages effacés d'un coup, au plus (une boîte en garde bien moins).
+const MAX_FORGET: usize = 10_000;
+
+#[derive(Deserialize)]
 struct TorrentFile {
     /// Contenu du .torrent en base 64.
     data: String,
@@ -71,7 +79,7 @@ pub fn route(m: &Messaging, request: &mut Request, path: &[&str], query: &str) -
                 .collect();
             Ok(json!(list))
         }
-        // Personnes masquées (salons de langue et de fiche).
+        // Personnes bloquées (salons de langue et de fiche, messages privés).
         (Method::Get, ["masques"]) => Ok(json!(m.hidden())),
         (Method::Post, ["masques"]) => {
             let h: Hide = body(request)?;
@@ -100,6 +108,21 @@ pub fn route(m: &Messaging, request: &mut Request, path: &[&str], query: &str) -
                 .mailbox(owner, after)
                 .map_err(|_| (500, "Erreur interne.".to_owned()))?;
             Ok(json!(list))
+        }
+        // Effacer une conversation de ce PC, ou les messages d'une personne
+        // bloquée : l'application ouvre les enveloppes et donne les lignes.
+        (Method::Delete, ["boite", owner]) if is_hex_key(owner) => {
+            let ask: Forget = body(request)?;
+            if ask.rows.len() > MAX_FORGET {
+                return Err(refused("Trop de messages d'un coup."));
+            }
+            let gone = m
+                .store
+                .lock()
+                .map_err(|_| (500, "Erreur interne.".to_owned()))?
+                .forget(owner, &ask.rows)
+                .map_err(|_| (500, "Erreur interne.".to_owned()))?;
+            Ok(json!({ "effaces": gone }))
         }
         (Method::Post, ["prive"]) => {
             let new: NewDirect = body_up_to(request, MAX_MESSAGE_BODY)?;

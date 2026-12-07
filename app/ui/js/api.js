@@ -152,6 +152,7 @@ export const api = {
     chatMessages: () => call('chat_messages'),
     chatSend: (text, replyTo, attachment) => call('chat_send', { text, replyTo, attachment }),
     directMessages: (after) => call('direct_messages', { after }),
+    directForget: (rows) => call('direct_forget', { rows }),
     creatorWrite: (text, images) => call('creator_write', { text, images }),
     creatorInbox: () => call('creator_inbox'),
     directSend: (to, text, replyTo, attachment) => call('direct_send', { to, text, replyTo, attachment }),

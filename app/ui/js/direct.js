@@ -62,11 +62,43 @@ export function initDirect() {
                 navigator.clipboard?.writeText(person.user);
                 toast(t('block.keyCopied'));
             }),
-            menuItem('trash', t('block.clear'), () => toast(t('block.cleared', { pseudo: person.pseudo }))),
+            menuItem('trash', t('block.clear'), () => confirmClear(person)),
             menuSeparator(),
             menuItem('block', isBlocked ? t('block.unblock') : t('block.person', { pseudo: person.pseudo }), () => toggleBlock(), { danger: !isBlocked }),
         ], { align: 'end' });
     });
+
+    // Effacer la conversation de ce PC, après confirmation.
+    const clearDialog = document.getElementById('dm-clear-dialog');
+    function confirmClear(person) {
+        clearDialog.querySelector('[data-dm-clear-title]').textContent = t('block.clearTitle', { pseudo: person.pseudo });
+        clearDialog.returnValue = '';
+        clearDialog.showModal();
+        clearDialog.addEventListener('close', async () => {
+            if (clearDialog.returnValue !== 'confirm') return;
+            const rows = (threads.get(person.user) ?? []).map((m) => m.row);
+            try {
+                await api.directForget(rows);
+                threads.delete(person.user);
+                closeThread();
+                showConversations();
+                showUnread();
+                toast(t('block.cleared', { pseudo: person.pseudo }));
+            } catch (err) {
+                toast(errorMessage(err), 'error');
+            }
+        }, { once: true });
+    }
+
+    /** Plus aucune conversation ouverte : on revient au message d'accueil. */
+    function closeThread() {
+        open = null;
+        list.replaceChildren();
+        form.hidden = true;
+        view.querySelector('[data-dm-head]').hidden = true;
+        view.querySelector('[data-dm-blocked]').hidden = true;
+        view.querySelector('[data-dm-placeholder]').hidden = false;
+    }
 
     async function loadBlocked() {
         try {
@@ -232,12 +264,7 @@ export function initDirect() {
             clearInterval(timer);
             threads.clear();
             last = 0;
-            open = null;
-            list.replaceChildren();
-            form.hidden = true;
-            view.querySelector('[data-dm-head]').hidden = true;
-            view.querySelector('[data-dm-blocked]').hidden = true;
-            view.querySelector('[data-dm-placeholder]').hidden = false;
+            closeThread();
             badge.hidden = true;
         },
     };

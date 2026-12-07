@@ -4,6 +4,8 @@
 //! privés sont scellés ici, avant de partir vers le service, et ouverts ici
 //! après la relève : la clé privée ne quitte pas l'application.
 
+use std::collections::HashMap;
+
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -139,6 +141,8 @@ struct Opened {
 }
 
 /// Relève la boîte aux lettres et ouvre les messages (après `after`).
+/// Les messages d'une personne bloquée, arrivés après son blocage, sont
+/// refusés : ils ne sont pas montrés et sont effacés de la boîte.
 #[tauri::command]
 pub async fn direct_messages(after: i64, state: State<'_, AppState>) -> CommandResult<Value> {
     let (key, me) = with_session(&state, |s| {
@@ -153,13 +157,20 @@ pub async fn direct_messages(after: i64, state: State<'_, AppState>) -> CommandR
         None,
     )
     .await?;
-    blocking(move || {
+    let blocked = service("GET", "/v1/messagerie/masques".into(), None)
+        .await
+        .map(|v| blocked_since(&v))
+        .unwrap_or_default();
+    let me_for_open = me.clone();
+    let (reply, refused) = blocking(move || {
+        let me = me_for_open;
         let list = raw.as_array().cloned().unwrap_or_default();
         let last = list
             .iter()
             .filter_map(|v| v["row"].as_i64())
             .max()
             .unwrap_or(after);
+        let mut refused = Vec::new();
         // Une enveloppe illisible ou mal signée est simplement ignorée.
         let opened: Vec<Opened> = list
             .iter()
@@ -167,11 +178,62 @@ pub async fn direct_messages(after: i64, state: State<'_, AppState>) -> CommandR
                 let row = v["row"].as_i64()?;
                 let sealed = hex::decode(v["sealed"].as_str()?).ok()?;
                 let message = DirectMessage::open_with(&key, &me, &sealed)?;
+                let received = v["received"].as_i64().unwrap_or(0);
+                if is_refused(&blocked, &me, &message.from, received) {
+                    refused.push(row);
+                    return None;
+                }
                 Some(Opened { row, message })
             })
             .collect();
-        Ok(json!({ "me": me, "last": last, "messages": opened }))
+        Ok((
+            json!({ "me": me, "last": last, "messages": opened }),
+            refused,
+        ))
     })
+    .await?;
+    if !refused.is_empty() {
+        // Au pire, ils restent dans la boîte et seront refusés au prochain relevé.
+        let _ = service(
+            "DELETE",
+            format!("/v1/messagerie/boite/{me}"),
+            Some(json!({ "rows": refused })),
+        )
+        .await;
+    }
+    Ok(reply)
+}
+
+/// Personnes bloquées → heure du blocage, d'après `/v1/messagerie/masques`.
+fn blocked_since(list: &Value) -> HashMap<String, i64> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|h| {
+            Some((
+                h["user"].as_str()?.to_owned(),
+                h["at"].as_i64().unwrap_or(0),
+            ))
+        })
+        .collect()
+}
+
+/// Message privé à refuser : son auteur est bloqué et il est arrivé après
+/// le blocage. Ceux d'avant restent (l'historique ne disparaît pas), comme
+/// ceux reçus avant la 0.3.5, dont l'heure d'arrivée est inconnue (0).
+fn is_refused(blocked: &HashMap<String, i64>, me: &str, from: &str, received: i64) -> bool {
+    from != me && received > 0 && blocked.get(from).is_some_and(|at| received >= *at)
+}
+
+/// Efface de ce PC des messages privés (une conversation entière).
+#[tauri::command]
+pub async fn direct_forget(rows: Vec<i64>, state: State<'_, AppState>) -> CommandResult<Value> {
+    let me = with_session(&state, |s| Ok(s.identity.public_key_hex()))?;
+    service(
+        "DELETE",
+        format!("/v1/messagerie/boite/{me}"),
+        Some(json!({ "rows": rows })),
+    )
     .await
 }
 
@@ -292,4 +354,24 @@ pub async fn chat_unhide(user: String) -> CommandResult<Value> {
         return Err("Personne inconnue.".into());
     }
     service("DELETE", format!("/v1/messagerie/masques/{user}"), None).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_d_une_personne_bloquee_refuse_apres_le_blocage() {
+        let blocked = blocked_since(&json!([{ "user": "bob", "pseudo": "Bob", "at": 1000 }]));
+        assert!(is_refused(&blocked, "moi", "bob", 1000));
+        assert!(is_refused(&blocked, "moi", "bob", 2000));
+        // L'historique d'avant le blocage reste, et les autres passent.
+        assert!(!is_refused(&blocked, "moi", "bob", 999));
+        assert!(!is_refused(&blocked, "moi", "alice", 2000));
+        // Arrivé avant la 0.3.5 : heure inconnue, on garde.
+        assert!(!is_refused(&blocked, "moi", "bob", 0));
+        // Ses propres copies ne sont jamais refusées.
+        let me_blocked = blocked_since(&json!([{ "user": "moi", "at": 1 }]));
+        assert!(!is_refused(&me_blocked, "moi", "moi", 2000));
+    }
 }
