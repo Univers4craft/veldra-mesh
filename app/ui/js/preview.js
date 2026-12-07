@@ -295,6 +295,10 @@ const commands = {
         myReview = null;
         return previewReviews();
     },
+    catalogue_fiche_recheck: async () => {
+        await new Promise((resolve) => { setTimeout(resolve, 1500); });
+        return { health: { peers: 0, checked_at: Math.floor(Date.now() / 1000), alive_at: 0 }, hidden: true };
+    },
     catalogue_torrent: ({ hash }) => {
         if (hash !== torrents[0]?.id) throw 'Aucune fiche pour ce téléchargement.';
         return { id: FICHES[0].id };

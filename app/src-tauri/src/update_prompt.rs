@@ -83,14 +83,25 @@ pub async fn update_pending() -> CommandResult<Value> {
 pub fn update_restart(app: tauri::AppHandle) -> CommandResult<()> {
     let exe = installed_app().ok_or("Nouvelle version introuvable.")?;
     restart_service_if_old();
-    veldra_core::process::command(exe)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+    relaunch_command(exe)
         .spawn()
         .map_err(|e| format!("Redémarrage impossible : {e}"))?;
     app.exit(0);
     Ok(())
+}
+
+/// Nouvelle fenêtre lancée par `update_restart`. L'ancienne tient encore
+/// son port un instant : sans `VELDRA_RELANCE`, la nouvelle la croirait
+/// toujours ouverte et s'arrêterait aussitôt, et plus rien ne tournerait
+/// (ni fenêtre, ni icône de la barre) après la mise à jour.
+fn relaunch_command(exe: PathBuf) -> std::process::Command {
+    let mut command = veldra_core::process::command(exe);
+    command
+        .env(crate::instance::RESTARTING, "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    command
 }
 
 /// Le service se relance seul après une mise à jour ; s'il tourne encore sur
@@ -107,5 +118,20 @@ pub fn restart_service_if_old() {
         if let Ok(mut child) = crate::service::spawn("install") {
             let _ = child.wait();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn la_nouvelle_fenetre_ne_cede_pas_a_l_ancienne() {
+        let command = relaunch_command(PathBuf::from("veldra"));
+        let relance = command
+            .get_envs()
+            .find(|(k, _)| *k == crate::instance::RESTARTING)
+            .and_then(|(_, v)| v);
+        assert_eq!(relance, Some(std::ffi::OsStr::new("1")));
     }
 }

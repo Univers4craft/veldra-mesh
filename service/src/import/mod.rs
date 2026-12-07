@@ -143,6 +143,11 @@ impl Importer {
         let _ = self.dht.set(dht);
     }
 
+    /// Nœud DHT partagé (vide tant qu'il n'a pas démarré).
+    pub fn dht(&self) -> folder::SharedDht {
+        self.dht.clone()
+    }
+
     pub fn status(&self) -> ImportStatus {
         self.status.lock().map(|s| s.clone()).unwrap_or_default()
     }

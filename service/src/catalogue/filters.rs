@@ -20,6 +20,9 @@ pub struct Advanced {
     pub size_max_mb: Option<u64>,
     /// « archive », « pair », « moi », « perso ».
     pub origins: Vec<String>,
+    /// « moi » : seulement mes fiches (mes partages) ; « autres » : toutes
+    /// sauf les miennes ; absent : tout.
+    pub owner: Option<String>,
     pub with_image: bool,
     pub with_description: bool,
     /// Ajoutées depuis moins de N jours.
@@ -120,6 +123,11 @@ pub fn push(a: &Advanced, now: u64, filters: &mut Vec<String>, args: &mut Vec<Va
     if !origins.is_empty() {
         filters.push(format!("({})", origins.join(" OR ")));
     }
+    match a.owner.as_deref() {
+        Some("moi") => filters.push("f.origin = 'moi'".into()),
+        Some("autres") => filters.push("f.origin != 'moi'".into()),
+        _ => {}
+    }
     if a.with_image {
         filters.push(
             "(f.has_image OR EXISTS (SELECT 1 FROM complements c WHERE c.fiche_id = f.id
@@ -206,5 +214,23 @@ mod tests {
         assert_eq!(f.len(), 2);
         assert!(f.iter().all(|c| !c.contains("DROP") && !c.contains("1=1")));
         assert_eq!(args.len(), 2); // les deux motifs de 1080p
+    }
+
+    #[test]
+    fn mes_fiches_ou_les_autres() {
+        let cond = |owner: Option<&str>| {
+            let a = Advanced {
+                owner: owner.map(Into::into),
+                ..Advanced::default()
+            };
+            let (mut f, mut args) = (Vec::new(), Vec::new());
+            push(&a, 0, &mut f, &mut args);
+            assert!(args.is_empty());
+            f
+        };
+        assert_eq!(cond(Some("moi")), ["f.origin = 'moi'"]);
+        assert_eq!(cond(Some("autres")), ["f.origin != 'moi'"]);
+        assert!(cond(None).is_empty());
+        assert!(cond(Some("x' OR 1=1")).is_empty());
     }
 }

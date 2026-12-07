@@ -123,6 +123,10 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 **Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
 
+- [Version 0.3.7](https://github.com/Veldra-opensource/veldra-mesh/issues/125) : rescanner toute la base, Wiki dans Communauté, filtre « Mes fiches / Les autres », bouton « Vérifier » les sources, pastille des notifications près de la recherche, et une série de correctifs ; publiée dès les dernières corrections fusionnées
+- [« Service occupé » à l'ouverture d'une fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/123) : enquête sur ce qui bloque encore sur une très grosse base
+- [Torznab du relais serveur](https://github.com/Veldra-opensource/veldra-mesh/issues/106) : brancher son propre Prowlarr ou Jackett sur le relais, avec les informations utiles dans Réglages › Serveur
+- [Partage de dossier plus fin](https://github.com/Veldra-opensource/veldra-mesh/issues/124) : scan des sous-dossiers, choix par type ou élément par élément, et .torrent déjà présents reliés tout seuls à leurs fichiers
 - [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) : anti-spam collectif calculé chez soi, sans serveur central
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) : documentation et API pour que chacun relie Veldra Mesh à d'autres logiciels
 - [Signature des installateurs Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/19) : signature Authenticode sur GitHub, clé gardée dans un HSM, pour moins d'alertes SmartScreen ; le workflow est prêt, en attente du certificat ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md))

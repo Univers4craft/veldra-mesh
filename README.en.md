@@ -123,6 +123,10 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
+- [Version 0.3.7](https://github.com/Veldra-opensource/veldra-mesh/issues/125): rescan the whole database, Wiki under Community, "My listings / Others" filter, "Check" sources button, notification badge next to search, and a batch of fixes; released as soon as the last fixes are merged
+- ["Service busy" when opening a listing](https://github.com/Veldra-opensource/veldra-mesh/issues/123): investigating what still blocks on a very large database
+- [Torznab on the relay server](https://github.com/Veldra-opensource/veldra-mesh/issues/106): connect your own Prowlarr or Jackett to the relay, with the details you need in Settings › Server
+- [Finer folder sharing](https://github.com/Veldra-opensource/veldra-mesh/issues/124): scan subfolders, pick by type or item by item, and existing .torrent files matched to their files automatically
 - [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29): collective anti-spam computed locally, with no central server
 - [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63): documentation and API so anyone can connect Veldra Mesh to other software
 - [Signed Windows installers](https://github.com/Veldra-opensource/veldra-mesh/issues/19): Authenticode signing on GitHub, key kept in an HSM, for fewer SmartScreen warnings; the workflow is ready and waits for the certificate ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md), in French)
