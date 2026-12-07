@@ -130,6 +130,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 Already done:
 
+- [Version 0.3.9](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.9): Settings › Server split into three tabs (Linux, Docker, NAS), and a relay wiki focused on Docker
 - [Version 0.3.8](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.8): fix, "Add a share" opens again on Linux
 - [Version 0.3.7](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.7): rescan the whole database, Wiki under Community, "My listings / Others" filter, "Check" sources button, Torznab on the relay server to connect your own Prowlarr ([#106](https://github.com/Veldra-opensource/veldra-mesh/issues/106)), share a folder item by item ([#124](https://github.com/Veldra-opensource/veldra-mesh/issues/124)), new messages shown without scrolling, and a batch of fixes
 - [Ratings, reviews and a chat room per listing](https://github.com/Veldra-opensource/veldra-mesh/issues/16): 1 to 5 stars and a signed review per torrent (quality, version, subtitles), passed from Veldra to Veldra with the average shown on catalogue cards, and a small discussion for each listing

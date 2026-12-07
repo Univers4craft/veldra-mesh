@@ -130,6 +130,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 Déjà fait :
 
+- [Version 0.3.9](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.9) : Réglages › Serveur en trois onglets (Linux, Docker, NAS), et wiki du relais centré sur Docker
 - [Version 0.3.8](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.8) : correctif, « Ajouter un partage » s'ouvre de nouveau sous Linux
 - [Version 0.3.7](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.7) : rescanner toute la base, Wiki dans Communauté, filtre « Mes fiches / Les autres », bouton « Vérifier » les sources, Torznab du relais serveur pour brancher son propre Prowlarr ([#106](https://github.com/Veldra-opensource/veldra-mesh/issues/106)), partage d'un dossier élément par élément ([#124](https://github.com/Veldra-opensource/veldra-mesh/issues/124)), nouveaux messages affichés sans défiler, et une série de correctifs
 - [Notes, avis et salon par fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/16) : 1 à 5 étoiles et un avis signé par torrent (qualité, version, sous-titres), échangés de Veldra en Veldra avec la moyenne sur les cartes du catalogue, et une petite discussion propre à chaque fiche
