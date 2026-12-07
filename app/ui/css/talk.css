@@ -105,3 +105,7 @@
 .pmenu__item:hover, .pmenu__item:focus-visible { background: var(--color-surface-raised); outline: none; }
 .pmenu__item--danger { color: var(--color-danger); }
 .pmenu__sep { margin: var(--space-1) 0; border: 0; border-top: 1px solid var(--color-border); }
+/* « Nouveaux messages ↓ » quand on lit plus haut (js/talk.js) */
+.talk__jump-host { position: relative; }
+.talk__jump { position: absolute; left: 50%; bottom: var(--space-3); translate: -50% 0; z-index: 2; gap: 6px; border-radius: var(--radius-full); color: var(--color-on-solid); background-color: var(--color-primary); box-shadow: var(--shadow-md); animation: rise var(--duration-base) var(--easing); }
+.talk__jump[hidden] { display: none; }

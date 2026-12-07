@@ -948,6 +948,7 @@ export const fr = {
 
     'chat.room': 'Salon {room}',
     'chat.quoteMissing': 'Message plus disponible',
+    'chat.newMessages': 'Nouveaux messages',
     'chat.reply': 'Répondre',
     'chat.replyingTo': 'Réponse à {pseudo} : {text}',
     'chat.cancelReply': 'Annuler la réponse',

@@ -1182,6 +1182,7 @@ export const en = {
     'chat.alone': 'You are alone in the room for now.',
     'chat.room': '{room} room',
     'chat.quoteMissing': 'Message no longer available',
+    'chat.newMessages': 'New messages',
     'chat.reply': 'Reply',
     'chat.replyingTo': 'Replying to {pseudo}: {text}',
     'chat.hide': 'Block {pseudo}',

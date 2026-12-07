@@ -34,13 +34,61 @@ export const excerpt = (text) => (text.length > 90 ? `${text.slice(0, 90)}…` :
 /** Texte d'un message, ou le nom de sa pièce jointe s'il n'a pas de texte. */
 export const summary = (m) => m.text || (m.attachment ? `📎 ${m.attachment.name}` : '');
 
+/** Distance au bas (px) sous laquelle on considère être « en bas ». */
+const NEAR_BOTTOM = 80;
+
+const isNearBottom = (list) => list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM;
+
+function scrollToEnd(list, smooth = false) {
+    list.scrollTo({ top: list.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+}
+
 /**
- * Affiche `messages` (triés par date) dans `list`. Garde la vue en bas si
- * elle y était déjà, pour ne pas sauter pendant qu'on lit plus haut.
+ * Suivi du bas de la liste, posé une fois par liste :
+ * - une liste cachée (vue ou onglet pas encore affiché) n'a pas de hauteur :
+ *   quand elle apparaît, on la descend en bas si elle devait y rester ;
+ * - on note si la personne remonte lire (elle n'est alors plus « collée ») ;
+ * - le bouton « Nouveaux messages » la ramène en bas.
+ */
+function follow(list) {
+    if (list.talkFollow) return list.talkFollow;
+    const jump = el('button', { class: 'btn btn--sm talk__jump', type: 'button', hidden: true },
+        el('span', { text: t('chat.newMessages') }), el('span', { 'aria-hidden': 'true', text: '↓' }));
+    jump.addEventListener('click', () => {
+        jump.hidden = true;
+        list.dataset.stick = 'true';
+        scrollToEnd(list, true);
+    });
+    list.parentElement?.classList.add('talk__jump-host');
+    list.after(jump);
+    list.addEventListener('scroll', () => {
+        if (list.clientHeight === 0) return;
+        const near = isNearBottom(list);
+        list.dataset.stick = String(near);
+        if (near) jump.hidden = true;
+    }, { passive: true });
+    if ('ResizeObserver' in window) {
+        new ResizeObserver(() => {
+            if (list.clientHeight > 0 && list.dataset.stick !== 'false') scrollToEnd(list);
+        }).observe(list);
+    }
+    list.talkFollow = { jump };
+    return list.talkFollow;
+}
+
+/**
+ * Affiche `messages` (triés par date) dans `list`. Un nouveau message fait
+ * descendre la vue tout seul si on était en bas (ou si la liste était
+ * cachée) ; si on lit plus haut, la vue ne bouge pas et un bouton
+ * « Nouveaux messages ↓ » apparaît.
  */
 export function renderMessages(list, messages, { me, onReply, onHide = null, onPerson = null, toBottom = false }) {
     const scroller = list;
-    const atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
+    const { jump } = follow(list);
+    // Liste cachée : pas de mesure possible, on garde ce qu'on savait (en bas par défaut).
+    const hidden = scroller.clientHeight === 0;
+    const atBottom = hidden ? list.dataset.stick !== 'false' : isNearBottom(scroller);
+    const lastBefore = list.dataset.last ?? '';
     const byId = new Map(messages.map((m) => [m.id, m]));
     let previous = null;
     const items = messages.map((m) => {
@@ -76,9 +124,20 @@ export function renderMessages(list, messages, { me, onReply, onHide = null, onP
                 }, icon('block', 'icon--sm')) : null));
     });
     list.replaceChildren(...items);
+    const last = messages.at(-1);
+    list.dataset.last = last?.id ?? '';
     // Une image qui finit de charger après coup garde la vue en bas (voir attach.js).
-    list.dataset.stick = String(atBottom || toBottom);
-    if (atBottom || toBottom) scroller.scrollTop = scroller.scrollHeight;
+    const stick = atBottom || toBottom;
+    list.dataset.stick = String(stick);
+    if (stick) {
+        jump.hidden = true;
+        scrollToEnd(scroller);
+    } else if (last && lastBefore && last.id !== lastBefore && last.from !== me) {
+        // Juste au-dessus du bas de la liste (CSSOM : la CSP refuse style="").
+        const host = list.parentElement.getBoundingClientRect();
+        jump.style.bottom = `${Math.max(0, host.bottom - list.getBoundingClientRect().bottom) + 12}px`;
+        jump.hidden = false;
+    }
 }
 
 /**
