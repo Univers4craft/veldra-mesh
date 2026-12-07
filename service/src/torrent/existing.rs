@@ -73,8 +73,11 @@ impl Engine {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        // Fichier seul : le moteur le cherche sous le nom du .torrent. Un
+        // dossier peut porter un autre nom (le .torrent a été associé à cet
+        // élément d'après ses fichiers) : la vérification des pièces tranche.
         anyhow::ensure!(
-            name == folder,
+            name == folder || info.files.is_some(),
             "ce .torrent décrit « {name} », pas « {folder} »"
         );
         let total_bytes = crate::import::total_length(info);

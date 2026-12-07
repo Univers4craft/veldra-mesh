@@ -39,6 +39,7 @@ mod meta;
 mod nfo;
 mod node;
 mod peers;
+mod pick;
 mod portmap;
 mod proposals;
 mod pseudos;

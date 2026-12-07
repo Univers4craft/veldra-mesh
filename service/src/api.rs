@@ -116,7 +116,7 @@ fn kind(method: &Method, url: &str) -> Kind {
         | ["v1", "serveur" | "seedbox" | "calendrier" | "lisible" | "tele" | "boutique", ..]
         | ["v1", "torrents", _, "lire", _]
         | ["v1", "torrents", "fichier" | "contenu"]
-        | ["v1", "shares", "torrents" | "sous-dossiers" | "torrent-prive"]
+        | ["v1", "shares", "torrents" | "sous-dossiers" | "torrent-prive" | "analyse" | "associer"]
         | ["v1", "maj", "verifier" | "source" | "installer"]
         | ["v1", "pseudo", "verifier"]
         | ["v1", "demandes", "recherche"]
@@ -672,6 +672,45 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .filter(|p| p.is_dir())
                 .count();
             Ok(json!({ "folders": folders }))
+        }
+        // Ajouter un partage : les éléments du dossier, leur type et les
+        // .torrent qu'il contient déjà.
+        (Method::Post, ["v1", "shares", "analyse"]) => {
+            #[derive(serde::Deserialize)]
+            struct Ask {
+                path: std::path::PathBuf,
+                /// Première demande : une analyse finie est refaite.
+                #[serde(default)]
+                fresh: bool,
+            }
+            let ask: Ask = body(request)?;
+            let analysis = crate::pick::analyse_live(&ask.path, ask.fresh)
+                .ok_or((400, "Ce dossier est illisible.".to_string()))?;
+            to_json(analysis)
+        }
+        // L'élément de chaque .torrent ajouté (ou celui choisi à la main).
+        (Method::Post, ["v1", "shares", "associer"]) => {
+            #[derive(serde::Deserialize)]
+            struct Torrent {
+                file: std::path::PathBuf,
+                #[serde(default)]
+                item: Option<String>,
+            }
+            #[derive(serde::Deserialize)]
+            struct Ask {
+                path: std::path::PathBuf,
+                torrents: Vec<Torrent>,
+            }
+            let ask: Ask = body(request)?;
+            let items = crate::pick::known_items(&ask.path)
+                .ok_or((400, "Ce dossier est illisible.".to_string()))?;
+            let torrents: Vec<_> = ask
+                .torrents
+                .into_iter()
+                .take(500)
+                .map(|t| (t.file, t.item))
+                .collect();
+            to_json(crate::pick::associate(&ask.path, &items, &torrents))
         }
         // Un .torrent choisi à la main : l'interface refuse un torrent privé.
         (Method::Post, ["v1", "shares", "torrent-prive"]) => {

@@ -29,6 +29,11 @@ impl Contents {
         }
         *self.bytes.entry(ext).or_default() += length;
     }
+
+    /// Nombre de vraies vidéos (sans bandes-annonces ni bonus).
+    pub fn videos(&self) -> usize {
+        self.videos
+    }
 }
 
 /// Vidéos à partir desquelles on a une saison plutôt qu'un film.

@@ -57,6 +57,24 @@ pub async fn pick_torrent_file(app: tauri::AppHandle) -> CommandResult<Option<St
     .await
 }
 
+/// Choisit un ou plusieurs .torrent (associés ensuite à leur élément).
+#[tauri::command]
+pub async fn pick_torrent_files(app: tauri::AppHandle) -> CommandResult<Vec<String>> {
+    blocking(move || {
+        Ok(app
+            .dialog()
+            .file()
+            .add_filter("Torrent", &["torrent"])
+            .blocking_pick_files()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|p| p.into_path().ok())
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect())
+    })
+    .await
+}
+
 /// Ouvre un dossier existant dans le gestionnaire de fichiers.
 #[tauri::command]
 pub fn open_folder(path: String) -> CommandResult<()> {

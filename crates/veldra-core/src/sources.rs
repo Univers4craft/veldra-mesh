@@ -89,6 +89,22 @@ pub struct SharedFolder {
     /// lieu de la chercher d'après le titre. Vide = recherche habituelle.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tmdb: String,
+    /// Bibliothèque : les seuls éléments choisis (nom dans le dossier), avec
+    /// leur type et leur .torrent. Vide = tous les éléments du dossier.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<PickedItem>,
+}
+
+/// Un élément choisi d'une bibliothèque.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PickedItem {
+    /// Chemin du sous-dossier ou du fichier dans le dossier de la
+    /// bibliothèque, avec des « / » (« Films/Dune »).
+    pub name: String,
+    pub category: String,
+    /// .torrent existant de cet élément : on vérifie au lieu de recalculer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub torrent: Option<PathBuf>,
 }
 
 /// Lit une œuvre TMDB « movie:603 » / « tv:1399 ».
@@ -151,6 +167,38 @@ impl CatalogueSources {
     }
 }
 
+/// Éléments choisis d'une bibliothèque : un nom simple (pas de chemin),
+/// sans doublon, une catégorie connue, un .torrent absolu.
+fn sanitize_picks(items: Vec<PickedItem>) -> Vec<PickedItem> {
+    let mut out: Vec<PickedItem> = Vec::new();
+    for mut item in items {
+        // Chemin dans le dossier, avec des « / » : jamais de « .. » ni de
+        // chemin absolu.
+        let simple = !item.name.contains('\\')
+            && item
+                .name
+                .split('/')
+                .all(|p| !p.is_empty() && p != "." && p != ".." && !p.contains(':'));
+        if !simple || out.iter().any(|o| o.name == item.name) {
+            continue;
+        }
+        if Category::parse(&item.category).is_none() {
+            item.category = "autre".into();
+        }
+        item.torrent = item.torrent.filter(|t| {
+            t.is_absolute()
+                && t.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("torrent"))
+        });
+        out.push(item);
+    }
+    out.truncate(MAX_PICKED_ITEMS);
+    out
+}
+
+/// Éléments qu'une bibliothèque peut choisir (comme `MAX_LIBRARY_ITEMS`).
+pub const MAX_PICKED_ITEMS: usize = 5_000;
+
 pub fn sanitize_shares(shares: Vec<SharedFolder>) -> Vec<SharedFolder> {
     let mut out: Vec<SharedFolder> = Vec::new();
     for mut s in shares {
@@ -169,6 +217,9 @@ pub fn sanitize_shares(shares: Vec<SharedFolder>) -> Vec<SharedFolder> {
             s.title.clear();
             s.torrent = None;
             s.tmdb.clear();
+            s.items = sanitize_picks(std::mem::take(&mut s.items));
+        } else {
+            s.items.clear();
         }
         if parse_tmdb_work(&s.tmdb).is_none() {
             s.tmdb.clear();
@@ -250,6 +301,7 @@ mod tests {
             torrent: None,
             library: false,
             tmdb: String::new(),
+            items: Vec::new(),
         };
         let out = sanitize_shares(vec![f("/home/a/Films"), f("relatif"), f("/home/a/Films")]);
         assert_eq!(out.len(), 1);

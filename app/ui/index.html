@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="css/catalogue-filters.css">
     <link rel="stylesheet" href="css/catalogue-showcase.css">
     <link rel="stylesheet" href="css/shares.css">
+    <link rel="stylesheet" href="css/shares-pick.css">
     <link rel="stylesheet" href="css/settings.css">
     <link rel="stylesheet" href="css/talk.css">
     <link rel="stylesheet" href="css/desktop.css">
@@ -1358,7 +1359,7 @@
         <button class="btn btn--ghost" type="button" data-wish-have-new data-i18n="wish.haveNew">Ajouter un nouveau partage</button>
     </div>
 </dialog>
-<dialog class="modal" id="share-dialog" aria-labelledby="share-title">
+<dialog class="modal modal--pick" id="share-dialog" aria-labelledby="share-title">
     <form class="form" method="dialog" data-form="share" novalidate>
         <div class="modal__head">
             <h2 class="modal__title" id="share-title" data-i18n="shares.add">Ajouter un partage</h2>
@@ -1372,12 +1373,31 @@
                     <button class="btn btn--ghost" type="button" data-share-pick data-i18n="set.choose">Choisir…</button>
                 </div>
             </div>
-            <div class="field">
-                <label class="check">
-                    <input type="checkbox" name="library">
-                    <span data-i18n="shares.libraryLabel">Un torrent par sous-dossier (bibliothèque)</span>
-                </label>
-                <p class="field__help" data-i18n="shares.libraryHelp">Pour un dossier qui contient beaucoup d'œuvres (un film ou une série par sous-dossier) : chacune devient son propre torrent, avec sa fiche et son affiche. Les nouveaux sous-dossiers sont partagés automatiquement.</p>
+            <div class="share-mode" data-share-mode hidden>
+                <div class="segmented" role="radiogroup" aria-label="Comment partager ce dossier">
+                    <label><input type="radio" name="mode" value="un"><span data-i18n="shares.modeOne">Tout le dossier en un seul torrent</span></label>
+                    <label><input type="radio" name="mode" value="choix"><span data-i18n="shares.modePick">Choisir les éléments (un torrent chacun)</span></label>
+                </div>
+            </div>
+            <p class="pick__summary pick__scan" data-share-scanning hidden><span class="pick__spinner" aria-hidden="true"></span><span data-i18n="shares.scanning">Analyse du dossier…</span></p>
+            <div class="pick" data-share-picker hidden>
+                <p class="pick__summary" data-pick-summary></p>
+                <div class="pick__tools">
+                    <input class="input pick__search" type="search" data-pick-search data-i18n-placeholder="shares.pickFilter" placeholder="Filtrer par nom…">
+                    <label class="check pick__all"><input type="checkbox" data-pick-all><span data-i18n="shares.pickAll">Tout sélectionner</span></label>
+                </div>
+                <ul class="pick__list" data-pick-list></ul>
+            </div>
+            <div class="pick-torrents" data-share-pick-torrents hidden>
+                <div class="pick-torrents__head">
+                    <div>
+                        <span class="field__label" data-i18n="shares.pickTorrents">Ajouter plusieurs .torrent d'un coup (facultatif)</span>
+                        <p class="field__help" data-i18n="shares.pickTorrentsHelp">Veldra Mesh retrouve seul l'élément de chacun (même nom, puis mêmes fichiers et mêmes tailles). Les pièces sont vérifiées avant le partage. Les .torrent privés sont refusés.</p>
+                    </div>
+                    <button class="btn btn--ghost" type="button" data-pick-add-torrents><svg class="icon icon--sm"><use href="#i-plus"/></svg> <span data-i18n="shares.pickAddTorrents">Ajouter des .torrent…</span></button>
+                </div>
+                <div class="alert alert--warning" data-pick-torrents-alert hidden></div>
+                <ul class="pick-torrents__list" data-pick-torrents></ul>
             </div>
             <div class="field" data-share-single>
                 <span class="field__label" data-i18n="shares.torrentLabel">Fichier .torrent existant (facultatif)</span>
@@ -1392,7 +1412,7 @@
                 <span class="field__label" data-i18n="shares.titleLabel">Titre affiché</span>
                 <input class="input" name="title" maxlength="200" data-i18n-placeholder="shares.titleHint" placeholder="Nom du dossier si vide">
             </label>
-            <label class="field">
+            <label class="field" data-share-single>
                 <span class="field__label" data-i18n="cat.category">Catégorie</span>
                 <select class="input select" name="category" data-category-select></select>
             </label>
@@ -1403,6 +1423,7 @@
             <p class="field__help" data-i18n="shares.responsible">Je prends connaissance que je suis responsable de mes partages.</p>
         </div>
         <div class="modal__foot">
+            <span class="pick__summary modal__foot-note" data-pick-foot hidden></span>
             <button class="btn btn--ghost modal__foot-start" type="button" data-share-delete hidden><svg class="icon icon--sm"><use href="#i-trash"/></svg> <span data-i18n="shares.delete">Supprimer</span></button>
             <button class="btn btn--ghost" type="button" data-close data-i18n="common.cancel">Annuler</button>
             <button class="btn btn--primary" type="submit" value="save" data-i18n="common.save">Enregistrer</button>

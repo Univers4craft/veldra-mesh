@@ -661,6 +661,14 @@ fn expand(
             .find(|(p, _)| p == &lib.path)
             .and_then(|(_, items)| items.clone());
         let items = match items {
+            // Éléments choisis à la main : seuls ceux-là, même rangés dans
+            // des sous-dossiers.
+            Some(_) if !lib.items.is_empty() => lib
+                .items
+                .iter()
+                .filter_map(|i| crate::pick::resolve(&lib.path, &i.name))
+                .filter(|p| p.exists())
+                .collect(),
             Some(items) => items,
             // Dossier injoignable (disque débranché, partage réseau coupé) :
             // ses éléments déjà connus restent, rien n'est retiré.
@@ -671,19 +679,25 @@ fn expand(
                 .collect(),
         };
         for path in items {
+            // Chacun avec son type et son .torrent.
+            let picked = lib
+                .items
+                .iter()
+                .find(|i| crate::pick::resolve(&lib.path, &i.name).as_ref() == Some(&path));
             if !seen.insert(path.clone()) {
                 continue;
             }
             parents.insert(path.clone(), lib.path.clone());
             out.push(SharedFolder {
                 path,
-                category: lib.category.clone(),
+                category: picked.map_or_else(|| lib.category.clone(), |i| i.category.clone()),
                 title: String::new(),
                 description: String::new(),
                 pseudo: lib.pseudo.clone(),
-                torrent: None,
+                torrent: picked.and_then(|i| i.torrent.clone()),
                 library: false,
                 tmdb: String::new(),
+                items: Vec::new(),
             });
         }
     }
@@ -816,6 +830,7 @@ mod tests {
             torrent: None,
             library: false,
             tmdb: String::new(),
+            items: Vec::new(),
         };
         let state = ShareState {
             info_hash: "ab".repeat(20),
@@ -876,6 +891,7 @@ mod tests {
             torrent: None,
             library: true,
             tmdb: String::new(),
+            items: Vec::new(),
         }
     }
 
@@ -905,6 +921,37 @@ mod tests {
         assert_eq!(out[0].title, "Mon titre");
         assert!(!parents.contains_key(&out[0].path));
         assert!(out.iter().all(|s| !s.library && s.pseudo == "alice"));
+        assert_eq!(parents.len(), 2);
+    }
+
+    #[test]
+    fn une_bibliotheque_choisie_ne_partage_que_sa_selection() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["Dune", "Séries/Fallout S02", "Hades II"] {
+            std::fs::create_dir_all(dir.path().join(name)).unwrap();
+        }
+        let mut library = lib(dir.path().to_str().unwrap());
+        library.items = vec![
+            veldra_core::sources::PickedItem {
+                name: "Séries/Fallout S02".into(),
+                category: "serie".into(),
+                torrent: Some("/t/fallout.torrent".into()),
+            },
+            veldra_core::sources::PickedItem {
+                name: "Dune".into(),
+                category: "film".into(),
+                torrent: None,
+            },
+        ];
+        let listed = vec![(dir.path().to_owned(), library_items(dir.path()))];
+        let (out, parents) = expand(&[library], &listed, &BTreeMap::new());
+        let names: Vec<String> = out.iter().map(|s| folder_name(&s.path)).collect();
+        assert_eq!(names, ["Fallout S02", "Dune"]);
+        assert_eq!(out[0].category, "serie");
+        assert_eq!(
+            out[0].torrent.as_deref(),
+            Some(Path::new("/t/fallout.torrent"))
+        );
         assert_eq!(parents.len(), 2);
     }
 

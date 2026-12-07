@@ -320,6 +320,7 @@ mod tests {
             torrent: None,
             library: false,
             tmdb: String::new(),
+            items: Vec::new(),
         };
         let list = vec![
             share(root.join("Films")),

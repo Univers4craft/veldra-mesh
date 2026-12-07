@@ -9,12 +9,11 @@ import { fillCategories } from './catalogue.js';
 import { t } from './i18n.js';
 import { initSeedbox } from './seedbox.js';
 import { shareItem, sharesBrowser } from './shares-browser.js';
+import { sharePicker } from './shares-pick.js';
 import { nfoOf, openShareInfo, techSummary } from './share-info.js';
 import { bindDialog, el, errorMessage, formatBytes, icon, toast } from './ui.js';
 
 const REFRESH_MS = 3000;
-/** Sous-dossiers à partir desquels « un torrent par sous-dossier » est proposé. */
-const LIBRARY_HINT = 10;
 
 export function initShares() {
     const view = document.querySelector('[data-view="partages"]');
@@ -32,6 +31,10 @@ export function initShares() {
     let prefillWork = '';
     let timer = null;
     const browser = sharesBrowser(view, { onChange: () => render(), open: openItem });
+    const submit = form.querySelector('[type="submit"]');
+    const modeBox = dialog.querySelector('[data-share-mode]');
+    const scanning = dialog.querySelector('[data-share-scanning]');
+    const picker = sharePicker(dialog, { onChange: () => labelSubmit() });
     const seedbox = initSeedbox(view);
 
     view.querySelector('[data-shares-tabs]').addEventListener('click', (event) => {
@@ -71,8 +74,8 @@ export function initShares() {
             if (!dir) return;
             form.elements.path.value = dir;
             form.elements.torrent.value = '';
-            if (await suggestLibrary(dir)) return;
-            await suggestTorrent(dir);
+            await analyse(dir);
+            if (form.elements.path.value === dir && !isLibrary()) await suggestTorrent(dir);
         } catch (err) {
             toast(errorMessage(err), 'error');
         }
@@ -96,22 +99,46 @@ export function initShares() {
         form.elements.torrent.value = '';
     });
 
-    /** Montre les champs d'un partage simple, ou cache ceux qu'une bibliothèque n'a pas. */
-    function showLibraryFields() {
-        const library = form.elements.library.checked;
-        dialog.querySelectorAll('[data-share-single]').forEach((node) => { node.hidden = library; });
-    }
-    form.elements.library.addEventListener('change', showLibraryFields);
+    const isLibrary = () => !modeBox.hidden && form.elements.mode.value === 'choix';
 
-    /** Un dossier plein de sous-dossiers : on propose un torrent par sous-dossier. */
-    async function suggestLibrary(dir) {
-        const { folders = 0 } = await api.shareFolders(dir).catch(() => ({}));
-        if (form.elements.path.value !== dir) return false;
-        form.elements.library.checked = folders >= LIBRARY_HINT;
-        showLibraryFields();
-        if (folders < LIBRARY_HINT) return false;
-        toast(t('shares.librarySuggested', { n: folders }));
-        return true;
+    /**
+     * Montre les champs d'un partage simple, ou la liste des éléments à
+     * choisir (un torrent par élément).
+     */
+    function showMode() {
+        const library = isLibrary();
+        dialog.querySelectorAll('[data-share-single]').forEach((node) => { node.hidden = library; });
+        dialog.classList.toggle('modal--wide', library);
+        picker.show(library);
+        labelSubmit();
+    }
+    form.addEventListener('change', (event) => { if (event.target.name === 'mode') showMode(); });
+
+    function labelSubmit() {
+        const n = picker.count();
+        submit.textContent = isLibrary() && !editing
+            ? t(n === 1 ? 'shares.pickShareOne' : 'shares.pickShare', { n })
+            : t('common.save');
+    }
+
+    /**
+     * Analyse le dossier choisi : s'il a des sous-dossiers, on choisit
+     * d'office ses éléments (un torrent chacun) ; « un seul torrent » reste
+     * possible.
+     */
+    async function analyse(dir, share = null) {
+        picker.reset();
+        modeBox.hidden = true;
+        scanning.hidden = false;
+        showMode();
+        const analysis = await picker.load(dir, share);
+        if (form.elements.path.value !== dir) return;
+        scanning.hidden = true;
+        if (!analysis) return;
+        modeBox.hidden = !share?.library && !picker.hasFolders(analysis);
+        // Des sous-dossiers : on choisit les éléments, un torrent chacun.
+        form.elements.mode.value = share?.library || (!share && picker.hasFolders(analysis)) ? 'choix' : 'un';
+        showMode();
     }
 
     /** Propose le .torrent existant du dossier, s'il y en a un à côté. */
@@ -131,13 +158,17 @@ export function initShares() {
         f.title.value = share?.title ?? '';
         f.description.value = share?.description ?? '';
         f.torrent.value = share?.torrent ?? '';
-        f.library.checked = Boolean(share?.library);
-        showLibraryFields();
+        picker.reset();
+        modeBox.hidden = true;
+        scanning.hidden = true;
+        showMode();
         fillCategories(f.category, share?.category ?? 'film');
         dialog.querySelector('[data-share-pick]').hidden = Boolean(share);
         deleteButton.hidden = !share;
         dialog.querySelector('.modal__title').textContent = t(share ? 'shares.edit' : 'shares.add');
         dialog.showModal();
+        // Une bibliothèque se modifie dans sa liste d'éléments.
+        if (share?.library) analyse(share.path, share);
     }
 
     deleteButton.addEventListener('click', () => {
@@ -169,8 +200,16 @@ export function initShares() {
             toast(t('shares.pickFirst'), 'error');
             return;
         }
+        const library = isLibrary();
+        if (library && !picker.count()) {
+            toast(t('shares.pickNothing'), 'error');
+            return;
+        }
+        if (library && picker.pending()) {
+            toast(t('shares.pickTorrentsLeft', { n: picker.pending() }), 'error');
+            return;
+        }
         const state = await api.authState().catch(() => ({}));
-        const library = f.library.checked;
         const share = {
             path: f.path.value,
             category: f.category.value,
@@ -180,6 +219,7 @@ export function initShares() {
             pseudo: state.session?.pseudo ?? '',
             library,
             tmdb: editing?.tmdb ?? prefillWork,
+            items: library ? picker.picks() : [],
         };
         const others = settings.shares.filter((s) => s.path !== (editing?.path ?? share.path));
         if (!editing && others.length !== settings.shares.length) {

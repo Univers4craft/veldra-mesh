@@ -374,6 +374,40 @@ const commands = {
     pick_folder: () => '/home/alice/Vidéos',
     pick_torrent_file: () => '/home/alice/Téléchargements/Vidéos.torrent',
     shares_torrent_private: ({ path }) => ({ private: /priv/i.test(path) }),
+    shares_analyse: () => {
+        const G = 1024 ** 3;
+        const T = '/home/alice/Vidéos/';
+        const item = (path, category, gb, files = 2, videos = 1, torrent = null, dir = true) => ({
+            path, name: path.split('/').pop(), category, bytes: gb * G, files, videos, dir, torrent,
+        });
+        const near = (file, state, found, total) => ({ file: T + file, state, found, total });
+        return {
+            ms: 870,
+            done: true,
+            described: 11,
+            items: [
+                item('Films/Anatomie.d.une.chute.2023.1080p.WEB', 'film', 6.3),
+                item('Films/Dune.Part.Two.2024.MULTi.2160p.WEB-DL', 'film', 18.4, 3, 1, near('Films/Dune.Part.Two.2024.MULTi.2160p.WEB-DL.torrent', 'ok', 3, 3)),
+                item('Films/Interstellar.2014.MULTi.1080p.BluRay', 'film', 14, 4, 1, near('Films/Interstellar.2014.MULTi.1080p.BluRay.torrent', 'different', 0, 4)),
+                item('Films/Le.Comte.de.Monte-Cristo.2024.1080p.mkv', 'film', 9.8, 1, 1, near('Films/Le.Comte.de.Monte-Cristo.2024.1080p.torrent', 'ok', 1, 1), false),
+                item('Films/2023/Oppenheimer.2023.FRENCH.1080p.BluRay.x264', 'film', 12.1, 2, 1, near('Films/2023/Oppenheimer.torrent', 'non-verifie', 0, 2)),
+                item('Séries/Arcane.S01-S02.VOSTFR.1080p', 'serie', 31, 18, 18),
+                item('Séries/Fallout.S02.MULTi.1080p.WEB', 'serie', 22.7, 8, 8, near('Séries/Fallout.S02.MULTi.1080p.WEB/Fallout.S02.torrent', 'partiel', 7, 8)),
+                item('Séries/Shogun.2024.S01.FRENCH.720p', 'serie', 9.2, 10, 10),
+                item('Jeux/Hades.II.v1.0-FitGirl', 'jeu', 9.1, 42, 0),
+                item('Musique/Michel Sardou - Best Of', 'musique', 0.6, 22, 0),
+                item('Pack effets', 'autre', 1.2, 30, 0),
+            ],
+        };
+    },
+    shares_associate: ({ torrents }) => torrents.map(({ file, item }) => {
+        const name = file.split('/').pop().replace(/\.torrent$/, '');
+        if (item) return { torrent: file, name, item, how: 'manuel', found: 4, total: 4 };
+        if (/arcane/i.test(name)) return { torrent: file, name, item: 'Séries/Arcane.S01-S02.VOSTFR.1080p', how: 'fichiers', found: 18, total: 18 };
+        if (/shogun/i.test(name)) return { torrent: file, name, item: 'Séries/Shogun.2024.S01.FRENCH.720p', how: 'nom', found: 9, total: 10 };
+        return { torrent: file, name, how: '', found: 0, total: 3 };
+    }),
+    pick_torrent_files: () => ['/home/alice/Téléchargements/Arcane S1-S2 [Team].torrent', '/home/alice/Téléchargements/Shogun.2024.S01.FRENCH.720p.torrent', '/home/alice/Téléchargements/album-inconnu.torrent'],
     shares_torrents: ({ path }) => (path.endsWith('Vidéos') ? ['/home/alice/Téléchargements/Vidéos.torrent'] : []),
     open_folder: () => null,
     open_wireguard_download: () => null,

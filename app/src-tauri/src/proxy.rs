@@ -238,6 +238,29 @@ pub async fn shares_folders(path: String) -> CommandResult<Value> {
     .await
 }
 
+/// Éléments d'un dossier, leur type et ses .torrent (« choisir les éléments ») :
+/// où en est l'analyse, l'interface redemande tant qu'elle n'est pas finie.
+#[tauri::command]
+pub async fn shares_analyse(path: String, fresh: bool) -> CommandResult<Value> {
+    service(
+        "POST",
+        "/v1/shares/analyse".into(),
+        Some(json!({ "path": path, "fresh": fresh })),
+    )
+    .await
+}
+
+/// L'élément de chaque .torrent, retrouvé ou choisi à la main.
+#[tauri::command]
+pub async fn shares_associate(path: String, torrents: Value) -> CommandResult<Value> {
+    service(
+        "POST",
+        "/v1/shares/associer".into(),
+        Some(json!({ "path": path, "torrents": torrents })),
+    )
+    .await
+}
+
 #[tauri::command]
 pub async fn torrents_list() -> CommandResult<Value> {
     service("GET", "/v1/torrents".into(), None).await
