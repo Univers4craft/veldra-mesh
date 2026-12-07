@@ -10,9 +10,14 @@
   GitHub, et **seulement après la validation manuelle du créateur**.
 - Les clés publiques autorisées sont écrites dans le code :
   `crates/veldra-core/signature-maj.pub`.
-- Chez l'utilisateur, la source par défaut est **GitHub**. Si GitHub ne répond
-  pas (panne, dépôt fermé…), les **autres Veldra** servent de secours : la
-  fiche et les fichiers y sont vérifiés exactement de la même façon.
+- Chez l'utilisateur, la source par défaut est **GitHub**, consulté **toutes
+  les 10 minutes** (une seule requête à l'API). S'il ne répond pas deux fois
+  de suite, il n'est **plus consulté pendant 24 h** (pause gardée dans
+  `maj/github-pause`, levée dès qu'il répond de nouveau ou qu'on rechoisit
+  GitHub ; le bouton « Rechercher une mise à jour » l'essaie quand même).
+  Pendant ce temps, les **autres Veldra** servent de secours (au plus toutes
+  les 30 minutes) : la fiche et les fichiers y sont vérifiés exactement de la
+  même façon. Si le dépôt a disparu, la source passe au pair à pair.
 - Une nouvelle version est téléchargée et vérifiée, puis **attend que
   l'utilisateur clique sur « Installer »** (Réglages › Mises à jour). On peut
   choisir l'installation automatique. Un relais sans fenêtre s'installe seul.

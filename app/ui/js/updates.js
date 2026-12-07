@@ -8,9 +8,13 @@
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
-import { el, errorMessage, setLoading, toast } from './ui.js';
+import { el, errorMessage, icon, setLoading, toast } from './ui.js';
 
 const POLL = 5 * 60_000;
+/** Pendant une recherche, l'état est relu chaque seconde. */
+const CHECK_POLL = 1_000;
+/** Au-delà (service muet), la recherche est considérée comme ratée. */
+const CHECK_GIVE_UP = 3 * 60_000;
 /** Vérification d'une nouvelle version installée, et délai après « Plus tard ». */
 const PENDING_EVERY = 60_000;
 const SNOOZE = 15 * 60_000;
@@ -53,6 +57,15 @@ export function initUpdates() {
     watchPending(banner, restart);
     document.addEventListener('view:show', (e) => { if (e.detail === 'reglages') refresh(); });
 
+    /**
+     * Recherche lancée depuis cette fenêtre : le résultat (à jour, nouvelle
+     * version, erreur) s'affiche dans la carte d'état dès qu'elle finit.
+     * `fresh` garde ce résultat mis en avant quelques secondes.
+     */
+    let watching = null;
+    let fresh = 0;
+    let last = null;
+
     async function refresh() {
         let status;
         try {
@@ -61,29 +74,128 @@ export function initUpdates() {
             return;
         }
         render(status);
+        // Recherche automatique en cours à l'ouverture : on la suit aussi.
+        if (status.checking && !watching) follow(status.checks);
+    }
+
+    /** Relit l'état chaque seconde jusqu'à la fin de la recherche `> since`. */
+    function follow(since) {
+        const started = Date.now();
+        watching = setInterval(async () => {
+            let s;
+            try {
+                s = await api.updateStatus();
+            } catch {
+                s = null;
+            }
+            const done = s && !s.checking && s.checks > since;
+            const late = Date.now() - started > CHECK_GIVE_UP && s?.state !== 'telechargement';
+            if (done || late) {
+                clearInterval(watching);
+                watching = null;
+                fresh = Date.now();
+                if (late && !done) s = { ...(s ?? last), checking: false, state: 'erreur', message: t('maj.noAnswer') };
+            }
+            if (s) render(s);
+        }, CHECK_POLL);
+    }
+
+    async function checkNow() {
+        if (watching) return;
+        const s = await api.updateCheck();
+        // Si le service n'a pas encore compté la recherche lancée, `checks`
+        // est l'ancien total : on attend qu'il augmente.
+        render({ ...s, checking: true });
+        follow(s.checks ?? 0);
     }
 
     function render(s) {
+        last = s;
         const source = s.source ?? 'github';
         const latest = s.latest ?? s.github;
         // replaceChildren() écrirait « null » : on retire les parties absentes.
         box.replaceChildren(...[
             sourcePart(source),
             source === 'aucune' ? null : autoPart(s.auto),
-            s.pending ? pendingPart(s.pending) : null,
+            statusCard(s),
             el('dl', { class: 'kv' },
                 el('dt', { text: t('maj.current') }), el('dd', { text: versionLabel(s.build, s.commit) }),
                 el('dt', { text: t('maj.latest') }), el('dd', { text: latest ? versionLabel(latest.build, latest.commit) : '—' }),
                 !s.pending && latest?.notes ? el('dt', { text: t('maj.notes') }) : null,
-                !s.pending && latest?.notes ? el('dd', { class: 'maj__latest-notes', text: latest.notes }) : null,
-                el('dt', { text: t('maj.state') }), el('dd', { text: stateText(s) })),
-            source === 'aucune' ? null : el('div', { class: 'row' }, button(t('maj.check'), async () => {
-                await api.updateCheck();
-                toast(t(source === 'github' ? 'maj.checkingGithub' : 'maj.checking'));
-                setTimeout(refresh, 15_000);
-            })),
+                !s.pending && latest?.notes ? el('dd', { class: 'maj__latest-notes', text: latest.notes }) : null),
             creatorPart(s),
         ].filter(Boolean));
+    }
+
+    /**
+     * Carte d'état : une icône, une phrase claire, un détail et l'action
+     * qui va avec (rechercher, réessayer, installer). Pendant la recherche,
+     * le bouton tourne et la carte dit ce qui se passe.
+     */
+    function statusCard(s) {
+        const view = cardView(s);
+        const justDone = Date.now() - fresh < 6_000 && !s.checking;
+        const card = el('div', {
+            class: `maj__status${justDone ? ' maj__status--fresh' : ''}`,
+            dataset: { tone: view.tone },
+            role: 'status',
+            'aria-live': 'polite',
+        },
+        el('span', { class: 'maj__status-icon' }, view.spin ? el('span', { class: 'maj__spinner' }) : icon(view.icon)),
+        el('div', { class: 'maj__status-text' },
+            el('strong', { class: 'maj__status-title', text: view.title }),
+            view.detail ? el('span', { class: 'maj__status-detail', text: view.detail }) : null,
+            view.notes ? el('span', { class: 'maj__status-notes maj__latest-notes', text: view.notes }) : null));
+        if (view.action) {
+            const b = button(view.action.label, view.action.run, view.action.primary ? 'btn--primary' : 'btn--ghost');
+            b.classList.add('maj__status-action');
+            if (view.spin) setLoading(b, true);
+            card.append(b);
+        }
+        return card;
+    }
+
+    function cardView(s) {
+        const source = s.source ?? 'github';
+        const check = { label: t('maj.check'), run: checkNow };
+        if (source === 'aucune') return { tone: 'muted', icon: 'pause', title: t('maj.disabled'), detail: t('maj.srcHelp.aucune') };
+        if (!s.enabled) return { tone: 'muted', icon: 'info', title: t('maj.off') };
+        if (s.state === 'installee') return { tone: 'accent', spin: true, title: s.message };
+        if (s.state === 'telechargement') {
+            return { tone: 'accent', spin: true, title: t('maj.downloading'), detail: s.message, action: { label: t('maj.checkingShort'), run: checkNow } };
+        }
+        if (s.checking) {
+            const where = source === 'github' && !paused(s) ? 'maj.checkingGithub' : 'maj.checking';
+            return { tone: 'accent', spin: true, title: t('maj.checkingTitle'), detail: t(where), action: { label: t('maj.checkingShort'), run: checkNow } };
+        }
+        if (s.pending) {
+            return {
+                tone: 'new',
+                icon: 'download',
+                title: t('maj.newTitle'),
+                detail: t('maj.newDetail', { version: versionLabel(s.pending.build, s.pending.commit) }),
+                notes: s.pending.notes,
+                action: { label: t('maj.install'), primary: true, run: async () => render(await api.updateInstall()) },
+            };
+        }
+        if (s.state === 'erreur') {
+            // GitHub muet mais les autres Veldra ont répondu : ce n'est qu'un avertissement.
+            if (s.via === 'pair') {
+                return { tone: 'warn', icon: 'alert', title: t('maj.upToDateTitle'), detail: pauseText(s) || `${s.message} ${t('maj.peersAnswered')}`, action: check };
+            }
+            return { tone: 'danger', icon: 'alert', title: t('maj.failed'), detail: [s.message, pauseText(s)].filter(Boolean).join(' '), action: { label: t('maj.retry'), run: checkNow } };
+        }
+        if (!s.self_update) return { tone: 'muted', icon: 'info', title: t('maj.manualTitle'), detail: t('maj.manual'), action: check };
+        if (paused(s)) {
+            return { tone: 'warn', icon: 'clock', title: t('maj.upToDateTitle'), detail: pauseText(s), action: check };
+        }
+        return {
+            tone: 'ok',
+            icon: 'check-circle',
+            title: t('maj.upToDateTitle'),
+            detail: s.checked_at ? t(viaKey(s), { when: ago(s.checked_at) }) : t('maj.notChecked'),
+            action: check,
+        };
     }
 
     /** Choix de la source : GitHub (par défaut, pair à pair en secours), pair à pair ou désactivées. */
@@ -124,17 +236,6 @@ export function initUpdates() {
         return el('label', { class: 'field maj__auto' },
             el('span', { class: 'row' }, input, el('span', { class: 'field__label', text: t('maj.auto') })),
             el('span', { class: 'field__help', text: t('maj.autoHelp') }));
-    }
-
-    /** Version téléchargée et vérifiée qui attend le clic « Installer ». */
-    function pendingPart(p) {
-        return el('div', { class: 'card maj__pending' },
-            el('h3', { class: 'section__title maj__title', text: t('maj.pendingTitle', { version: versionLabel(p.build, p.commit) }) }),
-            p.notes ? el('p', { class: 'maj__latest-notes', text: p.notes }) : null,
-            el('p', { class: 'section__text', text: t('maj.pendingHelp') }),
-            el('div', { class: 'row' }, button(t('maj.install'), async () => {
-                render(await api.updateInstall());
-            }, 'btn--primary')));
     }
 
     function creatorPart(s) {
@@ -192,11 +293,31 @@ function versionLabel(build, commit) {
     return commit ? `${date} · ${commit.slice(0, 7)}` : date;
 }
 
-function stateText(s) {
-    if (s.source === 'aucune') return t('maj.disabled');
-    if (!s.enabled) return t('maj.off');
-    if (s.state === 'erreur') return `${t('maj.error')} ${s.message}`;
-    if (s.state === 'telechargement' || s.state === 'installee' || s.state === 'prete') return s.message;
-    if (!s.self_update) return t('maj.manual');
-    return t('maj.upToDate');
+function paused(s) {
+    return s.source === 'github' && s.github_pause_until > Date.now() / 1000;
+}
+
+/** « GitHub ne répondait pas : nouvel essai automatique demain à 11:20. » */
+function pauseText(s) {
+    if (!paused(s)) return '';
+    const at = new Date(s.github_pause_until * 1000);
+    const sameDay = at.toDateString() === new Date().toDateString();
+    const time = at.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+    return t(sameDay ? 'maj.pausedToday' : 'maj.pausedTomorrow', { time });
+}
+
+function viaKey(s) {
+    if (s.via === 'pair') return 'maj.checkedPeers';
+    if (s.via === 'github') return 'maj.checkedGithub';
+    return 'maj.checkedAt';
+}
+
+/** « à l'instant », « il y a 4 min », « il y a 2 h ». */
+function ago(at) {
+    const secs = Math.max(0, Math.round(Date.now() / 1000 - at));
+    if (secs < 60) return t('maj.justNow');
+    const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto', style: 'short' });
+    if (secs < 3600) return rtf.format(-Math.round(secs / 60), 'minute');
+    if (secs < 86_400) return rtf.format(-Math.round(secs / 3600), 'hour');
+    return rtf.format(-Math.round(secs / 86_400), 'day');
 }

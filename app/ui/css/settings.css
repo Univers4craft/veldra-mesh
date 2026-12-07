@@ -126,3 +126,60 @@
 .speed-plan__cell:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 .speed-plan__now { font-size: 0.9rem; color: var(--color-text-muted); }
 .speed-plan__now.is-limited { color: var(--color-text); }
+
+/* Mises à jour : carte d'état (à jour, recherche en cours, nouvelle version, erreur). */
+.maj__status {
+    --tone: var(--color-primary);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid color-mix(in srgb, var(--tone) 35%, var(--color-border));
+    border-radius: var(--radius-lg, 12px);
+    background-color: color-mix(in srgb, var(--tone) 7%, var(--color-surface));
+    transition: border-color 200ms, background-color 200ms;
+}
+.maj__status[data-tone="ok"] { --tone: var(--color-success); }
+.maj__status[data-tone="new"] { --tone: var(--color-accent); }
+.maj__status[data-tone="warn"] { --tone: var(--color-warning); }
+.maj__status[data-tone="danger"] { --tone: var(--color-danger); }
+.maj__status[data-tone="muted"] { --tone: var(--color-text-muted); }
+.maj__status--fresh { animation: maj-pop 450ms ease-out; }
+.maj__status-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-full);
+    color: var(--tone);
+    background-color: color-mix(in srgb, var(--tone) 16%, transparent);
+}
+.maj__status-icon .icon { width: 24px; height: 24px; }
+.maj__spinner {
+    width: 22px;
+    height: 22px;
+    border: 2.5px solid currentColor;
+    border-right-color: transparent;
+    border-radius: var(--radius-full);
+    animation: spin 800ms linear infinite;
+}
+.maj__status-text { display: grid; gap: 2px; min-width: 0; }
+.maj__status-title { font-size: 1rem; }
+.maj__status-detail { color: var(--color-text-muted); font-size: 0.875rem; }
+.maj__status-notes {
+    margin-top: var(--space-2);
+    padding-left: var(--space-3);
+    border-left: 2px solid color-mix(in srgb, var(--tone) 50%, transparent);
+    font-size: 0.875rem;
+}
+.maj__status-text { align-self: center; }
+.maj__status-action { grid-column: 2; justify-self: start; white-space: nowrap; }
+@keyframes maj-pop {
+    0% { transform: scale(0.98); box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 45%, transparent); }
+    60% { transform: scale(1.005); box-shadow: 0 0 0 8px color-mix(in srgb, var(--tone) 0%, transparent); }
+    100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .maj__status--fresh { animation: none; }
+}

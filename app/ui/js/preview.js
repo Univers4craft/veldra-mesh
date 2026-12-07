@@ -131,7 +131,40 @@ const maj = {
     latest: { build: 1764955200, commit: '7c43686d2e1f', published_at: 1764955200, notes: 'TMDB : une fiche refaite est de nouveau complétée', legacy: false },
     github: { build: 1764955200, commit: '7c43686d2e1f', published_at: 1764955200, notes: 'TMDB : une fiche refaite est de nouveau complétée', legacy: false },
     pending: { build: 1764955200, commit: '7c43686d2e1f', published_at: 1764955200, notes: 'TMDB : une fiche refaite est de nouveau complétée', legacy: false },
+    checking: false, checks: 0, via: 'github', github_pause_until: 0,
 };
+
+/**
+ * `?maj=` : ce que trouve le bouton « Rechercher une mise à jour » dans
+ * l'aperçu (a_jour, nouvelle, erreur, pause). Sans ce paramètre, une
+ * version attend déjà d'être installée.
+ */
+const majScenario = params.get('maj');
+if (majScenario) {
+    Object.assign(maj, {
+        state: 'a_jour', message: '', pending: null, checked_at: Math.floor(Date.now() / 1000) - 7 * 60,
+        latest: { ...maj.latest, build: maj.build, commit: maj.commit, notes: '' }, github: null,
+    });
+    if (majScenario === 'pause') maj.github_pause_until = Math.floor(Date.now() / 1000) + 23 * 3600;
+}
+
+function majCheck() {
+    maj.checking = true;
+    setTimeout(() => {
+        const now = Math.floor(Date.now() / 1000);
+        Object.assign(maj, { checking: false, checks: maj.checks + 1, checked_at: now, via: 'github', state: 'a_jour', message: '' });
+        if (majScenario === 'nouvelle') {
+            const next = { build: now - 3600, commit: '7c43686d2e1f', published_at: now - 3600, notes: 'Mises à jour : GitHub vérifié toutes les 10 minutes\nNouvelle carte « Rechercher une mise à jour »', legacy: false };
+            Object.assign(maj, { latest: next, github: next, pending: next, state: 'prete' });
+        } else if (majScenario === 'erreur') {
+            Object.assign(maj, { via: '', state: 'erreur', message: 'GitHub ne répond pas (délai dépassé).' });
+        } else if (majScenario === 'pause') {
+            // GitHub muet une 2e fois : pause de 24 h, les autres Veldra répondent.
+            Object.assign(maj, { via: 'pair', state: 'erreur', message: 'GitHub ne répond pas (délai dépassé).', github_pause_until: now + 24 * 3600 });
+        }
+    }, 2200);
+    return { ...maj };
+}
 
 const commands = {
     ...boutiqueCommands,
@@ -332,7 +365,7 @@ const commands = {
             precipitation_probability_max: [20, 80, 10, 0, 60, 70, 5],
         },
     }),
-    update_pending: () => ({ pending: true, current: 1, installed: 2 }),
+    update_pending: () => ({ pending: !majScenario, current: 1, installed: 2 }),
     update_restart: () => location.reload(),
     pick_file: () => '/home/demo/Vidéos/Mon court métrage.mkv',
     maker_start: () => ({ running: true, done_bytes: 0, total_bytes: 700 * MB, result: null, error: null }),
@@ -369,7 +402,7 @@ const commands = {
         };
     },
     maj_status: () => ({ ...maj, app_build: 1764868800 }),
-    maj_check: () => maj,
+    maj_check: () => majCheck(),
     maj_set_source: ({ source }) => Object.assign(maj, {
         source,
         state: source === 'aucune' ? 'desactivees' : 'a_jour',

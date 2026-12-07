@@ -4,10 +4,13 @@
 //!   avec une clé de publication qui n'existe que dans GitHub, après
 //!   validation manuelle du créateur (voir `veldra_core::release`). Aucun PC,
 //!   pas même celui du créateur, ne publie de version.
-//! - Par défaut, le service lit les Releases GitHub (voir `github`). Si
-//!   GitHub ne répond pas, il demande aux autres Veldra (`/v1/maj`) : la
-//!   fiche de version et les fichiers y sont vérifiés exactement de la même
-//!   façon (signature, empreinte SHA-256, numéro plus récent).
+//! - Par défaut, le service lit les Releases GitHub (voir `github`) toutes
+//!   les 10 minutes. Si GitHub ne répond pas deux fois de suite, il n'est
+//!   plus consulté pendant 24 h (le bouton « Rechercher une mise à jour »
+//!   l'essaie quand même) et le service demande aux autres Veldra
+//!   (`/v1/maj`, au plus toutes les 30 minutes) : la fiche de version et les
+//!   fichiers y sont vérifiés exactement de la même façon (signature,
+//!   empreinte SHA-256, numéro plus récent).
 //! - Chaque service garde la dernière fiche signée qu'il connaît et sert ses
 //!   fichiers aux autres : le réseau continue de se mettre à jour même si
 //!   le dépôt GitHub disparaît.
@@ -36,12 +39,19 @@ use source::{Choice, Source};
 use store::Store;
 
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(120);
-const CHECK_EVERY: Duration = Duration::from_secs(30 * 60);
+/// GitHub est consulté toutes les 10 minutes (une seule requête à l'API).
+const CHECK_EVERY: Duration = Duration::from_secs(10 * 60);
+/// Les autres Veldra, au plus toutes les 30 minutes (jusqu'à 50 pairs
+/// interrogés : on ne les sollicite pas à chaque tour).
+const PEERS_EVERY: u64 = 30 * 60;
+/// GitHub injoignable : plus aucun essai automatique pendant 24 h.
+const GITHUB_PAUSE: u64 = 24 * 3600;
 const MAX_RELEASE_BYTES: usize = 256 * 1024;
 /// Code de sortie qui demande au démarrage automatique de relancer le service.
 const RESTART_CODE: i32 = 75;
-/// Échecs de suite (GitHub injoignable) avant de repasser au pair à pair.
-const GITHUB_FAILURES_BEFORE_OFF: u32 = 3;
+/// Échecs de suite (GitHub injoignable) avant la pause de 24 h : un seul
+/// raté (Wi-Fi qui se reconnecte, sortie de veille) ne suffit pas.
+const GITHUB_FAILURES_BEFORE_PAUSE: u32 = 2;
 
 #[derive(Clone, Default, Serialize)]
 pub struct Status {
@@ -67,6 +77,17 @@ pub struct Status {
     pub github: Option<Latest>,
     /// Version téléchargée et vérifiée, qui attend le clic « Installer ».
     pub pending: Option<Latest>,
+    /// Une recherche (ou le téléchargement qui la suit) est en cours.
+    pub checking: bool,
+    /// Nombre de recherches terminées depuis le démarrage : la fenêtre sait
+    /// ainsi que « sa » recherche est finie.
+    pub checks: u64,
+    /// D'où vient la réponse de la dernière recherche : « github », « pair »
+    /// ou « » (personne n'a répondu).
+    pub via: &'static str,
+    /// GitHub injoignable : pas d'essai automatique avant cette date
+    /// (secondes Unix, 0 = pas de pause).
+    pub github_pause_until: u64,
 }
 
 #[derive(Clone, Serialize)]
@@ -111,6 +132,10 @@ pub struct Updater {
     source_file: PathBuf,
     choice: Mutex<Choice>,
     github_failures: AtomicU32,
+    /// Fichier qui garde la fin de la pause GitHub d'un démarrage à l'autre.
+    pause_file: PathBuf,
+    /// Dernière consultation des autres Veldra (secondes Unix).
+    peers_at: AtomicU64,
     ready: Mutex<Option<Ready>>,
     /// Version déjà annoncée sur l'Accueil (une seule notification par version).
     notified: AtomicU64,
@@ -130,6 +155,12 @@ impl Updater {
     pub fn in_dir(dir: std::path::PathBuf) -> Arc<Self> {
         let source_file = source::file(&dir);
         let chosen = source::load(&source_file);
+        let pause_file = dir.join("github-pause");
+        let pause = std::fs::read_to_string(&pause_file)
+            .ok()
+            .and_then(|t| t.trim().parse::<u64>().ok())
+            .filter(|&until| until > now())
+            .unwrap_or(0);
         let store = Store::new(dir);
         let status = Status {
             build: release::current_build(),
@@ -145,6 +176,7 @@ impl Updater {
             },
             source: chosen.source.as_str(),
             auto: chosen.auto,
+            github_pause_until: pause,
             ..Status::default()
         };
         Arc::new(Self {
@@ -154,6 +186,8 @@ impl Updater {
             source_file,
             choice: Mutex::new(chosen),
             github_failures: AtomicU32::new(0),
+            pause_file,
+            peers_at: AtomicU64::new(0),
             ready: Mutex::new(None),
             notified: AtomicU64::new(0),
         })
@@ -181,6 +215,10 @@ impl Updater {
             *c = chosen;
         }
         self.github_failures.store(0, Ordering::Relaxed);
+        if source == Some(Source::Github) {
+            // GitHub rechoisi à la main : on le réessaie tout de suite.
+            self.set_github_pause(0);
+        }
         if let Ok(mut s) = self.status.lock() {
             s.source = chosen.source.as_str();
             s.auto = chosen.auto;
@@ -198,8 +236,8 @@ impl Updater {
         Ok(())
     }
 
-    /// Le dépôt GitHub a disparu ou reste injoignable : on garde le pair à
-    /// pair (même signature exigée), et on prévient l'utilisateur sur l'Accueil.
+    /// Le dépôt GitHub a disparu : on garde le pair à pair (même signature
+    /// exigée), et on prévient l'utilisateur sur l'Accueil.
     fn github_off(&self, reason: &str) {
         if self.source() != Source::Github {
             return;
@@ -232,7 +270,37 @@ impl Updater {
 
     fn checked(&self) {
         if let Ok(mut s) = self.status.lock() {
-            s.checked_at = crate::import::text::now();
+            s.checked_at = now();
+        }
+    }
+
+    fn github_paused(&self) -> bool {
+        self.status().github_pause_until > now()
+    }
+
+    /// Commence (ou lève, avec 0) la pause GitHub, gardée sur le disque.
+    fn set_github_pause(&self, until: u64) {
+        let result = if until == 0 {
+            match std::fs::remove_file(&self.pause_file) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                other => other,
+            }
+        } else {
+            std::fs::write(&self.pause_file, until.to_string())
+        };
+        if let Err(e) = result {
+            eprintln!("mise à jour : pause GitHub non enregistrée : {e}");
+        }
+        if let Ok(mut s) = self.status.lock() {
+            s.github_pause_until = until;
+        }
+    }
+
+    /// Marque une recherche comme lancée, pour que la fenêtre l'affiche dès
+    /// le clic (avant même que la tâche ne démarre).
+    fn mark_checking(&self) {
+        if let Ok(mut s) = self.status.lock() {
+            s.checking = true;
         }
     }
 
@@ -306,23 +374,61 @@ impl Updater {
         Ok(())
     }
 
-    /// Cherche une nouvelle version à la source choisie. GitHub d'abord ; s'il
-    /// ne répond pas, les autres Veldra.
-    async fn check(&self, peers: &PeerList) {
+    /// Cherche une nouvelle version à la source choisie. GitHub d'abord (sauf
+    /// pendant sa pause de 24 h, que la recherche demandée à la main ignore) ;
+    /// s'il ne répond pas, les autres Veldra.
+    async fn check(&self, peers: &PeerList, manual: bool) {
         let Ok(_busy) = self.busy.try_lock() else {
-            return; // Une recherche ou un téléchargement est déjà en cours.
+            // Une recherche ou un téléchargement est déjà en cours : c'est
+            // elle qui remettra `checking` à faux en finissant.
+            return;
         };
-        match self.source() {
+        if let Ok(mut s) = self.status.lock() {
+            s.checking = true;
+            // L'erreur d'une recherche précédente ne vaut plus : celle-ci
+            // la remettra si le souci est toujours là.
+            if s.state == "erreur" {
+                s.state = "a_jour";
+                s.message.clear();
+            }
+        }
+        let via = match self.source() {
             Source::Github => {
-                if !self.check_github().await {
-                    self.check_peers(peers).await;
+                if (manual || !self.github_paused()) && self.check_github().await {
+                    "github"
+                } else if self.peers_due(manual) {
+                    self.check_peers(peers).await
+                } else {
+                    ""
                 }
             }
-            Source::Pair => self.check_peers(peers).await,
+            Source::Pair if self.peers_due(manual) => self.check_peers(peers).await,
+            Source::Pair => "",
             Source::Aucune => {
                 self.set("desactivees", "");
                 self.checked();
+                ""
             }
+        };
+        if let Ok(mut s) = self.status.lock() {
+            s.checking = false;
+            s.checks += 1;
+            if !via.is_empty() || manual {
+                s.via = via;
+            }
+        }
+    }
+
+    /// Les autres Veldra : à chaque recherche manuelle, sinon au plus toutes
+    /// les 30 minutes.
+    fn peers_due(&self, manual: bool) -> bool {
+        let now = now();
+        let last = self.peers_at.load(Ordering::Relaxed);
+        if manual || now.saturating_sub(last) >= PEERS_EVERY {
+            self.peers_at.store(now, Ordering::Relaxed);
+            true
+        } else {
+            false
         }
     }
 
@@ -342,6 +448,9 @@ impl Updater {
         let found = match found {
             Ok(found) => {
                 self.github_failures.store(0, Ordering::Relaxed);
+                if self.status().github_pause_until != 0 {
+                    self.set_github_pause(0);
+                }
                 found
             }
             Err(github::Failure::RepoGone) => {
@@ -350,14 +459,12 @@ impl Updater {
             }
             Err(github::Failure::Unreachable(e)) => {
                 let n = self.github_failures.fetch_add(1, Ordering::Relaxed) + 1;
-                if n >= GITHUB_FAILURES_BEFORE_OFF {
-                    self.github_off(&e);
-                } else {
-                    self.set(
-                        "erreur",
-                        format!("GitHub injoignable ({n}/{GITHUB_FAILURES_BEFORE_OFF}) : {e}"),
-                    );
+                if n >= GITHUB_FAILURES_BEFORE_PAUSE {
+                    self.github_failures.store(0, Ordering::Relaxed);
+                    self.set_github_pause(now() + GITHUB_PAUSE);
+                    eprintln!("mise à jour : GitHub injoignable ({e}), pause de 24 h");
                 }
+                self.set("erreur", format!("GitHub ne répond pas ({e})."));
                 return false;
             }
             Err(github::Failure::Other(e)) => {
@@ -400,8 +507,9 @@ impl Updater {
         true
     }
 
-    /// Demande la dernière version aux autres Veldra.
-    async fn check_peers(&self, peers: &PeerList) {
+    /// Demande la dernière version aux autres Veldra. Renvoie « pair » si au
+    /// moins l'un d'eux a donné une fiche signée, « » sinon.
+    async fn check_peers(&self, peers: &PeerList) -> &'static str {
         // Les pairs joints par un tunnel ont une adresse de bouclage
         // (127.0.0.1:port) : elles ne sont pas filtrées ici.
         let list: Vec<_> = peers.read().map(|p| p.clone()).unwrap_or_default();
@@ -410,9 +518,10 @@ impl Updater {
             .build()
         {
             Ok(c) => c,
-            Err(_) => return,
+            Err(_) => return "",
         };
         let mut best = self.store.release();
+        let mut answered = false;
         let mut holders = Vec::new();
         for peer in list.iter().take(50) {
             let Ok(r) = fetch_release(&client, &format!("http://{peer}/v1/maj")).await else {
@@ -421,6 +530,7 @@ impl Updater {
             if r.verify().is_err() {
                 continue;
             }
+            answered = true;
             match &best {
                 Some(b) if r.body.build < b.body.build => continue,
                 Some(b) if r.body == b.body => {
@@ -436,16 +546,18 @@ impl Updater {
             }
         }
         self.checked();
-        let Some(best) = best else { return };
+        let via = if answered { "pair" } else { "" };
+        let Some(best) = best else { return via };
         self.remember(&best);
         if !best.newer_than(release::current_build()) {
-            return;
+            return via;
         }
         let Some(package) = best.package(&release::platform()).cloned() else {
-            return; // Pas encore de version pour ce système.
+            return via; // Pas encore de version pour ce système.
         };
         if let Err(e) = github::check_package(&package) {
-            return self.set("erreur", e);
+            self.set("erreur", e);
+            return via;
         }
         if let Err(e) = self
             .prepare(package, Latest::of(&best), Origin::Peers(&client, &holders))
@@ -453,6 +565,7 @@ impl Updater {
         {
             self.set("erreur", e);
         }
+        via
     }
 
     /// Télécharge et vérifie les fichiers d'une version plus récente, puis
@@ -635,16 +748,25 @@ pub fn start(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList
         tokio::time::sleep(FIRST_CHECK_AFTER).await;
         loop {
             if updater.status().enabled {
-                updater.check(&peers).await;
+                updater.check(&peers, false).await;
             }
             tokio::time::sleep(CHECK_EVERY).await;
         }
     });
 }
 
-/// Vérifie tout de suite (bouton « Rechercher une mise à jour »).
+/// Vérifie tout de suite (bouton « Rechercher une mise à jour », nouvelle
+/// source choisie) : GitHub est essayé même pendant sa pause. La fenêtre
+/// suit ensuite `checking` et `checks` dans l'état.
 pub fn check_now(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList) {
-    rt.spawn(async move { updater.check(&peers).await });
+    if updater.status().enabled && updater.source() != Source::Aucune {
+        updater.mark_checking();
+    }
+    rt.spawn(async move { updater.check(&peers, true).await });
+}
+
+fn now() -> u64 {
+    crate::import::text::now()
 }
 
 async fn fetch_release(client: &reqwest::Client, url: &str) -> anyhow::Result<Release> {
@@ -724,5 +846,33 @@ mod tests {
                 auto: true
             }
         );
+    }
+
+    #[test]
+    fn pause_github_gardee_puis_levee() {
+        let dir = tempfile::tempdir().unwrap().keep();
+        let u = Updater::in_dir(dir.clone());
+        assert!(!u.github_paused());
+        let until = now() + GITHUB_PAUSE;
+        u.set_github_pause(until);
+        assert!(u.github_paused());
+        // Gardée après un redémarrage.
+        let again = Updater::in_dir(dir.clone());
+        assert_eq!(again.status().github_pause_until, until);
+        // GitHub rechoisi à la main : la pause est levée.
+        again.set_choice(Some(Source::Github), None).unwrap();
+        assert!(!again.github_paused());
+        assert_eq!(Updater::in_dir(dir.clone()).status().github_pause_until, 0);
+        // Une pause déjà finie est ignorée.
+        std::fs::write(dir.join("github-pause"), "1").unwrap();
+        assert_eq!(Updater::in_dir(dir).status().github_pause_until, 0);
+    }
+
+    #[test]
+    fn pairs_au_plus_toutes_les_30_minutes() {
+        let u = Updater::in_dir(tempfile::tempdir().unwrap().keep());
+        assert!(u.peers_due(false));
+        assert!(!u.peers_due(false));
+        assert!(u.peers_due(true));
     }
 }
