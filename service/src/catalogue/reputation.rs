@@ -18,10 +18,10 @@
 //! les clés à tampon comme trois.
 //!
 //! Un avis vise souvent un torrent, que plusieurs partageurs peuvent
-//! republier : il ne compte que pour le premier partageur de ce torrent
-//! arrivé sur ce PC (`hash_origin`, gardé même si sa fiche est refaite).
-//! Republier le torrent d'un autre n'en vole donc ni les notes ni la
-//! confiance. Un partageur sans avis part
+//! republier : il ne compte que si un seul partageur a ce torrent sur ce
+//! PC. Quand plusieurs l'ont, rien ne dit lequel l'auteur a noté : l'avis
+//! ne compte pour personne. Republier le torrent d'un autre n'en vole
+//! donc ni les notes ni la confiance. Un partageur sans avis part
 //! de zéro (« nouveau ») ; le nombre de ses fiches reste borné par les
 //! quotas par clé (#24).
 //!
@@ -169,16 +169,6 @@ impl Catalogue {
                  id TEXT PRIMARY KEY,
                  score REAL NOT NULL
              ) WITHOUT ROWID;
-             CREATE TABLE IF NOT EXISTS hash_origin (
-                 hash TEXT PRIMARY KEY,
-                 publisher TEXT NOT NULL
-             ) WITHOUT ROWID;
-             -- Premier partageur de chaque torrent arrivé sur ce PC.
-             CREATE TRIGGER IF NOT EXISTS hash_origin_insert AFTER INSERT ON fiche_hashes
-             BEGIN
-                 INSERT OR IGNORE INTO hash_origin (hash, publisher)
-                 SELECT new.hash, publisher FROM fiches WHERE id = new.id;
-             END;
              CREATE TRIGGER IF NOT EXISTS fiches_reputation_delete AFTER DELETE ON fiches
              BEGIN DELETE FROM fiches_reputation WHERE id = old.id; END;
              -- Une nouvelle fiche d'un partageur mal noté prend son rang
@@ -204,27 +194,18 @@ impl Catalogue {
             let rows = stmt.query_map([], |r| r.get(0))?;
             rows.collect::<rusqlite::Result<_>>()?
         };
-        // Torrents notés d'avant `hash_origin` : le plus ancien partageur
-        // connu (ordre d'arrivée), une fois pour toutes. Les torrents qui ne
-        // sont plus ni au catalogue ni notés sont oubliés.
-        self.db.execute_batch(
-            "INSERT OR IGNORE INTO hash_origin (hash, publisher)
-             SELECT t.target, (SELECT f.publisher FROM fiche_hashes h JOIN fiches f ON f.id = h.id
-                               WHERE h.hash = t.target ORDER BY f.rowid LIMIT 1)
-             FROM (SELECT DISTINCT target FROM reviews) t
-             WHERE EXISTS (SELECT 1 FROM fiche_hashes h WHERE h.hash = t.target);
-             DELETE FROM hash_origin
-             WHERE hash NOT IN (SELECT hash FROM fiche_hashes)
-               AND hash NOT IN (SELECT target FROM reviews);",
-        )?;
         // (partageur, auteur, note) de chaque avis sur une fiche connue.
         let votes: Vec<(String, String, f64)> = {
             let mut stmt = self.db.prepare(
                 "SELECT f.publisher, v.author, v.rating FROM reviews v
                      JOIN fiches f ON f.id = v.target WHERE v.rating > 0
                  UNION ALL
-                 SELECT o.publisher, v.author, v.rating FROM reviews v
-                     JOIN hash_origin o ON o.hash = v.target WHERE v.rating > 0",
+                 SELECT MIN(f.publisher), v.author, MIN(v.rating) FROM reviews v
+                     JOIN fiche_hashes h ON h.hash = v.target
+                     JOIN fiches f ON f.id = h.id
+                 WHERE v.rating > 0
+                 GROUP BY v.target, v.author
+                 HAVING COUNT(DISTINCT f.publisher) = 1",
             )?;
             let rows = stmt.query_map([], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as f64))
@@ -580,16 +561,19 @@ mod tests {
         let original = with_magnet(&honest, "Original");
         c.insert(&original, "pair").unwrap();
         let copy = with_magnet(&thief, "Copie");
-        c.insert(&copy, "pair").unwrap();
-        // L'original est refait (nouvelle ligne) : il reste le premier.
-        c.insert(&original, "pair").unwrap();
         let target = c.review_target(&original.id()).unwrap().unwrap();
         assert_ne!(target, original.id(), "l'avis vise le torrent");
         c.insert_review(&review(&target, &me, 5), NOW, true)
             .unwrap();
         assert_eq!(rank_of(&c, &honest), "fiable");
-        // Le voleur n'en profite pas.
+        // Le voleur republie le torrent : l'avis ne compte plus pour
+        // personne, et surtout pas pour lui.
+        c.insert(&copy, "pair").unwrap();
         assert_eq!(rank_of(&c, &thief), "nouveau");
+        assert_eq!(rank_of(&c, &honest), "nouveau");
+        // Sa copie partie (masquée), l'original retrouve sa note.
+        c.mask_publisher(&thief.public_key_hex(), "", NOW).unwrap();
+        assert_eq!(rank_of(&c, &honest), "fiable");
     }
 
     #[test]
