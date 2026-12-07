@@ -182,6 +182,7 @@ fn main() {
             serveur::serveur_config,
             serveur::serveur_journal,
             serveur::serveur_action,
+            serveur::serveur_torznab,
             proxy::service_restart,
             firewall::firewall_state,
             firewall::firewall_allow,

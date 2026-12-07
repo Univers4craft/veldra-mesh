@@ -187,6 +187,24 @@ pub fn action(action: &str) -> Result<(), String> {
     check(&out)
 }
 
+/// Torznab du relais : `etat`, `cle` (nouvelle clé), `lan-oui`, `lan-non`.
+pub fn torznab(action: &str) -> Result<Value, String> {
+    let action = match action {
+        "etat" | "cle" | "lan-oui" | "lan-non" => action,
+        _ => return Err("Action Torznab inconnue.".into()),
+    };
+    if let Some(config) = container() {
+        let body = serde_json::to_vec(&serde_json::json!({ "action": action }))
+            .map_err(|e| e.to_string())?;
+        return super::direct::call(ssh::runtime(), &config, "POST", "torznab", Some(&body));
+    }
+    let (_, out) = once(&relay(&format!("torznab {action}")), None)?;
+    check(&out)?;
+    serde_json::from_str(out.stdout.trim()).map_err(|_| {
+        "Ce relais est trop ancien pour Torznab : mettez-le à jour (Réglages › Serveur).".into()
+    })
+}
+
 fn check(out: &Output) -> Result<(), String> {
     match out.stdout.trim() {
         "ABSENT" => Err("Le relais n'est pas installé sur ce serveur.".into()),

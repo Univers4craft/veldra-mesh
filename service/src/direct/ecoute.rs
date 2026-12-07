@@ -292,6 +292,17 @@ fn route(method: &Method, url: &str, body: &[u8]) -> Routed {
             Ok((json!({ "saved": true }), true))
         }
         (Method::Get, "/journal") => Ok((json!({ "text": journal() }), false)),
+        (Method::Post, "/torznab") => {
+            #[derive(serde::Deserialize)]
+            struct Ask {
+                action: String,
+            }
+            let ask: Ask =
+                serde_json::from_slice(body).map_err(|_| (400, "Demande invalide.".to_owned()))?;
+            crate::relais::torznab_value(&ask.action)
+                .map(|v| (v, false))
+                .map_err(|e| (502, e))
+        }
         (Method::Post, "/action") => {
             #[derive(serde::Deserialize)]
             struct Action {

@@ -9,6 +9,7 @@
 //!   veldrad relais-etat <mode> <actif>  état complet en JSON
 //!   veldrad relais-config               réglages (JSON) lus sur l'entrée
 //!   veldrad relais-ports                ports à ouvrir (fiches, torrents, DHT)
+//!   veldrad relais-torznab <action>     Torznab du relais (voir `torznab`)
 //!
 //! Dans l'image Docker, il n'y a ni SSH ni systemd : le même état et les
 //! mêmes réglages passent par la connexion directe (`crate::direct`).
@@ -144,6 +145,29 @@ struct State {
     /// Conteneur Docker : sous-dossiers de `VELDRA_PARTAGES`.
     #[serde(skip_serializing_if = "Option::is_none")]
     folders: Option<Vec<Folder>>,
+    /// Torznab du relais (adresse, clé, réseau privé), pour brancher le
+    /// Prowlarr de l'utilisateur ; absent si le service est arrêté.
+    torznab: Option<serde_json::Value>,
+}
+
+/// Actions Torznab que l'application peut demander au relais. Elles passent
+/// par l'API locale du service en marche (mêmes règles que sur un PC).
+fn torznab_call(action: &str) -> Result<serde_json::Value, String> {
+    let (method, path, body): (&str, &str, Option<&[u8]>) = match action {
+        "etat" => ("GET", "/v1/torznab", None),
+        "cle" => ("POST", "/v1/torznab/cle", None),
+        "lan-oui" => ("PUT", "/v1/torznab", Some(br#"{"lan":true}"#)),
+        "lan-non" => ("PUT", "/v1/torznab", Some(br#"{"lan":false}"#)),
+        _ => return Err("Action Torznab inconnue.".into()),
+    };
+    let raw = local_api::request(method, path, body)
+        .map_err(|_| "Le relais ne répond pas : est-il démarré ?".to_owned())?;
+    serde_json::from_slice(&raw).map_err(|_| "Réponse Torznab illisible.".to_owned())
+}
+
+/// Torznab, pour la connexion directe d'un conteneur.
+pub fn torznab_value(action: &str) -> Result<serde_json::Value, String> {
+    torznab_call(action)
 }
 
 /// État complet, pour la connexion directe d'un conteneur.
@@ -174,6 +198,12 @@ pub fn command(name: &str) -> std::io::Result<()> {
             print_ports(&Settings::load());
             Ok(())
         }
+        "relais-torznab" => {
+            let action = std::env::args().nth(2).unwrap_or_else(|| "etat".into());
+            let value = torznab_call(&action).map_err(std::io::Error::other)?;
+            println!("{value}");
+            Ok(())
+        }
         _ => Err(std::io::Error::other("commande de relais inconnue")),
     }
 }
@@ -191,13 +221,16 @@ fn state(mode: String, service: String) -> State {
     let disk_free = disk::available(&data);
     let disk_total = disk::total(&data);
     let fiche_bytes = std::fs::metadata(data.join("catalogue.sqlite3")).map_or(0, |m| m.len());
+    let status = local_api::fetch_status().ok();
+    let torznab = status.as_ref().and_then(|_| torznab_call("etat").ok());
     State {
         mode,
         service,
         build: release::current_build(),
         commit: release::COMMIT,
         platform: release::platform(),
-        status: local_api::fetch_status().ok(),
+        status,
+        torznab,
         config: RelayConfig::from_settings(&settings),
         fiches,
         fiches_pairs,

@@ -73,6 +73,11 @@ pub async fn serveur_action(action: String) -> CommandResult<Value> {
     remote("POST", "action", Some(json!({ "action": action }))).await
 }
 
+#[tauri::command]
+pub async fn serveur_torznab(action: String) -> CommandResult<Value> {
+    remote("POST", "torznab", Some(json!({ "action": action }))).await
+}
+
 async fn remote(method: &'static str, route: &str, body: Option<Value>) -> CommandResult<Value> {
     service_timeout(method, format!("/v1/serveur/{route}"), body, REMOTE_TIMEOUT).await
 }

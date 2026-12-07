@@ -9,6 +9,7 @@
 #   veldra-relais etat                  état du relais (JSON)
 #   veldra-relais config                lit les réglages (JSON) sur l'entrée
 #   veldra-relais journal [lignes]      fin du journal
+#   veldra-relais torznab [action]      Torznab du relais : etat, cle, lan-oui, lan-non
 #   veldra-relais demarrer|arreter|redemarrer
 #   veldra-relais desinstaller [--donnees]
 #
@@ -204,6 +205,12 @@ case "$commande" in
         echo OK
         ;;
     journal) tail -n "${1:-200}" "$LOG" 2> /dev/null || true ;;
+    torznab)
+        case "${1:-etat}" in
+            etat | cle | lan-oui | lan-non) veldrad relais-torznab "${1:-etat}" ;;
+            *) echec "action Torznab inconnue" ;;
+        esac
+        ;;
     demarrer) ctl start "$UNIT"; echo OK ;;
     arreter) ctl stop "$UNIT"; echo OK ;;
     redemarrer) ctl restart "$UNIT"; echo OK ;;

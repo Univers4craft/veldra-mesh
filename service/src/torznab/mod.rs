@@ -139,7 +139,7 @@ impl Torznab {
         let config = self.config.read().map(|c| c.clone()).unwrap_or_default();
         let open = self.lan.lock().is_ok_and(|l| l.is_some());
         let lan_urls: Vec<String> = if open {
-            crate::cast::discover::local_ips()
+            private_ips()
                 .into_iter()
                 .map(|ip| format!("http://{ip}:{LAN_PORT}/torznab"))
                 .collect()
@@ -149,6 +149,7 @@ impl Torznab {
         json!({
             "key": config.key,
             "url": format!("http://127.0.0.1:{}/torznab", veldra_core::local_api::PORT),
+            "local_port": veldra_core::local_api::PORT,
             "api_path": "/api",
             "lan": config.lan,
             "lan_open": open,
@@ -246,16 +247,39 @@ fn serve_lan(server: &Server, me: &std::sync::Weak<Torznab>) {
     }
 }
 
+/// Adresses IPv4 de cette machine joignables par le serveur du réseau local :
+/// réseau privé (box, Docker) et Tailscale (100.64.0.0/10), Tailscale d'abord.
+fn private_ips() -> Vec<Ipv4Addr> {
+    use network_interface::{Addr, NetworkInterface, NetworkInterfaceConfig};
+    let mut ips: Vec<Ipv4Addr> = NetworkInterface::show()
+        .unwrap_or_default()
+        .into_iter()
+        .flat_map(|card| card.addr)
+        .filter_map(|a| match a {
+            Addr::V4(v4) => Some(v4.ip),
+            Addr::V6(_) => None,
+        })
+        .filter(|ip| is_local(IpAddr::V4(*ip)) && !ip.is_loopback() && !ip.is_link_local())
+        .collect();
+    ips.sort_by_key(|ip| (!is_tailscale(*ip), *ip));
+    ips.dedup();
+    ips
+}
+
+fn is_tailscale(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    a == 100 && (64..128).contains(&b)
+}
+
 /// Adresses du réseau local (box, VPN privé de type Tailscale) ou de ce PC.
 pub fn is_local(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
-            let [a, b, ..] = v4.octets();
             v4.is_loopback()
                 || v4.is_private()
                 || v4.is_link_local()
                 // 100.64.0.0/10 : adresses Tailscale et réseaux privés de ce type.
-                || (a == 100 && (64..128).contains(&b))
+                || is_tailscale(v4)
         }
         IpAddr::V6(v6) => {
             if let Some(v4) = v6.to_ipv4_mapped() {
@@ -317,6 +341,16 @@ mod tests {
         assert!(!ok("100.128.0.1"));
         assert!(!ok("2a01:cb00::1"));
         assert!(!ok("::ffff:1.2.3.4"));
+    }
+
+    #[test]
+    fn tailscale_reconnu() {
+        assert!(is_tailscale(Ipv4Addr::new(100, 87, 41, 12)));
+        assert!(!is_tailscale(Ipv4Addr::new(100, 128, 0, 1)));
+        assert!(!is_tailscale(Ipv4Addr::new(192, 168, 1, 2)));
+        for ip in private_ips() {
+            assert!(is_local(IpAddr::V4(ip)) && !ip.is_loopback());
+        }
     }
 
     #[test]

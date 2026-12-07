@@ -10,6 +10,11 @@ let relayConfig = {
     cache_limit_mb: 20 * 1024, upload_limit_kib: 0, keep_adult: false, archive_org: true, peers: true,
     refresh: 'semaine', custom: [], upnp: false, fiche_port: 47812, torrent_port: 47813, dht_port: 47814,
 };
+let torznab = {
+    key: '5f0c2e9a7b14d8e36a90c1f2b4d7e815', url: 'http://127.0.0.1:47811/torznab', api_path: '/api', local_port: 47811,
+    lan: false, lan_open: false, lan_port: 47818, lan_urls: [], lan_error: null,
+};
+const tzUrls = () => ['http://100.87.41.12:47818/torznab', 'http://172.17.0.1:47818/torznab'];
 const docker = () => server.kind === 'direct';
 const test = () => (docker()
     ? { system: 'Docker', machine: 'linux-aarch64', user: '', fingerprint: '', installed: true }
@@ -70,11 +75,20 @@ export const serveurCommands = {
             folders: docker() ? [{ name: 'Films', path: '/partages/Films' }, { name: 'Musique', path: '/partages/Musique' }] : undefined,
             build: 1764868800, local_build: 1764868800, commit: '3614893a1b2c', platform: 'linux-x86_64',
             status: active ? { state: 'connecte', dht_nodes: 412, dht_size: 0, peers: 9, firewalled: false, download_bps: 0, upload_bps: 0, uptime_secs: 3 * 3600 + 1240, version: '0.1.0', build: 1764868800 } : null,
+            torznab: active ? torznab : null,
             config: relayConfig, fiches: 18432, fiches_pairs: 17210, data_bytes: 2.7 * GB, disk_free: 41 * GB, disk_total: 64 * GB,
             cache_ceiling_mb: 30 * 1024,
         };
     },
     serveur_config: ({ config }) => { relayConfig = config; return { saved: true }; },
     serveur_journal: () => ({ text: 'veldrad : nœud DHT prêt sur le port 47814\nrendez-vous : 9 Veldra trouvés\npairs : 1 240 fiches reçues de 5 pairs\n' }),
+    serveur_torznab: ({ action }) => {
+        if (action === 'cle') torznab = { ...torznab, key: Math.random().toString(16).slice(2).padEnd(32, '7').slice(0, 32) };
+        if (action === 'lan-oui' || action === 'lan-non') {
+            const on = action === 'lan-oui';
+            torznab = { ...torznab, lan: on, lan_open: on, lan_urls: on ? tzUrls() : [] };
+        }
+        return torznab;
+    },
     serveur_action: ({ action }) => { active = action !== 'arreter'; return { done: true }; },
 };

@@ -136,6 +136,7 @@ export const api = {
     serveurConfig: (config) => call('serveur_config', { config }),
     serveurJournal: () => call('serveur_journal'),
     serveurAction: (action) => call('serveur_action', { action }),
+    serveurTorznab: (action) => call('serveur_torznab', { action }),
     vpnStatus: () => call('vpn_status'),
     vpnWireguardImport: (path) => call('vpn_wireguard_import', { path }),
     vpnWireguardRemove: (name) => call('vpn_wireguard_remove', { name }),

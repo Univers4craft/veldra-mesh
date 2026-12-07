@@ -11,6 +11,7 @@ import { el, errorMessage, setLoading, toast } from '../ui.js';
 import { connectionForm } from './connexion.js';
 import { relayConfigForm } from './config.js';
 import { relayPanel } from './relais.js';
+import { relayTorznab } from './torznab.js';
 
 const PAGE = 's-serveur';
 const REFRESH_MS = 30_000;
@@ -34,6 +35,7 @@ export function initServeur() {
     });
     const relay = relayPanel({ onChanged: () => refresh() });
     const settings = relayConfigForm({ onApplied: () => setTimeout(refresh, 4000) });
+    const torznab = relayTorznab();
     const journalText = el('pre', { class: 'srv-journal' });
     const journalButton = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('srv.refresh') });
     const journal = el('details', { class: 'section__group srv-journal-box' },
@@ -44,7 +46,7 @@ export function initServeur() {
         el('div', { class: 'section__head' },
             el('h2', { class: 'section__title', text: t('srv.title') }),
             el('p', { class: 'section__text', text: t('srv.text') })),
-        connection.form, systemBox, relay.root, settings.form, journal);
+        connection.form, systemBox, relay.root, settings.form, journal, torznab.root);
 
     trust.addEventListener('click', async () => {
         setLoading(trust, true);
@@ -93,6 +95,7 @@ export function initServeur() {
         journal.hidden = !state?.installed;
         if (known) relay.show(state ? { ...state, user: config.username } : null, error);
         if (state?.installed) settings.fill(state);
+        torznab.show(known ? state : null, config);
     }
 
     async function refresh() {

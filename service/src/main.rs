@@ -95,7 +95,9 @@ fn main() -> ExitCode {
             std::thread::sleep(std::time::Duration::from_secs(4));
             run()
         }
-        "relais-etat" | "relais-config" | "relais-ports" => relais::command(&command),
+        "relais-etat" | "relais-config" | "relais-ports" | "relais-torznab" => {
+            relais::command(&command)
+        }
         "jeton" => direct::ecoute::print_token(),
         "build-id" => {
             println!("{}", veldra_core::release::BUILD);

@@ -13,6 +13,7 @@
 //! - `PUT /v1/serveur/config` : réglages du relais, puis relance.
 //! - `GET /v1/serveur/journal` : fin du journal du relais.
 //! - `POST /v1/serveur/action` : `{action}` demarrer, arreter, redemarrer.
+//! - `POST /v1/serveur/torznab` : `{action}` etat, cle, lan-oui, lan-non (Torznab du relais).
 
 use std::sync::Arc;
 
@@ -160,6 +161,10 @@ pub fn route(cx: &Context<'_>, request: &mut Request, path: &[&str]) -> Reply {
             let ask: Action = body(request)?;
             distant::action(&ask.action).map_err(remote)?;
             Ok(json!({ "done": true }))
+        }
+        (Method::Post, ["torznab"]) => {
+            let ask: Action = body(request)?;
+            distant::torznab(&ask.action).map_err(remote)
         }
         _ => Err((404, "Route inconnue.".into())),
     }
