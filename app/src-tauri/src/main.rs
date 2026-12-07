@@ -147,6 +147,7 @@ fn main() {
             proxy::vpn_wireguard_import,
             proxy::vpn_wireguard_remove,
             proxy::catalogue_fiche,
+            proxy::catalogue_fiche_recheck,
             proxy::trailer_open,
             proxy::catalogue_torrent,
             proxy::catalogue_image,

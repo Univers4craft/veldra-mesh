@@ -110,6 +110,39 @@ impl Catalogue {
         self.refresh_hidden_of(hash, now)
     }
 
+    /// Relevé demandé depuis la fiche (bouton « Vérifier ») : la personne
+    /// a regardé elle-même, un relevé vide vaut donc confirmation. La fiche
+    /// est cachée aussitôt, sauf si quelqu'un l'a vue vivante depuis `GRACE`.
+    pub fn record_manual_check(&self, hash: &str, peers: u32, now: u64) -> rusqlite::Result<()> {
+        self.record_check(hash, peers, now)?;
+        if peers == 0 {
+            self.db.execute(
+                "UPDATE torrent_health SET misses = max(misses, ?2) WHERE hash = ?1",
+                params![hash.to_lowercase(), MISSES],
+            )?;
+            self.refresh_hidden_of(hash, now)?;
+        }
+        Ok(())
+    }
+
+    /// Torrents d'une fiche (empreintes en minuscules).
+    pub fn fiche_torrents(&self, id: &str) -> rusqlite::Result<Vec<String>> {
+        let mut stmt = self
+            .db
+            .prepare_cached("SELECT hash FROM fiche_hashes WHERE id = ?1 ORDER BY hash")?;
+        let rows = stmt.query_map([id], |r| r.get(0))?;
+        rows.collect()
+    }
+
+    /// La fiche est-elle cachée du catalogue parce que son torrent est mort ?
+    pub fn is_hidden(&self, id: &str) -> rusqlite::Result<bool> {
+        self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM hidden_fiches WHERE id = ?1)",
+            [id],
+            |r| r.get(0),
+        )
+    }
+
     /// Relevés reçus d'un pair. Seuls ceux des torrents du catalogue sont
     /// gardés, et une date dans le futur est ramenée à maintenant. Renvoie
     /// le nombre de fiches qui réapparaissent.
@@ -334,6 +367,27 @@ mod tests {
             .unwrap();
         assert_eq!(back, 1);
         assert!(visible(&c, &id));
+    }
+
+    #[test]
+    fn une_verification_demandee_vide_cache_tout_de_suite() {
+        let (c, hash, id) = setup();
+        assert_eq!(c.fiche_torrents(&id).unwrap(), vec![hash.clone()]);
+        c.record_manual_check(&hash, 0, NOW).unwrap();
+        assert!(!visible(&c, &id));
+        assert!(c.is_hidden(&id).unwrap());
+        c.record_manual_check(&hash, 4, NOW + 60).unwrap();
+        assert!(visible(&c, &id));
+        assert!(!c.is_hidden(&id).unwrap());
+    }
+
+    #[test]
+    fn une_verification_vide_garde_une_fiche_vue_vivante_pendant_la_grace() {
+        let (c, hash, id) = setup();
+        c.record_check(&hash, 3, NOW).unwrap();
+        c.record_manual_check(&hash, 0, NOW + 3600).unwrap();
+        assert!(visible(&c, &id));
+        assert!(!c.is_hidden(&id).unwrap());
     }
 
     #[test]

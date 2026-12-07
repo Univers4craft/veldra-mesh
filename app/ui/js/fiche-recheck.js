@@ -1,0 +1,47 @@
+/**
+ * Bloc santé de la fiche avec le bouton « Vérifier » : relève tout de suite
+ * le torrent sur le DHT. S'il n'a toujours aucune source, la fiche quitte
+ * le catalogue (elle reste ouvrable ici) ; elle y revient dès qu'on la
+ * revoit vivante. Voir `catalogue::health` côté service.
+ */
+import { api } from './api.js';
+import { healthBlock, healthPill } from './fiche-parts.js';
+import { locale, t } from './i18n.js';
+import { el, errorMessage, icon, toast } from './ui.js';
+
+export function healthWithRecheck(f, note = null) {
+    const block = healthBlock(f);
+    if (!block || !/xt=urn:btih:/i.test(f.magnet ?? '')) return block;
+    const label = el('span', { text: t('fiche.recheck') });
+    const button = el('button', { class: 'btn btn--ghost btn--sm fp-recheck', type: 'button', title: t('fiche.recheckHelp') },
+        icon('refresh', 'icon--sm'), label);
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.classList.add('is-busy');
+        label.textContent = t('fiche.rechecking');
+        try {
+            const r = await api.catalogueFicheRecheck(f.id);
+            const next = { ...f, health: r.health ?? f.health };
+            const peers = r.health?.peers ?? 0;
+            let text = t('fiche.recheckKept');
+            if (peers > 0) text = t('fiche.recheckAlive', { n: peers.toLocaleString(locale()) });
+            else if (r.hidden) text = t('fiche.recheckHidden');
+            block.replaceWith(healthWithRecheck(next, { text, tone: peers > 0 ? 'ok' : 'bad' }));
+            const pill = block.ownerDocument.querySelector('.fb-head__tags .fp-pill');
+            const nextPill = healthPill(next);
+            if (pill && nextPill) pill.replaceWith(nextPill);
+            document.dispatchEvent(new Event('catalogue:reload'));
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+            button.disabled = false;
+            button.classList.remove('is-busy');
+            label.textContent = t('fiche.recheck');
+        }
+    });
+    block.querySelector('.fp-health__head')?.append(button);
+    if (note) {
+        block.append(el('p', { class: `fp-recheck__note fp-recheck__note--${note.tone}`, role: 'status' },
+            icon(note.tone === 'ok' ? 'check-circle' : 'info', 'icon--sm'), el('span', { text: note.text })));
+    }
+    return block;
+}

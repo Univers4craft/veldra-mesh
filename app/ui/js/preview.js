@@ -271,6 +271,10 @@ const commands = {
         const magnet = f.id === FICHES[0].id ? 'magnet:?xt=urn:btih:6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766&dn=Exemple' : f.magnet;
         return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...ficheExtra(f) };
     },
+    catalogue_fiche_recheck: async () => {
+        await new Promise((resolve) => { setTimeout(resolve, 1500); });
+        return { health: { peers: 0, checked_at: Math.floor(Date.now() / 1000), alive_at: 0 }, hidden: true };
+    },
     catalogue_torrent: ({ hash }) => {
         if (hash !== torrents[0]?.id) throw 'Aucune fiche pour ce téléchargement.';
         return { id: FICHES[0].id };

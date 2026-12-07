@@ -96,3 +96,11 @@
     .fb-col--left { max-width: 240px; }
 }
 .fp-health__head .fp-muted { white-space: nowrap; }
+.fp-recheck { margin-inline-start: auto; min-height: 28px; padding-block: 2px; font-size: 0.78rem; }
+.fp-recheck.is-busy .icon { animation: fp-spin 1s linear infinite; }
+@keyframes fp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fp-recheck.is-busy .icon { animation: none; } }
+.fp-recheck__note { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 0.8rem; line-height: 1.4; }
+.fp-recheck__note .icon { flex: none; margin-top: 2px; }
+.fp-recheck__note--ok { color: var(--color-success); }
+.fp-recheck__note--bad { color: var(--color-text-muted); }

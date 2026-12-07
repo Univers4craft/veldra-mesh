@@ -446,6 +446,55 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 None => Err((404, "Fiche introuvable.".into())),
             }
         }
+        // « Vérifier » sur la fiche : relève tout de suite ses torrents sur le
+        // DHT. Toujours aucune source : la fiche quitte le catalogue (voir
+        // `catalogue::health`).
+        (Method::Post, ["v1", "catalogue", "fiche", id, "sante"]) => {
+            let id = &s.readers.get().current_id(id).map_err(internal)?;
+            hidden_adult(s, id)?;
+            let hashes = s.readers.get().fiche_torrents(id).map_err(internal)?;
+            if hashes.is_empty() {
+                return Err((404, "Cette fiche n'a pas de torrent à vérifier.".into()));
+            }
+            let dht = s.importer.dht();
+            if dht.get().is_none() {
+                return Err((
+                    503,
+                    "Le réseau DHT n'est pas encore prêt, réessaie dans un instant.".into(),
+                ));
+            }
+            let found = s.rt.block_on(async {
+                let mut tasks = tokio::task::JoinSet::new();
+                for hash in hashes.into_iter().take(4) {
+                    let dht = dht.clone();
+                    tasks.spawn(async move {
+                        let peers = crate::import::folder::peers(&dht, &hash).await;
+                        (hash, peers.ok())
+                    });
+                }
+                let mut found = Vec::new();
+                while let Some(Ok((hash, Some(peers)))) = tasks.join_next().await {
+                    found.push((hash, peers.min(u32::MAX as usize) as u32));
+                }
+                found
+            });
+            if found.is_empty() {
+                return Err((503, "Vérification impossible pour le moment.".into()));
+            }
+            {
+                let cat = s.catalogue.lock().map_err(|_| internal("catalogue"))?;
+                let now = crate::import::text::now();
+                for (hash, peers) in &found {
+                    cat.record_manual_check(hash, *peers, now)
+                        .map_err(internal)?;
+                }
+            }
+            let reader = s.readers.get();
+            Ok(json!({
+                "health": reader.health_of(id),
+                "hidden": reader.is_hidden(id).map_err(internal)?,
+            }))
+        }
         // Salon de discussion de la fiche (voir `messaging::fiches`).
         (method @ (Method::Get | Method::Post), ["v1", "catalogue", "fiche", id, "salon"]) => {
             let id = &s.readers.get().current_id(id).map_err(internal)?;

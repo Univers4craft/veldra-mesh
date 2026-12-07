@@ -95,6 +95,22 @@ pub async fn catalogue_fiche(id: String) -> CommandResult<Value> {
     service("GET", format!("/v1/catalogue/fiche/{id}"), None).await
 }
 
+/// « Vérifier » sur une fiche : relevé DHT immédiat de son torrent (quelques
+/// secondes à une demi-minute).
+#[tauri::command]
+pub async fn catalogue_fiche_recheck(id: String) -> CommandResult<Value> {
+    if !is_hex(&id, 32) {
+        return Err("Fiche introuvable.".into());
+    }
+    service_timeout(
+        "POST",
+        format!("/v1/catalogue/fiche/{id}/sante"),
+        Some(json!({})),
+        std::time::Duration::from_secs(90),
+    )
+    .await
+}
+
 /// Ouvre la bande-annonce d'une fiche dans le lecteur de Veldra Mesh. Seules les pages
 /// de YouTube sont ouvertes, quelle que soit la réponse du service.
 #[tauri::command]
