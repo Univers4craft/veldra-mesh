@@ -48,6 +48,7 @@ mod relais;
 mod relais_vus;
 mod release_name;
 mod rendezvous;
+mod rescan;
 mod safe_http;
 mod sante;
 mod scan;

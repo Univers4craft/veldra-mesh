@@ -18,6 +18,7 @@ import { initVpn } from './settings-vpn.js';
 import { initServeur } from './serveur/index.js';
 import { initTorznab } from './torznab.js';
 import { initSources } from './sources.js';
+import { initRescan } from './rescan.js';
 import { bindSpeedPlan } from './speed-plan.js';
 import { errorMessage, formatBytes, prefs, toast } from './ui.js';
 
@@ -46,6 +47,7 @@ export function initSettings({ onRenamed, onDeleted }) {
         }
     }
     const sources = initSources(view.querySelector('#s-sources'), save);
+    const rescan = initRescan(view.querySelector('[data-rescan]'));
     initVpn();
     initServeur();
     initTorznab();
@@ -68,7 +70,10 @@ export function initSettings({ onRenamed, onDeleted }) {
         nav.querySelectorAll('[data-target]').forEach((l) => l.setAttribute('aria-current', String(l.dataset.target === target)));
         prefs.set('veldra.settingsPage', target);
         document.getElementById('content').scrollTo({ top: 0 });
-        if (target === 's-sources') sources.refresh();
+        if (target === 's-sources') {
+            sources.refresh();
+            rescan.refresh();
+        }
         document.dispatchEvent(new CustomEvent('settings:shown', { detail: target }));
     };
     document.addEventListener('settings:page', (event) => showPage(event.detail));

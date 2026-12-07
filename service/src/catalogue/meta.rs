@@ -40,7 +40,8 @@ impl Catalogue {
     /// Fiches de ce PC (imports, dossiers, partages) sans affiche ni
     /// résumé, pas encore cherchées par cette version, ou avant
     /// `retry_before`. Films et séries seulement après un essai de TMDB ;
-    /// jeux seulement si `with_games` (clés IGDB présentes).
+    /// jeux seulement si `with_games` (clés IGDB présentes). Les fiches d'un
+    /// rescan complet passent après les nouvelles.
     pub fn missing_meta(
         &self,
         limit: u32,
@@ -60,7 +61,8 @@ impl Catalogue {
                AND ?4 || source NOT IN (SELECT source FROM enrich_tried
                                         WHERE at >= ?3 AND version >=
                                             CASE WHEN fiches.category = 'jeu' THEN ?6 ELSE ?2 END)
-             ORDER BY has_image + EXISTS (SELECT 1 FROM fiche_search s WHERE s.id = fiches.id AND s.has_desc) ASC,
+             ORDER BY EXISTS (SELECT 1 FROM rescan_items r WHERE r.src = fiches.source) ASC,
+                      has_image + EXISTS (SELECT 1 FROM fiche_search s WHERE s.id = fiches.id AND s.has_desc) ASC,
                       published_at DESC
              LIMIT ?1",
         )?;

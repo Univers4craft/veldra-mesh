@@ -38,6 +38,7 @@ mod music_name;
 mod pace;
 mod press;
 mod reclassify;
+pub use reclassify::TRIED_PREFIX as CLASSE_TRIED_PREFIX;
 mod series;
 mod software;
 mod sources;
@@ -204,14 +205,17 @@ pub fn start(
     key: Identity,
     wake: Arc<tokio::sync::Notify>,
 ) {
+    crate::rescan::set_mine(key.public_key_hex());
     let key = Arc::new(key);
     rt.spawn(async move {
         let _ = tokio::time::timeout(FIRST_PASS_AFTER, wake.notified()).await;
         loop {
+            let began = now();
             let result = pass(&catalogue, &key).await;
             if let Err(e) = &result {
                 eprintln!("infos (autres sources) : {e:#}");
             }
+            crate::rescan::pass_done(&catalogue, crate::rescan::Pass::Meta, began, result.is_ok());
             let next = if result.is_err() {
                 RETRY_SOON
             } else {

@@ -34,7 +34,8 @@ impl Catalogue {
     ///
     /// Une fiche est reprise si elle n'a jamais été cherchée, si elle l'a été
     /// par une version plus ancienne de l'algorithme, ou avant `retry_before`.
-    /// Les fiches sans rien passent en premier.
+    /// Les fiches sans rien passent en premier ; celles d'un rescan complet
+    /// (voir `rescan`) passent après toutes les autres.
     pub fn missing_info(
         &self,
         todo: Todo,
@@ -55,7 +56,8 @@ impl Catalogue {
                AND source IS NOT NULL
                AND source NOT IN (SELECT source FROM enrich_tried
                                   WHERE version >= ?2 AND at >= ?3)
-             ORDER BY has_image + EXISTS (SELECT 1 FROM fiche_search s WHERE s.id = fiches.id AND s.has_desc) ASC,
+             ORDER BY EXISTS (SELECT 1 FROM rescan_items r WHERE r.src = fiches.source) ASC,
+                      has_image + EXISTS (SELECT 1 FROM fiche_search s WHERE s.id = fiches.id AND s.has_desc) ASC,
                       published_at DESC
              LIMIT ?1"
         );

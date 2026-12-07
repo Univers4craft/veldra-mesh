@@ -282,6 +282,9 @@ fn route(request: &mut Request, s: &Services) -> Reply {
     if let Some(reply) = crate::home::api::route(&s.home, request) {
         return reply;
     }
+    if let Some(reply) = crate::rescan::route(s, request) {
+        return reply;
+    }
 
     if let Some(rest) = url.strip_prefix("/v1/calendrier") {
         let (path, query) = rest.split_once('?').unwrap_or((rest, ""));

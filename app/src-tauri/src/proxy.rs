@@ -410,6 +410,29 @@ pub async fn scan_status() -> CommandResult<Value> {
     service("GET", "/v1/scan".into(), None).await
 }
 
+/// Rescan complet de la base : avancement.
+#[tauri::command]
+pub async fn rescan_status() -> CommandResult<Value> {
+    service("GET", "/v1/catalogue/rescan".into(), None).await
+}
+
+/// Lance le rescan complet (sans effet s'il tourne déjà).
+#[tauri::command]
+pub async fn rescan_start() -> CommandResult<Value> {
+    service("POST", "/v1/catalogue/rescan".into(), Some(json!({}))).await
+}
+
+/// Annule le rescan complet.
+#[tauri::command]
+pub async fn rescan_cancel() -> CommandResult<Value> {
+    service(
+        "POST",
+        "/v1/catalogue/rescan/annuler".into(),
+        Some(json!({})),
+    )
+    .await
+}
+
 /// Calendrier : événements et sorties d'un mois.
 #[tauri::command]
 pub async fn calendar_month(

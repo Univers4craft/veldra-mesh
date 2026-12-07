@@ -17,6 +17,20 @@ let wgTunnels = [];
 let remembered = false;
 let interfacePrefs = { continent: params.get('continent'), locale: params.get('langue') };
 const keys = {};
+// `?rescan=en-cours` : rescan lancé il y a 37 min, `?rescan=fini` : terminé.
+let rescan = params.get('rescan') === 'en-cours'
+    ? { started_at: Math.floor(Date.now() / 1000) - 2220, total: 18420, cancelled: false, finished_at: null, rate: 3.1 }
+    : params.get('rescan') === 'fini'
+        ? { started_at: Math.floor(Date.now() / 1000) - 7000, total: 18420, cancelled: false, finished_at: Math.floor(Date.now() / 1000) - 600, done: 18377 }
+        : null;
+function rescanState() {
+    const now = Math.floor(Date.now() / 1000);
+    if (!rescan) return { state: 'idle', now, progress: null };
+    const done = rescan.done ?? Math.min(rescan.total, Math.floor((now - rescan.started_at) * (rescan.rate ?? 35)));
+    if (!rescan.finished_at && done >= rescan.total) rescan.finished_at = now;
+    const state = !rescan.finished_at ? 'running' : rescan.cancelled ? 'cancelled' : 'done';
+    return { state, now, progress: { started_at: rescan.started_at, total: rescan.total, done, finished_at: rescan.finished_at, cancelled: rescan.cancelled } };
+}
 
 let settings = {
     download_dir: '/home/alice/Téléchargements/Veldra',
@@ -380,6 +394,17 @@ const commands = {
         return saved;
     },
     calendar_delete: ({ id }) => { calendarEvents = calendarEvents.filter((e) => e.id !== id); return { ok: true }; },
+    // Rescan complet simulé : 4 210 fiches, environ 35 par seconde.
+    rescan_status: () => rescanState(),
+    rescan_start: () => {
+        const now = Math.floor(Date.now() / 1000);
+        rescan = { started_at: now, total: 4210, cancelled: false, finished_at: null };
+        return rescanState();
+    },
+    rescan_cancel: () => {
+        if (rescan && !rescan.finished_at) Object.assign(rescan, { cancelled: true, finished_at: Math.floor(Date.now() / 1000) });
+        return rescanState();
+    },
     scan_status: () => {
         const now = Math.floor(Date.now() / 1000);
         const sc = (id, o) => ({ id, running: false, available: true, started_at: now - 600, finished_at: now - 60, seen: 0, updated: 0, current: '', error: '', ...o });

@@ -55,10 +55,12 @@ pub fn start(
     rt.spawn(async move {
         tokio::time::sleep(FIRST_PASS_AFTER).await;
         loop {
+            let began = now();
             let result = pass(&catalogue, &shares, &share_key).await;
             if let Err(e) = &result {
                 eprintln!("TMDB : {e:#}");
             }
+            crate::rescan::pass_done(&catalogue, crate::rescan::Pass::Tmdb, began, result.is_ok());
             let next = if result.is_err() {
                 RETRY_SOON
             } else {

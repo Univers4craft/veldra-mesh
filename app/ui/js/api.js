@@ -172,6 +172,9 @@ export const api = {
     keyHelperOpen: (provider, texts) => call('key_helper_open', { provider, texts }),
 
     scanStatus: () => call('scan_status'),
+    rescanStatus: () => call('rescan_status'),
+    rescanStart: () => call('rescan_start'),
+    rescanCancel: () => call('rescan_cancel'),
     updatePending: () => call('update_pending'),
     updateRestart: () => call('update_restart'),
     weather: (city, language) => call('weather', { city, language }),

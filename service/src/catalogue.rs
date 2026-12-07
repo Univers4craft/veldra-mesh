@@ -25,6 +25,7 @@ mod moves;
 mod public;
 mod quotas;
 mod readers;
+mod rescan;
 mod stats;
 mod suggest;
 mod torznab;
@@ -36,6 +37,7 @@ pub use readers::Readers;
 #[cfg(test)]
 pub(crate) use torznab::add_for_tests;
 pub use torznab::TorznabRow;
+pub use rescan::Progress as RescanProgress;
 pub use works::is_valid as is_valid_work;
 
 pub const PAGE_MAX: u32 = 96;
@@ -317,6 +319,7 @@ impl Catalogue {
         catalogue.init_health()?;
         catalogue.init_moves()?;
         catalogue.init_quotas()?;
+        catalogue.init_rescan()?;
         if version < 3 {
             catalogue.index_all_genres()?;
             catalogue.db.execute_batch("PRAGMA user_version = 3;")?;

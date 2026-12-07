@@ -66,6 +66,9 @@
 
 .section .form > .btn,
 .section__group > .btn { justify-self: start; }
+.rescan__progress { display: grid; gap: var(--space-2); }
+.rescan__figures { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-size: 0.9rem; color: var(--color-text-muted); }
+.rescan__figures strong { color: var(--color-text); font-variant-numeric: tabular-nums; }
 .code.break { display: inline-block; max-width: 100%; }
 .api-key .field__help:empty { display: none; }
 .source__category { width: auto; min-width: 9rem; padding-block: var(--space-1); }

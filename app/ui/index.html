@@ -1082,6 +1082,23 @@
                                     <span class="field__help" data-import-status></span>
                                 </div>
                             </div>
+                            <div class="section__group rescan" data-rescan>
+                                <h3 class="section__group-title" data-i18n="rescan.title">Rescanner toute la base</h3>
+                                <p class="section__text" data-i18n="rescan.text">Cherche à nouveau l'affiche, le résumé et la catégorie de toutes les fiches incomplètes, sans attendre le délai habituel de 30 jours. Le travail se fait en arrière-plan, après les nouvelles fiches : le catalogue reste utilisable pendant ce temps.</p>
+                                <div class="row">
+                                    <button class="btn btn--ghost btn--sm" type="button" data-rescan-start><svg class="icon icon--sm"><use href="#i-refresh"/></svg><span data-i18n="rescan.start">Rescanner toute la base</span></button>
+                                    <button class="btn btn--ghost btn--sm" type="button" data-rescan-cancel hidden><svg class="icon icon--sm"><use href="#i-close"/></svg><span data-i18n="rescan.cancel">Annuler le rescan</span></button>
+                                </div>
+                                <div class="rescan__progress" data-rescan-progress hidden>
+                                    <progress class="progress" max="100" value="0" data-rescan-bar aria-labelledby="rescan-count"></progress>
+                                    <div class="rescan__figures">
+                                        <strong id="rescan-count" data-rescan-count></strong>
+                                        <span data-rescan-speed></span>
+                                        <span data-rescan-eta></span>
+                                    </div>
+                                    <span class="field__help" data-rescan-note></span>
+                                </div>
+                            </div>
                         </section>
 
                         <section class="card section" id="s-confidentialite">
