@@ -66,7 +66,8 @@
 
 /* La fenêtre garde son en-tête et son pied visibles : seul le corps défile. */
 .modal--pick[open] { display: flex; flex-direction: column; }
-.modal--pick > form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.modal--pick .modal__body { flex: 1; min-height: 0; }
+/* `flex: 1` (base 0) écrase le formulaire à 0 px sous WebKitGTK quand la boîte a une hauteur auto : base auto. */
+.modal--pick > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.modal--pick .modal__body { flex: 1 1 auto; min-height: 0; }
 .modal__foot-note { margin-right: auto; align-self: center; }
 .modal--pick .modal__foot .btn { white-space: nowrap; }
