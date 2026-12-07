@@ -4,15 +4,24 @@
 //! chaque partageur, pesées selon qui les a écrites :
 //! - ses propres notes comptent le plus ;
 //! - puis les auteurs en qui on a confiance : ceux dont on a soi-même bien
-//!   noté une fiche, et les clés qui ont payé leur tampon de preuve de
-//!   travail (voir `crate::quotas`) ;
+//!   noté une fiche ;
+//! - les clés qui ont payé leur tampon de preuve de travail (voir
+//!   `crate::quotas`) : un tampon s'achète en calcul, il ne vaut pas la
+//!   confiance ;
 //! - une clé qui note depuis plus de deux semaines compte un peu ;
 //! - une clé toute neuve compte peu.
 //!
 //! Contre les faux comptes : chaque auteur n'a qu'une voix par partageur
-//! (la moyenne de ses notes sur ses fiches), et toutes les clés neuves
-//! réunies ne pèsent jamais plus qu'un seul auteur de confiance, les clés
-//! anciennes sans tampon jamais plus que deux. Un partageur sans avis part
+//! (la moyenne de ses notes sur ses fiches), et chaque sorte d'auteur a
+//! un poids total borné par partageur : toutes les clés neuves réunies
+//! pèsent au plus comme un auteur de confiance, les anciennes comme deux,
+//! les clés à tampon comme trois.
+//!
+//! Un avis vise souvent un torrent, que plusieurs partageurs peuvent
+//! republier : il ne compte que pour le premier partageur de ce torrent
+//! arrivé sur ce PC (`hash_origin`, gardé même si sa fiche est refaite).
+//! Republier le torrent d'un autre n'en vole donc ni les notes ni la
+//! confiance. Un partageur sans avis part
 //! de zéro (« nouveau ») ; le nombre de ses fiches reste borné par les
 //! quotas par clé (#24).
 //!
@@ -40,12 +49,15 @@ const PRIOR: f64 = 2.0;
 /// Poids de chaque sorte d'auteur.
 const W_ME: f64 = 3.0;
 const W_TRUSTED: f64 = 1.0;
+const W_STAMPED: f64 = 1.0;
 const W_AGED: f64 = 0.5;
 const W_NEW: f64 = 0.25;
 /// Poids total au plus, par partageur, des clés neuves et des clés anciennes
 /// sans tampon.
 const CAP_NEW: f64 = 1.0;
 const CAP_AGED: f64 = 2.0;
+const CAP_STAMPED: f64 = 3.0;
+const CAP_TRUSTED: f64 = 6.0;
 /// Une clé est « ancienne » après deux semaines et trois avis reçus.
 const AGED_AFTER: i64 = 14 * 24 * 3600;
 const AGED_REVIEWS: i64 = 3;
@@ -98,6 +110,7 @@ pub fn rank(score: f64, weight: f64) -> &'static str {
 enum Kind {
     Me,
     Trusted,
+    Stamped,
     Aged,
     New,
 }
@@ -114,6 +127,7 @@ impl Tally {
         let w = match kind {
             Kind::Me => W_ME,
             Kind::Trusted => W_TRUSTED,
+            Kind::Stamped => W_STAMPED,
             Kind::Aged => W_AGED,
             Kind::New => W_NEW,
         };
@@ -130,7 +144,9 @@ impl Tally {
             let cap = match kind {
                 Kind::New => CAP_NEW,
                 Kind::Aged => CAP_AGED,
-                _ => f64::INFINITY,
+                Kind::Stamped => CAP_STAMPED,
+                Kind::Trusted => CAP_TRUSTED,
+                Kind::Me => f64::INFINITY,
             };
             let scale = if *w > cap { cap / w } else { 1.0 };
             weight += w * scale;
@@ -153,8 +169,26 @@ impl Catalogue {
                  id TEXT PRIMARY KEY,
                  score REAL NOT NULL
              ) WITHOUT ROWID;
+             CREATE TABLE IF NOT EXISTS hash_origin (
+                 hash TEXT PRIMARY KEY,
+                 publisher TEXT NOT NULL
+             ) WITHOUT ROWID;
+             -- Premier partageur de chaque torrent arrivé sur ce PC.
+             CREATE TRIGGER IF NOT EXISTS hash_origin_insert AFTER INSERT ON fiche_hashes
+             BEGIN
+                 INSERT OR IGNORE INTO hash_origin (hash, publisher)
+                 SELECT new.hash, publisher FROM fiches WHERE id = new.id;
+             END;
              CREATE TRIGGER IF NOT EXISTS fiches_reputation_delete AFTER DELETE ON fiches
-             BEGIN DELETE FROM fiches_reputation WHERE id = old.id; END;",
+             BEGIN DELETE FROM fiches_reputation WHERE id = old.id; END;
+             -- Une nouvelle fiche d'un partageur mal noté prend son rang
+             -- tout de suite, sans attendre le prochain calcul.
+             CREATE TRIGGER IF NOT EXISTS fiches_reputation_insert AFTER INSERT ON fiches
+             BEGIN
+                 INSERT OR REPLACE INTO fiches_reputation (id, score)
+                 SELECT new.id, score FROM publisher_reputation
+                 WHERE publisher = new.publisher AND score <= -0.4;
+             END;",
         )
     }
 
@@ -170,15 +204,27 @@ impl Catalogue {
             let rows = stmt.query_map([], |r| r.get(0))?;
             rows.collect::<rusqlite::Result<_>>()?
         };
+        // Torrents notés d'avant `hash_origin` : le plus ancien partageur
+        // connu (ordre d'arrivée), une fois pour toutes. Les torrents qui ne
+        // sont plus ni au catalogue ni notés sont oubliés.
+        self.db.execute_batch(
+            "INSERT OR IGNORE INTO hash_origin (hash, publisher)
+             SELECT t.target, (SELECT f.publisher FROM fiche_hashes h JOIN fiches f ON f.id = h.id
+                               WHERE h.hash = t.target ORDER BY f.rowid LIMIT 1)
+             FROM (SELECT DISTINCT target FROM reviews) t
+             WHERE EXISTS (SELECT 1 FROM fiche_hashes h WHERE h.hash = t.target);
+             DELETE FROM hash_origin
+             WHERE hash NOT IN (SELECT hash FROM fiche_hashes)
+               AND hash NOT IN (SELECT target FROM reviews);",
+        )?;
         // (partageur, auteur, note) de chaque avis sur une fiche connue.
         let votes: Vec<(String, String, f64)> = {
             let mut stmt = self.db.prepare(
                 "SELECT f.publisher, v.author, v.rating FROM reviews v
                      JOIN fiches f ON f.id = v.target WHERE v.rating > 0
                  UNION ALL
-                 SELECT f.publisher, v.author, v.rating FROM reviews v
-                     JOIN fiche_hashes h ON h.hash = v.target
-                     JOIN fiches f ON f.id = h.id WHERE v.rating > 0",
+                 SELECT o.publisher, v.author, v.rating FROM reviews v
+                     JOIN hash_origin o ON o.hash = v.target WHERE v.rating > 0",
             )?;
             let rows = stmt.query_map([], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as f64))
@@ -251,9 +297,12 @@ impl Catalogue {
         if me.contains(author) {
             return Ok(Kind::Me);
         }
-        let bits = self.key_work(author)?.map_or(0, |(_, b)| b);
-        if trusted.contains(author) || crate::quotas::stamped(bits) {
+        if trusted.contains(author) {
             return Ok(Kind::Trusted);
+        }
+        let bits = self.key_work(author)?.map_or(0, |(_, b)| b);
+        if crate::quotas::stamped(bits) {
+            return Ok(Kind::Stamped);
         }
         let (first, count): (Option<i64>, i64) = self.db.query_row(
             "SELECT MIN(received_at), COUNT(*) FROM reviews WHERE author = ?1",
@@ -503,9 +552,68 @@ mod tests {
             .unwrap();
         let p = all.items.iter().find(|f| f.title == "Piège").unwrap();
         assert_eq!(p.publisher_rank, Some("douteux"));
-        // Une nouvelle fiche du même partageur rejoint son rang au calcul suivant.
+        // Une nouvelle fiche du même partageur prend son rang tout de suite.
         c.insert(&fiche(&bad, "Piège 2"), "pair").unwrap();
-        c.refresh_reputation(NOW).unwrap();
         assert_eq!(listed(&c, Some(DOUBTFUL)).len(), 2);
+    }
+
+    #[test]
+    fn le_seuil_du_declencheur_suit_douteux() {
+        // Le déclencheur d'insertion écrit -0.4 en dur : il doit suivre DOUBTFUL.
+        assert_eq!(DOUBTFUL, -0.4);
+    }
+
+    #[test]
+    fn republier_le_torrent_d_un_autre_ne_vole_ni_notes_ni_confiance() {
+        let c = Catalogue::in_memory().unwrap();
+        let (honest, thief, me) = (
+            Identity::generate(),
+            Identity::generate(),
+            Identity::generate(),
+        );
+        let magnet = format!("magnet:?xt=urn:btih:{}", "ab".repeat(20));
+        let with_magnet = |id: &Identity, title: &str| {
+            let mut body = fiche(id, title).body;
+            body.magnet = Some(magnet.clone());
+            body.sign(id).unwrap()
+        };
+        let original = with_magnet(&honest, "Original");
+        c.insert(&original, "pair").unwrap();
+        let copy = with_magnet(&thief, "Copie");
+        c.insert(&copy, "pair").unwrap();
+        // L'original est refait (nouvelle ligne) : il reste le premier.
+        c.insert(&original, "pair").unwrap();
+        let target = c.review_target(&original.id()).unwrap().unwrap();
+        assert_ne!(target, original.id(), "l'avis vise le torrent");
+        c.insert_review(&review(&target, &me, 5), NOW, true)
+            .unwrap();
+        assert_eq!(rank_of(&c, &honest), "fiable");
+        // Le voleur n'en profite pas.
+        assert_eq!(rank_of(&c, &thief), "nouveau");
+    }
+
+    #[test]
+    fn les_cles_a_tampon_sont_bornees() {
+        let c = Catalogue::in_memory().unwrap();
+        let victim = Identity::generate();
+        let f = fiche(&victim, "Honnête");
+        c.insert(&f, "pair").unwrap();
+        for _ in 0..20 {
+            let sybil = Identity::generate();
+            let key = sybil.public_key_hex();
+            // Tampon « payé » (écrit directement : le calcul serait long).
+            c.db.execute(
+                "INSERT INTO key_work (publisher, nonce, bits) VALUES (?1, 0, 30)",
+                [&key],
+            )
+            .unwrap();
+            c.insert_review(&review(&f.id(), &sybil, 1), NOW, false)
+                .unwrap();
+        }
+        c.refresh_reputation(NOW).unwrap();
+        let rep = c.reputation_of(&victim.public_key_hex()).unwrap();
+        // Poids borné à 3 : -6 / (3 + 2) = -1,2. Piège, mais pas pire que
+        // trois auteurs de confiance d'accord entre eux.
+        assert!((rep.score - -1.2).abs() < 0.01, "{rep:?}");
     }
 }

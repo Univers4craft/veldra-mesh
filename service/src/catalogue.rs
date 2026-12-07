@@ -334,13 +334,13 @@ impl Catalogue {
         };
         catalogue.init_complements()?;
         catalogue.init_reviews()?;
-        catalogue.init_reputation()?;
         catalogue.init_works()?;
         catalogue.init_hashes()?;
         catalogue.init_health()?;
         catalogue.init_moves()?;
         catalogue.init_quotas()?;
         catalogue.init_rescan()?;
+        catalogue.init_reputation()?;
         // Réputation des partageurs d'après les avis gardés (voir `reputation`).
         catalogue.refresh_reputation(crate::import::text::now())?;
         if version < 3 {
