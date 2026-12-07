@@ -4,9 +4,11 @@
 //! `crate::sante`) et partage ses relevés avec les autres Veldra. Un relevé
 //! « vivant » venu d'un pair suffit à garder une fiche affichée ; un relevé
 //! « mort » venu d'un pair ne cache jamais rien : il fait seulement passer
-//! ce torrent en tête de nos propres relevés. Une fiche n'est cachée qu'après
-//! deux relevés de ce PC sans aucune source, et si personne ne l'a vue
-//! vivante depuis `GRACE`. Elle réapparaît dès qu'on la revoit vivante.
+//! ce torrent en tête de nos propres relevés. Une fiche est cachée (pas
+//! supprimée) quand le dernier relevé de ce PC n'a trouvé aucune source et
+//! que personne ne l'a vue vivante depuis `GRACE` : soit après deux relevés
+//! vides, soit `GRACE` après un seul. Elle réapparaît dès qu'on la revoit
+//! vivante.
 //!
 //! Les fiches d'Archive.org (toujours servies par leurs serveurs) et celles
 //! de l'utilisateur ne sont jamais cachées.
@@ -15,9 +17,10 @@ use rusqlite::{params, OptionalExtension};
 
 use super::Catalogue;
 
-/// Délai sans aucune source vue avant de cacher une fiche : un partageur qui
-/// éteint son PC la nuit ne fait pas disparaître ses fiches.
-pub const GRACE: u64 = 12 * 3600;
+/// Délai sans aucune source vue avant de cacher une fiche : une heure, pour
+/// que le catalogue ne montre pas longtemps des torrents vides (elle revient
+/// dès qu'une source réapparaît).
+pub const GRACE: u64 = 3600;
 /// Relevés de ce PC sans aucune source avant de cacher (un relevé DHT peut
 /// rater les pairs une fois).
 const MISSES: u32 = 2;
@@ -298,8 +301,10 @@ impl Catalogue {
 }
 
 /// Condition « cachée » (paramètres : ?2 = maintenant moins la grâce,
-/// ?3 = relevés vides exigés).
-const HIDDEN: &str = "(misses >= ?3 AND checked_at >= alive_at AND alive_at < ?2)";
+/// ?3 = relevés vides exigés) : dernier relevé vide, personne ne l'a vue
+/// vivante depuis la grâce, et le vide est confirmé ou dure depuis la grâce.
+const HIDDEN: &str = "(misses > 0 AND checked_at >= alive_at AND alive_at < ?2
+     AND (misses >= ?3 OR checked_at < ?2))";
 
 #[cfg(test)]
 mod tests {
@@ -385,9 +390,20 @@ mod tests {
     fn une_verification_vide_garde_une_fiche_vue_vivante_pendant_la_grace() {
         let (c, hash, id) = setup();
         c.record_check(&hash, 3, NOW).unwrap();
-        c.record_manual_check(&hash, 0, NOW + 3600).unwrap();
+        c.record_manual_check(&hash, 0, NOW + 1800).unwrap();
         assert!(visible(&c, &id));
         assert!(!c.is_hidden(&id).unwrap());
+    }
+
+    #[test]
+    fn un_seul_releve_vide_cache_au_bout_d_une_heure() {
+        let (c, hash, id) = setup();
+        c.record_check(&hash, 0, NOW).unwrap();
+        c.refresh_hidden(NOW + GRACE - 60).unwrap();
+        assert!(visible(&c, &id), "moins d'une heure : encore affichée");
+        c.refresh_hidden(NOW + GRACE + 60).unwrap();
+        assert!(!visible(&c, &id), "une heure sans source : retirée");
+        assert!(c.get(&id).unwrap().is_some(), "retirée, pas supprimée");
     }
 
     #[test]
@@ -412,7 +428,7 @@ mod tests {
         let (c, hash, id) = setup();
         c.record_check(&hash, 4, NOW).unwrap();
         c.record_check(&hash, 0, NOW + 60).unwrap();
-        c.record_check(&hash, 0, NOW + 3700).unwrap();
+        c.record_check(&hash, 0, NOW + 1800).unwrap();
         assert!(visible(&c, &id));
         // La grâce passée, sans nouvelles : cachée.
         c.refresh_hidden(NOW + GRACE + 1).unwrap();
