@@ -495,9 +495,17 @@ mod tests {
         for n in 0..400u16 {
             assert!(!m.receive_from(letter((n % 256) as u8, None), Some("1.2.3.0/24")));
         }
-        let Letter::Direct { work, .. } = worked(1) else {
+        // Les tests n'exigent que 8 bits : une preuve sur 256 vaut aussi
+        // pour un autre message par hasard. On prend une qui ne vaut pas.
+        let (Letter::Direct { sealed: one, .. }, Letter::Direct { sealed: two, .. }) =
+            (letter(1, None), letter(2, None))
+        else {
             unreachable!()
         };
+        let work = (0..64)
+            .map(|k| Work::make(&to, &one, now() - k))
+            .find(|w| !w.is_valid(&to, &two, now()));
+        assert!(work.is_some());
         assert!(!m.receive_from(letter(2, work), Some("1.2.3.0/24")));
         // Preuve trop vieille.
         let Letter::Direct { sealed, .. } = letter(3, None) else {

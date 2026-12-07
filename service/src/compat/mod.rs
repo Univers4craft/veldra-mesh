@@ -59,6 +59,11 @@ pub fn clean_lang(lang: &str) -> &str {
 
 /// Copie lisible déjà prête.
 pub fn ready(id: &str, index: usize, lang: &str) -> Option<PathBuf> {
+    // L'empreinte vient de l'adresse demandée : jamais de « ..\ » (Windows)
+    // ni d'autre caractère qui sortirait du dossier des copies.
+    if !(id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())) {
+        return None;
+    }
     let path = cache_dir().join(format!("{}.mp4", key(id, index, clean_lang(lang))));
     path.exists().then_some(path)
 }

@@ -74,6 +74,7 @@ fn find(data: &[u8], from: usize, byte: u8) -> Option<usize> {
         .map(|i| from + i)
 }
 
+#[cfg(test)]
 pub fn encode(value: &Value) -> Vec<u8> {
     let mut out = Vec::new();
     write(value, &mut out);
@@ -121,17 +122,42 @@ pub fn is_private(torrent: &[u8]) -> anyhow::Result<bool> {
 }
 
 /// Copie d'un .torrent public sans ses trackers (l'adresse contient souvent
-/// une clé personnelle). La partie « info » n'est pas touchée : l'empreinte
-/// reste celle de l'original. Refuse un torrent privé.
+/// une clé personnelle). Les valeurs gardées, dont la partie « info », sont
+/// recopiées octet pour octet : l'empreinte reste celle de l'original, même
+/// si l'outil qui a fait le .torrent n'a pas rangé ses clés dans l'ordre.
+/// Refuse un torrent privé.
 pub fn strip_trackers(torrent: &[u8]) -> anyhow::Result<Vec<u8>> {
     anyhow::ensure!(!is_private(torrent)?, "torrent privé");
-    let Value::Dict(mut root) = decode(torrent)? else {
-        anyhow::bail!(".torrent illisible");
-    };
-    for key in ["announce", "announce-list", "url-list", "httpseeds"] {
-        root.remove(key.as_bytes());
+    let bad = || anyhow::anyhow!(".torrent illisible");
+    anyhow::ensure!(torrent.first() == Some(&b'd'), ".torrent illisible");
+    let mut pos = 1;
+    let mut kept: Vec<(Vec<u8>, &[u8])> = Vec::new();
+    while *torrent.get(pos).ok_or_else(bad)? != b'e' {
+        let Value::Bytes(key) = parse(torrent, &mut pos, 1)? else {
+            return Err(bad());
+        };
+        let start = pos;
+        parse(torrent, &mut pos, 1)?;
+        let removed = ["announce", "announce-list", "url-list", "httpseeds"]
+            .iter()
+            .any(|k| k.as_bytes() == key.as_slice());
+        if !removed {
+            kept.retain(|(k, _)| *k != key);
+            kept.push((key, &torrent[start..pos]));
+        }
     }
-    Ok(encode(&Value::Dict(root)))
+    anyhow::ensure!(
+        pos + 1 == torrent.len(),
+        "données en trop après le .torrent"
+    );
+    kept.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out = vec![b'd'];
+    for (key, raw) in kept {
+        write(&Value::Bytes(key), &mut out);
+        out.extend_from_slice(raw);
+    }
+    out.push(b'e');
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -154,5 +180,20 @@ mod tests {
         assert!(!is_private(b"d4:infod4:name1:x7:privatei0eee").unwrap());
         assert!(decode(b"d3:abc").is_err());
         assert!(decode(b"5:ab").is_err());
+    }
+
+    #[test]
+    fn partie_info_recopiee_telle_quelle() {
+        // Clés de « info » dans le désordre : la réécrire changerait
+        // l'empreinte du torrent.
+        let info: &[u8] = b"d4:name1:x6:lengthi7e12:piece lengthi16384ee";
+        let mut raw = b"d8:announce3:x/a4:info".to_vec();
+        raw.extend_from_slice(info);
+        raw.push(b'e');
+        let mut expected = b"d4:info".to_vec();
+        expected.extend_from_slice(info);
+        expected.push(b'e');
+        assert_eq!(strip_trackers(&raw).unwrap(), expected);
+        assert!(strip_trackers(b"d4:infod4:name1:xeexx").is_err());
     }
 }

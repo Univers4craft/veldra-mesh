@@ -25,6 +25,10 @@ const MAX_REPLY: usize = 16 * 1024 * 1024;
 /// L'historique d'un salon de fiche suivi est relevé chez un même service
 /// au plus une fois par ce délai.
 const FICHE_REFETCH: u64 = 10 * 60;
+/// Couples (service, salon) déjà relevés retenus au plus : les services
+/// vont et viennent pendant des semaines sans redémarrage. Au-delà, on
+/// oublie tout (un historique relevé deux fois est dédoublonné).
+const MAX_FETCHED: usize = 20_000;
 
 pub fn start(rt: &tokio::runtime::Handle, m: Arc<Messaging>, peers: PeerList, port: u16) {
     let Ok(client) = crate::safe_http::peer_client(Duration::from_secs(10), Duration::from_secs(4))
@@ -114,6 +118,9 @@ async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerLi
         fiche_fetched.retain(|(_, room), at| {
             watched.contains(room) && now.saturating_sub(*at) < FICHE_REFETCH
         });
+        if fetched.len() > MAX_FETCHED {
+            fetched.clear();
+        }
         if let Ok(mut d) = m.directory.lock() {
             d.prune(now);
         }

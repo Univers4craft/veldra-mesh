@@ -199,19 +199,15 @@ pub fn is_public_ipv6(ip: std::net::Ipv6Addr) -> bool {
     if let Some(v4) = ip.to_ipv4_mapped() {
         return is_public_ipv4(v4);
     }
-    let first = ip.segments()[0];
-    !(ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_multicast()
-        // Adresses uniques locales fc00::/7 et lien local fe80::/10.
-        || (first & 0xfe00) == 0xfc00
-        || (first & 0xffc0) == 0xfe80
-        // Documentation 2001:db8::/32, ancien site local fec0::/10.
-        || (first == 0x2001 && ip.segments()[1] == 0x0db8)
-        || (first & 0xffc0) == 0xfec0
-        // Traductions NAT64 et 6to4 : elles cachent une adresse IPv4.
-        || first == 0x0064
-        || first == 0x2002)
+    let [first, second, ..] = ip.segments();
+    // Seules les adresses mondiales 2000::/3 sont publiques : le reste
+    // (::/8 dont les anciennes adresses « compatibles IPv4 » comme
+    // ::127.0.0.1, fc00::/7, fe80::/10, multicast…) reste refusé.
+    (first & 0xe000) == 0x2000
+        // Documentation 2001:db8::/32, Teredo 2001::/32 (cache une adresse
+        // IPv4), 6to4 2002::/16 (idem).
+        && !(first == 0x2001 && (second == 0x0db8 || second == 0))
+        && first != 0x2002
 }
 
 #[cfg(test)]
@@ -237,6 +233,13 @@ mod public_ip_tests {
             "fd00::1",
             "::ffff:192.168.1.1",
             "2001:db8::1",
+            "::127.0.0.1",
+            "::c0a8:101",
+            "2001:0:4136:e378::1",
+            "2002:c0a8:101::1",
+            "64:ff9b::7f00:1",
+            "fec0::1",
+            "ff02::1",
         ] {
             assert!(!is_public_ip(ip.parse().unwrap()), "{ip}");
         }
@@ -249,6 +252,7 @@ mod public_ip_tests {
             "8.8.8.8",
             "100.128.0.1",
             "2a00:1450::1",
+            "2606:4700::1111",
             "::ffff:8.8.8.8",
         ] {
             assert!(is_public_ip(ip.parse().unwrap()), "{ip}");

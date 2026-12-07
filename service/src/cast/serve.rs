@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -18,6 +19,9 @@ use crate::torrent::Engine;
 
 /// Une adresse donnée à la télé reste valable ce temps-là.
 const VALID_FOR: Duration = Duration::from_secs(12 * 3600);
+/// Lectures servies en même temps, au plus (une télé en ouvre quelques-unes).
+const MAX_READING: usize = 32;
+static READING: AtomicUsize = AtomicUsize::new(0);
 
 struct Grant {
     torrent: String,
@@ -51,11 +55,24 @@ pub fn ensure(engine: &Engine) -> anyhow::Result<u16> {
         .name("tele".into())
         .spawn(move || {
             for request in server.incoming_requests() {
+                // Un appareil du réseau qui ouvre des connexions sans fin ne
+                // crée pas un fil pour chacune.
+                if READING.load(Ordering::Relaxed) >= MAX_READING {
+                    status(request, 503);
+                    continue;
+                }
                 let engine = engine.clone();
+                READING.fetch_add(1, Ordering::Relaxed);
                 // Une télé garde la connexion pendant tout le film.
-                let _ = std::thread::Builder::new()
+                let spawned = std::thread::Builder::new()
                     .name("tele-lecture".into())
-                    .spawn(move || answer(&engine, request));
+                    .spawn(move || {
+                        answer(&engine, request);
+                        READING.fetch_sub(1, Ordering::Relaxed);
+                    });
+                if spawned.is_err() {
+                    READING.fetch_sub(1, Ordering::Relaxed);
+                }
             }
         })?;
     Ok(*PORT.get_or_init(|| port))
