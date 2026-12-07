@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="css/plugins.css">
     <link rel="stylesheet" href="css/mesh.css">
     <link rel="stylesheet" href="css/serveur.css">
+    <link rel="stylesheet" href="css/wiki.css">
     <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -44,6 +45,7 @@
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5h6l2 2h9v10h-17z"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 20V9m-4.5 4.5L12 9l4.5 4.5M5 4.5h14"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2z"/><path d="M12 6.5v13"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-9l-4 3.5v-3.5h-2z"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
     <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3.5 6h17v12h-17z"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></symbol>
@@ -226,6 +228,7 @@
             <a class="sidebar__link" href="#partages" data-view-link="partages"><svg class="icon"><use href="#i-folder"/></svg><span class="sidebar__text" data-i18n="nav.shares">Mes partages</span><span class="badge badge--warning sidebar__badge" data-shares-badge hidden></span></a>
             <a class="sidebar__link" href="#telechargements" data-view-link="telechargements"><svg class="icon"><use href="#i-download"/></svg><span class="sidebar__text" data-i18n="nav.downloads">Téléchargements</span><span class="badge sidebar__badge" data-dl-badge hidden></span></a>
             <p class="sidebar__section" data-i18n="nav.community">Communauté</p>
+            <a class="sidebar__link" href="#wiki" data-view-link="wiki"><svg class="icon"><use href="#i-book"/></svg><span class="sidebar__text" data-i18n="nav.wiki">Wiki</span></a>
             <a class="sidebar__link" href="#chat" data-view-link="chat"><svg class="icon"><use href="#i-chat"/></svg><span class="sidebar__text" data-i18n="nav.chat">Chat</span><span class="badge sidebar__badge" data-chat-badge hidden></span></a>
             <a class="sidebar__link" href="#messages" data-view-link="messages"><svg class="icon"><use href="#i-mail"/></svg><span class="sidebar__text" data-i18n="nav.messages">Messages</span><span class="badge sidebar__badge" data-dm-badge hidden></span></a>
         </nav>
@@ -453,6 +456,16 @@
                     <h2 data-i18n="dl.emptyTitle">Aucun téléchargement</h2>
                     <p data-i18n="dl.emptyText">Ajoutez un lien magnet ci-dessus ou depuis une fiche du catalogue.</p>
                 </div>
+            </section>
+
+            <section class="view" data-view="wiki" hidden>
+                <div class="view-head">
+                    <div>
+                        <h1 class="view-head__title" data-i18n="nav.wiki">Wiki</h1>
+                        <p class="view-head__sub" data-i18n="wiki.sub">Des guides pas à pas pour tirer le meilleur de Veldra Mesh.</p>
+                    </div>
+                </div>
+                <div class="wiki" data-wiki></div>
             </section>
 
             <section class="view view--talk" data-view="chat" hidden>

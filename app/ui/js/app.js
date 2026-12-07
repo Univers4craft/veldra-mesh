@@ -16,6 +16,7 @@ import { initShares } from './shares.js';
 import { initShell } from './shell.js';
 import { initUpdates } from './updates.js';
 import { initWishes } from './wishes.js';
+import { initWiki } from './wiki.js';
 import { initScan } from './scan.js';
 import { initMesh } from './mesh.js';
 import { initCatalogueSync } from './catalogue-sync.js';
@@ -35,6 +36,7 @@ const home = initHome();
 const messaging = initMessaging();
 initShares();
 initWishes();
+initWiki();
 initMesh();
 const settings = initSettings({
     onRenamed: (session) => shell.showSession(session),

@@ -14,11 +14,13 @@ import { frServeur } from './locales/fr-serveur.js';
 import { enServeur } from './locales/en-serveur.js';
 import { frTorznab } from './locales/fr-torznab.js';
 import { enTorznab } from './locales/en-torznab.js';
+import { frWiki } from './locales/fr-wiki.js';
+import { enWiki } from './locales/en-wiki.js';
 import { TRANSLATED, chatRoom } from './languages.js';
 
 // Accueil, suivi de séries et demandes : textes rangés à part.
-const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab };
-const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab };
+const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab, ...frWiki };
+const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab, ...enWiki };
 const DICTIONARIES = { fr, en };
 
 let current = 'fr-FR';
@@ -33,6 +35,9 @@ export function setLocale(code) {
 }
 
 export const locale = () => current;
+
+/** Langue réellement affichée : 'fr' ou 'en' (repli des langues non traduites). */
+export const uiLanguage = () => (dict === fr ? 'fr' : 'en');
 
 /** Texte traduit ; `{nom}` est remplacé par `vars.nom`. */
 export function t(key, vars = {}) {

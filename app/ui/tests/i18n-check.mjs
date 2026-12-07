@@ -13,8 +13,10 @@ const { frServeur } = await import(join(ui, 'js/locales/fr-serveur.js'));
 const { enServeur } = await import(join(ui, 'js/locales/en-serveur.js'));
 const { frTorznab } = await import(join(ui, 'js/locales/fr-torznab.js'));
 const { enTorznab } = await import(join(ui, 'js/locales/en-torznab.js'));
-const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab };
-const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab };
+const { frWiki } = await import(join(ui, 'js/locales/fr-wiki.js'));
+const { enWiki } = await import(join(ui, 'js/locales/en-wiki.js'));
+const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab, ...frWiki };
+const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab, ...enWiki };
 
 const html = readFileSync(join(ui, 'index.html'), 'utf8');
 const htmlKeys = [...html.matchAll(/data-i18n(?:-placeholder|-title)?="([^"]+)"/g)].map((m) => m[1]);
@@ -28,6 +30,12 @@ const missing = [
     ...jsKeys.filter((k) => !(k in fr)).map((k) => `fr (js) : ${k}`),
     ...Object.keys(fr).filter((k) => !(k in en)).map((k) => `en : ${k}`),
 ];
+// Wiki : chaque article existe dans les deux langues, sous le même identifiant.
+const { articles: wikiFr } = await import(join(ui, 'js/wiki/fr.js'));
+const { articles: wikiEn } = await import(join(ui, 'js/wiki/en.js'));
+const wikiIds = (list) => list.map((a) => a.id).join(',');
+if (wikiIds(wikiFr) !== wikiIds(wikiEn)) missing.push(`wiki : fr (${wikiIds(wikiFr)}) ≠ en (${wikiIds(wikiEn)})`);
+
 if (missing.length) {
     console.error(`Traductions manquantes :\n  ${missing.join('\n  ')}`);
     process.exit(1);
