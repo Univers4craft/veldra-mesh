@@ -39,7 +39,20 @@ export function toast(message, kind = 'info') {
     const box = document.querySelector('[data-toasts]');
     const node = el('div', { class: 'toast', dataset: { kind }, text: message });
     box.append(node);
-    setTimeout(() => node.remove(), 4500);
+    // Au-dessus des fenêtres ouvertes (<dialog>), qui passent sinon devant :
+    // on la remet en tête à chaque message.
+    if (box.showPopover) {
+        try {
+            if (box.matches(':popover-open')) box.hidePopover();
+            box.showPopover();
+        } catch { /* ancien moteur : position fixe habituelle */ }
+    }
+    setTimeout(() => {
+        node.remove();
+        if (!box.childElementCount && box.hidePopover) {
+            try { box.hidePopover(); } catch { /* déjà fermée */ }
+        }
+    }, 4500);
 }
 
 export function setLoading(button, loading) {

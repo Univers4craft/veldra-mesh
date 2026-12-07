@@ -1310,6 +1310,7 @@
         <p class="field__help" data-wish-have-help></p>
         <input class="input" type="search" data-wish-have-filter data-i18n-placeholder="wish.haveFilter" placeholder="Chercher dans mes partages…" aria-label="Chercher dans mes partages">
         <ul class="wish-found" data-wish-have-list></ul>
+        <p class="alert alert--danger" role="alert" data-wish-have-error hidden></p>
     </div>
     <div class="modal__foot">
         <button class="btn btn--ghost" type="button" data-wish-have-new data-i18n="wish.haveNew">Ajouter un nouveau partage</button>
@@ -1423,6 +1424,6 @@
     </form>
 </dialog>
 
-<div class="toasts" aria-live="polite" data-toasts></div>
+<div class="toasts" aria-live="polite" popover="manual" data-toasts></div>
 </body>
 </html>

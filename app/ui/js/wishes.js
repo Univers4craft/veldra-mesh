@@ -10,7 +10,7 @@
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
-import { bindDialog, debounce, el, errorMessage, icon, toast } from './ui.js';
+import { bindDialog, debounce, el, errorMessage, icon, setLoading, toast } from './ui.js';
 import { hexCover, openFiche } from './desktop/covers.js';
 
 const REFRESH_MS = 60_000;
@@ -27,6 +27,7 @@ export function initWishes() {
     const haveList = haveDialog.querySelector('[data-wish-have-list]');
     const haveFilter = haveDialog.querySelector('[data-wish-have-filter]');
     const haveNew = haveDialog.querySelector('[data-wish-have-new]');
+    const haveError = haveDialog.querySelector('[data-wish-have-error]');
     bindDialog(haveDialog);
     let entries = [];
     let tab = 'toutes';
@@ -70,13 +71,14 @@ export function initWishes() {
             toast(errorMessage(err), 'error');
             return;
         }
-        const shares = settings.shares ?? [];
-        if (!shares.length) {
+        const choices = shareChoices(settings.shares ?? [], states);
+        if (!choices.length) {
             addNew(e);
             return;
         }
-        const ranked = rankShares(shares, e);
+        const ranked = rankShares(choices, e);
         haveDialog.querySelector('[data-wish-have-help]').textContent = t('wish.haveHelp', { title: label(e) });
+        haveError.hidden = true;
         haveFilter.value = '';
         haveNew.onclick = () => {
             haveDialog.close();
@@ -85,7 +87,7 @@ export function initWishes() {
         const draw = () => {
             const q = words(haveFilter.value);
             const shown = ranked.filter((r) => q.every((w) => r.words.includes(w) || r.words.some((x) => x.startsWith(w))));
-            haveList.replaceChildren(...(shown.length ? shown.map((r) => shareChoice(r, e, settings, states)) : [el('li', { class: 'field__help', text: t('wish.haveNone') })]));
+            haveList.replaceChildren(...(shown.length ? shown.map((r) => shareChoice(r, e, states)) : [el('li', { class: 'field__help', text: t('wish.haveNone') })]));
         };
         haveFilter.oninput = draw;
         draw();
@@ -93,38 +95,71 @@ export function initWishes() {
         haveFilter.focus();
     }
 
-    function shareChoice(r, e, settings, states) {
+    function shareChoice(r, e, states) {
         const { share } = r;
         const linked = share.tmdb === e.work;
         const state = states.find((s) => s.path === share.path);
-        const meta = [t(`category.${share.category}`), state && t(`shares.status.${state.status}`)].filter(Boolean).join(' · ');
-        return el('li', { class: `wish-found__item${r.close ? ' wish-found__item--close' : ''}` },
+        const meta = [
+            t(`category.${share.category}`),
+            share.library && t('wish.haveInLibrary', { name: folderName(share.library) }),
+            state && t(`shares.status.${state.status}`),
+        ].filter(Boolean).join(' · ');
+        const pick = el('button', {
+            class: 'btn btn--primary btn--sm', type: 'button', text: t('wish.havePick'), disabled: linked,
+            onclick: (event) => {
+                event.stopPropagation();
+                link(share, e, pick);
+            },
+        });
+        // Toute la ligne se choisit, pas seulement le bouton.
+        return el('li', {
+            class: `wish-found__item wish-have__item${r.close ? ' wish-found__item--close' : ''}`,
+            onclick: () => { if (!pick.disabled) pick.click(); },
+        },
             icon('folder', 'wish-have__icon'),
             el('div', { class: 'wish-found__text' },
                 el('strong', { text: r.name }),
                 el('span', { class: 'wish__meta', text: meta }),
                 el('span', { class: 'wish-have__path', text: share.path, title: share.path }),
                 (linked || r.close) && el('span', { class: `badge${linked ? ' badge--success' : ''}`, text: t(linked ? 'wish.haveLinked' : 'wish.haveClose') })),
-            el('button', {
-                class: 'btn btn--primary btn--sm', type: 'button', text: t('wish.havePick'), disabled: linked,
-                onclick: () => link(share, e, settings),
-            }));
+            pick);
     }
 
-    /** Relie le partage à l'œuvre demandée ; sa fiche est republiée. */
-    async function link(share, e, settings) {
-        const shares = settings.shares.map((s) => (s.path === share.path
-            ? { ...s, tmdb: e.work, category: category(e.kind) }
-            : s));
+    /**
+     * Relie le partage à l'œuvre demandée ; sa fiche est republiée. Un
+     * élément de bibliothèque devient un partage à part (la bibliothèque ne
+     * peut pas porter d'œuvre) : il garde son torrent et prend l'œuvre.
+     */
+    async function link(share, e, button) {
+        if (haveDialog.hasAttribute('data-busy')) return;
+        haveDialog.toggleAttribute('data-busy', true);
+        haveError.hidden = true;
+        setLoading(button, true);
         try {
-            await api.saveSettings({ ...settings, shares });
+            // Réglages relus juste avant : rien d'autre n'est écrasé.
+            const current = await api.settings();
+            const list = current.shares ?? [];
+            const tmdb = e.work;
+            const cat = category(e.kind);
+            const shares = list.some((s) => s.path === share.path && !s.library)
+                ? list.map((s) => (s.path === share.path ? { ...s, tmdb, category: cat } : s))
+                : [...list, { path: share.path, category: cat, title: '', description: '', pseudo: share.pseudo ?? '', library: false, tmdb }];
+            const saved = await api.saveSettings({ ...current, shares });
+            if (!saved?.shares?.some((s) => s.path === share.path && s.tmdb === tmdb)) {
+                throw t('wish.haveRefused');
+            }
             haveDialog.close();
             toast(t('wish.haveDone', { title: label(e) }));
             document.dispatchEvent(new Event('shares:changed'));
             document.dispatchEvent(new Event('catalogue:changed'));
             setTimeout(refresh, 3000);
         } catch (err) {
-            toast(errorMessage(err), 'error');
+            // Affichée dans la fenêtre : une notification passerait dessous.
+            haveError.textContent = errorMessage(err);
+            haveError.hidden = false;
+        } finally {
+            setLoading(button, false);
+            haveDialog.removeAttribute('data-busy');
         }
     }
 
@@ -237,6 +272,24 @@ export function words(text) {
 }
 
 const folderName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
+
+/**
+ * Ce qu'on peut relier à une demande : les partages simples, et pour une
+ * bibliothèque ses éléments (sous-dossiers ou fichiers), car c'est l'un
+ * d'eux qui contient l'œuvre. `library` : dossier de la bibliothèque.
+ */
+export function shareChoices(shares, states) {
+    const own = new Set(shares.filter((s) => !s.library).map((s) => s.path));
+    const out = shares.filter((s) => !s.library);
+    for (const lib of shares.filter((s) => s.library)) {
+        for (const item of states) {
+            if (item.library !== lib.path || own.has(item.path)) continue;
+            own.add(item.path);
+            out.push({ path: item.path, category: lib.category, title: '', pseudo: lib.pseudo ?? '', tmdb: '', library: lib.path });
+        }
+    }
+    return out;
+}
 
 /**
  * Partages classés par ressemblance avec la demande : part des mots du titre

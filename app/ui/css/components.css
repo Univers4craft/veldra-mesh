@@ -110,6 +110,8 @@
 .badge { padding: 1px 8px; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 600; color: var(--color-accent); background-color: color-mix(in srgb, var(--color-accent) 14%, transparent); }
 
 .toasts { position: fixed; right: var(--space-6); bottom: var(--space-6); display: grid; gap: var(--space-2); z-index: 50; }
+.toasts[popover] { inset: auto var(--space-6) var(--space-6) auto; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; background: none; }
+.toasts:empty { display: none; }
 .toast { padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-surface-raised); box-shadow: var(--shadow-md); animation: rise var(--duration-base) var(--easing); }
 
 .avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-full); font-weight: 700; color: var(--color-on-solid); background-image: linear-gradient(135deg, var(--color-primary), var(--color-violet)); }

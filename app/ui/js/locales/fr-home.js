@@ -140,6 +140,8 @@ export const frHome = {
     'wish.haveLinked': "Déjà relié",
     'wish.haveNone': "Aucun partage ne correspond.",
     'wish.haveDone': "Partage relié à « {title} » : le demandeur sera prévenu.",
+    'wish.haveInLibrary': "dans {name}",
+    'wish.haveRefused': "Ce partage n'a pas pu être relié à l'œuvre. Réessayez, ou ajoutez-le comme nouveau partage.",
 
     'scan.strip.close': "Masquer ce bandeau",
     'scan.strip.snoozeTitle': "Masquer le bandeau pendant…",
