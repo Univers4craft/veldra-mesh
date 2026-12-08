@@ -185,6 +185,9 @@ export const prefs = {
     set(key, value) {
         try { localStorage.setItem(key, value); } catch { /* préférence perdue, sans gravité */ }
     },
+    remove(key) {
+        try { localStorage.removeItem(key); } catch { /* idem */ }
+    },
     /** Préférence enregistrée en JSON ; `fallback` si absente ou illisible. */
     getJson(key, fallback) {
         try { return JSON.parse(this.get(key)) ?? fallback; } catch { return fallback; }
