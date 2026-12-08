@@ -190,13 +190,13 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
     // Peu de résultats ici : on demande aux autres Veldra, puis on relit.
     if ids.len() < FEW && ask.offset == 0 && text.chars().count() >= 2 {
         let category = (wanted.len() == 1).then(|| wanted[0]);
-        let outcome = ctx.rt.block_on(crate::recherche::ask(
+        let outcome = crate::recherche::ask(
             &ctx.peers,
             &ctx.catalogue,
             &ctx.settings,
             &text,
             category,
-        ));
+        );
         if outcome.added > 0 {
             (ids, exact) = collect(ctx, &plan)?;
         }
@@ -347,10 +347,6 @@ mod tests {
             now - 10,
         );
         add_for_tests(&c, Some(Category::Film), "Zorglub", None, 'd', now - 5);
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
         let mut settings = veldra_core::settings::Settings::default();
         settings.sources.peers = false;
         let ctx = Context {
@@ -358,7 +354,6 @@ mod tests {
             catalogue: Arc::new(Mutex::new(c)),
             settings: Arc::new(RwLock::new(settings)),
             peers: Default::default(),
-            rt: rt.handle().clone(),
         };
         let names = |query: &str| -> Vec<String> {
             run(&ctx, &Ask::parse(query))

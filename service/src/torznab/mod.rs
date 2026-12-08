@@ -47,7 +47,6 @@ pub struct Context {
     pub catalogue: Arc<Mutex<Catalogue>>,
     pub settings: Arc<RwLock<Settings>>,
     pub peers: PeerList,
-    pub rt: tokio::runtime::Handle,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
