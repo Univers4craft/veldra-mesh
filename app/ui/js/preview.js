@@ -561,7 +561,14 @@ const commands = {
         direct.splice(0, direct.length, ...direct.filter((m) => !rows.includes(m.row)));
         return { effaces: rows.length };
     },
-    vpn_status: () => ({ state: settings.network?.vpn_interface ? 'actif' : 'aucun', interface: settings.network?.vpn_interface ?? '', detected: true, cards: [{ name: 'wg0', vpn: true }, { name: 'enp3s0', vpn: false }, { name: 'wlan0', vpn: false }], tunnels: wgTunnels, wireguard: true, wireguard_missing: false }),
+    vpn_status: () => ({ state: settings.network?.vpn_interface ? 'actif' : 'aucun', interface: settings.network?.vpn_interface ?? '', detected: true, cards: [{ name: 'wg0', vpn: true }, { name: 'enp3s0', vpn: false }, { name: 'wlan0', vpn: false }], tunnels: wgTunnels, wireguard: true, wireguard_missing: false,
+        port_forward_enabled: settings.network?.vpn_port_forward !== false,
+        gateway_setting: settings.network?.vpn_gateway ?? '',
+        port_forward: !settings.network?.vpn_interface
+            ? { state: 'sans_vpn', listening_port: 47813 }
+            : settings.network?.vpn_port_forward === false
+                ? { state: 'desactive', listening_port: 47813 }
+                : { state: 'actif', port: 51234, listening_port: 51234, public_ip: '185.159.157.7', gateway: '10.2.0.1', renewed_secs_ago: 12, detail: '' } }),
     vpn_wireguard_import: () => { const tunnel = { interface: `vwg-fr-${wgTunnels.length + 12}`, endpoint: 'fr-12.protonvpn.net', active: false }; wgTunnels.push(tunnel); return tunnel; },
     vpn_wireguard_remove: ({ name }) => { wgTunnels = wgTunnels.filter((x) => x.interface !== name); return {}; },
     creator_write: () => ({}),

@@ -794,12 +794,12 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         }
         (Method::Get, ["v1", "createur", "lettres"]) => to_json(s.creator_mail.all()),
         (Method::Get, ["v1", "vpn"]) => {
-            let configured = s
+            let network = s
                 .settings
                 .read()
-                .map(|st| st.network.vpn_interface.clone())
+                .map(|st| st.network.clone())
                 .unwrap_or_default();
-            to_json(crate::vpn::report(&configured))
+            to_json(crate::vpn::report(&network))
         }
         (Method::Post, ["v1", "vpn", "wireguard"]) => {
             #[derive(Deserialize)]

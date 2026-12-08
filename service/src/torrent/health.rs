@@ -33,7 +33,7 @@ impl Engine {
         let count = |state: &str| items.iter().filter(|t| t.state == state).count();
         Health {
             listening: self.is_listening(),
-            port: settings.network.torrent_port,
+            port: crate::vpn::natpmp::torrent_port(&settings.network),
             free_bytes: limits.free_bytes,
             reserve_bytes: limits.reserve_bytes,
             disk_low: limits.free_bytes.is_some_and(|f| f < limits.reserve_bytes),

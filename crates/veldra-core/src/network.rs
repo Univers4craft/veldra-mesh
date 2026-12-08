@@ -36,6 +36,13 @@ pub struct NetworkSettings {
     /// seulement des personnes de confiance, le rendez-vous devient
     /// introuvable sans lui ; ce PC ne rejoint alors plus le réseau public.
     pub rendezvous_key: String,
+    /// Avec un VPN choisi : demander au VPN un port ouvert (NAT-PMP, Proton
+    /// VPN…) et suivre ses changements. Le moteur torrent écoute alors sur
+    /// ce port à la place de `torrent_port`.
+    pub vpn_port_forward: bool,
+    /// Passerelle NAT-PMP du VPN ; vide : la première adresse du réseau du
+    /// VPN (10.2.0.1 chez Proton VPN pour l'adresse 10.2.0.2).
+    pub vpn_gateway: String,
 }
 
 impl Default for NetworkSettings {
@@ -47,6 +54,8 @@ impl Default for NetworkSettings {
             dht_port: DEFAULT_DHT_PORT,
             vpn_interface: String::new(),
             rendezvous_key: String::new(),
+            vpn_port_forward: true,
+            vpn_gateway: String::new(),
         }
     }
 }
@@ -80,6 +89,13 @@ impl NetworkSettings {
             .filter(|c| !c.is_control())
             .take(128)
             .collect();
+        // Une adresse IPv4 privée seulement (la passerelle est dans le VPN).
+        self.vpn_gateway = match self.vpn_gateway.trim().parse::<std::net::Ipv4Addr>() {
+            Ok(ip) if !is_public_ipv4(ip) && !ip.is_unspecified() && !ip.is_loopback() => {
+                ip.to_string()
+            }
+            _ => String::new(),
+        };
         // Le DHT est en UDP : il peut partager un numéro avec un port TCP.
         if self.torrent_port == self.fiche_port {
             self.torrent_port = d.torrent_port;
@@ -94,6 +110,8 @@ impl NetworkSettings {
             != (other.torrent_port, other.fiche_port, other.dht_port)
             || self.vpn_interface != other.vpn_interface
             || self.rendezvous_key != other.rendezvous_key
+            || self.vpn_port_forward != other.vpn_port_forward
+            || self.vpn_gateway != other.vpn_gateway
     }
 }
 
@@ -147,8 +165,7 @@ mod tests {
             fiche_port: 47_811,
             dht_port: 50_000,
             upnp: false,
-            vpn_interface: String::new(),
-            rendezvous_key: String::new(),
+            ..Default::default()
         }
         .sanitized();
         assert_eq!(
@@ -162,6 +179,23 @@ mod tests {
         }
         .sanitized();
         assert_ne!(n.torrent_port, n.fiche_port);
+    }
+
+    #[test]
+    fn passerelle_du_vpn_privee_seulement() {
+        let gw = |g: &str| {
+            NetworkSettings {
+                vpn_gateway: g.into(),
+                ..Default::default()
+            }
+            .sanitized()
+            .vpn_gateway
+        };
+        assert_eq!(gw(" 10.2.0.1 "), "10.2.0.1");
+        assert_eq!(gw("8.8.8.8"), "");
+        assert_eq!(gw("127.0.0.1"), "");
+        assert_eq!(gw("pas une adresse"), "");
+        assert!(NetworkSettings::default().vpn_port_forward);
     }
 }
 

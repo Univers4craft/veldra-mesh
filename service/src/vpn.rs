@@ -20,6 +20,7 @@ use std::time::Duration;
 
 use network_interface::{Addr, NetworkInterface, NetworkInterfaceConfig};
 
+pub mod natpmp;
 pub mod wireguard;
 #[cfg(not(windows))]
 mod wireguard_nm;
@@ -65,6 +66,10 @@ pub struct Report {
     /// Windows sans WireGuard pour Windows : l'interface propose la page
     /// officielle de téléchargement.
     pub wireguard_missing: bool,
+    /// Redirection de port demandée au VPN (NAT-PMP).
+    pub port_forward: natpmp::Status,
+    pub port_forward_enabled: bool,
+    pub gateway_setting: String,
 }
 
 /// Lit le réglage au démarrage du service et lance la surveillance.
@@ -223,7 +228,8 @@ fn bind_socket_to(_socket: socket2::SockRef<'_>, _name: &str, _v6: bool) -> std:
     Ok(())
 }
 
-pub fn report(configured: &str) -> Report {
+pub fn report(network: &veldra_core::network::NetworkSettings) -> Report {
+    let configured = network.vpn_interface.as_str();
     #[cfg(windows)]
     let wireguard = wireguard_windows::installed();
     #[cfg(not(windows))]
@@ -247,6 +253,9 @@ pub fn report(configured: &str) -> Report {
         tunnels: wireguard::list(),
         wireguard,
         wireguard_missing: cfg!(windows) && !wireguard,
+        port_forward: natpmp::status(network),
+        port_forward_enabled: network.vpn_port_forward,
+        gateway_setting: network.vpn_gateway.clone(),
     }
 }
 
