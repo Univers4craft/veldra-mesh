@@ -4,7 +4,8 @@
  * Le français écrit dans index.html sert de texte de référence ; les éléments
  * portent une clé (`data-i18n`, `data-i18n-placeholder`, `data-i18n-title`)
  * que les autres langues remplacent. Les textes produits en JavaScript passent
- * par `t()`. Une langue pas encore traduite s'affiche en anglais.
+ * par `t()`. Une langue pas encore traduite s'affiche en anglais, comme
+ * une clé absente d'es.js, de.js, it.js ou pt.js.
  */
 import { fr as frBase } from './locales/fr.js';
 import { en as enBase } from './locales/en.js';
@@ -16,12 +17,25 @@ import { frTorznab } from './locales/fr-torznab.js';
 import { enTorznab } from './locales/en-torznab.js';
 import { frWiki } from './locales/fr-wiki.js';
 import { enWiki } from './locales/en-wiki.js';
+import { es as esBase } from './locales/es.js';
+import { de as deBase } from './locales/de.js';
+import { it as itBase } from './locales/it.js';
+import { pt as ptBase } from './locales/pt.js';
 import { TRANSLATED, chatRoom } from './languages.js';
 
 // Accueil, suivi de séries et demandes : textes rangés à part.
 const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab, ...frWiki };
 const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab, ...enWiki };
-const DICTIONARIES = { fr, en };
+// Espagnol, allemand, italien, portugais : une clé pas encore traduite
+// s'affiche en anglais.
+const DICTIONARIES = {
+    fr,
+    en,
+    es: { ...en, ...esBase },
+    de: { ...en, ...deBase },
+    it: { ...en, ...itBase },
+    pt: { ...en, ...ptBase },
+};
 
 let current = 'fr-FR';
 let dict = fr;
@@ -36,7 +50,7 @@ export function setLocale(code) {
 
 export const locale = () => current;
 
-/** Langue réellement affichée : 'fr' ou 'en' (repli des langues non traduites). */
+/** Langue des articles du wiki : 'fr', sinon 'en' (le wiki n'existe qu'en français et en anglais). */
 export const uiLanguage = () => (dict === fr ? 'fr' : 'en');
 
 /** Texte traduit ; `{nom}` est remplacé par `vars.nom`. */

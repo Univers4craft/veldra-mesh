@@ -1,4 +1,7 @@
-// Vérifie que chaque texte de l'interface existe en français et en anglais.
+// Vérifie que chaque texte de l'interface existe en français et en anglais,
+// et que les autres langues (es, de, it, pt) n'ont pas de clé inconnue ni de
+// `{marqueur}` perdu. Une clé qui leur manque s'affiche en anglais : elle est
+// seulement comptée.
 // Lancement : node app/ui/tests/i18n-check.mjs
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -36,8 +39,22 @@ const { articles: wikiEn } = await import(join(ui, 'js/wiki/en.js'));
 const wikiIds = (list) => list.map((a) => a.id).join(',');
 if (wikiIds(wikiFr) !== wikiIds(wikiEn)) missing.push(`wiki : fr (${wikiIds(wikiFr)}) ≠ en (${wikiIds(wikiEn)})`);
 
+// Autres langues : mêmes clés que l'anglais (ou moins), mêmes marqueurs.
+const marks = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+const partial = [];
+for (const code of ['es', 'de', 'it', 'pt']) {
+    const dict = (await import(join(ui, `js/locales/${code}.js`)))[code];
+    for (const [key, text] of Object.entries(dict)) {
+        if (!(key in en)) missing.push(`${code} : clé inconnue ${key}`);
+        else if (marks(text) !== marks(en[key])) missing.push(`${code} : marqueurs différents dans ${key}`);
+    }
+    const absent = Object.keys(en).filter((k) => !(k in dict)).length;
+    if (absent) partial.push(`${code} : ${absent} clé(s) encore en anglais`);
+}
+
 if (missing.length) {
     console.error(`Traductions manquantes :\n  ${missing.join('\n  ')}`);
     process.exit(1);
 }
 console.log(`OK : ${new Set(htmlKeys).size} clés HTML, ${Object.keys(fr).length} clés JS, ${Object.keys(en).length} clés anglaises.`);
+if (partial.length) console.log(`À traduire : ${partial.join(', ')}.`);

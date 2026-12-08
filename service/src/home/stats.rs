@@ -172,7 +172,7 @@ impl Stats {
                 .iter()
                 .map(|(k, t)| (k.clone(), t.days.values().map(|d| d.0).sum()))
                 .collect();
-            sums.sort_by(|a, b| b.1.cmp(&a.1));
+            sums.sort_by_key(|s| std::cmp::Reverse(s.1));
             for (k, _) in sums.into_iter().skip(KEEP_TORRENTS) {
                 data.torrents.remove(&k);
             }
@@ -221,7 +221,7 @@ impl Stats {
             })
             .filter(|t| t.up > 0)
             .collect();
-        top.sort_by(|a, b| b.up.cmp(&a.up));
+        top.sort_by_key(|t| std::cmp::Reverse(t.up));
         top.truncate(8);
         Report {
             first_day: first,

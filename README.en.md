@@ -30,7 +30,7 @@ Veldra Mesh is a desktop app to share and find files directly between users. The
 - **My shares**: pick a folder and it becomes a public torrent with its listing, visible to others.
 - **Serverless identity**: your account is a key pair created on your PC and protected by your password. Nobody else holds it.
 - **Chat and private messages**: one room per language, and end-to-end encrypted private messages.
-- **Multilingual**: full French and English, more languages to come.
+- **Multilingual**: French, English, Spanish, German, Italian and (Brazilian) Portuguese.
 - **Free sources by default**: the catalogue starts with Archive.org's public-domain and openly licensed collections.
 
 Each user is responsible for what they share.
@@ -127,6 +127,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 Already done:
 
+- Ten new features (next version): sharing duration chosen per torrent (1, 2, 7 or 30 days); follow a sharer (Discover › Followed channels, with a notification for each new entry); subtitles in the viewer (files from the torrent, .srt added by hand, OpenSubtitles search with your own key); playback resume and "watched" mark; "Watch later" list; keyword alerts (tab in Requests); "Statistics" app on the Home screen; the same file published several times grouped into one card; Plex / Jellyfin style library through hard links, without stopping sharing; interface in Spanish, German, Italian and Portuguese
 - [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29) (next release): each sharer gets a score computed on your PC from signed reviews (yours and those of trusted sharers weigh more); a "Doubtful" or "Trap reported" badge on cards, full reputation on the listing, badly rated sharers' listings sorted last, and Settings › Catalogue to hide those reported as traps (default) or doubtful ones too
 - [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (next release): "catalogue changed" and "download finished" events, read-only "Shares" permission, a [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) guide and three example plugins in [docs/exemples-plugins](docs/exemples-plugins)
 - ["Service busy" when opening a listing](https://github.com/Veldra-opensource/veldra-mesh/issues/123): fixed in 0.3.8, counting listings no longer blocks opening them
@@ -193,7 +194,7 @@ Veldra Mesh is **in active development**. It works day to day, but expect bugs a
   - no secrets, IP addresses or personal accounts in the code or its history;
   - no inline CSS or JavaScript in the UI (the window's CSP forbids it);
   - `cargo test --workspace` must pass.
-- **Translate**: the UI exists in French and English (`app/ui/js/locales/`). Other languages are welcome.
+- **Translate**: the UI exists in French, English, Spanish, German, Italian and Portuguese (`app/ui/js/locales/`). Fixes and other languages are welcome.
 
 ### Building from source
 

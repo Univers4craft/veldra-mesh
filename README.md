@@ -30,7 +30,7 @@ Veldra Mesh est une application de bureau pour partager et trouver des fichiers 
 - **Mes partages** : choisissez un dossier, il devient un torrent public avec sa fiche, visible par les autres.
 - **Identité sans serveur** : votre compte est une paire de clés créée sur votre PC et protégée par votre mot de passe. Personne d'autre ne la détient.
 - **Chat et messages privés** : un salon par langue, et des messages privés chiffrés de bout en bout.
-- **Multilingue** : français et anglais complets, d'autres langues à venir.
+- **Multilingue** : français, anglais, espagnol, allemand, italien et portugais (brésilien).
 - **Sources libres par défaut** : le catalogue démarre avec les collections du domaine public et sous licence libre d'Archive.org.
 
 Chaque utilisateur est responsable de ce qu'il partage.
@@ -127,6 +127,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 Déjà fait :
 
+- Dix nouveautés (prochaine version) : durée de partage choisie par torrent (1, 2, 7 ou 30 jours) ; suivre un partageur (Découvrir › Chaînes suivies, avec notification à chaque nouvelle fiche) ; sous-titres dans la visionneuse (fichiers du torrent, .srt ajoutés à la main, recherche OpenSubtitles avec votre propre clé) ; reprise de lecture et marque « vu » ; liste « À voir plus tard » ; alertes par mot-clé (onglet dans Demandes) ; appli « Statistiques » sur l'Accueil ; même fichier publié plusieurs fois regroupé en une seule carte ; rangement façon Plex / Jellyfin par liens physiques, sans arrêter le partage ; interface en espagnol, allemand, italien et portugais
 - [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) (prochaine version) : chaque partageur reçoit une note calculée sur votre PC à partir des avis signés (les vôtres et ceux des partageurs de confiance comptent plus) ; badge « Douteux » ou « Piège signalé » sur les cartes, réputation détaillée sur la fiche, fiches des partageurs mal notés rangées en bas, et Réglages › Catalogue pour cacher ceux signalés comme pièges (par défaut) ou aussi les douteux
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (prochaine version) : événements « catalogue modifié » et « téléchargement terminé », permission « Partages » en lecture, guide [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) et trois plugins d'exemple dans [docs/exemples-plugins](docs/exemples-plugins)
 - [« Service occupé » à l'ouverture d'une fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/123) : corrigé dans la 0.3.8, le comptage des fiches ne bloque plus leur ouverture
@@ -193,7 +194,7 @@ Veldra Mesh est **en développement actif**. Il fonctionne au quotidien, mais at
   - aucun secret, aucune adresse IP, aucun compte personnel dans le code ni dans l'historique ;
   - pas de CSS ni de JavaScript en ligne dans l'interface (la CSP de la fenêtre l'interdit) ;
   - `cargo test --workspace` doit passer.
-- **Traduire** : l'interface existe en français et en anglais (`app/ui/js/locales/`). Les autres langues sont bienvenues.
+- **Traduire** : l'interface existe en français, anglais, espagnol, allemand, italien et portugais (`app/ui/js/locales/`). Les corrections et les autres langues sont bienvenues.
 
 ### Compiler depuis les sources
 

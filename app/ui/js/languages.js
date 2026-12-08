@@ -52,7 +52,7 @@ export const LANGUAGES = [
 ];
 
 /** Langues dont l'interface est entièrement traduite. */
-export const TRANSLATED = ['fr', 'en'];
+export const TRANSLATED = ['fr', 'en', 'es', 'de', 'it', 'pt'];
 
 export const chatRoom = (code) => code.split('-')[0].toLowerCase();
 
