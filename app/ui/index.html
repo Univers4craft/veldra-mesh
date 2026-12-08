@@ -774,13 +774,18 @@
                         <section class="card section" id="s-affichage">
                             <div class="section__head">
                                 <h2 class="section__title" data-i18n="set.display">Affichage</h2>
-                                <p class="section__text" data-i18n="set.displayText">Comment la fenêtre de Veldra Mesh occupe l'écran.</p>
+                                <p class="section__text" data-i18n="set.displayText">Comment la fenêtre de Veldra Mesh occupe l'écran, et ce qu'elle montre une fois fermée.</p>
                             </div>
                             <div class="form">
                                 <label class="setting switch">
                                     <span class="setting__label" data-i18n="set.trueFullscreen">Vrai plein écran</span>
                                     <span class="setting__help" data-i18n="set.trueFullscreenHelp">Le bouton Agrandir de la fenêtre la met en plein écran, en cachant aussi la barre des tâches du système. Échap ou F11 pour en sortir. Désactivé, Agrandir laisse la barre des tâches visible, comme d'habitude.</span>
                                     <input class="setting__control" type="checkbox" data-true-fullscreen>
+                                </label>
+                                <label class="setting switch">
+                                    <span class="setting__label" data-i18n="set.systemNotifs">Notifications du système</span>
+                                    <span class="setting__help" data-i18n="set.systemNotifsHelp">Quand la fenêtre est fermée, les nouvelles notifications de l'Accueil s'affichent aussi en bas de l'écran (Windows) ou sur le bureau (Linux). Un clic ouvre Veldra Mesh dessus.</span>
+                                    <input class="setting__control" type="checkbox" data-system-notifs>
                                 </label>
                             </div>
                         </section>

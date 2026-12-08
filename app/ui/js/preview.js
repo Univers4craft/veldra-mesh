@@ -47,6 +47,7 @@ let settings = {
     max_active_downloads: 4,
     disk_reserve_gb: 2,
     pause_executables: true,
+    system_notifications: true,
     start_with_pc: true,
     hide_adult: true,
     hide_publishers: 'pieges',
@@ -566,6 +567,7 @@ const commands = {
     firewall_state: () => ({ kind: 'ufw', active: true }),
     firewall_allow: () => null,
     interface_get: () => interfacePrefs,
+    notif_link_take: () => null,
     calendar_month: ({ month, sources }) => {
         const d = (n) => `${month}-${String(n).padStart(2, '0')}`;
         const all = [

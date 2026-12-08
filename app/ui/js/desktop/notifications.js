@@ -132,7 +132,7 @@ export function createNotifications(button, count, panel, sideBadge = null) {
     }
 
     button.addEventListener('click', () => (panel.hidden ? open() : close()));
-    return { refresh, close };
+    return { refresh, open, close };
 }
 
 const KIND_ICONS = {

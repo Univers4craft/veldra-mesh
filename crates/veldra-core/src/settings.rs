@@ -79,6 +79,9 @@ pub struct Settings {
     /// exécutable alors que sa fiche n'est ni « Logiciel » ni « Jeu ».
     pub pause_executables: bool,
     pub start_with_pc: bool,
+    /// Fenêtre fermée, les notifications de l'Accueil s'affichent aussi en
+    /// notifications du système (Windows, Linux).
+    pub system_notifications: bool,
     pub hide_adult: bool,
     /// Fiches des partageurs mal notés (réputation, #29) : « jamais »
     /// cachées, ou cachées dès « pieges » ou dès « douteux ». Elles sont
@@ -106,6 +109,7 @@ impl Default for Settings {
             // La version portable ne s'inscrit pas au démarrage du PC
             // (activable dans les réglages).
             start_with_pc: !paths::is_portable(),
+            system_notifications: true,
             hide_adult: true,
             hide_publishers: "pieges".into(),
             appearance: Appearance::default(),

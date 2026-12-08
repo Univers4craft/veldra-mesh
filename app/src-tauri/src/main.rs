@@ -31,6 +31,7 @@ mod torznab;
 mod trackers;
 mod trailer;
 mod tray;
+mod tray_notify;
 mod tray_status;
 mod tv;
 mod update_prompt;
@@ -66,6 +67,7 @@ fn main() {
     // Veldra déjà ouvert (double clic sur veldra.exe, raccourci…) : on ramène
     // sa fenêtre devant au lieu d'en ouvrir une seconde sur l'écran de
     // connexion.
+    tray_notify::remember_launch();
     if instance::already_open() {
         journal::write("fenêtre déjà ouverte : ramenée devant");
         return;
@@ -300,6 +302,7 @@ fn main() {
             home::notifications,
             home::notifications_read,
             home::notifications_remove,
+            tray_notify::notif_link_take,
             home::follows_list,
             home::follow_add,
             home::follow_set,

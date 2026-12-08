@@ -128,6 +128,9 @@ export function initSettings({ onRenamed, onDeleted }) {
     });
     limits.addEventListener('submit', (event) => event.preventDefault());
 
+    const systemNotifs = view.querySelector('[data-system-notifs]');
+    systemNotifs.addEventListener('change', () => save({ system_notifications: systemNotifs.checked }));
+
     const pauseExe = view.querySelector('[data-pause-exe]');
     pauseExe.addEventListener('change', () => save({ pause_executables: pauseExe.checked }));
 
@@ -222,6 +225,7 @@ function fill(view, s) {
     limits.disk_reserve_gb.value = s.disk_reserve_gb;
     view.querySelector('[data-autostart]').checked = s.start_with_pc;
     view.querySelector('[data-pause-exe]').checked = s.pause_executables !== false;
+    view.querySelector('[data-system-notifs]').checked = s.system_notifications !== false;
     view.querySelectorAll('[data-hide-adult]').forEach((box) => { box.checked = s.hide_adult; });
     const pubs = view.querySelector('[data-hide-publishers]');
     if (pubs) pubs.value = s.hide_publishers || 'pieges';

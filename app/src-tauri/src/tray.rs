@@ -3,6 +3,8 @@
 //! Un processus léger à part, sans fenêtre ni page web : il montre ce que
 //! fait le service quand la fenêtre est fermée. Il ne fait que lire l'API
 //! locale, toutes les 10 s au plus ; il ne relance jamais le service seul.
+//! Il affiche aussi les nouvelles notifications en notifications du
+//! système (voir `tray_notify`).
 //! Une seule icône à la fois (voir `instance`). Sans zone de notification
 //! utilisable, il s'arrête sans rien dire.
 
@@ -62,7 +64,7 @@ pub fn hand_over(app: AppHandle) {
 }
 
 /// Lance un processus sans console, attendu dans un fil à part (pas de zombie).
-fn spawn(exe: PathBuf, args: &[&str]) {
+pub(crate) fn spawn(exe: PathBuf, args: &[&str]) {
     let mut command = veldra_core::process::command(exe);
     command
         .args(args)
@@ -194,6 +196,7 @@ fn poll(app: AppHandle, tray: TrayIcon, lines: Lines, lock: TcpListener, lang: L
         let mut catalogue = None;
         let mut installed = installed_stamp();
         let mut tick = 0u32;
+        let mut notices = crate::tray_notify::Watch::new();
         loop {
             let texts = match status::fetch_live() {
                 Some(live) => {
@@ -215,6 +218,8 @@ fn poll(app: AppHandle, tray: TrayIcon, lines: Lines, lock: TcpListener, lang: L
                 let _ = tray.set_tooltip(Some(status::tooltip(&texts)));
                 shown = texts;
             }
+            // Fenêtre fermée : les nouvelles notifications passent par le système.
+            notices.tick(&app);
             // Nouvelle version installée : l'icône repart dessus.
             let stamp = installed_stamp();
             if stamp != installed {

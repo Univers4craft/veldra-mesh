@@ -15,7 +15,7 @@ import { el, formatBytes, icon, prefs } from './ui.js';
 import { APPS, OPTIONAL_APPS, app, buildApp } from './desktop/apps.js';
 import { buildCustomize } from './desktop/customize.js';
 import { createIcons } from './desktop/icons.js';
-import { createNotifications } from './desktop/notifications.js';
+import { createNotifications, follow } from './desktop/notifications.js';
 import { createLiveWallpaper } from './desktop/live-wallpaper.js';
 import { createBoutiqueWallpaper, isBoutique, PREFIX } from './desktop/boutique-wallpaper.js';
 import { buildSettings } from './desktop/settings-app.js';
@@ -301,12 +301,29 @@ export function initHome() {
         saved.filter(([, s]) => s.min).forEach(([id]) => wm.minimize(id));
     }
 
+    /**
+     * Fenêtre ouverte par un clic sur une notification du système : va où
+     * elle mène, ou ouvre le panneau des notifications si elle ne mène nulle part.
+     */
+    function openFromSystemNotice() {
+        api.notifLinkTake().then((link) => {
+            if (link === null || link === undefined) return;
+            if (link) {
+                follow(link);
+            } else {
+                location.hash = 'accueil';
+                notices.refresh().catch(() => {}).then(() => notices.open());
+            }
+        }).catch(() => { /* ancienne version du client : rien */ });
+    }
+
     let started = false;
     return {
         start() {
             applyLook();
             if (!started) {
                 openAtStartup();
+                openFromSystemNotice();
                 started = true;
             }
             icons.render();

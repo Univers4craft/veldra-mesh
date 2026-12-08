@@ -43,6 +43,12 @@ pub fn focus_window() -> bool {
     TcpStream::connect_timeout(&local(WINDOW_PORT).into(), Duration::from_millis(300)).is_ok()
 }
 
+/// Vrai si la fenêtre principale est ouverte, sans la ramener devant : son
+/// port est pris.
+pub fn window_open() -> bool {
+    claim(WINDOW_PORT).is_none()
+}
+
 /// Côté fenêtre : chaque connexion sur son port la ramène au premier plan.
 /// Port déjà pris (autre fenêtre, autre logiciel) : rien, sans gêner.
 pub fn serve_focus(app: tauri::AppHandle) {

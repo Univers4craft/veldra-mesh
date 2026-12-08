@@ -231,6 +231,8 @@ export const api = {
     notifications: () => call('notifications'),
     notificationsRead: () => call('notifications_read'),
     notificationsRemove: (id = null) => call('notifications_remove', { id }),
+    /** Lien de la notification du système qui a ouvert la fenêtre (une fois). */
+    notifLinkTake: () => call('notif_link_take'),
     follows: () => call('follows_list'),
     followAdd: (work, title) => call('follow_add', { work, title }),
     followSet: (work, quality, auto) => call('follow_set', { work, quality, auto }),
