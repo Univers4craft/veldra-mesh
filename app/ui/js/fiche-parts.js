@@ -36,13 +36,21 @@ export function magnetSources(magnet) {
 
 /**
  * État de santé : « bonne » (10 sources et plus), « faible », « aucune »,
- * ou « serveur » pour Archive.org, toujours servi par ses serveurs.
+ * « serveur » pour Archive.org, toujours servi par ses serveurs, « pair »
+ * quand seul un autre Veldra l'a vue vivante, ou « inconnue » quand ce PC
+ * ne l'a pas encore relevée (fiche arrivée récemment d'un autre partageur).
+ * Le nombre de sources relevé par un autre Veldra compte comme le nôtre
+ * (`h.by_peer`, voir `catalogue::health` côté service).
  */
 export function healthState(f) {
     const h = f.health;
     const web = magnetSources(f.magnet).web.length > 0;
-    if (!h) return f.origin === 'archive' || web ? { tone: 'ok', key: 'serveur' } : null;
+    if (!h) {
+        if (f.origin === 'archive' || web) return { tone: 'ok', key: 'serveur' };
+        return /xt=urn:btih:/i.test(f.magnet ?? '') ? { tone: 'muted', key: 'inconnue' } : null;
+    }
     if (h.peers >= 10) return { tone: 'ok', key: 'bonne' };
+    if (h.peers === 0 && !(h.checked_at > 0) && h.alive_at > 0) return { tone: 'ok', key: 'pair' };
     if (h.peers > 0) return { tone: 'warn', key: 'faible' };
     if (f.origin === 'archive' || web) return { tone: 'ok', key: 'serveur' };
     return { tone: 'bad', key: 'aucune' };
@@ -73,7 +81,7 @@ export function healthBlock(f) {
     return el('section', { class: `fp-health fp-health--${state.tone}` },
         el('div', { class: 'fp-health__head' },
             el('span', { class: 'fp-health__label' }, el('span', { class: 'fp-dot' }), t(`fiche.health.${state.key}`)),
-            h?.checked_at > 0 && el('span', { class: 'fp-muted', text: t('fiche.checked', { when: ago(h.checked_at) }) })),
+            h?.checked_at > 0 && el('span', { class: 'fp-muted', text: t(h.by_peer ? 'fiche.checkedByPeer' : 'fiche.checked', { when: ago(h.checked_at) }) })),
         h && el('div', { class: 'fp-meter' }, bar('fp-meter__bar', Math.min(1, h.peers / 20) * 100)),
         h?.alive_at > 0 && h.peers === 0 && el('p', { class: 'fp-muted fp-small', text: t('fiche.lastAlive', { when: ago(h.alive_at) }) }),
         el('ul', { class: 'fp-sources' }, sources));

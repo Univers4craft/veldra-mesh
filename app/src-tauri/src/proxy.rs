@@ -98,14 +98,14 @@ pub async fn catalogue_fiche(id: String) -> CommandResult<Value> {
 /// « Vérifier » sur une fiche : relevé DHT immédiat de son torrent (quelques
 /// secondes à une demi-minute).
 #[tauri::command]
-pub async fn catalogue_fiche_recheck(id: String) -> CommandResult<Value> {
+pub async fn catalogue_fiche_recheck(id: String, auto: Option<bool>) -> CommandResult<Value> {
     if !is_hex(&id, 32) {
         return Err("Fiche introuvable.".into());
     }
     service_timeout(
         "POST",
         format!("/v1/catalogue/fiche/{id}/sante"),
-        Some(json!({})),
+        Some(json!({ "auto": auto.unwrap_or(false) })),
         std::time::Duration::from_secs(90),
     )
     .await
