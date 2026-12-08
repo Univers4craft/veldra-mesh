@@ -113,7 +113,7 @@ fn kind(method: &Method, url: &str) -> Kind {
         | ["v1", "catalogue", "rescan", ..]
         | ["v1", "doublons", ..] => Kind::Catalogue,
         ["v1", "catalogue", "recherche-distante" | "bande-annonce", ..]
-        | ["v1", "serveur" | "seedbox" | "calendrier" | "lisible" | "tele" | "boutique", ..]
+        | ["v1", "serveur" | "seedbox" | "destination" | "calendrier" | "lisible" | "tele" | "boutique", ..]
         | ["v1", "torrents", _, "lire", _]
         | ["v1", "torrents", "fichier" | "contenu"]
         | ["v1", "shares", "torrents" | "sous-dossiers" | "torrent-prive" | "analyse" | "associer"]
@@ -362,6 +362,14 @@ fn route(request: &mut Request, s: &Services) -> Reply {
     {
         let path: Vec<&str> = rest.trim_start_matches('/').split('/').collect();
         return crate::seedbox::api::route(s, request, &path);
+    }
+
+    if let Some(rest) = url
+        .strip_prefix("/v1/destination")
+        .filter(|r| r.is_empty() || r.starts_with('/'))
+    {
+        let path: Vec<&str> = rest.trim_start_matches('/').split('/').collect();
+        return crate::destination::route(&s.rt, request, &path);
     }
 
     if let Some(reply) = crate::compat::route(&s.engine, &s.rt, request) {

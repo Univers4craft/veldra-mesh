@@ -37,7 +37,8 @@ export function openMenu(anchor, content, { align = 'start' } = {}) {
     }
     closeMenu();
     const box = el('div', { class: 'pmenu', role: 'menu' }, content);
-    document.body.append(box);
+    // Dans une fenêtre modale, le menu doit être dans la fenêtre pour passer devant.
+    (anchor.closest('dialog[open]') ?? document.body).append(box);
     const rect = anchor.getBoundingClientRect();
     const width = box.offsetWidth;
     const left = align === 'end' ? rect.right - width : rect.left;

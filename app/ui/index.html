@@ -809,6 +809,94 @@
                                 <h2 class="section__title" data-i18n="nav.downloads">Téléchargements</h2>
                                 <p class="section__text" data-i18n="set.downloadsText">Le client torrent est intégré à Veldra Mesh : aucun autre logiciel n'est nécessaire.</p>
                             </div>
+                            <div class="section__group dest" data-dest>
+                                <h3 class="section__group-title" data-i18n="dest.title">Où télécharger</h3>
+                                <p class="field__help" data-i18n="dest.help">Ce que fait le bouton Télécharger d'une fiche. La petite flèche à côté permet toujours de choisir un autre endroit pour un torrent.</p>
+                                <div class="dest__list" role="radiogroup" data-dest-list>
+                                    <label class="dest__option">
+                                        <input type="radio" name="dest" value="veldra">
+                                        <span class="dest__icon"><svg class="icon"><use href="#i-logo"/></svg></span>
+                                        <span class="dest__text">
+                                            <span class="dest__name"><span data-i18n="dest.veldra">Dans Veldra Mesh</span> <span class="badge badge--muted" data-i18n="dest.recommended">Recommandé</span></span>
+                                            <span class="dest__desc" data-i18n="dest.veldraDesc">Le moteur intégré : lecture pendant le téléchargement, santé du torrent, partage automatique.</span>
+                                        </span>
+                                    </label>
+                                    <label class="dest__option">
+                                        <input type="radio" name="dest" value="client">
+                                        <span class="dest__icon"><svg class="icon"><use href="#i-download"/></svg></span>
+                                        <span class="dest__text">
+                                            <span class="dest__name" data-i18n="dest.client">Dans mon logiciel torrent</span>
+                                            <span class="dest__desc" data-i18n="dest.clientDesc">qBittorrent, Deluge, Transmission, µTorrent, BitTorrent… installé sur ce PC.</span>
+                                        </span>
+                                    </label>
+                                    <div class="dest__panel" data-dest-panel="client" hidden>
+                                        <div class="form form--inline">
+                                            <label class="field">
+                                                <span class="field__label" data-i18n="dest.software">Logiciel</span>
+                                                <select class="input select" data-dest-software>
+                                                    <option value="qbittorrent">qBittorrent</option>
+                                                    <option value="deluge">Deluge</option>
+                                                    <option value="transmission">Transmission</option>
+                                                    <option value="utorrent">µTorrent / BitTorrent</option>
+                                                    <option value="autre" data-i18n="dest.other">Autre logiciel</option>
+                                                </select>
+                                            </label>
+                                            <div class="field">
+                                                <span class="field__label" data-i18n="dest.how">Comment l'envoyer</span>
+                                                <div class="segmented" data-dest-how>
+                                                    <label><input type="radio" name="dest-how" value="webui"><span data-i18n="dest.howWeb">Interface web</span></label>
+                                                    <label><input type="radio" name="dest-how" value="systeme"><span data-i18n="dest.howSystem">Lien magnet</span></label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <form class="form" data-form="dest-webui" novalidate>
+                                            <div class="form form--inline">
+                                                <label class="field">
+                                                    <span class="field__label" data-i18n="seedbox.url">Adresse</span>
+                                                    <input class="input" name="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:8080">
+                                                </label>
+                                                <label class="field" data-dest-user>
+                                                    <span class="field__label" data-i18n="seedbox.username">Identifiant</span>
+                                                    <input class="input" name="username" autocomplete="off">
+                                                </label>
+                                                <label class="field">
+                                                    <span class="field__label" data-i18n="seedbox.password">Mot de passe</span>
+                                                    <input class="input" name="password" type="password" autocomplete="new-password">
+                                                </label>
+                                            </div>
+                                            <span class="field__help" data-dest-web-help></span>
+                                            <div class="row">
+                                                <button class="btn btn--primary btn--sm" type="submit" data-i18n="dest.saveTest">Enregistrer et tester</button>
+                                                <span class="dest__status" data-dest-status></span>
+                                            </div>
+                                        </form>
+                                        <p class="field__help" data-dest-system-help data-i18n="dest.systemHelp">Le lien magnet est ouvert par le logiciel que votre système associe aux liens magnet, comme un clic sur un lien dans le navigateur. Veldra Mesh ne voit pas ensuite si le téléchargement avance.</p>
+                                    </div>
+                                    <label class="dest__option">
+                                        <input type="radio" name="dest" value="seedbox">
+                                        <span class="dest__icon"><svg class="icon"><use href="#i-cloud"/></svg></span>
+                                        <span class="dest__text">
+                                            <span class="dest__name" data-i18n="dest.seedbox">Sur ma seedbox</span>
+                                            <span class="dest__desc" data-dest-seedbox-desc></span>
+                                        </span>
+                                    </label>
+                                    <div class="dest__panel" data-dest-panel="seedbox" hidden>
+                                        <div class="row">
+                                            <span class="dest__status" data-dest-seedbox-status></span>
+                                            <button class="btn btn--ghost btn--sm" type="button" data-dest-seedbox-setup data-i18n="dest.seedboxSetup">Configurer la seedbox…</button>
+                                        </div>
+                                    </div>
+                                    <label class="dest__option">
+                                        <input type="radio" name="dest" value="demander">
+                                        <span class="dest__icon"><svg class="icon"><use href="#i-more"/></svg></span>
+                                        <span class="dest__text">
+                                            <span class="dest__name" data-i18n="dest.ask">Demander à chaque fois</span>
+                                            <span class="dest__desc" data-i18n="dest.askDesc">Un petit menu propose les endroits configurés à chaque clic sur Télécharger.</span>
+                                        </span>
+                                    </label>
+                                </div>
+                                <p class="field__help" data-i18n="dest.onlyHere">Seul Veldra Mesh montre la santé du torrent, permet la lecture pendant le téléchargement et repartage les fichiers sur le réseau Veldra. Ailleurs, c'est votre logiciel qui s'en charge.</p>
+                            </div>
                             <div class="field">
                                 <span class="field__label" data-i18n="set.folder">Dossier de téléchargement</span>
                                 <div class="row">

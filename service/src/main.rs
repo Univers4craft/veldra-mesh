@@ -27,6 +27,7 @@ mod cast;
 mod catalogue;
 mod compat;
 mod creator_mail;
+mod destination;
 mod direct;
 mod enrich;
 mod home;
