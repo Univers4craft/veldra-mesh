@@ -1203,7 +1203,9 @@ export const fr = {
     "cat.didYouMean": "Vouliez-vous dire « {title} » ?",
 
     // Recherche chez les autres Veldra
-    "cat.remoteAsking": "recherche chez les autres Veldra…",
+    "cat.searching": "Recherche en cours…",
+    "cat.remoteSearching": "Recherche en cours chez les autres Veldra…",
+    "cat.remoteHint": "Les fiches de ce PC sont déjà affichées, les nouvelles s'ajoutent au fil des réponses.",
     "cat.remoteFound": "{n} fiches trouvées chez les autres Veldra ({peers} ont répondu)",
     "cat.remoteFoundOne": "1 fiche trouvée chez les autres Veldra ({peers} ont répondu)",
     "cat.remoteNone": "rien de plus chez les autres Veldra ({peers} ont répondu)",

@@ -38,6 +38,12 @@ const PER_ADDRESS: usize = 10;
 const GLOBAL: usize = 120;
 const WINDOW: Duration = Duration::from_secs(60);
 const PEER_TIMEOUT: Duration = Duration::from_secs(6);
+/// Attente totale au plus, réponses des pairs comprises : au-delà, la
+/// recherche rend la main même si un pair ou le catalogue traîne.
+const DEADLINE: Duration = Duration::from_secs(7);
+/// Attente de plus, au plus, pour faire entrer les fiches déjà reçues.
+/// Le reste entre ensuite en arrière-plan (`Outcome::pending`).
+const ADMIT_WAIT: Duration = Duration::from_secs(2);
 const MIN_GAP: Duration = Duration::from_secs(3);
 const REPEAT: Duration = Duration::from_secs(2 * 60);
 /// Taille maximale d'une réponse : 100 fiches avec leur miniature.
@@ -203,6 +209,9 @@ pub struct Outcome {
     pub answered: usize,
     /// Nouvelles fiches entrées au catalogue.
     pub added: usize,
+    /// Des fiches reçues entrent encore au catalogue, en arrière-plan.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub pending: bool,
     /// Pas de recherche : échange coupé, trop tôt, ou déjà posée.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skipped: Option<&'static str>,
@@ -220,8 +229,8 @@ fn recent() -> &'static Mutex<Recent> {
 }
 
 /// Une seule recherche distante à la fois.
-fn running() -> &'static tokio::sync::Mutex<()> {
-    static RUNNING: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+fn running() -> &'static Mutex<()> {
+    static RUNNING: OnceLock<Mutex<()>> = OnceLock::new();
     RUNNING.get_or_init(Default::default)
 }
 
@@ -241,7 +250,8 @@ fn may_ask(key: &str, now: Instant) -> Result<(), &'static str> {
 }
 
 /// Pose la question aux Veldra connectés et fait entrer les fiches reçues.
-pub async fn ask(
+/// Rend la main en `DEADLINE` + `ADMIT_WAIT` au plus, quoi qu'il arrive.
+pub fn ask(
     peers: &PeerList,
     catalogue: &Arc<Mutex<Catalogue>>,
     settings: &RwLock<Settings>,
@@ -271,7 +281,7 @@ pub async fn ask(
     shuffle(&mut list);
     list.truncate(MAX_PEERS);
     let addresses: Vec<String> = list.iter().map(|p| p.to_string()).collect();
-    ask_addresses(&addresses, catalogue, query, category).await
+    ask_addresses(&addresses, catalogue, query, category)
 }
 
 fn skipped(why: &'static str) -> Outcome {
@@ -281,7 +291,12 @@ fn skipped(why: &'static str) -> Outcome {
     }
 }
 
-async fn ask_addresses(
+/// Interroge `addresses`. Les réponses sont attendues sur un moteur
+/// asynchrone à part, créé pour l'occasion : un moteur principal saturé
+/// (Iroh, torrents) ne peut plus bloquer la recherche, ce qui la laissait
+/// « occupée » pendant des minutes. Les fiches reçues entrent au catalogue
+/// sur un fil à part, au fil des réponses : l'interface les voit arriver.
+fn ask_addresses(
     addresses: &[String],
     catalogue: &Arc<Mutex<Catalogue>>,
     query: &str,
@@ -291,7 +306,18 @@ async fn ask_addresses(
         asked: addresses.len(),
         ..Default::default()
     };
-    let Ok(client) = crate::safe_http::peer_client(PEER_TIMEOUT, Duration::from_secs(3)) else {
+    if addresses.is_empty() {
+        return outcome;
+    }
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return outcome;
+    };
+    let Ok(client) = rt.block_on(async {
+        crate::safe_http::peer_client(PEER_TIMEOUT, Duration::from_secs(3))
+    }) else {
         return outcome;
     };
     let mut path = url::form_urlencoded::Serializer::new(String::new());
@@ -300,34 +326,60 @@ async fn ask_addresses(
         path.append_pair("cat", c.as_str());
     }
     let path = path.finish();
-    let mut tasks = tokio::task::JoinSet::new();
-    for address in addresses {
-        let (client, url) = (
-            client.clone(),
-            format!("http://{address}/v1/recherche?{path}"),
-        );
-        tasks.spawn(async move {
-            tokio::time::timeout(PEER_TIMEOUT, fetch(&client, &url))
-                .await
-                .ok()
-                .and_then(Result::ok)
-        });
+
+    // Entrée au catalogue, sur son propre fil.
+    let (answers, inbox) = std::sync::mpsc::channel::<Answer>();
+    let (finished, done) = std::sync::mpsc::channel::<()>();
+    let added = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    {
+        let (catalogue, daily, added) = (catalogue.clone(), crate::peers::daily(), added.clone());
+        let spawned = std::thread::Builder::new()
+            .name("recherche-admission".into())
+            .spawn(move || {
+                for mut answer in inbox {
+                    answer.fiches.truncate(MAX_RESULTS as usize);
+                    let n = crate::peers::admit(&catalogue, &daily, &answer.fiches, &answer.cles)
+                        .unwrap_or(0);
+                    added.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
+                }
+                let _ = finished.send(());
+            });
+        if spawned.is_err() {
+            return outcome;
+        }
     }
-    let daily = crate::peers::daily();
-    while let Some(done) = tasks.join_next().await {
-        let Ok(Some(mut answer)) = done else {
-            continue;
-        };
-        outcome.answered += 1;
-        answer.fiches.truncate(MAX_RESULTS as usize);
-        let (catalogue, daily) = (catalogue.clone(), daily.clone());
-        let added = tokio::task::spawn_blocking(move || {
-            crate::peers::admit(&catalogue, &daily, &answer.fiches, &answer.cles).unwrap_or(0)
+
+    outcome.answered = rt.block_on(async {
+        let mut tasks = tokio::task::JoinSet::new();
+        for address in addresses {
+            let (client, url) = (
+                client.clone(),
+                format!("http://{address}/v1/recherche?{path}"),
+            );
+            tasks.spawn(async move {
+                tokio::time::timeout(PEER_TIMEOUT, fetch(&client, &url))
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+            });
+        }
+        let mut answered = 0;
+        let _ = tokio::time::timeout(DEADLINE, async {
+            while let Some(done) = tasks.join_next().await {
+                if let Ok(Some(answer)) = done {
+                    answered += 1;
+                    let _ = answers.send(answer);
+                }
+            }
         })
-        .await
-        .unwrap_or(0);
-        outcome.added += added;
-    }
+        .await;
+        tasks.abort_all();
+        answered
+    });
+    drop(answers);
+    drop(rt);
+    outcome.pending = done.recv_timeout(ADMIT_WAIT).is_err();
+    outcome.added = added.load(std::sync::atomic::Ordering::Relaxed);
     outcome
 }
 
@@ -466,22 +518,13 @@ mod tests {
         });
 
         let b = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
-        let outcome = rt.block_on(ask_addresses(
-            &[addr.clone(), "127.0.0.1:9".into()],
-            &b,
-            &word,
-            None,
-        ));
+        let outcome = ask_addresses(&[addr.clone(), "127.0.0.1:9".into()], &b, &word, None);
         assert_eq!(outcome.asked, 2);
         assert_eq!(outcome.answered, 1);
         assert!(outcome.added >= 1);
         assert!(b.lock().unwrap().contains(&sample.id()).unwrap());
         // Reposée : rien de neuf, rien en double.
-        let again = rt.block_on(ask_addresses(&[addr], &b, &word, None));
+        let again = ask_addresses(&[addr], &b, &word, None);
         assert_eq!(again.added, 0);
     }
 }
