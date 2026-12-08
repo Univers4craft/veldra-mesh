@@ -7,7 +7,7 @@
 use reqwest::StatusCode;
 
 use super::{
-    bad_login, net_error, ratio, session, set_session, Answer, Ask, Login, Status, Torrent,
+    bad_login, net_error, ratio, session, set_session, Answer, Ask, Details, Login, Status, Torrent,
 };
 
 /// Points d'entrée essayés sous l'adresse donnée, du plus courant au moins courant.
@@ -85,6 +85,33 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
         Ask::Add(magnet) => {
             call(login, "load.start", &["", magnet]).await?;
             Ok(Answer::Added)
+        }
+        Ask::Details(hash) => {
+            let upper = hash.to_ascii_uppercase();
+            let target = [upper.as_str()];
+            let name = call(login, "d.name", &target)
+                .await
+                .map_err(|e| {
+                    if e.contains("Could not find info-hash") {
+                        "Ce torrent n'est plus sur la seedbox.".to_owned()
+                    } else {
+                        e
+                    }
+                })?
+                .text();
+            let size = call(login, "d.size_bytes", &target).await?.uint();
+            let done = call(login, "d.completed_bytes", &target).await?.uint();
+            let private = call(login, "d.is_private", &target).await?.int() != 0;
+            let files = call(
+                login,
+                "f.multicall",
+                &[upper.as_str(), "", "f.path=", "f.size_bytes="],
+            )
+            .await?;
+            let trackers = call(login, "t.multicall", &[upper.as_str(), "", "t.url="]).await?;
+            Ok(Answer::Details(details(
+                hash, name, size, done, private, &files, &trackers,
+            )))
         }
         Ask::Status => {
             let mut params = vec!["", "main"];
@@ -304,9 +331,49 @@ fn torrent(row: &[Value]) -> Option<(Torrent, u64)> {
         up_bps: row[5].uint(),
         // rTorrent compte le ratio en millièmes.
         ratio: row[6].int().max(0) as f64 / 1000.0,
+        published: false,
         state,
     };
     Some((t, row[12].uint()))
+}
+
+fn details(
+    hash: &str,
+    name: String,
+    size: u64,
+    done: u64,
+    private: bool,
+    files: &Value,
+    trackers: &Value,
+) -> Details {
+    // Fichier unique : rTorrent donne son seul nom, sans le dossier.
+    let files = files
+        .items()
+        .iter()
+        .filter_map(|row| match row.items() {
+            [path, size, ..] => Some((path.text(), size.uint())),
+            _ => None,
+        })
+        .collect();
+    Details {
+        hash: hash.to_owned(),
+        name,
+        size,
+        progress: if size > 0 {
+            (done as f64 / size as f64).clamp(0.0, 1.0)
+        } else {
+            0.0
+        },
+        private: Some(private),
+        trackers: trackers
+            .items()
+            .iter()
+            .filter_map(|row| row.items().first().map(Value::text))
+            // rTorrent ajoute ses pseudo-trackers « dht:// ».
+            .filter(|u| !u.starts_with("dht://"))
+            .collect(),
+        files,
+    }
 }
 
 /// `global` : débits de réception et d'envoi, puis totaux reçus et envoyés
@@ -382,7 +449,7 @@ mod tests {
                     st.down_bps, st.up_bps, st.free_bytes, st.ratio
                 );
             }
-            Ok(Answer::Added) => unreachable!(),
+            Ok(_) => unreachable!(),
             Err(e) => panic!("{e}"),
         }
         let wrong = Login {
@@ -392,6 +459,21 @@ mod tests {
         set_session(None);
         let refused = rt.block_on(run(&wrong, Ask::Status));
         assert_eq!(refused.err(), Some(bad_login()));
+    }
+
+    #[test]
+    fn details_are_read() {
+        let row = |a: &str, b: i64| Value::Array(vec![Value::Str(a.into()), Value::Int(b)]);
+        let files = Value::Array(vec![row("film.mkv", 90), row("film.nfo", 10)]);
+        let trackers = Value::Array(vec![
+            Value::Array(vec![Value::Str("dht://".into())]),
+            Value::Array(vec![Value::Str("udp://t.example:80/announce".into())]),
+        ]);
+        let d = details("ab", "Film".into(), 100, 100, false, &files, &trackers);
+        assert_eq!(d.progress, 1.0);
+        assert_eq!(d.files.len(), 2);
+        assert_eq!(d.trackers, ["udp://t.example:80/announce"]);
+        assert_eq!(d.private, Some(false));
     }
 
     #[test]

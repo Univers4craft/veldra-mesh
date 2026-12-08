@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::{
-    bad_login, net_error, ratio, session, set_session, Answer, Ask, Login, Status, Torrent,
+    bad_login, net_error, ratio, session, set_session, Answer, Ask, Details, Login, Status, Torrent,
 };
 
 const HEADER: &str = "X-Transmission-Session-Id";
@@ -41,6 +41,46 @@ struct Item {
     error: i64,
 }
 
+/// Contenu d'un torrent, pour le publier.
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct Full {
+    #[serde(default)]
+    hash_string: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    total_size: u64,
+    #[serde(default)]
+    percent_done: f64,
+    #[serde(default)]
+    is_private: Option<bool>,
+    #[serde(default)]
+    files: Vec<FullFile>,
+    #[serde(default)]
+    trackers: Vec<FullTracker>,
+}
+
+#[derive(Deserialize, Default)]
+struct FullFile {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    length: u64,
+}
+
+#[derive(Deserialize, Default)]
+struct FullTracker {
+    #[serde(default)]
+    announce: String,
+}
+
+#[derive(Deserialize, Default)]
+struct FullList {
+    #[serde(default)]
+    torrents: Vec<Full>,
+}
+
 #[derive(Deserialize, Default)]
 struct Torrents {
     #[serde(default)]
@@ -72,6 +112,29 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
         Ask::Add(magnet) => {
             call::<Value>(login, "torrent-add", json!({ "filename": magnet })).await?;
             Ok(Answer::Added)
+        }
+        Ask::Details(hash) => {
+            let fields = [
+                "hashString",
+                "name",
+                "totalSize",
+                "percentDone",
+                "isPrivate",
+                "files",
+                "trackers",
+            ];
+            let list: FullList = call(
+                login,
+                "torrent-get",
+                json!({ "ids": [hash], "fields": fields }),
+            )
+            .await?;
+            let full = list
+                .torrents
+                .into_iter()
+                .next()
+                .ok_or("Ce torrent n'est plus sur la seedbox.")?;
+            Ok(Answer::Details(details(full)))
         }
         Ask::Status => {
             let fields = [
@@ -160,6 +223,7 @@ fn status(list: Torrents, stats: Stats, free: Option<u64>) -> Status {
             down_bps: t.rate_download,
             up_bps: t.rate_upload,
             ratio: t.upload_ratio.max(0.0),
+            published: false,
             state: if t.error != 0 {
                 "erreur"
             } else {
@@ -179,6 +243,18 @@ fn status(list: Torrents, stats: Stats, free: Option<u64>) -> Status {
     }
 }
 
+fn details(t: Full) -> Details {
+    Details {
+        hash: t.hash_string.to_ascii_lowercase(),
+        name: t.name,
+        size: t.total_size,
+        progress: t.percent_done.clamp(0.0, 1.0),
+        private: t.is_private,
+        trackers: t.trackers.into_iter().map(|t| t.announce).collect(),
+        files: t.files.into_iter().map(|f| (f.name, f.length)).collect(),
+    }
+}
+
 fn state(code: i64) -> &'static str {
     match code {
         0 => "pause",
@@ -192,6 +268,19 @@ fn state(code: i64) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn details_are_read() {
+        let raw = r#"{"torrents":[{"hashString":"ABCD","name":"Album","totalSize":30,"percentDone":1,
+            "isPrivate":false,"files":[{"name":"Album/01.flac","length":30,"bytesCompleted":30}],
+            "trackers":[{"announce":"udp://t.example:80/announce","id":0,"tier":0}]}]}"#;
+        let list: FullList = serde_json::from_str(raw).unwrap();
+        let d = details(list.torrents.into_iter().next().unwrap());
+        assert_eq!(d.hash, "abcd");
+        assert_eq!(d.private, Some(false));
+        assert_eq!(d.files, [("Album/01.flac".to_owned(), 30)]);
+        assert_eq!(d.trackers, ["udp://t.example:80/announce"]);
+    }
 
     #[test]
     fn rpc_is_read() {

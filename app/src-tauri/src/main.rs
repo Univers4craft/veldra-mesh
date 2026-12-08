@@ -175,6 +175,8 @@ fn main() {
             seedbox::seedbox_forget,
             seedbox::seedbox_status,
             seedbox::seedbox_send,
+            seedbox::seedbox_publish,
+            seedbox::seedbox_unpublish,
             torznab::torznab_get,
             torznab::torznab_renew_key,
             torznab::torznab_set_lan,

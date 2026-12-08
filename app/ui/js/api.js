@@ -111,6 +111,8 @@ export const api = {
     seedboxForget: () => call('seedbox_forget'),
     seedboxStatus: () => call('seedbox_status'),
     seedboxSend: (magnet) => call('seedbox_send', { magnet }),
+    seedboxPublish: (hash, pseudo, category = null) => call('seedbox_publish', { hash, pseudo, category }),
+    seedboxUnpublish: (hash) => call('seedbox_unpublish', { hash }),
 
     torrents: () => call('torrents_list'),
     torrentsHealth: () => call('torrents_health'),

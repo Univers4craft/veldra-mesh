@@ -138,6 +138,26 @@ impl Importer {
         }
     }
 
+    /// Clé publique qui signe les publications de l'utilisateur.
+    pub fn share_publisher(&self) -> String {
+        self.share_key.public_key_hex()
+    }
+
+    /// Signe avec la clé de partage et range au catalogue une publication de
+    /// l'utilisateur (origine « moi », transmise aux pairs), puis réveille la
+    /// recherche d'infos. Renvoie l'identifiant de la fiche.
+    pub fn publish_own(&self, body: FicheBody) -> Result<String, String> {
+        let fiche = body.sign(&self.share_key).map_err(|e| e.to_string())?;
+        let id = fiche.id();
+        self.catalogue
+            .lock()
+            .map_err(|_| "Catalogue indisponible.".to_owned())?
+            .insert(&fiche, crate::shares::ORIGIN)?;
+        crate::arrivals::new_fiche();
+        self.wake.notify_one();
+        Ok(id)
+    }
+
     /// Donne le nœud DHT, une fois démarré.
     pub fn set_dht(&self, dht: mainline::Dht) {
         let _ = self.dht.set(dht);

@@ -48,3 +48,27 @@ pub async fn seedbox_send(magnet: String) -> CommandResult<Value> {
     )
     .await
 }
+
+#[tauri::command]
+pub async fn seedbox_publish(
+    hash: String,
+    category: Option<String>,
+    pseudo: Option<String>,
+) -> CommandResult<Value> {
+    let body = json!({ "hash": hash, "category": category, "pseudo": pseudo.unwrap_or_default() });
+    service_timeout(
+        "POST",
+        "/v1/seedbox/publier".into(),
+        Some(body),
+        SEEDBOX_TIMEOUT,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn seedbox_unpublish(hash: String) -> CommandResult<Value> {
+    if !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Empreinte de torrent invalide.".into());
+    }
+    service("DELETE", format!("/v1/seedbox/publier/{hash}"), None).await
+}

@@ -1,6 +1,7 @@
 /**
  * Seedbox (onglet de Mes partages) : réglage, état des torrents, débits,
- * ratio, place libre, et envoi d'un magnet ou d'une fiche du catalogue.
+ * ratio, place libre, envoi d'un magnet ou d'une fiche du catalogue, et
+ * publication au catalogue d'un torrent déjà sur la seedbox (elle le partage).
  * Le mot de passe n'est jamais relu par l'interface : le service le garde
  * dans le trousseau du système.
  */
@@ -11,6 +12,9 @@ import { bindDialog, el, errorMessage, formatBytes, formatSpeed, icon, setLoadin
 const REFRESH_MS = 5000;
 const ratioText = (r) => r.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const KIND_LABEL = { qbittorrent: 'qBittorrent', transmission: 'Transmission', deluge: 'Deluge', rtorrent: 'rTorrent' };
+/** Torrents en cours de publication ou de retrait (la liste est redessinée toutes les 5 s). */
+const busy = new Set();
+const publishable = (x) => !x.published && x.progress >= 1 && x.state !== 'erreur';
 
 /** Réglage connu, pour le bouton « Envoyer à la seedbox » des fiches. */
 let config = { configured: false };
@@ -27,6 +31,7 @@ export function initSeedbox(view) {
     const none = pane.querySelector('[data-seedbox-none]');
     const search = pane.querySelector('[data-seedbox-search]');
     const sendForm = pane.querySelector('[data-seedbox-send]');
+    const publishAll = pane.querySelector('[data-seedbox-publish-all]');
     const dialog = document.getElementById('seedbox-dialog');
     const form = dialog.querySelector('[data-form="seedbox"]');
     bindDialog(dialog);
@@ -38,6 +43,33 @@ export function initSeedbox(view) {
     pane.querySelectorAll('[data-seedbox-setup]').forEach((b) => b.addEventListener('click', openDialog));
     pane.querySelector('[data-seedbox-refresh]').addEventListener('click', () => poll());
     search.addEventListener('input', () => renderList());
+    publishAll.addEventListener('click', async () => {
+        const todo = (last?.torrents ?? []).filter((x) => publishable(x) && !busy.has(x.hash));
+        if (!todo.length) {
+            toast(t('seedbox.publishNone'));
+            return;
+        }
+        setLoading(publishAll, true);
+        const pseudo = await myPseudo();
+        let done = 0;
+        let refused = 0;
+        for (const x of todo) {
+            busy.add(x.hash);
+            renderList();
+            try {
+                await api.seedboxPublish(x.hash, pseudo);
+                x.published = true;
+                done += 1;
+            } catch {
+                refused += 1;
+            } finally {
+                busy.delete(x.hash);
+            }
+        }
+        setLoading(publishAll, false);
+        toast(t('seedbox.publishedAll', { done, refused }), refused && !done ? 'error' : undefined);
+        poll();
+    });
     sendForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         const magnet = sendForm.elements.magnet.value.trim();
@@ -149,7 +181,38 @@ export function initSeedbox(view) {
         const items = (last?.torrents ?? []).filter((x) => !text || x.name.toLowerCase().includes(text));
         none.hidden = !last || items.length > 0;
         none.textContent = t(last?.torrents.length ? 'shares.noMatch' : 'seedbox.none');
-        list.replaceChildren(...items.map(row));
+        list.replaceChildren(...items.map((x) => row(x, { publish, unpublish })));
+        publishAll.hidden = !(last?.torrents ?? []).some(publishable);
+    }
+
+    async function publish(x) {
+        busy.add(x.hash);
+        renderList();
+        try {
+            const r = await api.seedboxPublish(x.hash, await myPseudo());
+            x.published = true;
+            toast(t('seedbox.published', { name: r.title ?? x.name }));
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        } finally {
+            busy.delete(x.hash);
+            renderList();
+        }
+    }
+
+    async function unpublish(x) {
+        busy.add(x.hash);
+        renderList();
+        try {
+            await api.seedboxUnpublish(x.hash);
+            x.published = false;
+            toast(t('seedbox.unpublished', { name: x.name }));
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        } finally {
+            busy.delete(x.hash);
+            renderList();
+        }
     }
 
     return {
@@ -161,7 +224,13 @@ export function initSeedbox(view) {
     };
 }
 
-function row(x) {
+/** Pseudo de la session, affiché comme éditeur de la fiche. */
+async function myPseudo() {
+    const auth = await api.authState().catch(() => ({}));
+    return auth.session?.pseudo ?? '';
+}
+
+function row(x, actions) {
     const pct = Math.floor(x.progress * 100);
     const meta = [
         t(`seedbox.state.${x.state}`),
@@ -173,8 +242,31 @@ function row(x) {
     ].filter(Boolean).join(' · ');
     return el('li', { class: 'card seedbox__item', dataset: { state: x.state } },
         el('span', { class: 'seedbox__item-name', text: x.name, title: x.name }),
+        publishControl(x, actions),
         el('span', { class: 'seedbox__item-meta', text: meta }),
         el('progress', { class: 'progress', max: '100', value: String(pct), 'aria-label': x.name }));
+}
+
+/** « Publier dans le catalogue », ou « Publié » avec de quoi retirer la fiche. */
+function publishControl(x, { publish, unpublish }) {
+    const wrap = el('span', { class: 'seedbox__item-publish' });
+    if (x.published) {
+        wrap.append(
+            el('span', { class: 'seedbox__published', text: t('seedbox.isPublished') }),
+            el('button', {
+                class: 'btn btn--ghost btn--sm', type: 'button', title: t('seedbox.unpublishHelp'),
+                onclick: () => unpublish(x),
+            }, t('seedbox.unpublish')),
+        );
+    } else if (x.progress >= 1 && x.state !== 'erreur') {
+        wrap.append(el('button', {
+            class: 'btn btn--ghost btn--sm', type: 'button', title: t('seedbox.publishHelp'),
+            onclick: () => publish(x),
+        }, icon('upload', 'icon--sm'), t('seedbox.publish')));
+    }
+    const button = wrap.querySelector('button');
+    if (button && busy.has(x.hash)) setLoading(button, true);
+    return wrap;
 }
 
 function isLocal(url) {

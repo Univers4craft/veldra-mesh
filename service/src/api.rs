@@ -361,7 +361,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         .filter(|r| r.is_empty() || r.starts_with('/'))
     {
         let path: Vec<&str> = rest.trim_start_matches('/').split('/').collect();
-        return crate::seedbox::api::route(&s.rt, request, &path);
+        return crate::seedbox::api::route(s, request, &path);
     }
 
     if let Some(reply) = crate::compat::route(&s.engine, &s.rt, request) {
