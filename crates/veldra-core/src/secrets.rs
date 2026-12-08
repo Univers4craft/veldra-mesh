@@ -34,15 +34,18 @@ pub enum ApiKey {
     /// Facultative : Google Books répond aussi sans clé, avec un quota
     /// plus serré.
     GoogleBooks,
+    /// Facultative : sous-titres de la visionneuse.
+    OpenSubtitles,
 }
 
 impl ApiKey {
-    pub const ALL: [ApiKey; 5] = [
+    pub const ALL: [ApiKey; 6] = [
         Self::Tmdb,
         Self::AcoustId,
         Self::IgdbClientId,
         Self::IgdbClientSecret,
         Self::GoogleBooks,
+        Self::OpenSubtitles,
     ];
 
     pub fn id(self) -> &'static str {
@@ -52,6 +55,7 @@ impl ApiKey {
             Self::IgdbClientId => "igdb_client_id",
             Self::IgdbClientSecret => "igdb_client_secret",
             Self::GoogleBooks => "google_books",
+            Self::OpenSubtitles => "opensubtitles",
         }
     }
 

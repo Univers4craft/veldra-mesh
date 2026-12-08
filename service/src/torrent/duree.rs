@@ -100,6 +100,7 @@ impl SeedTimes {
         })
     }
 
+    #[cfg(test)]
     pub fn is_ended(&self, hash: &str) -> bool {
         self.entries.get(hash).is_some_and(|e| e.ended)
     }

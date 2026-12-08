@@ -58,6 +58,7 @@ mod seedbox;
 mod serveur;
 mod shares;
 mod startup;
+mod subtitles;
 #[cfg(test)]
 mod testdata;
 mod tmdb;

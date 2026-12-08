@@ -9,6 +9,7 @@ import { api } from './api.js';
 import * as details from './download-details.js';
 import { availabilityLine, problemBox, queueSummary, renderHealth } from './download-problems.js';
 import { executablesBox } from './fiche-executables.js';
+import { playbackLine } from './resume.js';
 import { seedButton, seedLine } from './seed-time.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, formatBytes, formatDuration, formatSpeed, icon, setLoading, toast } from './ui.js';
@@ -166,6 +167,7 @@ function row(item, { act, askRemove, health, toggle, refresh }) {
         el('div', { class: 'download__meta' }, el('span', { text: `${percent.toLocaleString(locale())} %` }), meta.map((m) => el('span', { text: m }))),
         el('div', { class: 'download__meta' }, availabilityLine(item)),
         seedLine(item, () => act(item, 'reprendre')),
+        !['metadonnees', 'erreur'].includes(item.state) && playbackLine(item, () => details.mainButton(item)?.click(), refresh),
         problemBox(item, health),
         executablesBox(item.executables),
         details.panelFor(item));

@@ -592,3 +592,28 @@ pub async fn maker_start(path: String, trackers: Vec<String>) -> CommandResult<V
     )
     .await
 }
+
+/// Sous-titres OpenSubtitles : recherche par titre et langue.
+#[tauri::command]
+pub async fn subtitles_search(query: String, lang: String) -> CommandResult<Value> {
+    if query.len() > 400 || lang.len() > 8 {
+        return Err("Recherche trop longue.".into());
+    }
+    service(
+        "POST",
+        "/v1/sous-titres/recherche".into(),
+        Some(json!({ "query": query, "lang": lang })),
+    )
+    .await
+}
+
+/// Sous-titres OpenSubtitles : texte du fichier choisi.
+#[tauri::command]
+pub async fn subtitles_download(file_id: u64) -> CommandResult<Value> {
+    service(
+        "POST",
+        "/v1/sous-titres/telecharger".into(),
+        Some(json!({ "file_id": file_id })),
+    )
+    .await
+}

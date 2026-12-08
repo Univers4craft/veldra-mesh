@@ -120,6 +120,7 @@ fn kind(method: &Method, url: &str) -> Kind {
         | ["v1", "maj", "verifier" | "source" | "installer"]
         | ["v1", "pseudo", "verifier"]
         | ["v1", "demandes", "recherche"]
+        | ["v1", "sous-titres", ..]
         | ["v1", "outils", "torrent"]
         | ["v1", "scan"] => Kind::Waiting,
         ["v1", "ffmpeg" | "demandes"] if *method == Method::Post => Kind::Waiting,
@@ -968,6 +969,31 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 crate::torrent::duree::parse(seed.days, seed.until, now).map_err(|e| (400, e))?;
             s.engine.set_seed_time(id, limit).map_err(bad)?;
             Ok(json!({}))
+        }
+        // Sous-titres OpenSubtitles (clé de l'utilisateur) : recherche par
+        // titre et langue, puis téléchargement d'un fichier choisi.
+        (Method::Post, ["v1", "sous-titres", "recherche"]) => {
+            #[derive(Deserialize)]
+            struct Search {
+                query: String,
+                lang: String,
+            }
+            let q: Search = body(request)?;
+            to_json(
+                s.rt.block_on(crate::subtitles::search(&q.query, &q.lang))
+                    .map_err(bad)?,
+            )
+        }
+        (Method::Post, ["v1", "sous-titres", "telecharger"]) => {
+            #[derive(Deserialize)]
+            struct Download {
+                file_id: u64,
+            }
+            let d: Download = body(request)?;
+            to_json(
+                s.rt.block_on(crate::subtitles::download(d.file_id))
+                    .map_err(bad)?,
+            )
         }
         (Method::Post, ["v1", "torrents", id, action]) => {
             match *action {

@@ -383,6 +383,14 @@ const commands = {
             ? { state: 'pret', name: 'Exemple', files: 3, names: ['Exemple/Setup.exe'], total: 1 }
             : { state: 'pret', name: 'Film', files: 2, names: [], total: 0 };
     },
+    subtitles_search: ({ query, lang }) => {
+        if (!keys.opensubtitles) throw 'no_key';
+        return [1, 2, 3].map((n) => ({ file_id: 900 + n, name: `${query.replace(/ /g, '.')}.${lang}.${n === 1 ? 'WEB' : n === 2 ? 'BluRay' : 'HI'}.srt`, language: lang, downloads: 1200 / n, hearing_impaired: n === 3 }));
+    },
+    subtitles_download: ({ fileId }) => ({
+        name: `opensubtitles-${fileId}.srt`, remaining: 17,
+        text: '1\n00:00:00,500 --> 00:00:03,500\nSous-titre d\'OpenSubtitles (aperçu).\n\n2\n00:00:04,000 --> 00:00:07,000\n<i>Rien n\'est exécuté.</i>\n',
+    }),
     torrent_seed_time: ({ id, days, until }) => {
         const item = torrents.find((t) => t.id === id);
         const finished = item.seed?.finished_at ?? (item.progress >= 1 ? Math.floor(Date.now() / 1000) - 3600 : null);
@@ -543,7 +551,7 @@ const commands = {
     maj_countersign: () => Object.assign(maj, { latest: { ...maj.latest, legacy: true } }),
     app_restart: () => null,
     interface_set: ({ prefs }) => { interfacePrefs = prefs; return prefs; },
-    api_keys: () => ['tmdb', 'acoustid', 'igdb_client_id', 'igdb_client_secret', 'google_books'].map((id) => ({ id, hint: keys[id]?.slice(-4) ?? null })),
+    api_keys: () => ['tmdb', 'acoustid', 'igdb_client_id', 'igdb_client_secret', 'google_books', 'opensubtitles'].map((id) => ({ id, hint: keys[id]?.slice(-4) ?? null })),
     api_key_set: ({ id, value }) => { if (value) keys[id] = value; else delete keys[id]; },
     api_key_test: ({ id }) => (keys[id] ?? '').length >= 16,
     key_helper_open: () => {

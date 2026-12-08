@@ -91,10 +91,12 @@ impl Channels {
         }
     }
 
+    #[cfg(test)]
     pub fn keys(&self) -> Vec<String> {
         self.lock().iter().map(|c| c.publisher.clone()).collect()
     }
 
+    #[cfg(test)]
     pub fn is_followed(&self, publisher: &str) -> bool {
         self.lock().iter().any(|c| c.publisher == publisher)
     }

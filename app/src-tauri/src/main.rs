@@ -200,6 +200,8 @@ fn main() {
             proxy::torrent_contents,
             proxy::torrent_action,
             proxy::torrent_seed_time,
+            proxy::subtitles_search,
+            proxy::subtitles_download,
             torrent_file::torrent_file,
             media::torrent_files,
             media::torrent_detail,
