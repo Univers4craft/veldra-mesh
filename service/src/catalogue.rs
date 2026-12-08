@@ -3,6 +3,7 @@
 //!
 //! Seules des fiches dont la signature est valide y entrent.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
@@ -498,13 +499,8 @@ impl Catalogue {
             )?;
         }
         if version < 17 {
-            // Mes fiches revenues des pairs en double d'une fiche de ce PC
-            // (même torrent, publiées séparément) : `insert` les écarte
-            // désormais, on retire celles déjà là.
-            // Refait au démarrage suivant si l'index manque encore.
-            if catalogue.drop_own_echoes(None)?.is_some() {
-                catalogue.db.execute_batch("PRAGMA user_version = 17;")?;
-            }
+            catalogue.index_joined_titles()?;
+            catalogue.db.execute_batch("PRAGMA user_version = 17;")?;
         }
         Ok(catalogue)
     }
@@ -536,6 +532,10 @@ impl Catalogue {
             if let Some(hash) = b.magnet.as_deref().and_then(hashes::btih) {
                 if self.has_local_copy(&b.publisher, &hash, source_key(fiche).as_deref())? {
                     return Err("Déjà sur ce PC.".into());
+                }
+                // Un élément Archive.org déjà là, importé sous une autre clé.
+                if is_archive(fiche) && self.has_archive_copy(&hash, &id)? {
+                    return Err("Déjà sur ce PC (Archive.org).".into());
                 }
             }
         }
@@ -611,7 +611,7 @@ impl Catalogue {
             .map_err(|e| e.to_string())?;
         tx.execute(
             "INSERT INTO fiches_fts (rowid, id, title, body) VALUES (fts_row(?1), ?1, ?2, ?3)",
-            params![id, b.title, body_text],
+            params![id, fts_title(&b.title), body_text],
         )
         .map_err(|e| e.to_string())?;
         set_genres(&tx, &id, &genres).map_err(|e| e.to_string())?;
@@ -633,8 +633,98 @@ impl Catalogue {
         if origin != ORIGIN_PEER {
             // Publiée ici après être revenue d'un pair : la copie du pair part.
             self.drop_own_echoes(Some(&id)).map_err(|e| e.to_string())?;
+            if is_archive(fiche) {
+                if let Some(hash) = b.magnet.as_deref().and_then(hashes::btih) {
+                    self.drop_archive_echoes(&hash, &id)
+                        .map_err(|e| e.to_string())?;
+                }
+            }
         }
         Ok(())
+    }
+
+    /// Vrai si une autre fiche Archive.org a ce torrent.
+    fn has_archive_copy(&self, hash: &str, id: &str) -> Result<bool, String> {
+        self.db
+            .query_row(
+                &format!(
+                    "SELECT EXISTS (SELECT 1 FROM fiche_hashes h JOIN fiches g ON g.id = h.id
+                     WHERE h.hash = ?1 AND g.id != ?2 AND {ARCHIVE_SOURCE})"
+                ),
+                params![hash, id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())
+    }
+
+    /// Importé ici : les copies Archive.org de ce torrent reçues des pairs
+    /// partent.
+    fn drop_archive_echoes(&self, hash: &str, id: &str) -> rusqlite::Result<usize> {
+        let ids: Vec<String> = self
+            .db
+            .prepare(&format!(
+                "SELECT g.id FROM fiche_hashes h JOIN fiches g ON g.id = h.id
+                 WHERE h.hash = ?1 AND g.id != ?2 AND g.origin = ?3 AND {ARCHIVE_SOURCE}"
+            ))?
+            .query_map(params![hash, id, ORIGIN_PEER], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let ids = serde_json::to_string(&ids).unwrap_or_default();
+        self.remove_where("id IN (SELECT value FROM json_each(?1))", &ids)
+    }
+
+    /// Ménage des doublons arrivés avant que `insert` les écarte, par
+    /// petits lots : mes fiches revenues des pairs (voir `drop_own_echoes`),
+    /// puis les copies Archive.org (`drop_archive_copies`). Rend le nombre
+    /// de fiches retirées ; 0 quand il n'y a plus rien à faire. Le service
+    /// l'appelle en boucle en arrière-plan, sans bloquer le catalogue plus
+    /// d'un lot à la fois.
+    pub fn tidy_step(&self) -> rusqlite::Result<usize> {
+        let own = self.drop_own_echoes(None)?.unwrap_or(0);
+        Ok(own + self.drop_archive_copies(TIDY_BATCH)?)
+    }
+
+    /// Une seule fiche par élément Archive.org : celle importée ici, sinon
+    /// la première arrivée. Retire au plus `max` fiches. Lit l'index
+    /// `fiches_origin` seulement (la source est rangée après l'image).
+    fn drop_archive_copies(&self, max: usize) -> rusqlite::Result<usize> {
+        let rows: Vec<(i64, String, String)> = self
+            .db
+            .prepare(&format!(
+                "SELECT rowid, origin, source FROM fiches INDEXED BY fiches_origin
+                 WHERE {ARCHIVE_SOURCE_BARE} ORDER BY rowid"
+            ))?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut kept: HashMap<&str, (i64, bool)> = HashMap::new();
+        let mut drop = Vec::new();
+        for (row, origin, source) in &rows {
+            let Some(item) = source.split_once(":archive_org:").map(|(_, i)| i) else {
+                continue;
+            };
+            let local = origin != ORIGIN_PEER;
+            match kept.get(item) {
+                None => {
+                    kept.insert(item, (*row, local));
+                }
+                Some(&(first, first_local)) => {
+                    if local && !first_local {
+                        drop.push(first);
+                        kept.insert(item, (*row, local));
+                    } else {
+                        drop.push(*row);
+                    }
+                }
+            }
+        }
+        drop.truncate(max);
+        if drop.is_empty() {
+            return Ok(0);
+        }
+        let rows = serde_json::to_string(&drop).unwrap_or_default();
+        self.remove_where("rowid IN (SELECT value FROM json_each(?1))", &rows)
     }
 
     /// Vrai si ce PC a une fiche à lui (pas reçue d'un pair), signée de
@@ -1211,6 +1301,30 @@ impl Catalogue {
         tx.commit()
     }
 
+    /// Ajoute aux fiches existantes leurs mots à trait d'union écrits d'un
+    /// bloc (voir `fts_title`). Lit l'index des titres, pas les fiches.
+    fn index_joined_titles(&self) -> rusqlite::Result<()> {
+        let rows: Vec<(i64, String)> = {
+            let mut stmt = self.db.prepare(
+                "SELECT rowid, title FROM fiches INDEXED BY fiches_title WHERE title LIKE '%-%'",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let tx = self.db.unchecked_transaction()?;
+        for (row, title) in rows {
+            let joined = suggest::joined(&title);
+            if !joined.is_empty() {
+                tx.execute(
+                    "UPDATE fiches_fts SET title = title || ' ' || ?2
+                     WHERE rowid = (SELECT fts_row(id) FROM fiches WHERE rowid = ?1)",
+                    rusqlite::params![row, joined],
+                )?;
+            }
+        }
+        tx.commit()
+    }
+
     /// Titre le plus proche d'une recherche qui n'a rien donné.
     fn suggest(&self, query: &str, hide_adult: bool) -> rusqlite::Result<Option<String>> {
         let mut stmt = self
@@ -1447,6 +1561,30 @@ pub fn source_key(fiche: &Fiche) -> Option<String> {
     Some(format!("{}:{name}:{id}", fiche.body.publisher))
 }
 
+/// Titre rangé dans l'index de recherche : avec ses mots à trait d'union
+/// écrits d'un bloc (« spiderman » trouve « Spider-Man »).
+fn fts_title(title: &str) -> String {
+    let joined = suggest::joined(title);
+    if joined.is_empty() {
+        title.to_owned()
+    } else {
+        format!("{title} {joined}")
+    }
+}
+
+/// Fiches retirées par lot du ménage (voir `tidy_step`) : quelques
+/// secondes d'écriture au plus, les lectures du catalogue continuent.
+const TIDY_BATCH: usize = 1000;
+
+/// Fiche importée d'Archive.org (par ce PC ou un autre).
+fn is_archive(fiche: &Fiche) -> bool {
+    fiche.body.external_ids.contains_key("archive_org")
+}
+
+/// Condition SQL sur `g` : fiche importée d'Archive.org (voir `source_key`).
+const ARCHIVE_SOURCE: &str = r"g.source LIKE '%:archive\_org:%' ESCAPE '\'";
+const ARCHIVE_SOURCE_BARE: &str = r"source LIKE '%:archive\_org:%' ESCAPE '\'";
+
 /// Origine des fiches reçues des pairs (voir `crate::peers::ORIGIN`).
 const ORIGIN_PEER: &str = "pair";
 
@@ -1653,7 +1791,7 @@ mod tests {
                 hash.to_string().repeat(40)
             ));
             body.external_ids =
-                std::collections::BTreeMap::from([("archive_org".to_owned(), source.to_owned())]);
+                std::collections::BTreeMap::from([("essai".to_owned(), source.to_owned())]);
             body.sign(id).unwrap()
         };
         c.insert(&fiche(&moi, "ici", 'a'), "moi").unwrap();
@@ -1688,6 +1826,69 @@ mod tests {
         assert_eq!(
             titles,
             ["autre-torrent", "ici", "meme-torrent", "republiee"]
+        );
+    }
+
+    /// Un même élément Archive.org importé sous plusieurs clés : une seule
+    /// fiche, de préférence celle importée ici.
+    #[test]
+    fn archive_org_une_seule_fois() {
+        let c = Catalogue::in_memory().unwrap();
+        let (_, sample) = filled().since(0, 1).unwrap().remove(0);
+        let fiche = |item: &str, hash: char| {
+            let id = veldra_core::Identity::generate();
+            let mut body = sample.body.clone();
+            body.publisher = id.public_key_hex();
+            body.title = item.into();
+            body.magnet = Some(format!(
+                "magnet:?xt=urn:btih:{}",
+                hash.to_string().repeat(40)
+            ));
+            body.external_ids =
+                std::collections::BTreeMap::from([("archive_org".to_owned(), item.to_owned())]);
+            body.sign(&id).unwrap()
+        };
+        c.insert(&fiche("art_of_war", 'a'), "pair").unwrap();
+        assert!(c.insert(&fiche("art_of_war", 'a'), "pair").is_err());
+        c.insert(&fiche("odyssee", 'b'), "pair").unwrap();
+        // Importé ici ensuite : la copie du pair part.
+        c.insert(&fiche("art_of_war", 'a'), "archive").unwrap();
+        let count = |sql: &str| -> i64 { c.db.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(
+            count("SELECT COUNT(*) FROM fiches WHERE title = 'art_of_war'"),
+            1
+        );
+        assert_eq!(
+            count("SELECT COUNT(*) FROM fiches WHERE origin = 'archive'"),
+            1
+        );
+        // Copies d'avant la correction (quatre reçues, une importée ici en
+        // dernier) : le ménage garde celle d'ici.
+        for _ in 0..4 {
+            c.insert(&fiche("odyssee", 'c'), "moi").unwrap();
+        }
+        c.db.execute_batch(
+            "UPDATE fiches SET origin = 'pair' WHERE source LIKE '%:archive_org:odyssee';
+             UPDATE fiches SET origin = 'archive' WHERE rowid =
+                 (SELECT MAX(rowid) FROM fiches WHERE source LIKE '%:archive_org:odyssee');",
+        )
+        .unwrap();
+        assert_eq!(
+            count("SELECT COUNT(*) FROM fiches WHERE source LIKE '%:archive_org:odyssee'"),
+            5
+        );
+        assert_eq!(c.drop_archive_copies(usize::MAX).unwrap(), 4);
+        assert_eq!(
+            count("SELECT COUNT(*) FROM fiches WHERE source LIKE '%:archive_org:odyssee'"),
+            1
+        );
+        assert_eq!(
+            count("SELECT COUNT(*) FROM fiches WHERE source LIKE '%:archive_org:odyssee' AND origin = 'archive'"),
+            1
+        );
+        assert_eq!(
+            count("SELECT COUNT(*) FROM fiches WHERE title = 'art_of_war'"),
+            1
         );
     }
 

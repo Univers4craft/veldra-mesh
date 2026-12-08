@@ -339,7 +339,7 @@ mod tests {
             description: String::new(),
             tags: Vec::new(),
             details: BTreeMap::new(),
-            external_ids: BTreeMap::from([("archive_org".to_owned(), title.to_owned())]),
+            external_ids: BTreeMap::from([("essai".to_owned(), title.to_owned())]),
             size_bytes: 1,
             magnet: None,
             image_hex: None,

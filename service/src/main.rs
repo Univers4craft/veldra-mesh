@@ -182,6 +182,32 @@ fn run() -> std::io::Result<()> {
     startup::step("import et partages");
     let data = paths::data_dir();
     let catalogue = Arc::new(Mutex::new(catalogue));
+    // Doublons arrivés avant les versions qui les écartent : retirés par
+    // petits lots, le catalogue reste disponible entre deux.
+    {
+        let catalogue = catalogue.clone();
+        let _ = std::thread::Builder::new()
+            .name("menage-catalogue".into())
+            .spawn(move || {
+                let mut total = 0;
+                loop {
+                    let step = catalogue.lock().map(|c| c.tidy_step());
+                    match step {
+                        Ok(Ok(0)) => break,
+                        Ok(Ok(n)) => total += n,
+                        Ok(Err(e)) => {
+                            eprintln!("ménage du catalogue : {e}");
+                            break;
+                        }
+                        Err(_) => break,
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(500));
+                }
+                if total > 0 {
+                    eprintln!("ménage du catalogue : {total} doublons retirés");
+                }
+            });
+    }
     let wake_enrich = Arc::new(tokio::sync::Notify::new());
     let wake_meta = Arc::new(tokio::sync::Notify::new());
     let importer = import::Importer::new(

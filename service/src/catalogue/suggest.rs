@@ -78,7 +78,11 @@ pub fn best<'a>(query: &str, titles: impl Iterator<Item = &'a str>) -> Option<St
 /// titre ; `None` si un mot ne ressemble à rien.
 fn score(wanted: &[String], words: &[String]) -> Option<f64> {
     let mut total = 0.0;
-    for w in wanted {
+    let mut counted = 0;
+    // Un chiffre ou une lettre seule (« 2.0 ») ne départage rien : le
+    // titre du catalogue n'en a peut-être pas (« M3GAN » pour « M3GAN 2.0 »).
+    for w in wanted.iter().filter(|w| w.chars().count() > 1) {
+        counted += 1;
         let best = words
             .iter()
             .map(|t| word_similarity(w, t))
@@ -88,7 +92,25 @@ fn score(wanted: &[String], words: &[String]) -> Option<f64> {
         }
         total += best;
     }
-    Some(total / wanted.len() as f64)
+    (counted > 0).then(|| total / counted as f64)
+}
+
+/// Mots à trait d'union écrits d'un bloc (« Spider-Man » → « spiderman »),
+/// ajoutés au titre dans l'index : on les tape souvent ainsi.
+pub fn joined(title: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for chunk in
+        title.split(|c: char| c.is_whitespace() || matches!(c, '.' | '_' | '(' | ')' | '[' | ']'))
+    {
+        let parts: Vec<&str> = chunk.split('-').collect();
+        if parts.len() > 1 && parts.iter().all(|p| p.chars().any(char::is_alphabetic)) {
+            let word = plain(&parts.concat()).replace(' ', "");
+            if !out.contains(&word) {
+                out.push(word);
+            }
+        }
+    }
+    out.join(" ")
 }
 
 /// 1.0 pour deux mots identiques ; un début de mot compte presque autant.
@@ -145,5 +167,24 @@ mod tests {
             Some("Amélie Poulain")
         );
         assert_eq!(best("zzzz", titles.into_iter()), None);
+        // Le titre n'a pas le « 2.0 » tapé.
+        assert_eq!(
+            best("megane 2.0", ["M3GAN", "Matrix"].into_iter()).as_deref(),
+            Some("M3GAN")
+        );
+    }
+
+    #[test]
+    fn mots_a_trait_d_union_d_un_bloc() {
+        assert_eq!(joined("Spider-Man: No Way Home"), "spiderman");
+        assert_eq!(
+            joined("Spider-Man.Brand.New.Day.2026.WEB-DL.H265"),
+            "spiderman webdl"
+        );
+        assert_eq!(
+            joined("Jean-Pierre et Marie-Claire"),
+            "jeanpierre marieclaire"
+        );
+        assert_eq!(joined("2001 - l'odyssée 1-2"), "");
     }
 }

@@ -176,13 +176,17 @@ impl Importer {
     /// fréquence choisie, ou si une source active n'a encore aucune fiche.
     /// Au démarrage, le catalogue enregistré suffit.
     pub fn start_if_due(&self, sources: &CatalogueSources) {
-        let last = self.status().finished_at;
-        let stale = due(last, sources.refresh_secs());
+        let status = self.status();
+        let stale = due(status.finished_at, sources.refresh_secs());
+        // Les fiches d'un dossier de .torrent sont publiées (origine « moi ») :
+        // son compte de fiches dit s'il a déjà été lu. Sans lui, l'import
+        // repartait à chaque démarrage et, long, ne finissait jamais.
         let empty = self.catalogue.lock().is_ok_and(|c| {
             let counts = c.origin_counts().unwrap_or_default();
-            active_origins(sources)
-                .iter()
-                .any(|o| !counts.iter().any(|(origin, n)| origin == o && *n > 0))
+            active_origins(sources).iter().any(|o| {
+                !counts.iter().any(|(origin, n)| origin == o && *n > 0)
+                    && status.folder_counts.get(o).is_none_or(|n| *n == 0)
+            })
         });
         if stale || empty {
             self.start(sources);
@@ -365,8 +369,9 @@ impl Importer {
     }
 
     async fn run(&self, jobs: Vec<Job>) -> anyhow::Result<()> {
+        // Archive.org met parfois plus de 30 s à répondre à une recherche.
         let client = crate::vpn::client()
-            .timeout(Duration::from_secs(30))
+            .timeout(Duration::from_secs(90))
             .user_agent(concat!("VeldraMesh/", env!("CARGO_PKG_VERSION")))
             .build()?;
         let safe = crate::safe_http::client(Duration::from_secs(30))?;
