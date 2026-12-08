@@ -499,7 +499,8 @@ impl Catalogue {
             )?;
         }
         if version < 17 {
-            catalogue.index_joined_titles()?;
+            // Version 17 indexait ici les mots à trait d'union : fait
+            // désormais en arrière-plan (`tidy_once`), le numéro reste pris.
             catalogue.db.execute_batch("PRAGMA user_version = 17;")?;
         }
         Ok(catalogue)
@@ -533,9 +534,11 @@ impl Catalogue {
                 if self.has_local_copy(&b.publisher, &hash, source_key(fiche).as_deref())? {
                     return Err("Déjà sur ce PC.".into());
                 }
-                // Un élément Archive.org déjà là, importé sous une autre clé.
-                if is_archive(fiche) && self.has_archive_copy(&hash, &id)? {
-                    return Err("Déjà sur ce PC (Archive.org).".into());
+                // Un élément Archive.org que ce PC a déjà importé lui-même.
+                if let Some(suffix) = archive_suffix(fiche) {
+                    if self.has_archive_copy(&hash, &suffix)? {
+                        return Err("Déjà sur ce PC (Archive.org).".into());
+                    }
                 }
             }
         }
@@ -633,40 +636,44 @@ impl Catalogue {
         if origin != ORIGIN_PEER {
             // Publiée ici après être revenue d'un pair : la copie du pair part.
             self.drop_own_echoes(Some(&id)).map_err(|e| e.to_string())?;
-            if is_archive(fiche) {
-                if let Some(hash) = b.magnet.as_deref().and_then(hashes::btih) {
-                    self.drop_archive_echoes(&hash, &id)
-                        .map_err(|e| e.to_string())?;
-                }
+            if let (Some(suffix), Some(hash)) = (
+                archive_suffix(fiche),
+                b.magnet.as_deref().and_then(hashes::btih),
+            ) {
+                self.drop_archive_echoes(&hash, &suffix, &id)
+                    .map_err(|e| e.to_string())?;
             }
         }
         Ok(())
     }
 
-    /// Vrai si une autre fiche Archive.org a ce torrent.
-    fn has_archive_copy(&self, hash: &str, id: &str) -> Result<bool, String> {
+    /// Vrai si ce PC a importé lui-même cet élément Archive.org (`suffix`,
+    /// « :archive_org:<identifiant> »), avec ce torrent. Une fiche reçue d'un
+    /// pair ne compte pas : sinon un pair arrivé le premier, avec une fausse
+    /// description, empêcherait les autres d'entrer.
+    fn has_archive_copy(&self, hash: &str, suffix: &str) -> Result<bool, String> {
         self.db
             .query_row(
-                &format!(
-                    "SELECT EXISTS (SELECT 1 FROM fiche_hashes h JOIN fiches g ON g.id = h.id
-                     WHERE h.hash = ?1 AND g.id != ?2 AND {ARCHIVE_SOURCE})"
-                ),
-                params![hash, id],
+                "SELECT EXISTS (SELECT 1 FROM fiche_hashes h JOIN fiches g ON g.id = h.id
+                 WHERE h.hash = ?1 AND g.origin != ?2
+                   AND substr(g.source, -length(?3)) = ?3)",
+                params![hash, ORIGIN_PEER, suffix],
                 |r| r.get(0),
             )
             .map_err(|e| e.to_string())
     }
 
-    /// Importé ici : les copies Archive.org de ce torrent reçues des pairs
-    /// partent.
-    fn drop_archive_echoes(&self, hash: &str, id: &str) -> rusqlite::Result<usize> {
+    /// Importé ici : les copies de cet élément Archive.org, même torrent,
+    /// reçues des pairs partent.
+    fn drop_archive_echoes(&self, hash: &str, suffix: &str, id: &str) -> rusqlite::Result<usize> {
         let ids: Vec<String> = self
             .db
-            .prepare(&format!(
+            .prepare(
                 "SELECT g.id FROM fiche_hashes h JOIN fiches g ON g.id = h.id
-                 WHERE h.hash = ?1 AND g.id != ?2 AND g.origin = ?3 AND {ARCHIVE_SOURCE}"
-            ))?
-            .query_map(params![hash, id, ORIGIN_PEER], |r| r.get(0))?
+                 WHERE h.hash = ?1 AND g.id != ?2 AND g.origin = ?3
+                   AND substr(g.source, -length(?4)) = ?4",
+            )?
+            .query_map(params![hash, id, ORIGIN_PEER, suffix], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         if ids.is_empty() {
             return Ok(0);
@@ -675,51 +682,58 @@ impl Catalogue {
         self.remove_where("id IN (SELECT value FROM json_each(?1))", &ids)
     }
 
-    /// Ménage des doublons arrivés avant que `insert` les écarte, par
-    /// petits lots : mes fiches revenues des pairs (voir `drop_own_echoes`),
-    /// puis les copies Archive.org (`drop_archive_copies`). Rend le nombre
-    /// de fiches retirées ; 0 quand il n'y a plus rien à faire. Le service
-    /// l'appelle en boucle en arrière-plan, sans bloquer le catalogue plus
-    /// d'un lot à la fois.
-    pub fn tidy_step(&self) -> rusqlite::Result<usize> {
-        let own = self.drop_own_echoes(None)?.unwrap_or(0);
-        Ok(own + self.drop_archive_copies(TIDY_BATCH)?)
-    }
-
-    /// Une seule fiche par élément Archive.org : celle importée ici, sinon
-    /// la première arrivée. Retire au plus `max` fiches. Lit l'index
-    /// `fiches_origin` seulement (la source est rangée après l'image).
-    fn drop_archive_copies(&self, max: usize) -> rusqlite::Result<usize> {
+    /// Ménage des doublons arrivés avant que `insert` les écarte. Retire
+    /// mes fiches revenues des pairs (voir `drop_own_echoes`), puis rend
+    /// les copies Archive.org à vérifier : fiches reçues d'un pair pour un
+    /// élément que ce PC a importé lui-même (ligne de la copie, ligne de la
+    /// fiche d'ici). Lit l'index `fiches_origin` seulement (la source est
+    /// rangée après l'image). Le service les passe ensuite à `tidy_batch`
+    /// par petits lots, en arrière-plan.
+    pub fn tidy_plan(&self) -> rusqlite::Result<Vec<(i64, i64)>> {
+        self.drop_own_echoes(None)?;
         let rows: Vec<(i64, String, String)> = self
             .db
             .prepare(&format!(
                 "SELECT rowid, origin, source FROM fiches INDEXED BY fiches_origin
-                 WHERE {ARCHIVE_SOURCE_BARE} ORDER BY rowid"
+                 WHERE {ARCHIVE_SOURCE_BARE}"
             ))?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
             .collect::<rusqlite::Result<_>>()?;
-        let mut kept: HashMap<&str, (i64, bool)> = HashMap::new();
+        let item = |source: &str| {
+            source
+                .split_once(":archive_org:")
+                .map(|(_, i)| i.to_owned())
+        };
+        let local: HashMap<String, i64> = rows
+            .iter()
+            .filter(|(_, origin, _)| origin != ORIGIN_PEER)
+            .filter_map(|(row, _, source)| Some((item(source)?, *row)))
+            .collect();
+        Ok(rows
+            .iter()
+            .filter(|(_, origin, _)| origin == ORIGIN_PEER)
+            .filter_map(|(row, _, source)| Some((*row, *local.get(&item(source)?)?)))
+            .collect())
+    }
+
+    /// Retire les copies de `pairs` (voir `tidy_plan`) qui ont bien le même
+    /// torrent que la fiche d'ici : une fiche qui ne fait que prétendre être
+    /// le même élément reste.
+    pub fn tidy_batch(&self, pairs: &[(i64, i64)]) -> rusqlite::Result<usize> {
         let mut drop = Vec::new();
-        for (row, origin, source) in &rows {
-            let Some(item) = source.split_once(":archive_org:").map(|(_, i)| i) else {
-                continue;
-            };
-            let local = origin != ORIGIN_PEER;
-            match kept.get(item) {
-                None => {
-                    kept.insert(item, (*row, local));
-                }
-                Some(&(first, first_local)) => {
-                    if local && !first_local {
-                        drop.push(first);
-                        kept.insert(item, (*row, local));
-                    } else {
-                        drop.push(*row);
-                    }
+        {
+            let mut same = self.db.prepare_cached(
+                "SELECT EXISTS (SELECT 1 FROM fiches p JOIN fiche_hashes hp ON hp.id = p.id
+                   JOIN fiches l ON l.rowid = ?2
+                   JOIN fiche_hashes hl ON hl.id = l.id AND hl.hash = hp.hash
+                 WHERE p.rowid = ?1)",
+            )?;
+            for (copy, here) in pairs {
+                if same.query_row([copy, here], |r| r.get::<_, bool>(0))? {
+                    drop.push(*copy);
                 }
             }
         }
-        drop.truncate(max);
         if drop.is_empty() {
             return Ok(0);
         }
@@ -1301,6 +1315,29 @@ impl Catalogue {
         tx.commit()
     }
 
+    /// Tâches de ménage ponctuelles faites en arrière-plan après une mise à
+    /// jour (voir `tidy_plan`), plutôt qu'une migration qui retarderait le
+    /// démarrage : chacune une seule fois.
+    pub fn tidy_once(&self) -> rusqlite::Result<()> {
+        self.db
+            .execute_batch("CREATE TABLE IF NOT EXISTS taches_faites (name TEXT PRIMARY KEY)")?;
+        let done = |name: &str| -> rusqlite::Result<bool> {
+            self.db.query_row(
+                "SELECT EXISTS (SELECT 1 FROM taches_faites WHERE name = ?1)",
+                [name],
+                |r| r.get(0),
+            )
+        };
+        if !done("titres-trait-union")? {
+            self.index_joined_titles()?;
+            self.db.execute(
+                "INSERT OR IGNORE INTO taches_faites (name) VALUES ('titres-trait-union')",
+                [],
+            )?;
+        }
+        Ok(())
+    }
+
     /// Ajoute aux fiches existantes leurs mots à trait d'union écrits d'un
     /// bloc (voir `fts_title`). Lit l'index des titres, pas les fiches.
     fn index_joined_titles(&self) -> rusqlite::Result<()> {
@@ -1317,7 +1354,8 @@ impl Catalogue {
             if !joined.is_empty() {
                 tx.execute(
                     "UPDATE fiches_fts SET title = title || ' ' || ?2
-                     WHERE rowid = (SELECT fts_row(id) FROM fiches WHERE rowid = ?1)",
+                     WHERE rowid = (SELECT fts_row(id) FROM fiches WHERE rowid = ?1)
+                       AND title NOT LIKE '% ' || ?2",
                     rusqlite::params![row, joined],
                 )?;
             }
@@ -1572,17 +1610,19 @@ fn fts_title(title: &str) -> String {
     }
 }
 
-/// Fiches retirées par lot du ménage (voir `tidy_step`) : quelques
+/// Fiches retirées par lot du ménage (voir `tidy_batch`) : quelques
 /// secondes d'écriture au plus, les lectures du catalogue continuent.
-const TIDY_BATCH: usize = 1000;
+pub const TIDY_BATCH: usize = 300;
 
-/// Fiche importée d'Archive.org (par ce PC ou un autre).
-fn is_archive(fiche: &Fiche) -> bool {
-    fiche.body.external_ids.contains_key("archive_org")
+/// Fin de la source d'une fiche importée d'Archive.org (voir `source_key`) :
+/// « :archive_org:<identifiant> ».
+fn archive_suffix(fiche: &Fiche) -> Option<String> {
+    let key = source_key(fiche)?;
+    let (_, item) = key.split_once(":archive_org:")?;
+    Some(format!(":archive_org:{item}"))
 }
 
-/// Condition SQL sur `g` : fiche importée d'Archive.org (voir `source_key`).
-const ARCHIVE_SOURCE: &str = r"g.source LIKE '%:archive\_org:%' ESCAPE '\'";
+/// Condition SQL : fiche importée d'Archive.org (voir `source_key`).
 const ARCHIVE_SOURCE_BARE: &str = r"source LIKE '%:archive\_org:%' ESCAPE '\'";
 
 /// Origine des fiches reçues des pairs (voir `crate::peers::ORIGIN`).
@@ -1829,8 +1869,10 @@ mod tests {
         );
     }
 
-    /// Un même élément Archive.org importé sous plusieurs clés : une seule
-    /// fiche, de préférence celle importée ici.
+    /// Un même élément Archive.org importé sous plusieurs clés : les copies
+    /// reçues partent quand ce PC l'a importé lui-même, avec le même torrent.
+    /// Une fiche de pair qui prétend être cet élément ne fait rien retirer ni
+    /// bloquer.
     #[test]
     fn archive_org_une_seule_fois() {
         let c = Catalogue::in_memory().unwrap();
@@ -1848,48 +1890,65 @@ mod tests {
                 std::collections::BTreeMap::from([("archive_org".to_owned(), item.to_owned())]);
             body.sign(&id).unwrap()
         };
-        c.insert(&fiche("art_of_war", 'a'), "pair").unwrap();
-        assert!(c.insert(&fiche("art_of_war", 'a'), "pair").is_err());
-        c.insert(&fiche("odyssee", 'b'), "pair").unwrap();
-        // Importé ici ensuite : la copie du pair part.
-        c.insert(&fiche("art_of_war", 'a'), "archive").unwrap();
         let count = |sql: &str| -> i64 { c.db.query_row(sql, [], |r| r.get(0)).unwrap() };
-        assert_eq!(
-            count("SELECT COUNT(*) FROM fiches WHERE title = 'art_of_war'"),
-            1
-        );
-        assert_eq!(
-            count("SELECT COUNT(*) FROM fiches WHERE origin = 'archive'"),
-            1
-        );
-        // Copies d'avant la correction (quatre reçues, une importée ici en
-        // dernier) : le ménage garde celle d'ici.
+        let copies = |item: &str| {
+            count(&format!(
+                "SELECT COUNT(*) FROM fiches WHERE source LIKE '%:archive_org:{item}'"
+            ))
+        };
+        // Pas importé ici : les copies des pairs entrent.
+        c.insert(&fiche("art_of_war", 'a'), "pair").unwrap();
+        c.insert(&fiche("art_of_war", 'a'), "pair").unwrap();
+        // Un pair malveillant : même élément, autre torrent.
+        c.insert(&fiche("art_of_war", 'z'), "pair").unwrap();
+        // Importé ici : les copies du même torrent partent, pas l'autre.
+        c.insert(&fiche("art_of_war", 'a'), "archive").unwrap();
+        assert_eq!(copies("art_of_war"), 2);
+        assert!(c.insert(&fiche("art_of_war", 'a'), "pair").is_err());
+        assert!(c.insert(&fiche("art_of_war", 'y'), "pair").is_ok());
+        // Ménage des copies d'avant : trois reçues du même torrent, une
+        // importée ici, une qui prétend être l'élément.
         for _ in 0..4 {
             c.insert(&fiche("odyssee", 'c'), "moi").unwrap();
         }
+        c.insert(&fiche("odyssee", 'x'), "moi").unwrap();
         c.db.execute_batch(
             "UPDATE fiches SET origin = 'pair' WHERE source LIKE '%:archive_org:odyssee';
              UPDATE fiches SET origin = 'archive' WHERE rowid =
-                 (SELECT MAX(rowid) FROM fiches WHERE source LIKE '%:archive_org:odyssee');",
+                 (SELECT MIN(rowid) + 3 FROM fiches WHERE source LIKE '%:archive_org:odyssee');",
         )
         .unwrap();
-        assert_eq!(
-            count("SELECT COUNT(*) FROM fiches WHERE source LIKE '%:archive_org:odyssee'"),
-            5
-        );
-        assert_eq!(c.drop_archive_copies(usize::MAX).unwrap(), 4);
-        assert_eq!(
-            count("SELECT COUNT(*) FROM fiches WHERE source LIKE '%:archive_org:odyssee'"),
-            1
-        );
+        assert_eq!(copies("odyssee"), 5);
+        let plan = c.tidy_plan().unwrap();
+        assert_eq!(c.tidy_batch(&plan).unwrap(), 3);
+        assert_eq!(copies("odyssee"), 2);
         assert_eq!(
             count("SELECT COUNT(*) FROM fiches WHERE source LIKE '%:archive_org:odyssee' AND origin = 'archive'"),
             1
         );
-        assert_eq!(
-            count("SELECT COUNT(*) FROM fiches WHERE title = 'art_of_war'"),
-            1
-        );
+    }
+
+    /// « spiderman » trouve « Spider-Man », aussi pour une fiche d'avant
+    /// (rattrapée par `tidy_once`).
+    #[test]
+    fn spiderman_trouve_spider_man() {
+        let c = Catalogue::in_memory().unwrap();
+        let (_, sample) = filled().since(0, 1).unwrap().remove(0);
+        let id = veldra_core::Identity::generate();
+        let mut body = sample.body.clone();
+        body.publisher = id.public_key_hex();
+        body.title = "Spider-Man: No Way Home".into();
+        body.description = String::new();
+        body.external_ids =
+            std::collections::BTreeMap::from([("essai".to_owned(), "spider".to_owned())]);
+        c.insert(&body.sign(&id).unwrap(), "pair").unwrap();
+        let found = |c: &Catalogue| search(c, |q| q.query = "spiderman".into()).total;
+        assert_eq!(found(&c), 1);
+        c.db.execute_batch("UPDATE fiches_fts SET title = 'Spider-Man: No Way Home'")
+            .unwrap();
+        assert_eq!(found(&c), 0);
+        c.tidy_once().unwrap();
+        assert_eq!(found(&c), 1);
     }
 
     /// « One Piece » : la fiche qui a ces mots dans son titre passe avant
