@@ -95,6 +95,15 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
         (Method::Delete, ["v1", "chaines", key]) => {
             Ok(json!({ "found": home.channels.remove(key) }))
         }
+        // Statistiques personnelles : `?jours=7|30|365|0` (0 : tout).
+        (Method::Get, ["v1", "statistiques"]) => {
+            let days = query
+                .split('&')
+                .find_map(|kv| kv.strip_prefix("jours="))
+                .and_then(|d| d.parse::<u32>().ok())
+                .unwrap_or(30);
+            Ok(json!(home.stats.report(days, crate::import::text::now())))
+        }
         // Alertes par mot-clé (onglet « Alertes » de Demandes).
         (Method::Get, ["v1", "alertes"]) => {
             let cat = home.readers.get();

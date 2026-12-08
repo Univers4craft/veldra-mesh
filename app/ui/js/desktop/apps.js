@@ -14,7 +14,8 @@ import { buildLegal } from './legal.js';
 import { buildMines } from './mines.js';
 import { buildSeasons } from './seasons.js';
 import { buildSeries } from './series.js';
-import { buildInspector, buildMaker, buildShareCalc, buildShareStats } from './torrent-tools.js';
+import { buildInspector, buildMaker, buildShareCalc } from './torrent-tools.js';
+import { buildMyStats } from './my-stats.js';
 import { buildWeather } from './weather.js';
 import { pluginFrame } from '../plugins/host.js';
 import { el, errorMessage, formatBytes, formatDuration, icon, prefs, toast } from '../ui.js';
@@ -45,7 +46,7 @@ export const APPS = [
     { id: 'inspector', icon: 'magnet', size: [460, 440] },
     { id: 'maker', icon: 'package', size: [460, 480] },
     { id: 'sharecalc', icon: 'gauge', size: [400, 420] },
-    { id: 'sharestats', icon: 'upload', size: [440, 380] },
+    { id: 'sharestats', icon: 'upload', size: [760, 640], minSize: [460, 420] },
     { id: 'series', icon: 'tv', size: [880, 640], minSize: [420, 420] },
     { id: 'seasons', icon: 'layers', size: [560, 560], minSize: [380, 320] },
     { id: 'goals', icon: 'gauge', size: [520, 540], minSize: [380, 320] },
@@ -229,7 +230,7 @@ const BUILDERS = {
     inspector: buildInspector,
     maker: buildMaker,
     sharecalc: buildShareCalc,
-    sharestats: buildShareStats,
+    sharestats: buildMyStats,
     series: buildSeries,
     seasons: buildSeasons,
     goals: buildGoals,

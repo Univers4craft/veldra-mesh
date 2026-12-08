@@ -88,6 +88,7 @@ export const api = {
     channelUnfollow: (publisher) => call('channel_unfollow', { publisher }),
     channelNotify: (publisher, on) => call('channel_notify', { publisher, on }),
     channelsSeen: (publisher) => call('channels_seen', { publisher: publisher ?? null }),
+    stats: (days) => call('stats', { days }),
     alerts: () => call('alerts_list'),
     alertAdd: (a) => call('alert_add', { words: a.words, category: a.category || null, quality: a.quality || null, publishers: a.publishers }),
     alertUpdate: (id, a) => call('alert_update', { id, words: a.words, category: a.category || null, quality: a.quality || null, publishers: a.publishers }),

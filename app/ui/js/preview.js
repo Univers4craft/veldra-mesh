@@ -339,6 +339,20 @@ const commands = {
     catalogue_mask: () => ({ removed: 3 }),
     catalogue_unmask: () => ({ found: true }),
     // Chaînes suivies : deux partageurs déjà suivis.
+    stats: ({ days }) => {
+        const today = Math.floor(Date.now() / 86400000);
+        const n = days || 120;
+        const list = Array.from({ length: n }, (_, i) => {
+            const x = Math.sin(i * 1.7) * 0.5 + 0.5;
+            const y = Math.cos(i * 1.3) * 0.5 + 0.5;
+            return { up: Math.round((1 + x * 5) * 7e8), down: Math.round((0.5 + y * 4) * 6e8), seed_secs: 3600 * (6 + Math.round(x * 14)) };
+        });
+        const sum = (k) => list.reduce((a, d) => a + d[k], 0);
+        const up = sum('up');
+        const top = [['Big Buck Bunny', 0.43], ['Pioneer One S01', 0.28], ['Ghosts I-IV', 0.11], ['Blender 4.3', 0.09]];
+        return { first_day: today - n + 1, days: list, up, down: sum('down'), seed_secs: sum('seed_secs'), since_day: today - 120,
+            top: top.map(([name, part], i) => ({ id: String(i), name, up: Math.round(up * part), down: 0 })) };
+    },
     alerts_list: () => ({ items: alerts, max: 50 }),
     alert_add: ({ words, category, quality, publishers }) => {
         if (words.trim().length < 2) throw 'Indiquez au moins un mot de deux lettres.';

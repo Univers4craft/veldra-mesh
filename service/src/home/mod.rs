@@ -14,6 +14,7 @@ pub mod notify;
 pub mod public;
 pub mod seasons;
 pub mod show;
+pub mod stats;
 mod tmdb_extra;
 pub mod wishes;
 
@@ -38,6 +39,7 @@ pub struct Home {
     pub follows: follows::Follows,
     pub channels: channels::Channels,
     pub alerts: alerts::Alerts,
+    pub stats: stats::Stats,
     pub goals: goals::Goals,
     pub wishes: wishes::Wishes,
     engine: Engine,
@@ -63,6 +65,7 @@ impl Home {
             follows: follows::Follows::open(dir.join("suivis.json")),
             channels: channels::Channels::open(dir.join("chaines.json")),
             alerts: alerts::Alerts::open(dir.join("alertes.json")),
+            stats: stats::Stats::open(dir.join("statistiques.json")),
             goals: goals::Goals::open(dir.join("objectifs.json")),
             wishes: wishes::Wishes::open(key, dir.join("demandes.json")),
             engine,
@@ -90,6 +93,7 @@ impl Home {
     /// Le tour de chaque minute.
     fn tick(&self, finished: &mut Option<HashSet<String>>) {
         let items = self.engine.list();
+        self.stats.tick(&items, crate::import::text::now());
         // Téléchargements finis depuis le dernier tour (pas au démarrage).
         let done: HashSet<String> = items
             .iter()

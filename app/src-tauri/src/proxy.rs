@@ -231,6 +231,17 @@ pub async fn channels_seen(publisher: Option<String>) -> CommandResult<Value> {
     service("POST", "/v1/chaines/vues".into(), Some(body)).await
 }
 
+/// Statistiques personnelles sur `days` jours (0 : tout).
+#[tauri::command]
+pub async fn stats(days: u32) -> CommandResult<Value> {
+    service(
+        "GET",
+        format!("/v1/statistiques?jours={}", days.min(400)),
+        None,
+    )
+    .await
+}
+
 /// Alertes par mot-clé (onglet « Alertes » de Demandes).
 #[tauri::command]
 pub async fn alerts_list() -> CommandResult<Value> {

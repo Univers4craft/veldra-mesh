@@ -220,33 +220,3 @@ export function buildShareCalc(body) {
     update();
     return null;
 }
-
-/** Bilan d'envoi : ce que ce PC a reçu et rendu au réseau, torrent par torrent. */
-export function buildShareStats(body) {
-    return async () => {
-        const items = await api.torrents();
-        const down = items.reduce((s, i) => s + (i.downloaded_bytes || 0), 0);
-        const up = items.reduce((s, i) => s + (i.uploaded_bytes || 0), 0);
-        const seeding = items.filter((i) => i.progress >= 1 && ['actif', 'termine'].includes(i.state)).length;
-        const top = [...items].sort((a, b) => (b.uploaded_bytes || 0) - (a.uploaded_bytes || 0)).slice(0, 6);
-        const ratio = (d, u) => (d > 0 ? (u / d).toLocaleString(locale(), { maximumFractionDigits: 2 }) : '∞');
-        body.replaceChildren(
-            el('div', { class: 'widget__figures' },
-                figure(formatBytes(down), t('tools.stats.down')),
-                figure(formatBytes(up), t('tools.stats.up')),
-                figure(ratio(down, up), t('tools.stats.ratio')),
-                figure(String(seeding), t('tools.stats.seeding'))),
-            top.length
-                ? el('ul', { class: 'widget__list' }, ...top.map((i) => el('li', { class: 'tool-row' },
-                    el('span', { class: 'tool-row__label', text: i.name, title: i.name }),
-                    el('span', { class: 'widget__meta', text: `↑ ${formatBytes(i.uploaded_bytes || 0)} · ${t('tools.stats.ratio')} ${ratio(i.downloaded_bytes || i.total_bytes, i.uploaded_bytes || 0)}` }))))
-                : el('p', { class: 'widget__hint', text: t('home.noDownload') }),
-            el('p', { class: 'widget__hint', text: t('tools.stats.hint') }));
-    };
-}
-
-function figure(value, label) {
-    return el('div', { class: 'widget-figure' },
-        el('span', { class: 'widget-figure__value', text: value }),
-        el('span', { class: 'widget-figure__label', text: label }));
-}
