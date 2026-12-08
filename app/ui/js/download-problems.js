@@ -31,8 +31,33 @@ const PROBLEM_ACTION = {
     dossier_inaccessible: 'dossier',
 };
 
+/**
+ * Vrai tant que le téléchargement cherche encore ses premières sources :
+ * métadonnées du lien magnet pas encore reçues, ou aucun pair connecté et
+ * rien de reçu. Un problème diagnostiqué (au bout de quelques minutes) prend
+ * le relais avec son explication.
+ */
+export function isSearching(item) {
+    if (item.problem) return false;
+    if (item.state === 'metadonnees') return true;
+    return item.state === 'actif' && !item.peers && !item.downloaded_bytes && item.availability !== 'web';
+}
+
+/** Encadré animé « Veuillez patienter » pendant la recherche des sources. */
+export function searchingBox(item) {
+    if (!isSearching(item)) return null;
+    const step = item.state === 'metadonnees' ? 'metadonnees' : item.peers_seen > 0 ? 'connexion' : 'pairs';
+    return el('div', { class: 'download-search', role: 'status' },
+        el('span', { class: 'download-search__radar', 'aria-hidden': 'true' },
+            el('span'), el('span'), el('span'), el('i')),
+        el('div', { class: 'download-search__text' },
+            el('strong', { text: t(`dl.search.${step}`, { n: item.peers_seen }) }),
+            el('p', { text: t('dl.search.wait') })));
+}
+
 /** Pairs vus et connectés, et si des données vérifiées arrivent vraiment. */
 export function availabilityLine(item) {
+    if (isSearching(item)) return null;
     if (!['actif', 'metadonnees'].includes(item.state) || item.availability === 'complet') return null;
     const parts = [t(`dl.avail.${item.availability}`, { n: item.peers, seen: item.peers_seen, host: item.web_host || '' })];
     if (item.seeders > 0) parts.push(t('dl.seeders', { n: item.seeders }));
