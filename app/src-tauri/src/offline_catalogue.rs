@@ -8,6 +8,7 @@
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{params_from_iter, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
+use veldra_core::catalogue_sql;
 use veldra_core::fiche::{Category, Fiche};
 use veldra_core::genres;
 use veldra_core::identity::fingerprint_of;
@@ -46,8 +47,20 @@ pub fn search(q: &Value) -> Result<Value, String> {
             args.push(y.into());
         }
     }
-    if Settings::load().hide_adult {
+    let settings = Settings::load();
+    if settings.hide_adult {
         filters.push("f.adult = 0".into());
+    }
+    // Mêmes fiches que le service : torrents morts cachés, une seule carte
+    // par fichier publié plusieurs fois, partageurs mal notés cachés (voir
+    // `veldra_core::catalogue_sql`). Plus lent, mais les nombres sont les
+    // mêmes qu'avec le service.
+    filters.push(catalogue_sql::HIDE_DEAD.into());
+    filters.push(catalogue_sql::hide_lesser());
+    args.push(catalogue_sql::DOUBTFUL.into());
+    if let Some(max) = catalogue_sql::hide_threshold(&settings.hide_publishers) {
+        filters.push(format!("NOT {}", catalogue_sql::BELOW_SQL));
+        args.push(max.into());
     }
     let counts = pairs(
         &db,
@@ -97,7 +110,8 @@ pub fn search(q: &Value) -> Result<Value, String> {
         "taille" => "f.size_bytes DESC",
         "taille_asc" => "f.size_bytes ASC",
         "ancien" => "f.published_at ASC, f.title COLLATE NOCASE",
-        _ => "f.published_at DESC, f.title COLLATE NOCASE",
+        // Comme le service : date d'arrivée sur ce PC, puis ordre d'arrivée.
+        _ => "f.added_at DESC, f.rowid DESC",
     };
     let limit = q["limit"]
         .as_u64()

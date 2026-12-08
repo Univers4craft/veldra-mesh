@@ -12,35 +12,13 @@ use serde::Serialize;
 
 use super::{fingerprint_hex, reputation, Catalogue};
 
-/// Sources vues pour la fiche `x` (0 si jamais relevée).
-macro_rules! peers_of {
-    ($x:literal) => {
-        concat!(
-            "coalesce((SELECT max(t.peers) FROM fiche_hashes h JOIN torrent_health t ON t.hash = h.hash WHERE h.id = ",
-            $x,
-            ".id), 0)"
-        )
-    };
-}
-
-/// Fiches `g` qui sont une copie de `f` (même nom de torrent, même taille),
-/// encore affichées. À compléter par une condition sur `g`.
-const SAME_AS_F: &str = "SELECT 1 FROM fiches g JOIN fiche_search gs ON gs.id = g.id
-     WHERE f.size_bytes > 0 AND g.size_bytes = f.size_bytes AND g.id != f.id
-       AND gs.name != '' AND gs.name = (SELECT name FROM fiche_search WHERE id = f.id)
-       AND g.id NOT IN (SELECT id FROM hidden_fiches)";
+use veldra_core::catalogue_sql::SAME_AS_F;
 
 /// Condition du catalogue : `f` n'est pas une copie moins bonne qu'une
-/// autre. Prend un paramètre : le seuil des partageurs douteux.
+/// autre (voir `veldra_core::catalogue_sql`). Prend un paramètre : le seuil
+/// des partageurs douteux.
 pub(super) fn hide_lesser_sql() -> String {
-    format!(
-        "NOT EXISTS ({SAME_AS_F}
-           AND g.id NOT IN (SELECT id FROM fiches_reputation WHERE score <= ?)
-           AND ({pg} > {pf} OR ({pg} = {pf} AND (g.added_at < f.added_at
-                OR (g.added_at = f.added_at AND g.id < f.id)))))",
-        pg = peers_of!("g"),
-        pf = peers_of!("f"),
-    )
+    veldra_core::catalogue_sql::hide_lesser()
 }
 
 /// Nombre de copies de `f`, elle comprise (colonne de la grille).

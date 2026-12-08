@@ -198,9 +198,13 @@ fn run() -> std::io::Result<()> {
                     Err(_) => return,
                 };
                 let mut total = 0;
+                crate::catalogue::etapes::menage_debut(plan.len());
                 for batch in plan.chunks(crate::catalogue::TIDY_BATCH) {
                     match catalogue.lock().map(|c| c.tidy_batch(batch)) {
-                        Ok(Ok(n)) => total += n,
+                        Ok(Ok(n)) => {
+                            total += n;
+                            crate::catalogue::etapes::menage_avance(batch.len());
+                        }
                         Ok(Err(e)) => {
                             eprintln!("ménage du catalogue : {e}");
                             break;
@@ -209,6 +213,7 @@ fn run() -> std::io::Result<()> {
                     }
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
+                crate::catalogue::etapes::menage_fin();
                 if total > 0 {
                     eprintln!("ménage du catalogue : {total} copies Archive.org retirées");
                 }

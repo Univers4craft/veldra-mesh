@@ -78,6 +78,10 @@ enum Kind {
     Waiting,
     /// Vignettes du catalogue : des dizaines d'un coup par grille.
     Images,
+    /// « Voir la bande-annonce » : une question à TMDB, quelques secondes.
+    /// File à part : un clic répond même quand les demandes longues
+    /// (recherche chez les autres Veldra, serveur…) remplissent la leur.
+    Trailer,
 }
 
 /// Fils de chaque file.
@@ -85,6 +89,7 @@ const QUICK_WORKERS: usize = 8;
 const CATALOGUE_WORKERS: usize = 3;
 const WAITING_WORKERS: usize = 6;
 const IMAGE_WORKERS: usize = 4;
+const TRAILER_WORKERS: usize = 2;
 /// Demandes en attente dans une file au-delà desquelles on répond tout de
 /// suite « occupé » : sinon l'interface, qui redemande, empile des milliers
 /// de connexions sans réponse jusqu'à épuiser les fichiers ouverts.
@@ -112,7 +117,8 @@ fn kind(method: &Method, url: &str) -> Kind {
         // Rescan complet : l'avancement se compte sur toute la base.
         | ["v1", "catalogue", "rescan", ..]
         | ["v1", "doublons", ..] => Kind::Catalogue,
-        ["v1", "catalogue", "recherche-distante" | "bande-annonce", ..]
+        ["v1", "catalogue", "bande-annonce", ..] => Kind::Trailer,
+        ["v1", "catalogue", "recherche-distante", ..]
         | ["v1", "serveur" | "seedbox" | "destination" | "calendrier" | "lisible" | "tele" | "boutique", ..]
         | ["v1", "torrents", _, "lire", _]
         | ["v1", "torrents", "fichier" | "contenu"]
@@ -166,6 +172,7 @@ pub fn serve_early(server: Server, token: String) -> Starting {
     let catalogue = queue(CATALOGUE_WORKERS);
     let waiting = queue(WAITING_WORKERS);
     let images = queue(IMAGE_WORKERS);
+    let trailer = queue(TRAILER_WORKERS);
     workers.extend((0..FRONT).map(|_| {
         let (server, ready, expected, token) = (
             server.clone(),
@@ -173,11 +180,12 @@ pub fn serve_early(server: Server, token: String) -> Starting {
             expected.clone(),
             token.clone(),
         );
-        let (quick, catalogue, waiting, images) = (
+        let (quick, catalogue, waiting, images, trailer) = (
             quick.clone(),
             catalogue.clone(),
             waiting.clone(),
             images.clone(),
+            trailer.clone(),
         );
         std::thread::spawn(move || {
             while let Ok(request) = server.recv() {
@@ -198,6 +206,7 @@ pub fn serve_early(server: Server, token: String) -> Starting {
                             Kind::Catalogue => &catalogue,
                             Kind::Waiting => &waiting,
                             Kind::Images => &images,
+                            Kind::Trailer => &trailer,
                         };
                         if to.pending.load(Ordering::Relaxed) >= MAX_PENDING {
                             busy_now(request);
@@ -438,10 +447,15 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             if !crate::catalogue::etapes::valide(id) {
                 return Err((400, "Numéro de suivi invalide.".into()));
             }
-            match crate::catalogue::etapes::lire(id) {
-                Some(a) => to_json(a),
-                None => Ok(serde_json::json!({ "etape": null })),
+            let mut reply = match crate::catalogue::etapes::lire(id) {
+                Some(a) => to_json(a)?,
+                None => serde_json::json!({ "etape": null }),
+            };
+            // Ménage en cours : souvent la cause d'une recherche lente.
+            if let Some((fait, total)) = crate::catalogue::etapes::menage() {
+                reply["menage"] = serde_json::json!({ "fait": fait, "total": total });
             }
+            Ok(reply)
         }
         // Peu de résultats ici : la question part chez les autres Veldra.
         (Method::Post, ["v1", "catalogue", "recherche-distante"]) => {
@@ -1242,7 +1256,7 @@ mod tests {
         assert_eq!(kind(&Method::Post, "/v1/serveur/connecter"), Kind::Waiting);
         assert_eq!(
             get("/v1/catalogue/bande-annonce/x?langue=fr"),
-            Kind::Waiting
+            Kind::Trailer
         );
         assert_eq!(get("/v1/torrents/abc/lire/0?debut=0"), Kind::Waiting);
         assert_eq!(get("/v1/demandes/recherche?q=x"), Kind::Waiting);

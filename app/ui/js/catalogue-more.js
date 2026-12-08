@@ -29,7 +29,7 @@ function stepLabels() {
     ];
 }
 
-function stepNow(index, page) {
+export function stepNow(index, page) {
     return [
         t('cat.moreNow1'),
         t('cat.moreNow2'),
@@ -57,7 +57,7 @@ function meshIcon() {
     return { svg, lines, dots };
 }
 
-const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
+export const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
 
 /**
  * `more` : le bouton « Charger plus » ; `grid` : la grille des cartes ;

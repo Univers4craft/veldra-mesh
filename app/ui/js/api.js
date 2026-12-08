@@ -16,7 +16,9 @@ async function getBackend() {
 }
 
 /** Réponse du client quand le service ne répond pas (il est alors relancé). */
-const SERVICE_DOWN = 'Le service Veldra redémarre…';
+export const SERVICE_DOWN = 'Le service Veldra redémarre…';
+/** Recherche du catalogue trop longue (voir `proxy::catalogue_search`). */
+export const SERVICE_BUSY = 'Le catalogue est très occupé…';
 const RETRY_MS = 2500;
 const RETRIES = 12;
 
@@ -35,6 +37,12 @@ async function call(command, args = {}) {
             await new Promise((resolve) => { setTimeout(resolve, RETRY_MS); });
         }
     }
+}
+
+/** Un seul essai : l'appelant gère lui-même l'attente (grille du catalogue). */
+async function callOnce(command, args = {}) {
+    const b = await getBackend();
+    return b.call(command, args);
 }
 
 export const api = {
@@ -56,6 +64,9 @@ export const api = {
 
     catalogueSearch: (query) => call('catalogue_search', { query }),
     catalogueStep: (id) => call('catalogue_etape', { id }),
+    /** Grille du catalogue : `attendre` (service débordé → erreur, pas de bascule) ou `secours` (lecture du disque). */
+    catalogueSearchOnce: (query) => callOnce('catalogue_search', { query }),
+    catalogueStepOnce: (id) => callOnce('catalogue_etape', { id }),
     catalogueRemoteSearch: (query) => call('catalogue_remote_search', { query }),
     catalogueFiche: (id) => call('catalogue_fiche', { id }),
     catalogueCopies: (id) => call('catalogue_copies', { id }),

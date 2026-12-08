@@ -1214,6 +1214,14 @@ export const fr = {
 
     "cat.offline": "service en redémarrage, filtres avancés en pause",
 
+    "cat.offlineBanner": "Le service Veldra ne répond pas : le catalogue est lu directement sur le disque. Les filtres avancés et la recherche chez les autres Veldra reviendront avec lui.",
+
+    "cat.waitRestart": "Le service Veldra redémarre (mise à jour) : le catalogue l'attend…",
+
+    "cat.waitBusy": "Le catalogue est très chargé : la recherche continue…",
+
+    "cat.waitTidy": "ménage du catalogue : {n} %",
+
     "cat.didYouMean": "Vouliez-vous dire « {title} » ?",
 
     // Recherche chez les autres Veldra

@@ -65,8 +65,7 @@ const AGED_REVIEWS: i64 = 3;
 const TRUST_RATING: f64 = 4.0;
 
 /// Seuils de score (de −2 à +2).
-pub const DOUBTFUL: f64 = -0.4;
-pub const BAD: f64 = -1.0;
+pub use veldra_core::catalogue_sql::{BAD, DOUBTFUL};
 const RELIABLE: f64 = 0.5;
 /// En dessous de ce poids d'avis, le partageur reste « nouveau ».
 const KNOWN_WEIGHT: f64 = 0.5;
@@ -82,15 +81,7 @@ pub struct Reputation {
     pub reviewers: u32,
 }
 
-/// Seuil de score sous lequel les fiches sont cachées, d'après le réglage
-/// `hide_publishers` : « jamais », « pieges » ou « douteux ».
-pub fn hide_threshold(setting: &str) -> Option<f64> {
-    match setting {
-        "douteux" => Some(DOUBTFUL),
-        "pieges" => Some(BAD),
-        _ => None,
-    }
-}
+pub use veldra_core::catalogue_sql::hide_threshold;
 
 pub fn rank(score: f64, weight: f64) -> &'static str {
     if score <= BAD {
@@ -315,7 +306,7 @@ impl Catalogue {
 
 /// Condition SQL : la fiche `f` vient d'un partageur dont le score est au
 /// plus `?`. Ne lit que des identifiants (index couvrant).
-pub(super) const BELOW_SQL: &str = "f.id IN (SELECT id FROM fiches_reputation WHERE score <= ?)";
+pub(super) use veldra_core::catalogue_sql::BELOW_SQL;
 
 #[cfg(test)]
 mod tests {
