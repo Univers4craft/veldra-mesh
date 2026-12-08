@@ -202,6 +202,7 @@ fn main() {
             proxy::torrent_seed_time,
             proxy::subtitles_search,
             proxy::stats,
+            proxy::catalogue_copies,
             proxy::alerts_list,
             proxy::alert_add,
             proxy::alert_update,

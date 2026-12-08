@@ -1,0 +1,18 @@
+/* Même fichier publié plusieurs fois (fiche-copies.js) et « ×N » des cartes. */
+.fiche-copies[hidden] { display: none; }
+.fiche-copies__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fiche-copies__head .muted { font-size: 0.85rem; }
+.fiche-copies__total, .fiche-copies__chosen { color: var(--color-success); background-color: color-mix(in srgb, var(--color-success) 14%, transparent); }
+.fiche-copies__total { margin-left: auto; }
+.fiche-copies__list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.fiche-copies__item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.fiche-copies__item.is-current { border-color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 10%, transparent); }
+.fiche-copies__name { font-weight: 600; min-width: 7rem; }
+.fiche-copies__meta { font-size: 0.82rem; }
+.fiche-copies__rank { padding: 0 var(--space-2); border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600; }
+.fiche-copies__rank--good { color: var(--color-success); background-color: color-mix(in srgb, var(--color-success) 14%, transparent); }
+.fiche-copies__rank--bad { color: var(--color-danger); background-color: color-mix(in srgb, var(--color-danger) 14%, transparent); }
+.fiche-copies__peers { margin-left: auto; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.fiche-copies__here { font-size: 0.82rem; }
+.fiche-copies__note { margin: 0; font-size: 0.82rem; }
+.copies-badge { display: inline-flex; align-items: center; padding: 0 6px; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700; color: var(--color-text); background-color: var(--color-surface-raised); border: 1px solid var(--color-border); }

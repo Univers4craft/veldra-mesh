@@ -509,6 +509,12 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 "hidden": reader.is_hidden(id).map_err(internal)?,
             }))
         }
+        // Même fichier publié plusieurs fois : toutes ses copies.
+        (Method::Get, ["v1", "catalogue", "fiche", id, "copies"]) => {
+            let id = &s.readers.get().current_id(id).map_err(internal)?;
+            hidden_adult(s, id)?;
+            to_json(s.readers.get().copies_of(id).map_err(internal)?)
+        }
         // Salon de discussion de la fiche (voir `messaging::fiches`).
         (method @ (Method::Get | Method::Post), ["v1", "catalogue", "fiche", id, "salon"]) => {
             let id = &s.readers.get().current_id(id).map_err(internal)?;

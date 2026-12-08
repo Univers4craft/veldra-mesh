@@ -19,6 +19,7 @@ import { healthWithRecheck } from './fiche-recheck.js';
 import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './fiche-parts.js';
 import { followButton } from './channels.js';
 import { laterButton, laterIds, laterMark } from './later.js';
+import { ficheCopies } from './fiche-copies.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
@@ -512,6 +513,7 @@ function ficheView(f) {
         !f.magnet && el('p', { class: 'field__help', text: t('cat.noLink') }));
 
     const center = el('div', { class: 'fb-col fb-col--center' },
+        ficheCopies(f),
         exeCheck.result,
         box(null, f.description && el('p', { class: 'fiche__desc', text: f.description }), genreTags(f),
             f.tags?.length > 0 && el('div', { class: 'fiche__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag })))),

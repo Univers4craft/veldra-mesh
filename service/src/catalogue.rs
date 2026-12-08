@@ -15,6 +15,7 @@ pub mod alerts;
 mod by_work;
 pub mod channels;
 mod complements;
+pub mod copies;
 mod enrich;
 mod filters;
 mod fts;
@@ -119,6 +120,13 @@ pub struct FicheSummary {
     /// « douteux » ou « pieges » pour un partageur mal noté (voir `reputation`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub publisher_rank: Option<&'static str>,
+    /// Même fichier publié plusieurs fois : nombre de copies (voir `copies`).
+    #[serde(skip_serializing_if = "one")]
+    pub copies: u32,
+}
+
+fn one(n: &u32) -> bool {
+    *n <= 1
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -799,6 +807,9 @@ impl Catalogue {
         }
         // Torrents morts (voir `health`) : cachés jusqu'à ce qu'on les revoie.
         filters.push("f.id NOT IN (SELECT id FROM hidden_fiches)".into());
+        // Même fichier publié plusieurs fois : une seule carte (voir `copies`).
+        filters.push(copies::hide_lesser_sql());
+        args.push(copies::doubtful_arg());
         // Partageurs mal notés au-delà du seuil des Réglages (voir `reputation`).
         if let Some(max) = q.hide_publishers {
             filters.push(format!("NOT {}", reputation::BELOW_SQL));
@@ -950,9 +961,11 @@ impl Catalogue {
                     f.origin, json_extract(f.json, '$.details.torrent'),
                     (SELECT group_concat(genre) FROM fiche_genres g WHERE g.id = f.id),
                     {rating},
-                    (SELECT score FROM fiches_reputation r WHERE r.id = f.id)
+                    (SELECT score FROM fiches_reputation r WHERE r.id = f.id),
+                    {copies}
              FROM fiches f {full_where} ORDER BY {order} LIMIT {limit} OFFSET {offset}",
             rating = reviews::RATING_SQL,
+            copies = copies::count_sql(),
         );
         let mut stmt = self.db.prepare(&sql)?;
         let items = stmt
@@ -969,6 +982,7 @@ impl Catalogue {
                 let genres: Option<String> = r.get(11)?;
                 let rating = reviews::parse_rating(r.get(12)?);
                 let score: Option<f64> = r.get(13)?;
+                let copies: u32 = r.get(14)?;
                 Ok(FicheSummary {
                     id: r.get(0)?,
                     category,
@@ -987,6 +1001,7 @@ impl Catalogue {
                         .unwrap_or_default(),
                     rating,
                     publisher_rank: score.map(|s| reputation::rank(s, f64::INFINITY)),
+                    copies,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;

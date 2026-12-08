@@ -231,6 +231,15 @@ pub async fn channels_seen(publisher: Option<String>) -> CommandResult<Value> {
     service("POST", "/v1/chaines/vues".into(), Some(body)).await
 }
 
+/// Même fichier publié plusieurs fois : les copies d'une fiche.
+#[tauri::command]
+pub async fn catalogue_copies(id: String) -> CommandResult<Value> {
+    if !is_hex(&id, 32) {
+        return Err("Fiche introuvable.".into());
+    }
+    service("GET", format!("/v1/catalogue/fiche/{id}/copies"), None).await
+}
+
 /// Statistiques personnelles sur `days` jours (0 : tout).
 #[tauri::command]
 pub async fn stats(days: u32) -> CommandResult<Value> {

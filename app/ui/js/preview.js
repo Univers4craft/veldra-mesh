@@ -298,8 +298,18 @@ const commands = {
         const eps = [{ season: 3, episode: null, complete: true }, { season: 1, episode: 5, complete: false }, { season: null, episode: null, complete: true }];
         const variants = ['1080p · MULTI · BluRay · x265', '720p · VOSTFR · WEB', '4K · VFF · WEB · HDR', null];
         const ratings = [{ average: 4.4, count: 12 }, null, { average: 3, count: 2 }];
-        const withEp = (f, i) => ({ ...(f.category === 'serie' ? { ...f, episode: eps[i % eps.length] } : f), variant: variants[i % variants.length], genres: genreOf(f), rating: ratings[i % ratings.length] ?? undefined });
+        const withEp = (f, i) => ({ ...(f.category === 'serie' ? { ...f, episode: eps[i % eps.length] } : f), variant: variants[i % variants.length], genres: genreOf(f), rating: ratings[i % ratings.length] ?? undefined, copies: f.category === 'film' && i % 4 === 0 ? 3 : undefined });
         return { total: items.length, counts, genres, items: items.slice(q.offset, q.offset + q.limit).map(withEp), suggestion: items.length === 0 && words.length ? FICHES[0].title : undefined };
+    },
+    catalogue_copies: ({ id }) => {
+        const f = FICHES.find((x) => x.id === id);
+        if (!f || f.category !== 'film') return [];
+        const others = FICHES.filter((x) => x.category === 'film' && x.id !== id).slice(0, 2);
+        return [
+            { id: others[0]?.id ?? id, publisher_name: 'Archive.org', publisher_fingerprint: '5FDA', origin: 'archive', size_bytes: f.size_bytes, peers: 38, rank: 'fiable', chosen: true },
+            { id, publisher_name: f.publisher_name, publisher_fingerprint: f.publisher_fingerprint ?? 'E41B', origin: 'pair', size_bytes: f.size_bytes, peers: 0, rank: 'pieges', chosen: false },
+            { id: others[1]?.id ?? id, publisher_name: 'CinéPhil', publisher_fingerprint: 'A07C', origin: 'pair', size_bytes: f.size_bytes, peers: 7, rank: 'neutre', chosen: false },
+        ];
     },
     catalogue_fiche: ({ id }) => {
         const f = FICHES.find((x) => x.id === id);
