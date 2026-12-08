@@ -1066,7 +1066,7 @@ impl Catalogue {
             filters.push("f.adult = 0".into());
         }
         // Torrents morts (voir `health`) : cachés jusqu'à ce qu'on les revoie.
-        filters.push("f.id NOT IN (SELECT id FROM hidden_fiches)".into());
+        filters.push(veldra_core::catalogue_sql::HIDE_DEAD.into());
         // Même fichier publié plusieurs fois : une seule carte (voir `copies`).
         filters.push(copies::hide_lesser_sql());
         args.push(copies::doubtful_arg());

@@ -4,7 +4,7 @@
  * Tout le contenu des fiches vient du réseau : il passe par `el()`, jamais
  * par du HTML.
  */
-import { api } from './api.js';
+import { SERVICE_BUSY, SERVICE_DOWN, api } from './api.js';
 import { bindFilterPopover, bindViewModes, buildFilterPanel, readFilters } from './catalogue-filters.js';
 import { CATEGORIES, card, lazyImages, originLabel, poster, spread } from './catalogue-cards.js';
 import { ficheChat } from './fiche-chat.js';
@@ -20,7 +20,7 @@ import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './
 import { followButton } from './channels.js';
 import { laterButton, laterIds, laterMark } from './later.js';
 import { ficheCopies } from './fiche-copies.js';
-import { moreProgress } from './catalogue-more.js';
+import { moreProgress, randomId, stepNow } from './catalogue-more.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
@@ -30,6 +30,18 @@ const FEW = 20;
 const ASK_AGAIN_AFTER = 2 * 60_000;
 /** Bandeau « Recherche… » si ce PC n'a pas répondu dans ce délai. */
 const LOCAL_BUSY_AFTER = 150;
+/** Service qui redémarre : la grille l'attend au plus… avant de lire le disque. */
+const RESTART_WAIT_MS = 45_000;
+/** Service débordé (recherche de plus d'une minute) : essais avant de lire le disque. */
+const BUSY_TRIES = 2;
+/** Nouvel essai après… */
+const RETRY_MS = 2_000;
+/** Lecture de l'étape en cours pendant l'attente, toutes les… */
+const STEP_POLL_MS = 500;
+/** La durée d'attente s'affiche au-delà de… */
+const SHOW_SECONDS_AFTER = 3_000;
+/** Réponse ignorée : une recherche plus récente a pris le relais. */
+const STALE = Symbol('stale');
 /** Pendant la recherche chez les autres Veldra, la grille est relue à ce rythme. */
 const REMOTE_REFRESH = 1500;
 /** Relecture prolongée quand des fiches reçues entrent encore au catalogue. */
@@ -73,8 +85,11 @@ export function initCatalogue() {
     const busyBar = el('div', { class: 'cat-busy', role: 'status', 'aria-live': 'polite', hidden: true },
         el('span', { class: 'cat-busy__spin', 'aria-hidden': 'true' }), busyText, busyHint);
     workBar.after(busyBar);
-    /** `remote` : la question en cours chez les autres Veldra (sa clé), sinon ''. */
-    const busy = { local: false, remote: '' };
+    /**
+     * `remote` : la question en cours chez les autres Veldra (sa clé), sinon '' ;
+     * `detail` : ce que fait le service pendant une recherche lente ({ text, hint }).
+     */
+    const busy = { local: false, remote: '', detail: null };
     function showBusy() {
         const remoteOn = Boolean(busy.remote) && busy.remote === remoteKey();
         const on = busy.local || remoteOn;
@@ -82,9 +97,15 @@ export function initCatalogue() {
         grid.classList.toggle('is-loading', busy.local);
         if (!on) return;
         busyBar.dataset.stage = remoteOn ? 'remote' : 'local';
-        busyText.textContent = remoteOn ? t('cat.remoteSearching') : t('cat.searching');
-        busyHint.textContent = remoteOn && !busy.local && grid.children.length > 0 ? t('cat.remoteHint') : '';
+        const detail = busy.local ? busy.detail : null;
+        busyText.textContent = detail?.text || (remoteOn ? t('cat.remoteSearching') : t('cat.searching'));
+        busyHint.textContent = detail ? detail.hint
+            : remoteOn && !busy.local && grid.children.length > 0 ? t('cat.remoteHint') : '';
     }
+    // Service arrêté : le catalogue est lu directement sur le disque.
+    const offlineBar = el('div', { class: 'cat-offline', role: 'status', hidden: true },
+        icon('alert', 'icon--sm'), el('span', { text: t('cat.offlineBanner') }));
+    busyBar.after(offlineBar);
     document.addEventListener('catalogue:work', (event) => {
         dialog.close();
         const { work, title } = event.detail;
@@ -141,6 +162,74 @@ export function initCatalogue() {
         },
     });
 
+    /**
+     * Recherche de la grille : on attend le service au lieu de basculer
+     * tout de suite sur la lecture du disque (dont les nombres seraient
+     * calculés autrement). Pendant l'attente, le bandeau dit ce qu'il fait :
+     * étape de la recherche, ménage du catalogue, redémarrage. La lecture du
+     * disque ne sert que si le service ne revient pas.
+     */
+    async function searchWaiting(q, ticket) {
+        const suivi = randomId();
+        const started = Date.now();
+        const wait = { reason: '', step: 0, menage: null, busyTries: 0 };
+        const describe = () => {
+            const text = wait.reason === 'restart' ? t('cat.waitRestart')
+                : wait.reason === 'busy' ? t('cat.waitBusy')
+                    : stepNow(Math.min(wait.step, 3), PAGE);
+            const hints = [];
+            if (wait.menage) {
+                const pct = Math.floor((wait.menage.fait * 100) / Math.max(1, wait.menage.total));
+                hints.push(t('cat.waitTidy', { n: pct }));
+            }
+            const elapsed = Date.now() - started;
+            if (elapsed > SHOW_SECONDS_AFTER) hints.push(t('cat.moreSeconds', { n: Math.floor(elapsed / 1000) }));
+            busy.detail = { text, hint: hints.join(' · ') };
+            if (busy.local) showBusy();
+        };
+        let polling = true;
+        (async () => {
+            while (polling && ticket === state.request) {
+                await new Promise((resolve) => { setTimeout(resolve, STEP_POLL_MS); });
+                if (!polling || ticket !== state.request) break;
+                try {
+                    const a = await api.catalogueStepOnce(suivi);
+                    if (Number.isInteger(a?.etape)) wait.step = a.etape;
+                    wait.menage = a?.menage ?? null;
+                } catch {
+                    /* service arrêté ou occupé : la raison est déjà affichée */
+                }
+                if (polling) describe();
+            }
+        })();
+        try {
+            for (;;) {
+                if (ticket !== state.request) throw STALE;
+                try {
+                    const result = await api.catalogueSearchOnce({ ...q, attendre: true, suivi });
+                    return result;
+                } catch (err) {
+                    if (err === SERVICE_DOWN) {
+                        wait.reason = 'restart';
+                        if (Date.now() - started > RESTART_WAIT_MS) break;
+                    } else if (err === SERVICE_BUSY) {
+                        wait.reason = 'busy';
+                        wait.busyTries += 1;
+                        if (wait.busyTries >= BUSY_TRIES) break;
+                    } else throw err;
+                    describe();
+                    await new Promise((resolve) => { setTimeout(resolve, RETRY_MS); });
+                }
+            }
+            if (ticket !== state.request) throw STALE;
+            // Le service ne revient pas : lecture directe du disque.
+            return await api.catalogueSearchOnce({ ...q, secours: true });
+        } finally {
+            polling = false;
+            if (ticket === state.request) busy.detail = null;
+        }
+    }
+
     async function load(append = false) {
         state.offset = append ? state.offset + PAGE : 0;
         const ticket = ++state.request;
@@ -152,7 +241,9 @@ export function initCatalogue() {
             showBusy();
         }, LOCAL_BUSY_AFTER);
         try {
-            const result = await api.catalogueSearch({ ...query(), ...(suivi ? { suivi } : {}) });
+            const result = append
+                ? await api.catalogueSearch({ ...query(), suivi })
+                : await searchWaiting(query(), ticket);
             if (ticket !== state.request) return; // une recherche plus récente a pris le relais
             clearTimeout(slow);
             busy.local = false;
@@ -188,7 +279,7 @@ export function initCatalogue() {
                     more.hidden = false;
                 }
             }
-            toast(errorMessage(err), 'error');
+            if (err !== STALE) toast(errorMessage(err), 'error');
         }
     }
     /**
@@ -221,6 +312,7 @@ export function initCatalogue() {
     function showSummary(result) {
         lastResult = result;
         const note = remote.key === remoteKey() && remote.text ? ` · ${remote.text}` : '';
+        offlineBar.hidden = !result.offline;
         view.querySelector('[data-cat-summary]').textContent =
             summary(result.total, state.query) + (result.offline ? ` · ${t('cat.offline')}` : '') + note;
     }
@@ -243,7 +335,7 @@ export function initCatalogue() {
         const watch = setInterval(async () => {
             if (key !== remoteKey() || state.offset > 0) return;
             try {
-                const now = await api.catalogueSearch({ ...query(), offset: 0, limit: 1 });
+                const now = await api.catalogueSearchOnce({ ...query(), offset: 0, limit: 1, attendre: true });
                 if (key === remoteKey() && now.total > seen) {
                     seen = now.total;
                     load();
@@ -292,7 +384,8 @@ export function initCatalogue() {
         if (!state.loaded || view.hidden) return;
         const ticket = state.request;
         try {
-            const result = await api.catalogueSearch({ ...query(), offset: 0, limit: 1 });
+            // Service seulement : la lecture du disque, lente, n'est pas pour un relevé de fond.
+            const result = await api.catalogueSearchOnce({ ...query(), offset: 0, limit: 1, attendre: true });
             if (ticket !== state.request) return; // une recherche a eu lieu entre-temps
             const counts = JSON.stringify([result.counts, result.genres, result.total]);
             if (counts === lastCounts) return;

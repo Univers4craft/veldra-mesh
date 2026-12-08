@@ -1476,6 +1476,14 @@ export const en = {
 
     "cat.offline": "service restarting, advanced filters paused",
 
+    "cat.offlineBanner": "The Veldra service is not responding: the catalogue is read straight from disk. Advanced filters and searching other Veldra will come back with it.",
+
+    "cat.waitRestart": "The Veldra service is restarting (update): the catalogue is waiting for it…",
+
+    "cat.waitBusy": "The catalogue is very busy: still searching…",
+
+    "cat.waitTidy": "catalogue cleanup: {n}%",
+
     "cat.didYouMean": "Did you mean “{title}”?",
 
     // Search other Veldra

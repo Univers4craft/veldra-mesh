@@ -5,6 +5,7 @@
 //! rapide de l'API : répond même quand les lectures longues sont occupées).
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -39,6 +40,35 @@ struct Suivi {
 }
 
 static SUIVIS: Mutex<Option<HashMap<String, Suivi>>> = Mutex::new(None);
+
+/// Ménage du catalogue en arrière-plan (voir `Catalogue::tidy_plan`) :
+/// copies vérifiées et copies à vérifier. L'interface l'affiche pendant
+/// une recherche lente, qui en est souvent la cause.
+static MENAGE_FAIT: AtomicUsize = AtomicUsize::new(0);
+static MENAGE_TOTAL: AtomicUsize = AtomicUsize::new(0);
+
+/// Début du ménage : `total` copies à vérifier.
+pub fn menage_debut(total: usize) {
+    MENAGE_FAIT.store(0, Ordering::Relaxed);
+    MENAGE_TOTAL.store(total, Ordering::Relaxed);
+}
+
+/// `n` copies de plus vérifiées.
+pub fn menage_avance(n: usize) {
+    MENAGE_FAIT.fetch_add(n, Ordering::Relaxed);
+}
+
+/// Fin du ménage (fini ou arrêté).
+pub fn menage_fin() {
+    MENAGE_TOTAL.store(0, Ordering::Relaxed);
+}
+
+/// Ménage en cours : (copies vérifiées, copies à vérifier).
+pub fn menage() -> Option<(usize, usize)> {
+    let total = MENAGE_TOTAL.load(Ordering::Relaxed);
+    let fait = MENAGE_FAIT.load(Ordering::Relaxed).min(total);
+    (total > 0 && fait < total).then_some((fait, total))
+}
 
 /// Ce que l'interface lit.
 #[derive(Debug, Serialize, PartialEq)]

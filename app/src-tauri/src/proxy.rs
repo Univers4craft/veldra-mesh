@@ -54,15 +54,61 @@ fn is_hex(value: &str, len: usize) -> bool {
     value.len() == len && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// Recherche trop longue : réponse « occupé », l'interface réessaie.
+pub(crate) const SERVICE_BUSY: &str = "Le catalogue est très occupé…";
+/// Une recherche du catalogue peut prendre ce temps (compteurs à refaire
+/// pendant un ménage) : au-delà, « occupé ».
+const SEARCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// Service arrêté : le catalogue est lu directement sur le disque.
+///
+/// Avec `attendre` (grille du catalogue), rien ne bascule tout seul : le
+/// service arrêté ou débordé renvoie `SERVICE_DOWN` ou `SERVICE_BUSY`, et
+/// l'interface patiente en disant pourquoi ; elle ne demande la lecture du
+/// disque (`secours`) que si le service ne revient pas.
 #[tauri::command]
 pub async fn catalogue_search(query: Value) -> CommandResult<Value> {
-    match service("POST", "/v1/catalogue/search".into(), Some(query.clone())).await {
-        Err(e) if e == SERVICE_DOWN => {
-            blocking(move || crate::offline_catalogue::search(&query)).await
-        }
-        other => other,
+    let mut query = query;
+    let flag = |q: &mut Value, key: &str| {
+        q.as_object_mut()
+            .and_then(|o| o.remove(key))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    };
+    let wait = flag(&mut query, "attendre");
+    if flag(&mut query, "secours") {
+        return blocking(move || crate::offline_catalogue::search(&query)).await;
     }
+    let path = "/v1/catalogue/search".to_owned();
+    if !wait {
+        return match service("POST", path, Some(query.clone())).await {
+            Err(e) if e == SERVICE_DOWN => {
+                blocking(move || crate::offline_catalogue::search(&query)).await
+            }
+            other => other,
+        };
+    }
+    blocking(move || {
+        let bytes = query.to_string().into_bytes();
+        match local_api::request_with_timeout("POST", &path, Some(&bytes), SEARCH_TIMEOUT) {
+            Ok((_, raw)) => serde_json::from_slice(&raw)
+                .map_err(|_| "Réponse inattendue du service.".to_owned()),
+            Err(local_api::ClientError::Unreachable) => {
+                crate::service::ensure_running();
+                Err(SERVICE_DOWN.to_owned())
+            }
+            Err(local_api::ClientError::Refused(m)) if m == local_api::STARTING => {
+                Err(SERVICE_DOWN.to_owned())
+            }
+            // Délai dépassé, ou lecture coupée par le service (503).
+            Err(local_api::ClientError::Busy) => Err(SERVICE_BUSY.to_owned()),
+            Err(local_api::ClientError::Refused(m)) if m.contains("très occupé") => {
+                Err(SERVICE_BUSY.to_owned())
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    })
+    .await
 }
 
 /// Avancement de la recherche en cours (voir `etapes` côté service) :
@@ -133,10 +179,12 @@ pub async fn trailer_open(id: String, lang: String) -> CommandResult<()> {
     } else {
         "fr".into()
     };
-    let reply = service(
+    // TMDB peut prendre jusqu'à 8 s, plus la lecture de la fiche.
+    let reply = service_timeout(
         "GET",
         format!("/v1/catalogue/bande-annonce/{id}?langue={lang}"),
         None,
+        std::time::Duration::from_secs(25),
     )
     .await?;
     let url = reply["url"].as_str().unwrap_or_default().to_owned();
