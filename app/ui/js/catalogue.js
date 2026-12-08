@@ -532,11 +532,12 @@ function renderChips(container, counts, active, later = false) {
         dataset: { category: value },
     }, label, el('span', { class: 'chip__count', text: n.toLocaleString(locale()) }));
     const saved = laterIds().length;
+    // « Tout » d'abord, « À voir plus tard » en dernier.
     container.replaceChildren(
-        el('button', { class: 'chip chip--later', type: 'button', 'aria-pressed': String(later), dataset: { later: '' } },
-            icon('bookmark', 'icon--sm'), t('later.tab'), el('span', { class: 'chip__count', text: saved.toLocaleString(locale()) })),
         chip('', t('cat.all'), all),
         ...CATEGORIES.map((c) => chip(c, t(`category.${c}`), map.get(c) ?? 0)),
+        el('button', { class: 'chip chip--later', type: 'button', 'aria-pressed': String(later), dataset: { later: '' } },
+            icon('bookmark', 'icon--sm'), t('later.tab'), el('span', { class: 'chip__count', text: saved.toLocaleString(locale()) })),
     );
 }
 
