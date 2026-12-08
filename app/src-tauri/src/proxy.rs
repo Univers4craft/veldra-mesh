@@ -240,6 +240,38 @@ pub async fn catalogue_copies(id: String) -> CommandResult<Value> {
     service("GET", format!("/v1/catalogue/fiche/{id}/copies"), None).await
 }
 
+/// Rangement façon Plex / Jellyfin (Réglages › Téléchargements).
+#[tauri::command]
+pub async fn library_get() -> CommandResult<Value> {
+    service("GET", "/v1/rangement".into(), None).await
+}
+
+#[tauri::command]
+pub async fn library_set(config: Value) -> CommandResult<Value> {
+    service("PUT", "/v1/rangement".into(), Some(config)).await
+}
+
+#[tauri::command]
+pub async fn library_preview(config: Value) -> CommandResult<Value> {
+    service("POST", "/v1/rangement/apercu".into(), Some(config)).await
+}
+
+#[tauri::command]
+pub async fn library_organize_all() -> CommandResult<Value> {
+    service_timeout(
+        "POST",
+        "/v1/rangement/ranger-tout".into(),
+        None,
+        std::time::Duration::from_secs(120),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn library_test_server() -> CommandResult<Value> {
+    service("POST", "/v1/rangement/serveur".into(), None).await
+}
+
 /// Statistiques personnelles sur `days` jours (0 : tout).
 #[tauri::command]
 pub async fn stats(days: u32) -> CommandResult<Value> {

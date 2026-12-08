@@ -141,6 +141,23 @@ function previewReviews() {
     return { target: 'ab'.repeat(20), can_review: true, rating: { average, count: all.length }, stars, mine: myReview, items };
 }
 const chNow = () => Math.floor(Date.now() / 1000);
+let libraryConfig = { enabled: true, model: 'plex', root: '', templates: {}, server: { enabled: false, kind: 'jellyfin', url: '', token: '' } };
+const LIBRARY_DEFAULTS = { films: 'Vidéos/Films/{Titre} ({Année})', series: 'Vidéos/Séries/{Série}/Saison {S}', musique: 'Musique/{Artiste}/{Album} ({Année})', livres: 'Livres/{Auteur}', programmes: 'Programmes/{Titre}' };
+function libraryView(draft = libraryConfig) {
+    const tpl = (g) => (draft.model === 'perso' && draft.templates[g]) || (draft.model === 'kodi' && g === 'series' ? 'Vidéos/Séries/{Série}/Season {S}' : LIBRARY_DEFAULTS[g]);
+    const fill = (s) => s.replace('{Titre}', 'Nosferatu').replace('{Série}', 'Pioneer One').replace('{S}', '1').replace('{Année}', '1922').replace('{Artiste}', 'Nine Inch Nails').replace('{Album}', 'Ghosts I-IV').replace('{Auteur}', 'Victor Hugo');
+    const ex = {
+        films: ['Nosferatu.1922.1080p.BluRay.x264-GRP.mkv', ['Nosferatu (1922).mkv']],
+        series: ['Pioneer.One.S01E03.720p.WEB.x264-GRP.mkv', ['Pioneer One - S01E03.mkv', 'Pioneer One - S01E03.fr.srt']],
+        musique: ['Nine Inch Nails - Ghosts I-IV (2008) [FLAC]', ['01 - 1 Ghosts I.flac', 'cover.jpg']],
+        livres: ['Victor Hugo - Les Misérables.epub', ['Victor Hugo - Les Misérables.epub']],
+        programmes: ['Blender-4.3-linux-x64', ['blender', 'README.txt']],
+    };
+    return {
+        config: draft, has_token: false, root: draft.root || '/home/alice/Téléchargements/Médiathèque',
+        examples: Object.keys(ex).map((g) => ({ group: g, template: tpl(g), source: ex[g][0], result: ex[g][1].map((f) => `${fill(tpl(g))}/${f}`) })),
+    };
+}
 const alerts = [
     { id: 1, words: 'dune 4k', category: 'film', quality: '2160p', publishers: 'tous', at: 0, seen_at: 0, notified_at: 0, last_hit: chNow() - 1200, fresh: 2 },
     { id: 2, words: "baldur's gate 3", category: 'jeu', quality: null, publishers: 'sans_douteux', at: 0, seen_at: 0, notified_at: 0, last_hit: null, fresh: 0 },
@@ -349,6 +366,11 @@ const commands = {
     catalogue_mask: () => ({ removed: 3 }),
     catalogue_unmask: () => ({ found: true }),
     // Chaînes suivies : deux partageurs déjà suivis.
+    library_get: () => libraryView(),
+    library_set: ({ config }) => { libraryConfig = structuredClone(config); return libraryView(); },
+    library_preview: ({ config }) => libraryView(config),
+    library_organize_all: () => ({ torrents: 2, outcome: { linked: 5, already: 0, failed: [] } }),
+    library_test_server: () => ({}),
     stats: ({ days }) => {
         const today = Math.floor(Date.now() / 86400000);
         const n = days || 120;

@@ -121,6 +121,7 @@ fn kind(method: &Method, url: &str) -> Kind {
         | ["v1", "pseudo", "verifier"]
         | ["v1", "demandes", "recherche"]
         | ["v1", "sous-titres", ..]
+        | ["v1", "rangement", "ranger-tout" | "serveur"]
         | ["v1", "outils", "torrent"]
         | ["v1", "scan"] => Kind::Waiting,
         ["v1", "ffmpeg" | "demandes"] if *method == Method::Post => Kind::Waiting,

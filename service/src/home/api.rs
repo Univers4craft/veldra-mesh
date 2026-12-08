@@ -95,6 +95,45 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
         (Method::Delete, ["v1", "chaines", key]) => {
             Ok(json!({ "found": home.channels.remove(key) }))
         }
+        // Rangement façon Plex / Jellyfin (Réglages › Téléchargements).
+        (Method::Get, ["v1", "rangement"]) => Ok(library_view(home, None)),
+        (Method::Put, ["v1", "rangement"]) => {
+            body::<super::library::Config>(request).and_then(|c| {
+                home.library.set_config(c).map_err(|e| (400, e))?;
+                Ok(library_view(home, None))
+            })
+        }
+        // Exemples d'un réglage pas encore enregistré.
+        (Method::Post, ["v1", "rangement", "apercu"]) => {
+            body::<super::library::Config>(request).map(|c| library_view(home, Some(c)))
+        }
+        (Method::Post, ["v1", "rangement", "ranger-tout"]) => {
+            let mut total = super::library::Outcome::default();
+            let mut torrents = 0;
+            for item in home
+                .engine
+                .list()
+                .iter()
+                .filter(|i| matches!(i.state, "termine" | "partage_fini"))
+            {
+                if let Some(o) = home.organize(item) {
+                    torrents += 1;
+                    total.linked += o.linked;
+                    total.already += o.already;
+                    total.failed.extend(o.failed);
+                }
+            }
+            if total.linked > 0 {
+                home.refresh_media_server();
+            }
+            total.failed.truncate(20);
+            Ok(json!({ "torrents": torrents, "outcome": total }))
+        }
+        (Method::Post, ["v1", "rangement", "serveur"]) => home
+            .rt
+            .block_on(home.library.refresh_server())
+            .map(|()| json!({}))
+            .map_err(|e| (502, e.to_string())),
         // Statistiques personnelles : `?jours=7|30|365|0` (0 : tout).
         (Method::Get, ["v1", "statistiques"]) => {
             let days = query
@@ -387,4 +426,22 @@ mod tests {
         assert_eq!(super::decode("caf%C3%A9"), "café");
         assert_eq!(super::decode("100%"), "100%");
     }
+}
+
+/// Réglages du rangement pour l'interface, sans le jeton du serveur.
+fn library_view(home: &Home, draft: Option<super::library::Config>) -> serde_json::Value {
+    let mut config = draft.unwrap_or_else(|| home.library.config());
+    let has_token = !home.library.config().server.token.is_empty();
+    config.server.token.clear();
+    let download_dir = home
+        .settings
+        .read()
+        .map(|s| s.download_dir.clone())
+        .unwrap_or_default();
+    json!({
+        "config": config,
+        "has_token": has_token,
+        "root": config.root_dir(&download_dir),
+        "examples": super::library::examples(&config),
+    })
 }
