@@ -1476,6 +1476,7 @@ export const fr = {
     "fiche.ok": "OK",
     "fiche.moreTrackers": "et {n} autres trackers",
     "fiche.checked": "vérifiée {when}",
+    "fiche.checkedByPeer": "vue par un autre Veldra {when}",
     "fiche.lastAlive": "Vu en ligne pour la dernière fois {when}.",
     "fiche.recheck": "Vérifier",
     "fiche.rechecking": "Vérification…",

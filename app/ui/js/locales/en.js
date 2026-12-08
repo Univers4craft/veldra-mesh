@@ -1740,6 +1740,7 @@ export const en = {
     "fiche.ok": "OK",
     "fiche.moreTrackers": "and {n} more trackers",
     "fiche.checked": "checked {when}",
+    "fiche.checkedByPeer": "seen by another Veldra {when}",
     "fiche.lastAlive": "Last seen online {when}.",
     "fiche.recheck": "Check",
     "fiche.rechecking": "Checking…",
