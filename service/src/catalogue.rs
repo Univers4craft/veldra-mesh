@@ -249,10 +249,22 @@ impl Catalogue {
         Self::init(Connection::open_in_memory()?)
     }
 
+    /// Vide le journal WAL dans la base et le ramène à zéro. Sans cela, les
+    /// lectures de l'interface (toujours en cours) l'empêchent de repartir
+    /// du début : il avait atteint 4,3 Go sur le PC de damien, et chaque
+    /// recherche devait le parcourir. Attend au plus `busy_timeout` que les
+    /// lectures en cours finissent ; sinon, nouvel essai au prochain tour.
+    pub fn checkpoint(&self) -> rusqlite::Result<(i64, i64, i64)> {
+        self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+    }
+
     fn init(db: Connection) -> rusqlite::Result<Self> {
         register_episode_key(&db)?;
         db.execute_batch(
             "PRAGMA journal_mode = WAL;
+             PRAGMA journal_size_limit = 67108864;
              CREATE TABLE IF NOT EXISTS fiches (
                  id TEXT PRIMARY KEY,
                  category TEXT NOT NULL,
@@ -889,6 +901,19 @@ impl Catalogue {
             "ancien" => "f.added_at ASC, f.rowid ASC",
             _ => "f.added_at DESC, f.rowid DESC",
         };
+        // Avec des mots cherchés et l'ordre par défaut, les fiches dont le
+        // TITRE contient tous les mots passent avant celles qui ne les ont
+        // que dans la description : « One Piece » montre One Piece d'abord.
+        let ranked;
+        let order = match fts.as_deref().and_then(title_query) {
+            Some(title) if matches!(q.sort.as_str(), "" | "recent") && !by_episode => {
+                ranked = format!(
+                    "f.id IN (SELECT id FROM fiches_fts WHERE fiches_fts MATCH '{title}') DESC, {order}"
+                );
+                ranked.as_str()
+            }
+            _ => order,
+        };
         let limit = q.limit.clamp(1, PAGE_MAX);
         // Les fiches des partageurs douteux passent après toutes les autres
         // (voir `reputation`) : deux listes l'une après l'autre, chacune dans
@@ -1287,6 +1312,17 @@ fn is_adult(tags: &[String]) -> bool {
         .any(|t| MARKERS.contains(&t.trim().to_lowercase().as_str()))
 }
 
+/// Même question que `fts_query`, limitée à la colonne du titre. Les mots
+/// ne contiennent que des lettres et des chiffres (voir `fts_query`) : la
+/// chaîne peut aller telle quelle dans la requête SQL.
+fn title_query(fts: &str) -> Option<String> {
+    if fts.contains('\'') {
+        return None;
+    }
+    let terms: Vec<String> = fts.split(' ').map(|t| format!("title : {t}")).collect();
+    (!terms.is_empty()).then(|| terms.join(" "))
+}
+
 fn fts_query(input: &str) -> Option<String> {
     let terms: Vec<String> = input
         .split(|c: char| !c.is_alphanumeric())
@@ -1404,6 +1440,43 @@ mod tests {
             search(&c, |q| q.query = "vingt mille LIEUES".into()).total,
             1
         );
+    }
+
+    /// « One Piece » : la fiche qui a ces mots dans son titre passe avant
+    /// celles, plus récentes, qui ne les ont que dans leur description.
+    #[test]
+    fn le_titre_passe_avant_la_description() {
+        let c = Catalogue::in_memory().unwrap();
+        let (_, sample) = filled().since(0, 1).unwrap().remove(0);
+        let id = veldra_core::Identity::generate();
+        let add = |title: &str, description: &str, at: i64| {
+            let mut body = sample.body.clone();
+            body.publisher = id.public_key_hex();
+            body.title = title.into();
+            body.description = description.into();
+            body.external_ids = std::collections::BTreeMap::from([("archive_org".to_owned(), title.to_owned())]);
+            let fiche = body.sign(&id).unwrap();
+            c.insert(&fiche, "pair").unwrap();
+            c.db.execute(
+                "UPDATE fiches SET added_at = ?1 WHERE id = ?2",
+                rusqlite::params![at, fiche.id()],
+            )
+            .unwrap();
+        };
+        add("One Piece Film Red", "", 100);
+        add("Ghost Story Collection 001", "one story, piece by piece", 300);
+        add("Concert live", "Piece number one", 200);
+        let r = search(&c, |q| q.query = "one piece".into());
+        assert_eq!(r.total, 3);
+        assert_eq!(r.items[0].title, "One Piece Film Red");
+        // Ensuite, les plus récentes d'abord, comme sans recherche.
+        assert_eq!(r.items[1].title, "Ghost Story Collection 001");
+        // Un autre tri choisi garde son ordre.
+        let r = search(&c, |q| {
+            q.query = "one piece".into();
+            q.sort = "titre".into();
+        });
+        assert_eq!(r.items[0].title, "Concert live");
     }
 
     #[test]

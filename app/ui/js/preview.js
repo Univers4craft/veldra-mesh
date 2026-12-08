@@ -17,6 +17,7 @@ let wgTunnels = [];
 let remembered = false;
 let interfacePrefs = { continent: params.get('continent'), locale: params.get('langue') };
 const keys = {};
+const slowSearch = params.get('recherche') === 'lente';
 // `?rescan=en-cours` : rescan lancé il y a 37 min, `?rescan=fini` : terminé.
 let rescan = params.get('rescan') === 'en-cours'
     ? { started_at: Math.floor(Date.now() / 1000) - 2220, total: 18420, cancelled: false, finished_at: null, rate: 3.1 }
@@ -298,8 +299,10 @@ const commands = {
     },
 
     // Aperçu : trois Veldra répondent, rien de neuf à ajouter.
-    catalogue_remote_search: () => new Promise((done) => setTimeout(() => done({ asked: 3, answered: 3, added: 0 }), 600)),
-    catalogue_search: ({ query: q }) => {
+    // `?recherche=lente` : ce PC met 0,9 s, les autres Veldra 6 s.
+    catalogue_remote_search: () => new Promise((done) => setTimeout(() => done({ asked: 3, answered: 3, added: 0 }), slowSearch ? 6000 : 600)),
+    catalogue_search: async ({ query: q }) => {
+        if (slowSearch && q.limit > 1) await new Promise((done) => setTimeout(done, 900));
         const words = q.query.toLowerCase().split(/\s+/).filter(Boolean);
         const hidden = { pieges: ['pieges'], douteux: ['pieges', 'douteux'] }[settings.hide_publishers] ?? [];
         const base = (settings.sources.archive_org ? FICHES : []).filter((f) => !hidden.includes(f.publisher_rank)).filter((f) =>

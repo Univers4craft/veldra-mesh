@@ -27,6 +27,19 @@ const PAGE = 50;
 const FEW = 20;
 /** Même question pas reposée aux autres Veldra avant 2 minutes. */
 const ASK_AGAIN_AFTER = 2 * 60_000;
+/** Bandeau « Recherche… » si ce PC n'a pas répondu dans ce délai. */
+const LOCAL_BUSY_AFTER = 150;
+/** Pendant la recherche chez les autres Veldra, la grille est relue à ce rythme. */
+const REMOTE_REFRESH = 1500;
+/** Relecture prolongée quand des fiches reçues entrent encore au catalogue. */
+const REMOTE_TAIL = 20_000;
+/**
+ * Pause de frappe avant de chercher. Une ou deux lettres trouvent des
+ * dizaines de milliers de fiches (plusieurs secondes sur un gros
+ * catalogue) : on attend un peu plus, la suite arrive souvent.
+ */
+const TYPING_PAUSE = 250;
+const SHORT_TYPING_PAUSE = 700;
 
 /** Remplit une liste déroulante avec les catégories, traduites. */
 export function fillCategories(select, selected = 'film') {
@@ -52,6 +65,25 @@ export function initCatalogue() {
     // « Voir tous les torrents de la série » : bandeau au-dessus de la grille.
     const workBar = el('div', { class: 'cat-work', hidden: true });
     genres.after(workBar);
+    // Recherche en cours (sur ce PC, puis chez les autres Veldra) : bandeau
+    // animé au-dessus de la grille, pour qu'on voie que ça cherche.
+    const busyText = el('span', { class: 'cat-busy__text' });
+    const busyHint = el('span', { class: 'cat-busy__hint' });
+    const busyBar = el('div', { class: 'cat-busy', role: 'status', 'aria-live': 'polite', hidden: true },
+        el('span', { class: 'cat-busy__spin', 'aria-hidden': 'true' }), busyText, busyHint);
+    workBar.after(busyBar);
+    /** `remote` : la question en cours chez les autres Veldra (sa clé), sinon ''. */
+    const busy = { local: false, remote: '' };
+    function showBusy() {
+        const remoteOn = Boolean(busy.remote) && busy.remote === remoteKey();
+        const on = busy.local || remoteOn;
+        busyBar.hidden = !on;
+        grid.classList.toggle('is-loading', busy.local);
+        if (!on) return;
+        busyBar.dataset.stage = remoteOn ? 'remote' : 'local';
+        busyText.textContent = remoteOn ? t('cat.remoteSearching') : t('cat.searching');
+        busyHint.textContent = remoteOn && !busy.local && grid.children.length > 0 ? t('cat.remoteHint') : '';
+    }
     document.addEventListener('catalogue:work', (event) => {
         dialog.close();
         const { work, title } = event.detail;
@@ -100,9 +132,17 @@ export function initCatalogue() {
     async function load(append = false) {
         state.offset = append ? state.offset + PAGE : 0;
         const ticket = ++state.request;
+        // Au-delà d'un instant sans réponse, le bandeau « Recherche… » s'affiche.
+        const slow = append ? 0 : setTimeout(() => {
+            if (ticket !== state.request) return;
+            busy.local = true;
+            showBusy();
+        }, LOCAL_BUSY_AFTER);
         try {
             const result = await api.catalogueSearch(query());
             if (ticket !== state.request) return; // une recherche plus récente a pris le relais
+            clearTimeout(slow);
+            busy.local = false;
             renderChips(chips, result.counts, state.category, state.later);
             renderGenres(genres, result.genres ?? [], state.genre, result.total);
             lastCounts = JSON.stringify([result.counts, result.genres, result.total]);
@@ -115,14 +155,35 @@ export function initCatalogue() {
             else grid.replaceChildren(...cards);
             if (state.mode === 'vitrine') drawShowcase();
             more.hidden = last;
-            view.querySelector('[data-cat-empty]').hidden = result.total > 0;
             showSummary(result);
             showSuggestion(result.suggestion);
             state.loaded = true;
             if (!append) askOthers(result);
+            showEmpty(result.total);
+            showBusy();
         } catch (err) {
+            if (ticket === state.request) {
+                clearTimeout(slow);
+                busy.local = false;
+                showBusy();
+            }
             toast(errorMessage(err), 'error');
         }
+    }
+    /**
+     * Une recherche précédente occupait encore les autres Veldra (on tape
+     * vite) : la dernière question repart dès que la place est libre.
+     */
+    let retry = 0;
+    function retryLater(key) {
+        clearTimeout(retry);
+        retry = setTimeout(() => {
+            if (key === remoteKey() && lastResult) askOthers(lastResult);
+        }, 3_000);
+    }
+    /** « Aucune fiche » seulement quand les autres Veldra ont fini de chercher. */
+    function showEmpty(total) {
+        view.querySelector('[data-cat-empty]').hidden = total > 0 || busy.remote === remoteKey();
     }
 
     /**
@@ -152,23 +213,51 @@ export function initCatalogue() {
         const key = remoteKey();
         if (Date.now() - (asked.get(key) ?? 0) < ASK_AGAIN_AFTER) return;
         asked.set(key, Date.now());
-        setRemote(key, t('cat.remoteAsking'));
+        setRemote(key, '');
+        busy.remote = key;
+        showBusy();
+        // Les fiches reçues entrent au catalogue au fil des réponses : la
+        // grille est relue dès qu'il y en a de nouvelles, sans attendre la fin.
+        let seen = result.total;
+        const watch = setInterval(async () => {
+            if (key !== remoteKey() || state.offset > 0) return;
+            try {
+                const now = await api.catalogueSearch({ ...query(), offset: 0, limit: 1 });
+                if (key === remoteKey() && now.total > seen) {
+                    seen = now.total;
+                    load();
+                }
+            } catch {
+                /* service occupé : on regardera au prochain tour */
+            }
+        }, REMOTE_REFRESH);
+        const done = (text, pending = false) => {
+            // Des fiches reçues entrent encore : la grille continue d'être
+            // relue un moment, sans bandeau.
+            if (pending) setTimeout(() => clearInterval(watch), REMOTE_TAIL);
+            else clearInterval(watch);
+            if (busy.remote === key) busy.remote = '';
+            if (remote.key === key) setRemote(key, text);
+            showBusy();
+            if (lastResult && key === remoteKey()) showEmpty(lastResult.total);
+        };
         try {
             const r = await api.catalogueRemoteSearch({ query: q, category: state.category });
             if (r.skipped) {
                 // Trop tôt ou une autre recherche en cours : reposée au prochain essai.
                 if (r.skipped !== 'deja-posee') asked.delete(key);
-                if (remote.key === key) setRemote(key, '');
+                done('');
+                if (r.skipped === 'occupe' || r.skipped === 'trop-tot') retryLater(key);
                 return;
             }
             const text = !r.asked ? t('cat.remoteNobody')
                 : r.added > 0 ? t(r.added === 1 ? 'cat.remoteFoundOne' : 'cat.remoteFound', { n: r.added, peers: r.answered })
                     : t('cat.remoteNone', { peers: r.answered });
-            setRemote(key, text);
+            done(text, r.pending);
             if (r.added > 0 && key === remoteKey()) load();
         } catch {
             asked.delete(key);
-            if (remote.key === key) setRemote(key, '');
+            done('');
         }
     }
 
@@ -190,7 +279,7 @@ export function initCatalogue() {
             renderChips(chips, result.counts, state.category, state.later);
             renderGenres(genres, result.genres ?? [], state.genre, result.total);
             more.hidden = state.offset + PAGE >= result.total;
-            view.querySelector('[data-cat-empty]').hidden = result.total > 0 || grid.children.length > 0;
+            view.querySelector('[data-cat-empty]').hidden = result.total > 0 || grid.children.length > 0 || busy.remote === remoteKey();
             showSummary(result);
         } catch {
             /* service indisponible : nouvel essai au prochain tour */
@@ -252,11 +341,20 @@ export function initCatalogue() {
         else showcase.replaceChildren();
     });
 
-    const onSearch = debounce(() => {
-        state.query = search.value.trim();
-        if (location.hash !== '#catalogue') location.hash = 'catalogue';
-        load();
-    }, 250);
+    let typing = 0;
+    const onSearch = () => {
+        clearTimeout(typing);
+        const text = search.value.trim();
+        // Le bandeau « Recherche en cours… » s'affiche dès la frappe.
+        busy.local = true;
+        showBusy();
+        const pause = text.length > 0 && text.length < 3 ? SHORT_TYPING_PAUSE : TYPING_PAUSE;
+        typing = setTimeout(() => {
+            state.query = search.value.trim();
+            if (location.hash !== '#catalogue') location.hash = 'catalogue';
+            load();
+        }, pause);
+    };
     search.addEventListener('input', onSearch);
 
     // Contenu X : même réglage que dans Réglages, modifiable sur place.

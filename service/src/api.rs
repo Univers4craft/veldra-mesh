@@ -438,13 +438,13 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .category
                 .as_deref()
                 .and_then(veldra_core::fiche::Category::parse);
-            let outcome = s.rt.block_on(crate::recherche::ask(
+            let outcome = crate::recherche::ask(
                 &s.peers,
                 &s.catalogue,
                 &s.settings,
                 &ask.query,
                 category,
-            ));
+            );
             to_json(outcome)
         }
         (Method::Get, ["v1", "catalogue", "fiche", id]) => {

@@ -291,6 +291,7 @@ fn run() -> std::io::Result<()> {
         network.fiche_port,
     );
     refresh_sources(importer.clone(), settings.clone());
+    checkpoint_catalogue(catalogue.clone());
     lan::start(found.clone(), network.fiche_port);
     startup::step("DHT");
     let found_for_quic = found.clone();
@@ -354,7 +355,6 @@ fn run() -> std::io::Result<()> {
             catalogue: catalogue.clone(),
             settings: settings.clone(),
             peers: found_for_api.clone(),
-            rt: rt.clone(),
         },
     );
 
@@ -392,6 +392,27 @@ fn run() -> std::io::Result<()> {
     drop(runtime);
     Ok(())
 }
+
+/// Vide régulièrement le journal WAL du catalogue (voir
+/// `Catalogue::checkpoint`). Une première fois peu après le démarrage.
+fn checkpoint_catalogue(catalogue: Arc<Mutex<Catalogue>>) {
+    let _ = std::thread::Builder::new()
+        .name("catalogue-wal".into())
+        .spawn(move || {
+            std::thread::sleep(Duration::from_secs(90));
+            loop {
+                if let Ok(cat) = catalogue.lock() {
+                    match cat.checkpoint() {
+                        Ok((0, _, _)) => {}
+                        Ok(_) => eprintln!("journal du catalogue : lectures en cours, nouvel essai plus tard"),
+                        Err(e) => eprintln!("journal du catalogue : {e}"),
+                    }
+                }
+                std::thread::sleep(CHECKPOINT_EVERY);
+            }
+        });
+}
+const CHECKPOINT_EVERY: Duration = Duration::from_secs(10 * 60);
 
 /// Relit les sources quand la fréquence choisie (Réglages > Sources) est
 /// écoulée, pour ajouter les nouveautés.

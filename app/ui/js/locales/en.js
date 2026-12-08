@@ -1465,7 +1465,9 @@ export const en = {
     "cat.didYouMean": "Did you mean “{title}”?",
 
     // Search other Veldra
-    "cat.remoteAsking": "searching other Veldra…",
+    "cat.searching": "Searching…",
+    "cat.remoteSearching": "Searching other Veldra…",
+    "cat.remoteHint": "Entries from this PC are already shown; new ones appear as answers come in.",
     "cat.remoteFound": "{n} entries found on other Veldra ({peers} answered)",
     "cat.remoteFoundOne": "1 entry found on other Veldra ({peers} answered)",
     "cat.remoteNone": "nothing more on other Veldra ({peers} answered)",
