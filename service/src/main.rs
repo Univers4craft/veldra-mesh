@@ -152,6 +152,8 @@ fn run() -> std::io::Result<()> {
     }
     let settings = Settings::load();
     vpn::init(&settings.network.vpn_interface);
+    startup::step("port ouvert par le VPN");
+    vpn::natpmp::startup(&settings.network);
 
     startup::step("catalogue");
     let catalogue_path = paths::data_dir().join("catalogue.sqlite3");
@@ -332,6 +334,7 @@ fn run() -> std::io::Result<()> {
     );
     startup::step("ports");
     portmap::start(settings.clone(), status.clone());
+    vpn::natpmp::start(settings.clone());
     torrent::supervisor::start(engine.clone(), settings.clone());
     torrent::planning::start(engine.clone(), settings.clone());
     torrent::executables::start(engine.clone(), readers.clone(), settings.clone());

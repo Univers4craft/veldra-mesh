@@ -131,8 +131,10 @@ impl Engine {
         let listen_ip = crate::vpn::bind_ip()
             .filter(|_| !crate::vpn::is_cut())
             .unwrap_or(Ipv4Addr::UNSPECIFIED);
+        // Port ouvert par le VPN (NAT-PMP) s'il y en a un, sinon celui des réglages.
+        let port = crate::vpn::natpmp::torrent_port(&settings.network);
         let listen = ListenerOptions {
-            listen_addr: (listen_ip, settings.network.torrent_port).into(),
+            listen_addr: (listen_ip, port).into(),
             // L'ouverture par la box est gérée par `portmap`, selon les réglages.
             enable_upnp_port_forwarding: false,
             ipv4_only: true,
