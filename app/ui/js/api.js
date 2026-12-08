@@ -1,13 +1,20 @@
 /**
- * Accès au service Rust. Dans l'application, passe par Tauri. Ouverte dans un
- * simple navigateur (aperçu de l'interface), la page utilise un faux service
- * en mémoire, chargé seulement dans ce cas.
+ * Accès au service Rust. Dans l'application, passe par Tauri. Servie par un
+ * serveur Docker ou NAS (page web, `data-web`), passe par ce serveur. Ouverte
+ * dans un simple navigateur (aperçu de l'interface), la page utilise un faux
+ * service en mémoire, chargé seulement dans ce cas.
  */
 const tauri = window.__TAURI__?.core;
 
 let backend = tauri ? { call: (cmd, args) => tauri.invoke(cmd, args) } : null;
+/** Page web d'un serveur Docker ou NAS (marquée par le serveur). */
+export const WEB = !tauri && document.documentElement.dataset.web === '1';
 
 async function getBackend() {
+    if (!backend && WEB) {
+        const { webBackend } = await import('./web/backend.js');
+        backend = webBackend;
+    }
     if (!backend) {
         const { previewBackend } = await import('./preview.js');
         backend = previewBackend;
@@ -178,6 +185,16 @@ export const api = {
     serveurJournal: () => call('serveur_journal'),
     serveurAction: (action) => call('serveur_action', { action }),
     serveurTorznab: (action) => call('serveur_torznab', { action }),
+    serveurPreparedToken: () => call('serveur_prepared_token'),
+    serveurFind: () => call('serveur_find'),
+    serveurAdopt: (host) => call('serveur_adopt', { host }),
+    serveurSaveText: (name, content) => call('serveur_save_text', { name, content }),
+    serveurWebAccount: (password) => call('serveur_web_account', { password }),
+    serveurAlerts: () => call('serveur_alerts'),
+    serveurAlertsSave: (prefs) => call('serveur_alerts_save', { prefs }),
+    serveurKeyInfo: () => call('serveur_key_info'),
+    serveurKeySave: (password) => call('serveur_key_save', { password }),
+    serveurKeyRestore: (password, copy) => call('serveur_key_restore', { password, copy }),
     vpnStatus: () => call('vpn_status'),
     vpnWireguardImport: (path) => call('vpn_wireguard_import', { path }),
     vpnWireguardRemove: (name) => call('vpn_wireguard_remove', { name }),

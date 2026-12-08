@@ -88,6 +88,27 @@ pub struct Status {
     /// GitHub injoignable : pas d'essai automatique avant cette date
     /// (secondes Unix, 0 = pas de pause).
     pub github_pause_until: u64,
+    /// Ce service est un serveur (relais Docker, NAS ou Linux).
+    pub relais: bool,
+    /// Version du serveur en cours (« 1.4.0 »), vide avant la première.
+    pub serveur_version: &'static str,
+    /// Dernière version du serveur publiée (GitHub), signature vérifiée.
+    pub serveur: Option<ServerLatest>,
+    /// Versions du serveur publiées, de la plus récente à la plus ancienne.
+    pub historique: Vec<github::ServerEntry>,
+    /// Serveur : une version précédente est gardée (retour possible).
+    pub precedent: bool,
+    /// Serveur : version écartée (retour en arrière demandé, ou version qui
+    /// ne démarrait pas) ; elle ne sera pas réinstallée.
+    pub bloquee: u64,
+}
+
+/// Dernière version du serveur.
+#[derive(Clone, Serialize)]
+pub struct ServerLatest {
+    pub version: String,
+    #[serde(flatten)]
+    pub latest: Latest,
 }
 
 #[derive(Clone, Serialize)]
@@ -139,6 +160,9 @@ pub struct Updater {
     ready: Mutex<Option<Ready>>,
     /// Version déjà annoncée sur l'Accueil (une seule notification par version).
     notified: AtomicU64,
+    /// Serveur : version écartée, gardée dans `maj/bloquee`.
+    blocked: AtomicU64,
+    blocked_file: PathBuf,
 }
 
 impl Updater {
@@ -148,6 +172,19 @@ impl Updater {
         }
         let updater = Self::in_dir(veldra_core::paths::data_dir().join("maj"));
         updater.refresh_creator();
+        if crate::relais::active() {
+            if let Some(dir) = apply::install_dir() {
+                if let Some(build) = apply::take_refused(&dir) {
+                    eprintln!(
+                        "mise à jour : la version {build} ne démarrait pas, elle est écartée"
+                    );
+                    updater.block(build);
+                }
+                if let Ok(mut s) = updater.status.lock() {
+                    s.precedent = apply::has_previous(&dir);
+                }
+            }
+        }
         updater
     }
 
@@ -156,6 +193,11 @@ impl Updater {
         let source_file = source::file(&dir);
         let chosen = source::load(&source_file);
         let pause_file = dir.join("github-pause");
+        let blocked_file = dir.join("bloquee");
+        let blocked = std::fs::read_to_string(&blocked_file)
+            .ok()
+            .and_then(|t| t.trim().parse::<u64>().ok())
+            .unwrap_or(0);
         let pause = std::fs::read_to_string(&pause_file)
             .ok()
             .and_then(|t| t.trim().parse::<u64>().ok())
@@ -177,6 +219,9 @@ impl Updater {
             source: chosen.source.as_str(),
             auto: chosen.auto,
             github_pause_until: pause,
+            relais: crate::relais::active(),
+            serveur_version: release::SERVEUR_VERSION,
+            bloquee: blocked,
             ..Status::default()
         };
         Arc::new(Self {
@@ -190,7 +235,72 @@ impl Updater {
             peers_at: AtomicU64::new(0),
             ready: Mutex::new(None),
             notified: AtomicU64::new(0),
+            blocked: AtomicU64::new(blocked),
+            blocked_file,
         })
+    }
+
+    /// Serveur : écarte une version (elle ne sera plus installée).
+    fn block(&self, build: u64) {
+        self.blocked.store(build, Ordering::Relaxed);
+        if let Err(e) = std::fs::write(&self.blocked_file, build.to_string()) {
+            eprintln!("mise à jour : version écartée non enregistrée : {e}");
+        }
+        if let Ok(mut s) = self.status.lock() {
+            s.bloquee = build;
+        }
+    }
+
+    /// Une version qu'on peut installer : plus récente que celle en cours,
+    /// et pas écartée.
+    fn wanted(&self, build: u64) -> bool {
+        build > release::current_build() && build != self.blocked.load(Ordering::Relaxed)
+    }
+
+    /// Serveur : « Revenir à la version précédente ». La version en cours
+    /// est écartée, la précédente reprend sa place, puis le service redémarre.
+    pub fn rollback(&self) -> Result<(), String> {
+        if !crate::relais::active() {
+            return Err("Seul un serveur revient à sa version précédente.".into());
+        }
+        let dir = apply::install_dir().ok_or("Ce serveur ne s'installe pas tout seul.")?;
+        let restored = apply::restore_previous(&dir).map_err(|e| e.to_string())?;
+        if !restored {
+            return Err("Aucune version précédente n'est gardée sur ce serveur.".into());
+        }
+        self.block(release::current_build());
+        if let Ok(mut r) = self.ready.lock() {
+            *r = None;
+        }
+        self.set("installee", "Retour à la version précédente, redémarrage…");
+        eprintln!("mise à jour : retour à la version précédente, redémarrage");
+        restart_soon(&dir);
+        Ok(())
+    }
+
+    /// Serveur : installe une version prête si c'est le moment (installation
+    /// automatique, et fenêtre de nuit s'il l'a choisie). Appelé toutes les
+    /// 10 minutes.
+    fn apply_if_due(&self) {
+        if !crate::relais::active() || !self.server_may_install() {
+            return;
+        }
+        let ready = self.ready.lock().ok().and_then(|mut r| r.take());
+        if let Some(ready) = ready {
+            if !self.wanted(ready.latest.build) {
+                return;
+            }
+            if let Err(e) = self.apply(&ready) {
+                self.set("erreur", e);
+            }
+        }
+    }
+
+    /// Serveur : l'installation automatique est permise maintenant.
+    fn server_may_install(&self) -> bool {
+        use chrono::Timelike;
+        let prefs = veldra_core::settings::Settings::load().relais_maj;
+        prefs.auto && prefs.now_ok(chrono::Local::now().hour())
     }
 
     fn choice(&self) -> Choice {
@@ -443,6 +553,11 @@ impl Updater {
             }
         };
         let platform = release::platform();
+        let server = if crate::relais::active() {
+            self.check_server(&client, &platform).await
+        } else {
+            None
+        };
         let found = github::latest(&client, &platform).await;
         self.checked();
         let found = match found {
@@ -482,6 +597,11 @@ impl Updater {
                     s.message.clear();
                 }
             }
+            // Serveur : une version du serveur seul peut quand même venir.
+            if let Some((_, found)) = server.as_ref() {
+                self.prepare_found(&client, found, &platform).await;
+                return true;
+            }
             return false;
         };
         self.remember(&found.release);
@@ -492,19 +612,81 @@ impl Updater {
                 s.message.clear();
             }
         }
-        if found.release.newer_than(release::current_build()) {
-            let package = found.release.package(&platform).cloned();
-            if let Some(package) = package {
-                let latest = Latest::of(&found.release);
-                if let Err(e) = self
-                    .prepare(package, latest, Origin::Github(&client, &found))
-                    .await
-                {
-                    self.set("erreur", e);
-                }
+        // Serveur : la plus récente des deux, version de l'application ou
+        // version du serveur seul (publiée sans toucher à l'application).
+        let best = match server.as_ref() {
+            Some((_, s)) if s.release.body.build > found.release.body.build => s,
+            _ => &found,
+        };
+        self.prepare_found(&client, best, &platform).await;
+        true
+    }
+
+    /// Prépare une version trouvée sur GitHub si elle est à prendre.
+    async fn prepare_found(&self, client: &reqwest::Client, found: &github::Found, platform: &str) {
+        if !self.wanted(found.release.body.build) {
+            return;
+        }
+        let Some(package) = found.release.package(platform).cloned() else {
+            return;
+        };
+        if let Err(e) = self.check_window_binary(&package) {
+            self.set("erreur", e);
+            return;
+        }
+        let latest = Latest::of(&found.release);
+        if let Err(e) = self
+            .prepare(package, latest, Origin::Github(client, found))
+            .await
+        {
+            self.set("erreur", e);
+        }
+    }
+
+    /// Un PC avec fenêtre ne prend jamais un paquet sans la fenêtre (version
+    /// du serveur seul arrivée par erreur) : service et fenêtre doivent
+    /// rester de la même version.
+    fn check_window_binary(&self, package: &Package) -> Result<(), String> {
+        if crate::relais::active() {
+            return Ok(());
+        }
+        let window = format!("veldra{}", std::env::consts::EXE_SUFFIX);
+        let has_window = apply::install_dir().is_some_and(|d| d.join(&window).exists());
+        if has_window && !package.files.iter().any(|f| f.name == window) {
+            return Err("Version réservée aux serveurs : ignorée sur ce PC.".into());
+        }
+        Ok(())
+    }
+
+    /// Serveur : dernière version du serveur seul publiée sur GitHub, et
+    /// l'historique des versions pour la fenêtre. Une erreur ici n'empêche
+    /// pas la recherche habituelle.
+    async fn check_server(
+        &self,
+        client: &reqwest::Client,
+        platform: &str,
+    ) -> Option<(String, github::Found)> {
+        if let Ok(list) = github::server_history(client).await {
+            if let Ok(mut s) = self.status.lock() {
+                s.historique = list;
             }
         }
-        true
+        match github::latest_server(client, platform).await {
+            Ok(Some((version, found))) => {
+                if let Ok(mut s) = self.status.lock() {
+                    s.serveur = Some(ServerLatest {
+                        version: version.clone(),
+                        latest: Latest::of(&found.release),
+                    });
+                }
+                Some((version, found))
+            }
+            Ok(None) => None,
+            Err(e) => {
+                eprintln!("mise à jour du serveur : {e}");
+                None
+            }
+        }
     }
 
     /// Demande la dernière version aux autres Veldra. Renvoie « pair » si au
@@ -549,13 +731,15 @@ impl Updater {
         let via = if answered { "pair" } else { "" };
         let Some(best) = best else { return via };
         self.remember(&best);
-        if !best.newer_than(release::current_build()) {
+        if !self.wanted(best.body.build) {
             return via;
         }
         let Some(package) = best.package(&release::platform()).cloned() else {
             return via; // Pas encore de version pour ce système.
         };
-        if let Err(e) = github::check_package(&package) {
+        if let Err(e) =
+            github::check_package(&package).and_then(|()| self.check_window_binary(&package))
+        {
             self.set("erreur", e);
             return via;
         }
@@ -636,7 +820,26 @@ impl Updater {
             dir,
             latest,
         };
-        if self.choice().auto || crate::relais::active() {
+        if crate::relais::active() {
+            if self.server_may_install() {
+                return self.apply(&ready);
+            }
+            let prefs = veldra_core::settings::Settings::load().relais_maj;
+            if let Ok(mut s) = self.status.lock() {
+                s.pending = Some(ready.latest.clone());
+                s.state = "prete";
+                s.message = if prefs.auto {
+                    format!("Version {label} prête : installée cette nuit, entre 3 h et 5 h.")
+                } else {
+                    format!("Version {label} prête : vérifiée, en attente de votre accord.")
+                };
+            }
+            if let Ok(mut r) = self.ready.lock() {
+                *r = Some(ready);
+            }
+            return Ok(());
+        }
+        if self.choice().auto {
             return self.apply(&ready);
         }
         let build = ready.latest.build;
@@ -682,6 +885,10 @@ impl Updater {
 
     fn apply(&self, ready: &Ready) -> Result<(), String> {
         let label = short(&ready.latest.commit);
+        if crate::relais::active() {
+            apply::keep_previous(&ready.dir)
+                .map_err(|e| format!("version précédente non gardée : {e}"))?;
+        }
         apply::install(&self.store, &ready.package, &ready.dir)
             .map_err(|e| format!("installation impossible : {e}"))?;
         if let Ok(mut s) = self.status.lock() {
@@ -749,6 +956,7 @@ pub fn start(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList
         loop {
             if updater.status().enabled {
                 updater.check(&peers, false).await;
+                updater.apply_if_due();
             }
             crate::veille::pause(CHECK_EVERY).await;
         }

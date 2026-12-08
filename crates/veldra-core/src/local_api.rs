@@ -77,6 +77,9 @@ pub struct NetStatus {
     /// Ce PC sert de relais Iroh aux autres.
     #[serde(default)]
     pub iroh_relay: bool,
+    /// Mémoire utilisée par le service, en octets (Linux ; 0 = inconnue).
+    #[serde(default)]
+    pub memory_bytes: u64,
 }
 
 /// Réponse au défi `nonce` : seul qui connaît le jeton peut la calculer, et

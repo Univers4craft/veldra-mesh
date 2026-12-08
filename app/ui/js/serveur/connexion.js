@@ -39,7 +39,17 @@ export function connectionForm({ onConnected, onForgotten }) {
         el('input', { type: 'radio', name: 'kind', value }), el('span', { text: label }));
     const kinds = el('div', { class: 'segmented srv-tabs', role: 'radiogroup', 'aria-label': t('srv.kind') },
         kindChoice('linux', t('srv.tabLinux')), kindChoice('docker', t('srv.tabDocker')), kindChoice('nas', t('srv.tabNas')));
-    const guides = { docker: dockerGuide('docker'), nas: dockerGuide('nas') };
+    const adopted = async () => {
+        try {
+            fill(await api.serveur());
+            onConnected(await api.serveurTest());
+        } catch (err) {
+            onConnected(null, errorMessage(err));
+        }
+    };
+    const guides = { docker: dockerGuide('docker', { onAdopted: adopted }), nas: dockerGuide('nas', { onAdopted: adopted }) };
+    guides.docker.root.hidden = true;
+    guides.nas.root.hidden = true;
     const token = el('input', { class: 'input', name: 'token', type: 'password', autocomplete: 'new-password', spellcheck: 'false' });
     const host = el('input', { class: 'input', name: 'host', autocomplete: 'off', spellcheck: 'false', placeholder: '192.168.1.50' });
     const port = el('input', { class: 'input', name: 'port', type: 'number', min: '1', max: '65535', value: '22', inputmode: 'numeric' });
@@ -84,8 +94,13 @@ export function connectionForm({ onConnected, onForgotten }) {
     const kind = () => kindOf(tab());
     const showMethod = () => {
         const direct = kind() === 'direct';
-        guides.docker.root.hidden = tab() !== 'docker';
-        guides.nas.root.hidden = tab() !== 'nas';
+        for (const name of ['docker', 'nas']) {
+            const hide = tab() !== name || (saved.configured && saved.kind === 'direct');
+            if (guides[name].root.hidden !== hide) {
+                guides[name].root.hidden = hide;
+                guides[name].shown(!hide);
+            }
+        }
         host.placeholder = direct ? '192.168.1.30' : '192.168.1.50';
         for (const box of [userField, methodRow, sshHelp]) box.hidden = direct;
         passwordBox.hidden = direct || auth() !== 'password';

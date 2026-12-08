@@ -147,4 +147,10 @@ export const frHome = {
     'scan.strip.close': "Masquer ce bandeau",
     'scan.strip.snoozeTitle': "Masquer le bandeau pendant…",
     'scan.strip.hours': "{n} h",
+    'notif.serveur_hors_ligne': "Votre serveur ne répond plus depuis {min} minutes",
+    'notif.serveur_revenu': "Votre serveur répond de nouveau",
+    'notif.serveur_disque': "Disque du serveur presque plein : {free} Go libres",
+    'notif.serveur_maj_ok': "Serveur mis à jour : version {version}",
+    'notif.serveur_maj_echec': "Mise à jour du serveur impossible : {reason}",
+    'notif.serveur_maj_annulee': "La nouvelle version du serveur ne démarrait pas : il est revenu à la précédente",
 };

@@ -37,7 +37,7 @@ impl Engine {
             free_bytes: limits.free_bytes,
             reserve_bytes: limits.reserve_bytes,
             disk_low: limits.free_bytes.is_some_and(|f| f < limits.reserve_bytes),
-            max_active: settings.max_active_downloads,
+            max_active: u8::try_from(crate::ressources::max_active(settings)).unwrap_or(u8::MAX),
             active: count("actif") + count("demarrage") + count("metadonnees"),
             queued: count("file"),
             waiting_disk: count("disque"),

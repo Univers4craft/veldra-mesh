@@ -21,12 +21,14 @@ COPY . .
 # Le dossier .git n'est pas envoyé (.dockerignore) : date et identifiant du
 # commit sont donnés ici (numéro de version, voir crates/veldra-core/build.rs).
 ARG VELDRA_VERSION=""
+ARG VELDRA_SERVEUR_VERSION=""
 ARG VELDRA_SOURCE_BUILD=""
 ARG VELDRA_SOURCE_COMMIT=""
 RUN --mount=type=cache,target=/cargo/registry \
     --mount=type=cache,target=/cargo/git \
     --mount=type=cache,target=/veldra/target \
     VELDRA_VERSION="$VELDRA_VERSION" \
+    VELDRA_SERVEUR_VERSION="$VELDRA_SERVEUR_VERSION" \
     VELDRA_SOURCE_BUILD="$VELDRA_SOURCE_BUILD" \
     VELDRA_SOURCE_COMMIT="$VELDRA_SOURCE_COMMIT" \
     cargo build --release --locked -p veldrad \
@@ -43,11 +45,16 @@ COPY --from=compilation /usr/local/bin/veldrad /usr/local/bin/veldrad
 COPY outils/docker/veldra-docker.sh /usr/local/bin/veldra-docker
 
 # Relais sans fenêtre (VELDRA_RELAIS), piloté par l'application en connexion
-# directe (port 47820, réseau local seulement, jeton obligatoire). Les
-# binaires appartiennent à root : pas de mise à jour automatique dans le
-# conteneur, on change d'image (docker compose pull).
+# directe (port 47820, réseau local seulement, jeton obligatoire).
+# Mises à jour : le serveur a ses propres versions (étiquettes serveur-vX.Y.Z),
+# signées comme celles de l'application ; il les installe tout seul dans
+# /donnees/bin (VELDRA_INSTALL_DIR), sans changer d'image. Le lanceur prend
+# la plus récente des deux (voir outils/docker/veldra-docker.sh).
 ENV VELDRA_RELAIS=1 \
+    VELDRA_INSTALL_DIR=/donnees/bin \
+    MALLOC_ARENA_MAX=2 \
     VELDRA_CONNEXION_DIRECTE=47820 \
+    VELDRA_PAGE_WEB=47821 \
     XDG_DATA_HOME=/donnees \
     HOME=/donnees \
     VELDRA_TELECHARGEMENTS=/telechargements \
@@ -65,8 +72,9 @@ VOLUME ["/donnees", "/telechargements"]
 # 47812/tcp fiches et relais Iroh · 47812/udp Iroh · 47813/tcp torrents
 # 47814/udp DHT · 47817/udp découverte d'adresse Iroh
 # 47820/tcp connexion directe de l'application (réseau local seulement :
-# ne jamais l'ouvrir dans la box).
-EXPOSE 47812/tcp 47812/udp 47813/tcp 47814/udp 47817/udp 47820/tcp
+# ne jamais l'ouvrir dans la box) · 47821/tcp page web du serveur (même
+# interface et même compte que l'application, réseau local seulement).
+EXPOSE 47812/tcp 47812/udp 47813/tcp 47814/udp 47817/udp 47820/tcp 47821/tcp
 
 HEALTHCHECK --interval=60s --timeout=15s --start-period=3m --retries=3 \
     CMD veldrad status > /dev/null || exit 1

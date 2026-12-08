@@ -28,6 +28,11 @@ const CREATOR_FILE: &str = include_str!("../createur.pub");
 const RELEASE_KEYS_FILE: &str = include_str!("../signature-maj.pub");
 /// Version publiée affichée (« 0.3.2 »), voir `build.rs`.
 pub const VERSION: &str = env!("VELDRA_VERSION");
+/// Version du serveur (« 1.4.0 », étiquettes `serveur-vX.Y.Z`), vide tant
+/// qu'aucune version du serveur n'a été publiée. Le serveur (relais Docker,
+/// NAS ou Linux) a ses propres versions, publiées sans toucher à
+/// l'application ; il prend aussi les versions de l'application.
+pub const SERVEUR_VERSION: &str = env!("VELDRA_SERVEUR_VERSION");
 /// Numéro de cette compilation (date du commit), 0 sans git.
 pub const BUILD: &str = env!("VELDRA_BUILD");
 pub const COMMIT: &str = env!("VELDRA_COMMIT");

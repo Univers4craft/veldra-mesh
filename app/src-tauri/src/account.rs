@@ -64,13 +64,24 @@ pub async fn change_password(
     state: State<'_, AppState>,
 ) -> CommandResult<()> {
     let key = public_key(&state)?;
+    let who = {
+        let guard = state.session.lock().map_err(|_| LOCKED)?;
+        guard
+            .as_ref()
+            .map(|s| (s.pseudo.clone(), s.identity.fingerprint()))
+    };
     let store = Arc::clone(&state.store);
+    let typed = new_password.clone();
     blocking(move || {
         store
             .change_password(&key, &current, &new_password)
             .map_err(message)
     })
-    .await
+    .await?;
+    if let Some((pseudo, fingerprint)) = who {
+        crate::serveur::sync_web_account(pseudo, fingerprint, typed);
+    }
+    Ok(())
 }
 
 #[tauri::command]

@@ -18,7 +18,12 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const MAX_NOTES = 2000;
-const OUTPUT = 'maj-signee.json';
+// Versions du serveur seul (workflow « Serveur ») : FICHE_SIGNEE=maj-serveur-signee.json.
+const OUTPUT = process.env.FICHE_SIGNEE || 'maj-signee.json';
+if (!/^maj-[a-z-]*signee\.json$/.test(OUTPUT)) {
+    console.error(`FICHE_SIGNEE invalide : ${OUTPUT}`);
+    process.exit(2);
+}
 
 const [out, pubFile] = process.argv.slice(2);
 if (!out || !pubFile) {
@@ -53,7 +58,7 @@ const keys = secrets.map((hex) => {
 });
 
 const manifests = readdirSync(out)
-    .filter((n) => /^maj-[a-z0-9_-]+\.json$/.test(n) && n !== OUTPUT)
+    .filter((n) => /^maj-[a-z0-9_-]+\.json$/.test(n) && !n.endsWith('signee.json'))
     .sort()
     .map((n) => ({ platform: n.slice(4, -5), m: JSON.parse(readFileSync(join(out, n), 'utf8')) }));
 if (manifests.length === 0) fail(`aucun manifeste maj-<plateforme>.json dans ${out}`);

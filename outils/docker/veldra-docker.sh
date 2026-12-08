@@ -58,14 +58,58 @@ touch "$JOURNAL"
 # « docker logs » montre le même journal.
 tail -n 0 -F "$JOURNAL" 2>/dev/null &
 
-while :; do
-    code=0
-    /usr/local/bin/veldrad run >>"$JOURNAL" 2>&1 || code=$?
-    if [ "$code" -ne 75 ]; then
-        echo "veldra-docker : le service s'est arrêté (code $code)." >>"$JOURNAL"
-        sleep 1
-        exit "$code"
+# Mises à jour du serveur (indépendantes de l'application) : le service
+# installe les versions signées dans $VELDRA_INSTALL_DIR (sur le volume
+# /donnees, il garde donc sa version d'un redémarrage du conteneur à
+# l'autre). On lance celle-ci si elle est au moins aussi récente que celle de
+# l'image ; sinon (image mise à jour par « docker compose pull »), celle de
+# l'image. Une version qui s'arrête en erreur trois fois de suite dans la
+# minute est mise de côté (.refusee) : retour à la version précédente.
+IMAGE_BIN=/usr/local/bin/veldrad
+MAJ_BIN="${VELDRA_INSTALL_DIR:-$DONNEES/bin}/veldrad"
+echecs=0
+
+choisir() {
+    if [ -x "$MAJ_BIN" ]; then
+        maj=$("$MAJ_BIN" build-id 2>/dev/null || echo 0)
+        image=$("$IMAGE_BIN" build-id 2>/dev/null || echo 0)
+        case "$maj" in '' | *[!0-9]*) maj=0 ;; esac
+        case "$image" in '' | *[!0-9]*) image=0 ;; esac
+        if [ "$maj" -ge "$image" ] && [ "$maj" -gt 0 ]; then
+            echo "$MAJ_BIN"
+            return
+        fi
     fi
-    echo "veldra-docker : redémarrage du service…" >>"$JOURNAL"
+    echo "$IMAGE_BIN"
+}
+
+while :; do
+    bin=$(choisir)
+    debut=$(date +%s)
+    code=0
+    "$bin" run >>"$JOURNAL" 2>&1 || code=$?
+    if [ "$code" -eq 75 ]; then
+        echecs=0
+        echo "veldra-docker : redémarrage du service…" >>"$JOURNAL"
+        sleep 1
+        continue
+    fi
+    if [ "$bin" = "$MAJ_BIN" ] && [ $(( $(date +%s) - debut )) -lt 60 ] && [ "$code" -ne 0 ]; then
+        echecs=$((echecs + 1))
+        if [ "$echecs" -ge 3 ]; then
+            echo "veldra-docker : la version installée par mise à jour ne démarre pas (code $code) : retour à la version précédente." >>"$JOURNAL"
+            if [ -x "$MAJ_BIN.precedent" ]; then
+                mv -f "$MAJ_BIN" "$MAJ_BIN.refusee"
+                mv -f "$MAJ_BIN.precedent" "$MAJ_BIN"
+            else
+                mv -f "$MAJ_BIN" "$MAJ_BIN.refusee"
+            fi
+            echecs=0
+        fi
+        sleep 2
+        continue
+    fi
+    echo "veldra-docker : le service s'est arrêté (code $code)." >>"$JOURNAL"
     sleep 1
+    exit "$code"
 done

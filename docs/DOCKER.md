@@ -197,6 +197,67 @@ remplace pas tout seul, et « Démarrer », « Arrêter », « Mettre à jour »
   d'un fichier partagé réveille forcément le disque : décochez « Continuer à
   partager entre deux séances » pour mettre les torrents en pause pendant
   le repos. Activez aussi la mise en veille des disques dans le NAS.
+- **Mises à jour du serveur** : le serveur a ses propres versions
+  (étiquettes `serveur-vX.Y.Z`, workflow « Serveur »), publiées sans sortir
+  de version de l'application. Il les trouve sur GitHub (et prend aussi les
+  versions de l'application si elles sont plus récentes), vérifie la
+  signature et l'empreinte, les installe dans `/donnees/bin`
+  (`VELDRA_INSTALL_DIR`) puis redémarre. Par défaut la nuit, entre 3 h et
+  5 h (heure du conteneur : réglez `TZ`, par exemple `TZ: Europe/Paris`) ;
+  Réglages › Serveur › Réglages du relais › Mises à jour du serveur pour
+  « dès qu'elle sort » ou l'installation à la main. Le lanceur prend la plus
+  récente des deux versions (celle de `/donnees/bin` ou celle de l'image) ;
+  une version qui s'arrête en erreur trois fois de suite dans la minute est
+  mise de côté et la précédente reprend. « Revenir à la version précédente »
+  fait la même chose à la main. Changer d'image (`docker compose pull`)
+  marche toujours.
+- **Petit NAS** : Réglages › Serveur › Ressources du serveur. Profil « Petit
+  NAS » : 512 Mo de mémoire, 1 cœur, 3 torrents actifs, 60 connexions ;
+  « Personnalisé » pour choisir. Au-delà de la mémoire permise, un seul
+  téléchargement reste actif jusqu'à ce qu'elle redescende. Pour une limite
+  stricte, ajoutez aussi `mem_limit: 768m` (et `cpus: "1"`) dans
+  docker-compose.yml.
+- **Clé du serveur** : elle donne son identité au relais (ses pairs le
+  reconnaissent, ses partages gardent leur adresse). L'application en garde
+  une copie à jour (rafraîchie une fois par jour) ; Réglages › Serveur ›
+  Clé du serveur l'écrit dans un fichier `.veldra-serveur` chiffré par le mot
+  de passe du compte (Argon2id + XChaCha20-Poly1305), à remettre sur un
+  nouveau serveur ou après une réinstallation. Entre le PC et le serveur, la
+  clé voyage chiffrée par une clé tirée du jeton de connexion directe (ou
+  dans SSH) ; le jeton lui-même n'est jamais copié.
+- **Installation en un clic** : Réglages › Serveur › Docker ou NAS
+  (Synology, QNAP, Unraid, Portainer, TrueNAS SCALE). L'application écrit le
+  fichier d'installation (docker-compose.yml, ou modèle XML pour Unraid) avec
+  un jeton de connexion directe déjà dedans (`VELDRA_JETON`), préparé et
+  gardé dans le trousseau du PC. Une fois le conteneur lancé, elle balaye le
+  réseau local (port 47820 des réseaux /24 du PC) et ne retient qu'un
+  conteneur qui répond signé avec ce jeton : « Serveur trouvé », un clic
+  pour s'y connecter. Le jeton est masqué à l'écran ; le fichier enregistré
+  n'est lisible que par ce compte. Un autre conteneur Veldra du réseau
+  apparaît à part, à relier avec son propre jeton.
+- **Page web du serveur** (port 47821, `VELDRA_PAGE_WEB`) : la même
+  interface que l'application, servie par le conteneur, pour le piloter
+  depuis n'importe quel navigateur du réseau local, même PC éteint. On s'y
+  connecte avec le pseudo et le mot de passe de l'application : l'application
+  envoie au serveur, chiffré par le jeton, une clé tirée du mot de passe
+  (PBKDF2-HMAC-SHA256, 200 000 tours, sel neuf) à chaque connexion avec mot
+  de passe ou changement de mot de passe (Réglages › Serveur › Page web du
+  serveur pour l'envoyer à la main). Le navigateur refait le calcul et
+  répond à un défi tiré par le serveur (HMAC) : le mot de passe ne passe
+  jamais sur le réseau, et une réponse interceptée ne resert pas. Session
+  par cookie HttpOnly SameSite=Strict (12 h, 30 jours avec « Rester
+  connecté »), 5 essais ratés = 10 minutes d'attente. Pseudo et mot de
+  passe ne se changent que dans l'application. Limites : HTTP sans
+  certificat (réseau local ou Tailscale seulement, jamais dans la box) ;
+  quelqu'un qui écoute le réseau local peut tenter de deviner le mot de
+  passe à partir d'un défi et de sa réponse, d'où un mot de passe long. Le
+  chat, les messages, le compte et le VPN restent dans l'application.
+  `VELDRA_NOM` donne le nom affiché ; `VELDRA_PAGE_WEB=0` coupe la page.
+- **Alertes** : l'application relit l'état du serveur toutes les 5 minutes
+  (10 minutes en SSH) et prévient dans ses notifications, et celles du
+  système fenêtre fermée : serveur muet depuis 15 minutes (puis de retour),
+  moins de 10 Go libres, mise à jour installée, échouée ou annulée.
+  Réglages › Serveur › Alertes pour couper chacune.
 - **Santé** : le conteneur se déclare `healthy` quand le service répond
   (`veldrad status`).
 - **Compiler l'image soi-même** : `docker build -t veldra-mesh .` à la racine
@@ -247,6 +308,30 @@ relays other Veldra peers while your PCs are off.
   loopback and `fc00::/7` addresses, and the app refuses to contact any
   other address. The token never travels: every request is signed with it
   (HMAC-SHA256), timestamped and single-use, and responses are signed too.
-- Updates: pull the new image (`docker compose pull && docker compose up -d`,
-  or Container Manager / Container Station). The container does not replace
-  itself.
+- Updates: the server has its own versions (`serveur-vX.Y.Z` tags), released
+  without a new app version. It installs them by itself (at night between
+  3 and 5 am by default, or as soon as they are out), after checking their
+  signature, into `/donnees/bin`; the launcher runs the newer of that and the
+  image's binary, and goes back to the previous one if a new version fails
+  to start three times. Settings › Server › Server updates. Pulling a new
+  image still works.
+- Small NAS: Settings › Server › Server resources (Small NAS profile: 512 MB,
+  1 core, 3 active torrents, 60 connections). For a hard memory cap, also
+  set `mem_limit` in docker compose.
+- Server key: Settings › Server › Server key saves the relay's identity to a
+  `.veldra-serveur` file encrypted with the account password, to put back on
+  a new server or after a reinstall. The app also keeps a fresh copy.
+- One-click install: Settings › Server › Docker or NAS (Synology, QNAP,
+  Unraid, Portainer, TrueNAS SCALE) writes the install file with a direct
+  connection token already inside (`VELDRA_JETON`); once the container runs,
+  the app finds it on the local network (port 47820, signed answer with
+  that token) and connects in one click.
+- Server web page (port 47821, `VELDRA_PAGE_WEB`): the same interface as
+  the app, served by the container, signed in with the app's username and
+  password. The app sends only a key derived from the password (PBKDF2,
+  encrypted with the token); the browser answers a challenge, so the
+  password never crosses the network. HTTP on the local network or
+  Tailscale only, never open it in your router.
+- Alerts (Settings › Server › Alerts): server silent for 15 minutes (then
+  back), less than 10 GB free, server update installed, failed or rolled
+  back, shown in the app's and the system's notifications.

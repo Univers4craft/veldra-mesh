@@ -147,4 +147,10 @@ export const enHome = {
     'scan.strip.close': "Hide this banner",
     'scan.strip.snoozeTitle': "Hide the banner for…",
     'scan.strip.hours': "{n} h",
+    'notif.serveur_hors_ligne': "Your server has not answered for {min} minutes",
+    'notif.serveur_revenu': "Your server is answering again",
+    'notif.serveur_disque': "Server disk almost full: {free} GB free",
+    'notif.serveur_maj_ok': "Server updated: version {version}",
+    'notif.serveur_maj_echec': "Server update failed: {reason}",
+    'notif.serveur_maj_annulee': "The server's new version did not start: it went back to the previous one",
 };

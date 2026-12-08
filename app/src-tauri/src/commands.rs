@@ -96,13 +96,16 @@ pub async fn register(
     }
     let store = Arc::clone(&state.store);
     let registry = Arc::clone(&state.registry);
+    let typed = password.clone();
     let session = blocking(move || {
         store
             .register(&pseudo, &password, registry.as_ref())
             .map_err(message)
     })
     .await?;
-    open_session(&state, session, false).await
+    let info = open_session(&state, session, false).await?;
+    crate::serveur::sync_web_account(info.pseudo.clone(), info.fingerprint.clone(), typed);
+    Ok(info)
 }
 
 #[tauri::command]
@@ -113,8 +116,11 @@ pub async fn login(
     state: State<'_, AppState>,
 ) -> CommandResult<SessionInfo> {
     let store = Arc::clone(&state.store);
+    let typed = password.clone();
     let session = blocking(move || store.login(&pseudo, &password).map_err(message)).await?;
-    open_session(&state, session, remember).await
+    let info = open_session(&state, session, remember).await?;
+    crate::serveur::sync_web_account(info.pseudo.clone(), info.fingerprint.clone(), typed);
+    Ok(info)
 }
 
 /// Se déconnecter oublie aussi la session mémorisée.

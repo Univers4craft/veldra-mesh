@@ -128,8 +128,11 @@ export function relayPanel({ onChanged }) {
         const docker = state?.mode === 'docker';
         install.hidden = !state || installed;
         for (const b of [update, start, stop, restart, uninstall]) b.hidden = !installed || (docker && b !== restart);
-        autoUpdate.hidden = !installed || docker;
-        dockerUpdate.hidden = !docker;
+        // Un serveur récent se met à jour tout seul : le bloc « Mises à jour
+        // du serveur » le dit ; ces deux lignes restent pour les anciens.
+        const selfUpdating = Boolean(state?.maj?.relais);
+        autoUpdate.hidden = !installed || docker || selfUpdating;
+        dockerUpdate.hidden = !docker || selfUpdating;
         refresh.hidden = false;
         if (error) {
             notice.textContent = t('srv.unreachable', { error });
@@ -146,16 +149,24 @@ export function relayPanel({ onChanged }) {
         start.hidden = active || docker;
         stop.hidden = !active || docker;
         const st = state.status;
-        const newer = state.local_build > state.build;
+        const serverVersion = state.maj?.serveur_version;
+        // Le serveur a ses propres versions : une appli plus récente n'est
+        // plus une raison de le mettre à jour à la main (il se met à jour seul).
+        const newer = !state.maj?.relais && state.local_build > state.build;
+        const rss = st?.memory_bytes;
+        const memLimit = state.config?.ressources?.memoire_mo;
         const rows = [
             [t('srv.state'), t(active ? 'srv.active' : state.service === 'failed' ? 'srv.failed' : 'srv.inactive')],
-            [t('srv.version'), `${state.commit} · ${newer ? t(docker ? 'srv.dockerNewer' : 'srv.updateAvailable') : t('srv.upToDate')}`],
+            [t('srv.version'), `${serverVersion ? t('srv.maj.server', { v: serverVersion }) : state.commit} · ${newer ? t(docker ? 'srv.dockerNewer' : 'srv.updateAvailable') : t('srv.upToDate')}`],
             [t('srv.mode'), docker ? t('srv.modeDocker') : state.mode === 'systeme' ? t('srv.modeSystem') : t('srv.modeUser', { user: state.user ?? '' })],
             st && [t('srv.uptime'), formatDuration(st.uptime_secs)],
             st && [t('srv.peers'), formatCount(st.peers)],
             st && [t('srv.nodes'), formatCount(st.dht_nodes)],
             st && [t('srv.reachable'), st.firewalled ? t('srv.no') : t('srv.yes')],
             [t('srv.fiches'), t('srv.fichesValue', { n: formatCount(state.fiches), peers: formatCount(state.fiches_pairs) })],
+            rss > 0 && [t('srv.res.memoryRow'), memLimit
+                ? t('srv.res.memoryOf', { used: formatBytes(rss), max: formatBytes(memLimit * 1024 * 1024) })
+                : formatBytes(rss)],
             [t('srv.disk'), t('srv.diskValue', { used: formatBytes(state.data_bytes), free: formatBytes(state.disk_free ?? 0) })],
         ].filter(Boolean);
         info.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));

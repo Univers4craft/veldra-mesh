@@ -1,0 +1,187 @@
+# Versions du serveur seul (relais Docker, NAS ou Linux), publiées sans
+# toucher à l'application : une amélioration du serveur ne demande plus de
+# sortir une version de Veldra Mesh.
+#
+# - Lancé par une étiquette serveur-vX.Y.Z (ou à la main avec un numéro).
+# - Compile le service veldrad pour Linux x86_64 et ARM 64 bits, de la même
+#   façon que « Paquets » (compilateur fixé, Cargo.lock imposé, chemins
+#   neutres), et recompile celui de x86_64 ailleurs : mêmes octets exigés.
+# - La fiche de version (maj-serveur-signee.json, même format et même clé
+#   que maj-signee.json) n'est signée que dans le job « publication », lié à
+#   l'environnement protégé « CLE_SIGNATURE_MAJ » : validation manuelle du
+#   créateur, comme pour l'application.
+# - La Release n'est jamais marquée « la dernière » du dépôt : l'application
+#   de bureau ne la voit pas. Les serveurs, eux, regardent les deux et
+#   prennent la plus récente (service/src/update/github.rs).
+# - L'image Docker de la même étiquette est publiée par « Docker »
+#   (serveur-X.Y.Z et latest), pour les nouvelles installations.
+name: Serveur
+
+on:
+  push:
+    tags: ["serveur-v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/serveur.yml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version du serveur à publier (ex. 1.4.0)"
+        required: true
+      nouveautes:
+        description: "Ce que la version apporte (une ligne)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_VERSION: "1.97.0"
+
+jobs:
+  service:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x86_64
+          - os: ubuntu-22.04-arm
+            platform: linux-aarch64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Les étiquettes donnent la version de l'application affichée.
+          fetch-depth: 0
+      - name: Version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/serveur-v* ]]; then
+            V="${GITHUB_REF_NAME#serveur-v}"
+          elif [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            V="$INPUT_VERSION"
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            V="0.0.${GITHUB_RUN_NUMBER}"
+          else
+            echo "::error::Version invalide : « $INPUT_VERSION » (attendu X.Y.Z)."; exit 1
+          fi
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version invalide : $V"; exit 1; }
+          echo "VELDRA_SERVEUR_VERSION=$V" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+      - name: Compilation
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=/veldra --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+          cargo build --release --locked -p veldrad
+          ./target/release/veldrad build-id
+          mkdir -p sortie
+          node outils/github/manifeste-maj.mjs ${{ matrix.platform }} sortie target/release/veldrad target/release/veldrad
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: serveur-${{ matrix.platform }}
+          path: sortie/*
+
+  # Même contrôle que « Paquets » : le service x86_64 recompilé ailleurs,
+  # sans cache, doit donner les mêmes octets.
+  reproductible:
+    needs: service
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          path: autre-dossier/veldra
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: serveur-linux-x86_64
+          path: officiel
+      - name: Comparer
+        working-directory: autre-dossier/veldra
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/serveur-v* ]]; then V="${GITHUB_REF_NAME#serveur-v}";
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then V="0.0.${GITHUB_RUN_NUMBER}";
+          else V="$INPUT_VERSION"; fi
+          export VELDRA_SERVEUR_VERSION="$V"
+          W="$PWD"
+          export RUSTFLAGS="--remap-path-prefix=$W=/veldra --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+          cargo build --release --locked -p veldrad
+          A=$(sha256sum target/release/veldrad | cut -d' ' -f1)
+          B=$(sha256sum "$GITHUB_WORKSPACE/officiel/maj-linux-x86_64-veldrad" | cut -d' ' -f1)
+          echo "recompilé : $A"; echo "publié    : $B"
+          if [ "$A" != "$B" ]; then
+            echo "::error::Le service n'est pas reproductible : publication bloquée."
+            exit 1
+          fi
+
+  publication:
+    needs: [service, reproductible]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: CLE_SIGNATURE_MAJ
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: sortie
+          pattern: serveur-*
+          merge-multiple: true
+      - name: Environnement protégé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/CLE_SIGNATURE_MAJ" > env.json
+          jq -e '[.protection_rules[]? | select(.type == "required_reviewers")] | length > 0' env.json \
+            || { echo "::error::L'environnement « CLE_SIGNATURE_MAJ » n'exige pas de validation : signature refusée."; exit 1; }
+      - name: Nom de la Release
+        id: nom
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          NOUVEAUTES: ${{ inputs.nouveautes }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/serveur-v* ]]; then V="${GITHUB_REF_NAME#serveur-v}"; else V="$INPUT_VERSION"; fi
+          [ -n "$NOUVEAUTES" ] || NOUVEAUTES="$(git log -1 --format=%s)"
+          NOUVEAUTES="$(printf '%s' "$NOUVEAUTES" | tr -d '\r\n' | cut -c1-150)"
+          echo "tag=serveur-v$V" >> "$GITHUB_OUTPUT"
+          echo "nom=Serveur $V — $NOUVEAUTES" >> "$GITHUB_OUTPUT"
+      - name: Signer la fiche de version
+        env:
+          CLE_SIGNATURE_MAJ: ${{ secrets.CLE_SIGNATURE_MAJ }}
+          FICHE_SIGNEE: maj-serveur-signee.json
+        run: |
+          rm -f sortie/maj-signee.json
+          node outils/github/signer-maj.mjs sortie crates/veldra-core/signature-maj.pub
+      - name: Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: sortie/*
+          draft: false
+          make_latest: false
+          tag_name: ${{ steps.nom.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ steps.nom.outputs.nom }}
+          body: |
+            Version du serveur seul (relais Docker, NAS ou Linux). Les serveurs déjà installés la reçoivent tout seuls (signature vérifiée), sans mise à jour de l'application.
+
+            Nouvelle installation : `docker compose pull && docker compose up -d` (image `ghcr.io/veldra-opensource/veldra-mesh`), ou Réglages › Serveur dans l'application.
+
+            `maj-serveur-signee.json` est la fiche de version signée (empreinte SHA-256 de chaque binaire) ; les binaires sont recompilables à l'identique (voir docs/MISES-A-JOUR.md).

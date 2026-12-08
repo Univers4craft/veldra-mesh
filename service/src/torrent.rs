@@ -592,7 +592,10 @@ fn options_normal(
             }
         },
         client_name_and_version: Some(format!("Veldra {}", env!("CARGO_PKG_VERSION"))),
-        peer_limit: Some(PEERS_PER_TORRENT),
+        peer_limit: Some(crate::ressources::peers_per_torrent(
+            settings,
+            PEERS_PER_TORRENT,
+        )),
         ..Default::default()
     }
 }

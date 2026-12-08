@@ -94,6 +94,10 @@ pub struct Settings {
     pub network: NetworkSettings,
     /// Veille des disques (relais seulement, Réglages › Serveur).
     pub veille: crate::veille::Veille,
+    /// Mises à jour du serveur (relais seulement, Réglages › Serveur).
+    pub relais_maj: crate::relais_reglages::MajServeur,
+    /// Ressources du serveur, pour les petits NAS (relais seulement).
+    pub ressources: crate::relais_reglages::Ressources,
 }
 
 impl Default for Settings {
@@ -120,6 +124,8 @@ impl Default for Settings {
             shares: Vec::new(),
             network: NetworkSettings::default(),
             veille: crate::veille::Veille::default(),
+            relais_maj: crate::relais_reglages::MajServeur::default(),
+            ressources: crate::relais_reglages::Ressources::default(),
         }
     }
 }
@@ -210,6 +216,7 @@ impl Settings {
         self.shares = sanitize_shares(self.shares);
         self.network = self.network.sanitized();
         self.veille = self.veille.sanitized();
+        self.ressources = self.ressources.sanitized();
         if self.download_dir.as_os_str().is_empty() || !self.download_dir.is_absolute() {
             self.download_dir = default_download_dir();
         }

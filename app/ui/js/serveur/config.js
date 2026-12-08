@@ -54,6 +54,35 @@ export function relayConfigForm({ onApplied }) {
             toast(errorMessage(err), 'error');
         }
     });
+    // Mises à jour du serveur : automatiques (la nuit, ou dès qu'elles sortent).
+    const majAuto = el('input', { type: 'checkbox' });
+    const majWhen = el('select', { class: 'input select' },
+        new Option(t('srv.maj.night'), 'nuit'), new Option(t('srv.maj.asap'), 'aussitot'));
+    majAuto.addEventListener('change', () => { majWhen.disabled = !majAuto.checked; });
+    // Ressources : profil, ou valeurs choisies à la main (« perso »).
+    const PROFILES = ['petit', 'normal', 'libre', 'perso'];
+    const profile = el('div', { class: 'segmented srv-res__profiles', role: 'radiogroup', 'aria-label': t('srv.res.title') },
+        ...PROFILES.map((p) => el('label', {},
+            el('input', { type: 'radio', name: 'srv-res-profil', value: p }),
+            el('span', { text: t(`srv.res.${p}`) }))));
+    const numInput = (min, max) => el('input', { class: 'input', type: 'number', min: String(min), max: String(max), step: '1', inputmode: 'numeric' });
+    const resMemory = numInput(0, 65536);
+    const resCores = numInput(0, 64);
+    const resTorrents = numInput(1, 50);
+    const resPeers = numInput(20, 2000);
+    const resUsage = el('p', { class: 'field__help' });
+    const PRESETS = { petit: [512, 1, 3, 60], normal: [2048, 2, 8, 300], libre: [0, 0, 20, 1000] };
+    const resInputs = [resMemory, resCores, resTorrents, resPeers];
+    const chosenProfile = () => profile.querySelector('input:checked')?.value ?? 'normal';
+    function showProfile() {
+        const p = chosenProfile();
+        const preset = PRESETS[p];
+        resInputs.forEach((input, i) => {
+            input.disabled = p !== 'perso';
+            if (preset) input.value = String(preset[i]);
+        });
+    }
+    profile.addEventListener('change', showProfile);
     const apply = el('button', { class: 'btn btn--primary btn--sm', type: 'submit', text: t('srv.apply') });
     const switchRow = (label, input, help) => el('label', { class: 'setting switch' },
         el('span', { class: 'setting__label', text: label }),
@@ -75,6 +104,16 @@ export function relayConfigForm({ onApplied }) {
         el('div', { class: 'form form--inline srv-new-source' }, newKind, newName, newValue, newCategory, add),
         sharesBox,
         veille.root,
+        el('h4', { class: 'srv-subtitle', text: t('srv.res.title') }),
+        el('p', { class: 'field__help', text: t('srv.res.help') }),
+        profile,
+        el('div', { class: 'form form--inline' },
+            field(t('srv.res.memory'), resMemory), field(t('srv.res.cores'), resCores),
+            field(t('srv.res.torrents'), resTorrents), field(t('srv.res.peers'), resPeers)),
+        resUsage,
+        el('h4', { class: 'srv-subtitle', text: t('srv.maj.title') }),
+        switchRow(t('srv.maj.auto'), majAuto, t('srv.maj.autoHelp')),
+        el('div', { class: 'form form--inline' }, field(t('srv.maj.when'), majWhen)),
         el('h4', { class: 'srv-subtitle', text: t('srv.ports') }),
         switchRow(t('srv.upnp'), upnp, t('srv.upnpHelp')),
         el('div', { class: 'form form--inline' },
@@ -171,6 +210,14 @@ export function relayConfigForm({ onApplied }) {
                 torrent_port: torrent,
                 dht_port: dht,
                 veille: veille.value(),
+                maj: { auto: majAuto.checked, nuit: majWhen.value === 'nuit' },
+                ressources: {
+                    profil: chosenProfile(),
+                    memoire_mo: Math.max(0, num(resMemory, 0)),
+                    coeurs: Math.max(0, num(resCores, 0)),
+                    torrents: Math.max(1, num(resTorrents, 3)),
+                    connexions: Math.max(20, num(resPeers, 60)),
+                },
                 ...(folders ? { shares: chosenShares() } : {}),
             });
             toast(t('srv.applied'));
@@ -202,6 +249,23 @@ export function relayConfigForm({ onApplied }) {
         if (state.folders) drawShares(state);
         else folders = null;
         veille.fill(c.veille, state.veille);
+        const maj = c.maj ?? { auto: true, nuit: true };
+        majAuto.checked = maj.auto;
+        majWhen.value = maj.nuit ? 'nuit' : 'aussitot';
+        majWhen.disabled = !maj.auto;
+        const r = c.ressources ?? { profil: 'normal', memoire_mo: 2048, coeurs: 2, torrents: 8, connexions: 300 };
+        const radio = profile.querySelector(`input[value="${r.profil}"]`);
+        if (radio) radio.checked = true;
+        [resMemory.value, resCores.value, resTorrents.value, resPeers.value] = [r.memoire_mo, r.coeurs, r.torrents, r.connexions].map(String);
+        showProfile();
+        const rss = state.status?.memory_bytes;
+        resUsage.hidden = !rss;
+        if (rss) {
+            resUsage.textContent = t('srv.res.usage', {
+                used: formatBytes(rss),
+                arch: state.platform ?? '',
+            });
+        }
         showPorts();
     }
 

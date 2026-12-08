@@ -51,6 +51,31 @@ valide est ignorée.
 Lancé à la main **sans** numéro, le workflow fait une Release brouillon
 d'essai, non signée et sans validation.
 
+## Versions du serveur seul
+
+Le serveur (relais Docker, NAS ou Linux) a ses propres versions, pour
+l'améliorer sans sortir de version de l'application :
+
+1. Créer l'étiquette `serveur-vX.Y.Z` (ou lancer « Serveur » à la main avec
+   un numéro et une ligne de nouveautés).
+2. Le workflow compile `veldrad` pour Linux x86_64 et ARM 64 bits, recompile
+   celui de x86_64 ailleurs (mêmes octets exigés), puis attend la validation
+   dans l'environnement `CLE_SIGNATURE_MAJ`, comme pour l'application.
+3. La fiche `maj-serveur-signee.json` (même format, même clé) est signée et
+   la Release publiée **sans** être marquée « la dernière » : l'application
+   ne la voit pas. Le workflow « Docker » publie aussi l'image
+   `serveur-X.Y.Z` (et `latest`).
+4. Les serveurs regardent la dernière version de l'application **et** la
+   dernière version du serveur, et prennent la plus récente (numéro de
+   compilation). Mêmes vérifications que plus haut. Par défaut, un serveur
+   installe la nuit, entre 3 h et 5 h ; il garde la version précédente
+   (`veldrad.precedent`) pour un retour en arrière, et une version écartée
+   (retour demandé, ou conteneur qui ne démarrait plus) n'est jamais
+   réinstallée.
+
+Un PC avec fenêtre refuse un paquet qui ne contient pas la fenêtre : une
+version du serveur seul ne peut pas désassortir service et fenêtre.
+
 ## Mise en place (une seule fois)
 
 1. **Environnement protégé** : Settings › Environments › New environment

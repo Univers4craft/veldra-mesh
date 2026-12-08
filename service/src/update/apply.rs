@@ -12,12 +12,25 @@ use super::store::Store;
 
 const OLD: &str = "ancien";
 const NEW: &str = "nouveau";
+/// Serveur : la version d'avant, gardée pour « Revenir à la version
+/// précédente » (et le retour automatique du conteneur Docker).
+pub const PREVIOUS: &str = "precedent";
+/// Conteneur Docker : version qui ne démarrait pas, mise de côté par le
+/// lanceur.
+pub const REFUSED: &str = "refusee";
 
 /// Dossier d'installation, ou `None` quand ce PC ne doit pas se mettre à
 /// jour seul : version compilée à la main (dossier `target` de cargo), ou
 /// installée par un paquet du système (.deb, .rpm, AppImage) dans un dossier
 /// que l'utilisateur ne peut pas modifier.
 pub fn install_dir() -> Option<PathBuf> {
+    // Conteneur Docker : les binaires de l'image appartiennent à root ; les
+    // versions reçues vont sur le volume des données (voir
+    // outils/docker/veldra-docker.sh, qui lance la plus récente des deux).
+    if let Some(dir) = std::env::var_os("VELDRA_INSTALL_DIR").map(PathBuf::from) {
+        let _ = fs::create_dir_all(&dir);
+        return (dir.is_absolute() && writable(&dir)).then_some(dir);
+    }
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?.to_path_buf();
     let compiled = dir.components().any(|c| c.as_os_str() == "target");
@@ -55,6 +68,60 @@ pub fn install(store: &Store, package: &Package, dir: &Path) -> std::io::Result<
     #[cfg(target_os = "macos")]
     reseal(dir);
     Ok(())
+}
+
+/// Serveur : garde une copie du programme en cours (`veldrad.precedent`)
+/// avant d'installer une nouvelle version.
+pub fn keep_previous(dir: &Path) -> std::io::Result<()> {
+    let exe = std::env::current_exe()?;
+    let target = with_suffix(&dir.join(service_name()), PREVIOUS);
+    let staged = with_suffix(&target, NEW);
+    fs::copy(&exe, &staged)?;
+    make_executable(&staged)?;
+    fs::rename(staged, target)
+}
+
+/// Serveur : remet la version précédente à la place de la version en cours.
+/// Renvoie faux s'il n'y en a pas.
+pub fn restore_previous(dir: &Path) -> std::io::Result<bool> {
+    let target = dir.join(service_name());
+    let previous = with_suffix(&target, PREVIOUS);
+    if !previous.exists() {
+        return Ok(false);
+    }
+    let old = with_suffix(&target, OLD);
+    let _ = fs::remove_file(&old);
+    if target.exists() {
+        fs::rename(&target, &old)?;
+    }
+    fs::rename(previous, &target)?;
+    Ok(true)
+}
+
+/// Une version précédente est gardée.
+pub fn has_previous(dir: &Path) -> bool {
+    with_suffix(&dir.join(service_name()), PREVIOUS).exists()
+}
+
+/// Conteneur Docker : numéro de la version mise de côté par le lanceur parce
+/// qu'elle ne démarrait pas (le fichier est retiré après lecture).
+pub fn take_refused(dir: &Path) -> Option<u64> {
+    let path = with_suffix(&dir.join(service_name()), REFUSED);
+    if !path.exists() {
+        return None;
+    }
+    let build = veldra_core::process::command(&path)
+        .arg("build-id")
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .and_then(|t| t.trim().parse().ok());
+    let _ = fs::remove_file(&path);
+    build
+}
+
+fn service_name() -> String {
+    format!("veldrad{}", std::env::consts::EXE_SUFFIX)
 }
 
 /// macOS : les binaires remplacés ne correspondent plus au sceau de

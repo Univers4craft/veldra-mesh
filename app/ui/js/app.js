@@ -2,7 +2,7 @@
  * Démarrage : langue de l'interface, apparence, puis l'écran de connexion
  * ou l'application selon la session (« Se souvenir de moi » compris).
  */
-import { api } from './api.js';
+import { api, WEB } from './api.js';
 import { initAuth } from './auth.js';
 import { initBackup } from './backup.js';
 import { initCatalogue } from './catalogue.js';
@@ -30,6 +30,10 @@ import { initPlugins } from './plugins/mount.js';
 
 const interfacePrefs = await api.interfacePrefs().catch(() => ({}));
 setLocale(interfacePrefs.locale);
+if (WEB) {
+    await api.authState().catch(() => null);
+    (await import('./web/page.js')).initWebPage();
+}
 
 const auth = initAuth(enterApp);
 initBackup();

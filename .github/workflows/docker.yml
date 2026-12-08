@@ -5,6 +5,9 @@
 #   avec un numéro de version : l'image est publiée sous X.Y.Z, X.Y et latest.
 #   (Une Release publiée par « Paquets » avec GITHUB_TOKEN ne déclenche pas
 #   d'autre workflow : on part donc de l'étiquette, comme lui.)
+# - Étiquette serveur-vX.Y.Z (version du serveur seul, workflow « Serveur ») :
+#   l'image est publiée sous serveur-X.Y.Z et latest. Les conteneurs déjà
+#   lancés n'en ont pas besoin : ils se mettent à jour tout seuls.
 # - PR qui touche à l'image ou à la connexion directe : les deux images sont
 #   compilées et essayées (démarrage, healthcheck, connexion directe), rien
 #   n'est publié.
@@ -15,7 +18,7 @@ name: Docker
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "serveur-v*"]
   pull_request:
     paths:
       - ".github/workflows/docker.yml"
@@ -65,7 +68,11 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          SV=""
+          if [[ "$GITHUB_REF" == refs/tags/serveur-v* ]]; then
+            V=""
+            SV="${GITHUB_REF_NAME#serveur-v}"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             V="${GITHUB_REF_NAME#v}"
           elif [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             V="$INPUT_VERSION"
@@ -75,6 +82,7 @@ jobs:
             V=""
           fi
           echo "VERSION=$V" >> "$GITHUB_ENV"
+          echo "SERVEUR_VERSION=$SV" >> "$GITHUB_ENV"
           echo "SOURCE_BUILD=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
           echo "SOURCE_COMMIT=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
 
@@ -98,6 +106,7 @@ jobs:
           build-args: |
             RUST_VERSION=${{ env.RUST_VERSION }}
             VELDRA_VERSION=${{ env.VERSION }}
+            VELDRA_SERVEUR_VERSION=${{ env.SERVEUR_VERSION }}
             VELDRA_SOURCE_BUILD=${{ env.SOURCE_BUILD }}
             VELDRA_SOURCE_COMMIT=${{ env.SOURCE_COMMIT }}
           labels: |
@@ -172,10 +181,19 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         working-directory: empreintes
         run: |
+          [ "$(ls | wc -l)" = 2 ] || { echo "::error::il faut les deux architectures"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/serveur-v* ]]; then
+            V="${GITHUB_REF_NAME#serveur-v}"
+            [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version invalide : $V"; exit 1; }
+            docker buildx imagetools create \
+              -t "$IMAGE:serveur-$V" -t "$IMAGE:latest" \
+              $(printf "$IMAGE@sha256:%s " *)
+            docker buildx imagetools inspect "$IMAGE:serveur-$V"
+            exit 0
+          fi
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$INPUT_VERSION"; fi
           [[ "$V" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]] || { echo "::error::Version invalide : $V"; exit 1; }
           MM="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
-          [ "$(ls | wc -l)" = 2 ] || { echo "::error::il faut les deux architectures"; exit 1; }
           docker buildx imagetools create \
             -t "$IMAGE:$V" -t "$IMAGE:$MM" -t "$IMAGE:latest" \
             $(printf "$IMAGE@sha256:%s " *)

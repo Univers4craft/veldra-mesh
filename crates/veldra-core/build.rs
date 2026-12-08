@@ -39,6 +39,36 @@ fn version() -> String {
         .unwrap_or_else(|| std::env::var("CARGO_PKG_VERSION").unwrap_or_default())
 }
 
+/// Version du serveur (« 1.4.0 »), qui suit son propre rythme : étiquettes
+/// `serveur-vX.Y.Z` (workflow « Serveur »). `VELDRA_SERVEUR_VERSION` si
+/// fournie, sinon la dernière étiquette du dépôt, sinon vide (« pas encore
+/// de version du serveur »).
+fn server_version() -> String {
+    let valid = |v: &str| {
+        let parts: Vec<&str> = v.split('.').collect();
+        parts.len() == 3
+            && parts
+                .iter()
+                .all(|p| !p.is_empty() && p.len() <= 6 && p.bytes().all(|b| b.is_ascii_digit()))
+    };
+    if let Ok(v) = std::env::var("VELDRA_SERVEUR_VERSION") {
+        let v = v.trim().trim_start_matches("serveur-v").to_owned();
+        if valid(&v) {
+            return v;
+        }
+    }
+    git(&[
+        "describe",
+        "--tags",
+        "--abbrev=0",
+        "--match",
+        "serveur-v[0-9]*",
+    ])
+    .map(|t| t.trim_start_matches("serveur-v").to_owned())
+    .filter(|v| valid(v))
+    .unwrap_or_default()
+}
+
 fn main() {
     let given = |name: &str, ok: fn(&u8) -> bool| {
         std::env::var(name)
@@ -58,6 +88,11 @@ fn main() {
         .replace(['\n', '\r'], " ");
     println!("cargo:rustc-env=VELDRA_VERSION={}", version());
     println!("cargo:rerun-if-env-changed=VELDRA_VERSION");
+    println!(
+        "cargo:rustc-env=VELDRA_SERVEUR_VERSION={}",
+        server_version()
+    );
+    println!("cargo:rerun-if-env-changed=VELDRA_SERVEUR_VERSION");
     println!("cargo:rerun-if-env-changed=VELDRA_SOURCE_BUILD");
     println!("cargo:rerun-if-env-changed=VELDRA_SOURCE_COMMIT");
     println!("cargo:rustc-env=VELDRA_BUILD={build}");

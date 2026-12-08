@@ -39,6 +39,7 @@ mod messaging;
 mod meta;
 mod nfo;
 mod node;
+mod pageweb;
 mod peers;
 mod pick;
 mod portmap;
@@ -52,6 +53,7 @@ mod relais_vus;
 mod release_name;
 mod rendezvous;
 mod rescan;
+mod ressources;
 mod safe_http;
 mod sante;
 mod scan;
@@ -100,7 +102,8 @@ fn main() -> ExitCode {
             std::thread::sleep(std::time::Duration::from_secs(4));
             run()
         }
-        "relais-etat" | "relais-config" | "relais-ports" | "relais-torznab" | "relais-seance" => {
+        "relais-etat" | "relais-config" | "relais-ports" | "relais-torznab" | "relais-seance"
+        | "relais-maj" | "relais-cle-export" | "relais-cle-import" | "relais-compte" => {
             relais::command(&command)
         }
         "jeton" => direct::ecoute::print_token(),
@@ -152,6 +155,7 @@ fn run() -> std::io::Result<()> {
     // Conteneur Docker : l'application s'y connecte en direct (sans SSH).
     if relais::active() {
         direct::ecoute::start();
+        pageweb::start();
     }
     let settings = Settings::load();
     veille::configure(&settings.veille);
@@ -171,10 +175,14 @@ fn run() -> std::io::Result<()> {
     }
 
     startup::step("moteur torrent");
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .thread_name("veldra-torrent")
-        .build()?;
+    let mut builder = tokio::runtime::Builder::new_multi_thread();
+    builder.enable_all().thread_name("veldra-torrent");
+    // Serveur en mode petit NAS : moins de fils (Réglages › Serveur).
+    if let Some(n) = ressources::worker_threads(&settings) {
+        builder.worker_threads(n);
+    }
+    let runtime = builder.build()?;
+    ressources::start();
     let rt = runtime.handle().clone();
     let mut seeded = shares::saved_torrents();
     seeded.extend(boutique::saved_torrents(&boutique::dir()));
@@ -381,6 +389,9 @@ fn run() -> std::io::Result<()> {
     portmap::start(settings.clone(), status.clone());
     vpn::natpmp::start(settings.clone());
     torrent::supervisor::start(engine.clone(), settings.clone());
+    if !relais::active() {
+        serveur::alertes::start();
+    }
     {
         let counted = catalogue_path.clone();
         let flushed = catalogue.clone();

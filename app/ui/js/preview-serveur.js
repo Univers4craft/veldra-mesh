@@ -12,7 +12,8 @@ let active = true;
 let job = null;
 let relayConfig = {
     cache_limit_mb: 20 * 1024, upload_limit_kib: 0, keep_adult: false, archive_org: true, peers: true,
-    refresh: 'semaine', custom: [], veille: { active: true, every_hours: 3, seed_between: true }, upnp: false, fiche_port: 47812, torrent_port: 47813, dht_port: 47814,
+    refresh: 'semaine', custom: [], veille: { active: true, every_hours: 3, seed_between: true },
+    maj: { auto: true, nuit: true }, ressources: { profil: 'petit', memoire_mo: 512, coeurs: 1, torrents: 3, connexions: 60 }, upnp: false, fiche_port: 47812, torrent_port: 47813, dht_port: 47814,
 };
 let torznab = {
     key: '5f0c2e9a7b14d8e36a90c1f2b4d7e815', url: 'http://127.0.0.1:47811/torznab', api_path: '/api', local_port: 47811,
@@ -78,7 +79,20 @@ export const serveurCommands = {
             installed: true, mode: docker() ? 'docker' : 'utilisateur', service: active ? 'active' : 'inactive',
             folders: docker() ? [{ name: 'Films', path: '/partages/Films' }, { name: 'Musique', path: '/partages/Musique' }] : undefined,
             build: 1764868800, local_build: 1764868800, commit: '3614893a1b2c', platform: 'linux-x86_64',
-            status: active ? { state: 'connecte', dht_nodes: 412, dht_size: 0, peers: 9, firewalled: false, download_bps: 0, upload_bps: 0, uptime_secs: 3 * 3600 + 1240, version: '0.1.0', build: 1764868800 } : null,
+            status: active ? { state: 'connecte', dht_nodes: 412, dht_size: 0, peers: 9, firewalled: false, download_bps: 0, upload_bps: 0, uptime_secs: 3 * 3600 + 1240, version: '0.1.0', build: 1764868800, memory_bytes: 212 * 1024 * 1024 } : null,
+            maj: active ? {
+                relais: true, serveur_version: '1.4.0', build: 1764868800, commit: '3614893a1b2c', state: 'a_jour', message: '',
+                serveur: { version: '1.4.0', build: 1764868800, commit: '3614893a1b2c', published_at: 1764994320, notes: '' },
+                latest: { build: 1764868800, commit: '3614893a1b2c', published_at: 1764994320, notes: '' },
+                pending: null, precedent: true, bloquee: 0,
+                historique: [
+                    { version: '1.4.0', date: '2026-12-06', notes: 'Mode petit NAS, alertes de disque presque plein' },
+                    { version: '1.3.2', date: '2026-12-02', notes: 'Veille des disques plus économe' },
+                    { version: '1.3.0', date: '2026-11-28', notes: 'Interface web du serveur' },
+                ],
+            } : null,
+            page_web: docker() && active ? 47821 : null,
+            compte_web: docker() && active ? { pseudo: 'damien', fingerprint: '7F3A·C2D9', set_at: Math.floor(Date.now() / 1000) - 600 } : null,
             torznab: active ? torznab : null,
             config: relayConfig, fiches: 18432, fiches_pairs: 17210, data_bytes: 2.7 * GB, disk_free: 41 * GB, disk_total: 64 * GB,
             cache_ceiling_mb: 30 * 1024,
@@ -95,5 +109,24 @@ export const serveurCommands = {
         }
         return torznab;
     },
-    serveur_action: ({ action }) => { active = action !== 'arreter'; return { done: true }; },
+    serveur_prepared_token: () => ({ token: '9f2c41d8b7e05a63c1f4e8d29a7b5c3e0d6f1a84b2c97e5d3f0a1b6c8e4d2f7a' }),
+    serveur_find: () => ({ found: [{ host: '192.168.1.20', port: 47820, ready: true, platform: 'linux-aarch64', version: '1.4.0' }] }),
+    serveur_adopt: ({ host }) => {
+        server = { configured: true, kind: 'direct', host, port: 47820, username: '', auth: 'password', fingerprint: '' };
+        installed = true;
+        active = true;
+        return { configured: true, host, port: 47820 };
+    },
+    serveur_save_text: ({ name }) => `C:\\Users\\moi\\Documents\\${name}`,
+    serveur_web_account: () => ({ saved: true }),
+    serveur_alerts: () => ({ hors_ligne: true, disque: true, maj: true }),
+    serveur_alerts_save: () => ({ saved: true }),
+    serveur_key_info: () => (installed ? { copie: true, fingerprint: '7F3A·C2D9·41BE·08F6', created_at: Math.floor(Date.now() / 1000) - 3 * 3600, host: 'nas' } : { copie: false }),
+    serveur_key_save: () => 'C:\\Users\\moi\\Documents\\veldra-serveur-nas.veldra-serveur',
+    serveur_key_restore: () => ({ done: true }),
+    serveur_action: ({ action }) => {
+        if (action.startsWith('maj-')) return { done: true };
+        active = action !== 'arreter';
+        return { done: true };
+    },
 };

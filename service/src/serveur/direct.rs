@@ -41,6 +41,18 @@ pub fn call(
     call_with(rt, config, &super::token()?, method, route, body)
 }
 
+/// Comme [`call`], avec un jeton donné (conteneur pas encore enregistré).
+pub fn call_with_token(
+    rt: &tokio::runtime::Handle,
+    config: &Config,
+    token: &str,
+    method: &str,
+    route: &str,
+    body: Option<&[u8]>,
+) -> Result<Value, String> {
+    call_with(rt, config, token, method, route, body)
+}
+
 fn call_with(
     rt: &tokio::runtime::Handle,
     config: &Config,

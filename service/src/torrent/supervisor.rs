@@ -73,7 +73,7 @@ pub struct Limits {
 impl From<&Settings> for Limits {
     fn from(s: &Settings) -> Self {
         Self {
-            max_active: usize::from(s.max_active_downloads),
+            max_active: crate::ressources::max_active(s),
             reserve_bytes: u64::from(s.disk_reserve_gb) * GB,
             free_bytes: disk::available(&s.download_dir),
             download_bps: u64::from(s.download_limit_kib) * 1024,

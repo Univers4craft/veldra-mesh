@@ -64,3 +64,35 @@
 .srv-veille .field__help .icon { flex: none; margin-top: 2px; }
 .srv-veille__now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .srv-veille__status { margin: 0; font-size: 0.86rem; color: var(--color-text-muted); }
+
+/* Mises à jour du serveur */
+.srv-maj__intro { margin: 0; }
+.srv-maj__version { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
+.srv-maj__num { font-weight: 700; font-size: 1.05rem; }
+.srv-maj__help { font-size: 0.84rem; color: var(--color-text-muted); }
+.srv-maj__sig { display: flex; align-items: center; gap: var(--space-1); color: var(--color-success); font-size: 0.84rem; font-weight: 600; }
+.srv-maj__sig[hidden] { display: none; }
+.srv-maj__status { margin: 0; }
+.srv-maj__status--error { color: var(--color-danger); }
+.srv-maj__history { display: grid; gap: 2px; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.srv-maj__history[hidden] { display: none; }
+.srv-maj__row { display: grid; grid-template-columns: 64px 150px 1fr; gap: var(--space-3); padding: var(--space-2) var(--space-4); font-size: 0.86rem; background-color: var(--color-background); }
+.srv-maj__v { font-weight: 700; font-variant-numeric: tabular-nums; }
+.srv-res__profiles { justify-content: flex-start; justify-self: start; align-self: start; }
+
+/* Installation en un clic : fichier prêt, serveur trouvé */
+.srv-dk__ready { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-primary); border-radius: var(--radius-md); background-color: color-mix(in srgb, var(--color-primary) 8%, transparent); }
+.srv-dk__ready > div { display: grid; gap: 2px; min-width: 0; }
+.srv-dk__ready-text { color: var(--color-text-muted); font-size: 0.86rem; overflow-wrap: anywhere; }
+.srv-dk__ready-icon { width: 26px; height: 26px; color: var(--color-primary); }
+.srv-dk__finder { display: grid; gap: var(--space-2); }
+.srv-dk__found-list { display: grid; gap: var(--space-2); }
+.srv-dk__found-list:empty { display: none; }
+.srv-dk__found { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-success); border-radius: var(--radius-md); background-color: color-mix(in srgb, var(--color-success) 8%, transparent); }
+.srv-dk__found > div { display: grid; gap: 2px; min-width: 0; }
+.srv-dk__found-facts { color: var(--color-text-muted); font-size: 0.86rem; overflow-wrap: anywhere; }
+.srv-dk__found--other { border-color: var(--color-border); background: none; }
+.srv-dk__dot { width: 12px; height: 12px; border-radius: 50%; background-color: var(--color-success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 25%, transparent); }
+.srv-dk__found--other .srv-dk__dot { background-color: var(--color-text-muted); box-shadow: none; }
+.srv-dk__nas { flex-wrap: wrap; }
+@media (max-width: 640px) { .srv-dk__ready, .srv-dk__found { grid-template-columns: auto 1fr; } .srv-dk__ready > .btn, .srv-dk__found > .btn { grid-column: 1 / -1; } }

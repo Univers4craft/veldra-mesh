@@ -123,7 +123,7 @@ fn kind(method: &Method, url: &str) -> Kind {
         | ["v1", "torrents", _, "lire", _]
         | ["v1", "torrents", "fichier" | "contenu"]
         | ["v1", "shares", "torrents" | "sous-dossiers" | "torrent-prive" | "analyse" | "associer"]
-        | ["v1", "maj", "verifier" | "source" | "installer"]
+        | ["v1", "maj", "verifier" | "source" | "installer" | "precedente"]
         | ["v1", "pseudo", "verifier"]
         | ["v1", "demandes", "recherche"]
         | ["v1", "sous-titres", ..]
@@ -898,6 +898,10 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             s.updater.install_ready().map_err(|e| (409, e))?;
             to_json(s.updater.status())
         }
+        (Method::Post, ["v1", "maj", "precedente"]) => {
+            s.updater.rollback().map_err(|e| (409, e))?;
+            to_json(s.updater.status())
+        }
         (Method::Put, ["v1", "maj", "createur"]) => {
             #[derive(Deserialize)]
             struct Key {
@@ -1100,6 +1104,7 @@ fn status(s: &Services) -> Reply {
     status.download_bps = down;
     status.upload_bps = up;
     status.online = s.messaging.online_others();
+    status.memory_bytes = crate::ressources::memory_bytes().unwrap_or(0);
     to_json(status)
 }
 
