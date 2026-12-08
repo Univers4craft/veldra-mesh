@@ -113,12 +113,23 @@ export function card(item, onOpen, images) {
             el('span', { class: 'poster-card__tags' },
                 episodeBadge(item.episode),
                 item.variant && el('span', { class: 'variant-badge', text: item.variant, title: item.variant }),
-                ratingBadge(item.rating)),
+                ratingBadge(item.rating),
+                rankBadge(item.publisher_rank)),
             el('span', { class: 'poster-card__meta', text: meta }),
             el('span', { class: 'poster-card__extra' },
                 item.size_bytes > 0 && el('span', { text: formatBytes(item.size_bytes) }),
                 el('span', { text: `${item.publisher_name} · ${item.publisher_fingerprint}` }),
                 originLabel(item.origin) && el('span', { text: originLabel(item.origin) }))));
+}
+
+/** Partageur mal noté (réputation, #29) : « Partageur douteux », « Pièges signalés ». */
+export function rankBadge(rank) {
+    if (rank !== 'douteux' && rank !== 'pieges') return null;
+    return el('span', {
+        class: `rank-badge rank-badge--${rank}`,
+        text: t(`rep.badge.${rank}`),
+        title: t(`rep.help.${rank}`),
+    });
 }
 
 /** Séries : « S03E05 · Épisode », « S03 · Complète » (saison entière) ou « Intégrale ». */

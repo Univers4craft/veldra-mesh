@@ -231,6 +231,11 @@ fn collect(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Str
     let filtered = plan.wanted.len() > 1 || plan.season.is_some() || plan.ep.is_some();
     let mut exact = None;
     let hide_adult = ctx.settings.read().map(|s| s.hide_adult).unwrap_or(true);
+    let hide_publishers = ctx
+        .settings
+        .read()
+        .ok()
+        .and_then(|s| crate::catalogue::reputation::hide_threshold(&s.hide_publishers));
     let single = (plan.wanted.len() == 1).then(|| plan.wanted[0].as_str().to_owned());
     let mut ids = Vec::new();
     let mut seen = HashSet::new();
@@ -244,6 +249,7 @@ fn collect(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Str
             offset: page * PAGE_MAX,
             limit: PAGE_MAX,
             hide_adult,
+            hide_publishers,
             work: plan.work.map(str::to_owned),
             ..Default::default()
         };

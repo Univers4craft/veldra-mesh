@@ -90,6 +90,8 @@ fn write(s: &Services, id: &str, rating: u8, text: String, pseudo: &str) -> Repl
     .map_err(|e| (400, e.to_string()))?;
     cat.insert_review(&review, now, true)
         .map_err(|e| (400, e))?;
+    // Ma note pèse le plus sur la réputation du partageur.
+    let _ = cat.refresh_reputation(now);
     let board = cat.reviews_of(id, &me).map_err(internal)?;
     Ok(json!(board))
 }

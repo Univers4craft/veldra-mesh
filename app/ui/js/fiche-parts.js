@@ -83,11 +83,18 @@ export function avatar(name, cls = '') {
     return el('span', { class: `fp-avatar ${cls}`, text: (name || '?').slice(0, 1).toUpperCase() });
 }
 
-const RANK = { fiable: 'ok', nouveau: 'muted', douteux: 'warn', pieges: 'bad' };
+const RANK = { fiable: 'ok', neutre: 'muted', nouveau: 'muted', douteux: 'warn', pieges: 'bad' };
+
+/** « Partageur fiable · noté par 12 personnes ». */
+function reputationLabel(r) {
+    if (!r?.rank || !RANK[r.rank]) return null;
+    const who = r.reviewers > 0 ? ` · ${t('rep.reviewers', { n: nf(r.reviewers) })}` : '';
+    return `${t(`rep.rank.${r.rank}`)}${who}`;
+}
 
 /** Partageur : pseudo, empreinte, provenance, réputation quand elle existe. */
 export function publisherBlock(f, mask) {
-    const r = f.reputation;
+    const r = f.reputation && { ...f.reputation, label: reputationLabel(f.reputation) };
     const tone = RANK[r?.rank] ?? 'muted';
     return el('section', { class: 'fp-publisher' },
         el('div', { class: 'fp-publisher__who' },
@@ -96,7 +103,7 @@ export function publisherBlock(f, mask) {
                 el('strong', { text: f.publisher_name }),
                 el('span', { class: 'fp-muted', text: ` · ${f.publisher_fingerprint}` }),
                 r?.label
-                    ? el('div', { class: `fp-rank fp-rank--${tone}` }, icon('shield', 'icon--sm'), r.label)
+                    ? el('div', { class: `fp-rank fp-rank--${tone}`, title: t(`rep.help.${r.rank}`) }, icon('shield', 'icon--sm'), r.label)
                     : originLabel(f.origin) && el('div', { class: 'fp-muted fp-small', text: originLabel(f.origin) }))),
         mask);
 }

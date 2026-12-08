@@ -27,6 +27,11 @@ const FREE_DAILY: u64 = if cfg!(test) { 3 } else { 500 };
 const BASE_TOTAL: u64 = if cfg!(test) { 10 } else { 10_000 };
 const DAY: u64 = 24 * 3600;
 
+/// Vrai si une clé a payé au moins le plus petit tampon reconnu.
+pub fn stamped(bits: u32) -> bool {
+    bits >= BASE_BITS
+}
+
 /// Fiches qu'une clé peut avoir sur ce PC, selon les bits de son tampon.
 pub fn total(bits: u32) -> u64 {
     if bits < BASE_BITS {

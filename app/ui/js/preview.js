@@ -48,6 +48,7 @@ let settings = {
     pause_executables: true,
     start_with_pc: true,
     hide_adult: true,
+    hide_publishers: 'pieges',
     sources: { archive_org: true, peers: true, custom: [], refresh: 'semaine' },
     // `?partages=exemple` : trois partages déjà là (le premier en préparation).
     shares: params.get('partages') === 'exemple' ? [
@@ -89,7 +90,9 @@ function ficheExtra(f) {
     const key = f.id.slice(0, 2);
     const ws = '&ws=https%3A%2F%2Farchive.org%2Fdownload%2Fexemple%2F&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce';
     const extra = {
-        a1: { variant: '1080p · VOSTFR', genres: GENRES.a1, nfo: NFO_DEMO, health: { peers: 0, checked_at: now - 7200, alive_at: now - 4 * 86400 }, origin: 'pair', publisher_name: 'Lecteur_77', publisher_fingerprint: 'E41B', publisher: 'c'.repeat(64) },
+        a1: { variant: '1080p · VOSTFR', genres: GENRES.a1, nfo: NFO_DEMO, health: { peers: 0, checked_at: now - 7200, alive_at: now - 4 * 86400 }, origin: 'pair', publisher_name: 'Lecteur_77', publisher_fingerprint: 'E41B', publisher: 'c'.repeat(64), reputation: { rank: 'fiable', score: 1.12, reviewers: 12 } },
+        c1: { origin: 'pair', reputation: { rank: 'douteux', score: -0.62, reviewers: 5 } },
+        c2: { origin: 'pair', reputation: { rank: 'pieges', score: -1.4, reviewers: 9 } },
         a5: { variant: '720p · VOSTFR · WEB', genres: GENRES.a5, health: { peers: 37, checked_at: now - 900, alive_at: now - 900 }, magnet: `magnet:?xt=urn:btih:${'a5'.repeat(20)}&dn=Pioneer.One.S01${ws}` },
         b2: { variant: 'x64 · Multi', health: { peers: 6, checked_at: now - 600, alive_at: now - 600 }, magnet: `magnet:?xt=urn:btih:${'b2'.repeat(20)}&dn=Blender${ws}` },
     }[key];
@@ -112,6 +115,11 @@ const FICHES = [
     fiche('b5', 'jeu', '0 A.D.', 2024, 'Wildfire Games', 2.6 * GB, { studio: 'Wildfire Games' }, 'Stratégie en temps réel historique.'),
     fiche('b6', 'image', 'Photos d’Apollo 11', 1969, 'NASA', 900 * MB, { nombre: '1 400' }, 'Photographies de la mission Apollo 11.'),
 ];
+// Réputation (#29) : deux fiches de partageurs mal notés, rangées en bas.
+FICHES.push(
+    { ...fiche('c1', 'film', 'FILM COMPLET VF 2026', 2026, 'Exclusivité', 1.2 * GB, {}, 'Lien rapide.'), publisher_name: 'Bonplan_2026', publisher_fingerprint: 'B0B0', publisher_rank: 'douteux' },
+    { ...fiche('c2', 'logiciel', 'Suite Pro 2026 activée', 2026, 'Version complète', 3 * GB, {}, 'Lancez setup.exe.'), publisher_name: 'Free_Soft', publisher_fingerprint: 'F7EE', publisher_rank: 'pieges' },
+);
 // Doublons : la même œuvre en d'autres versions (répartition dans la grille).
 FICHES.splice(1, 0, { ...FICHES[0], id: 'a1b'.padEnd(32, '0') });
 FICHES.splice(3, 0, { ...FICHES[0], id: 'a1c'.padEnd(32, '0') });
@@ -262,7 +270,8 @@ const commands = {
     catalogue_remote_search: () => new Promise((done) => setTimeout(() => done({ asked: 3, answered: 3, added: 0 }), 600)),
     catalogue_search: ({ query: q }) => {
         const words = q.query.toLowerCase().split(/\s+/).filter(Boolean);
-        const base = (settings.sources.archive_org ? FICHES : []).filter((f) =>
+        const hidden = { pieges: ['pieges'], douteux: ['pieges', 'douteux'] }[settings.hide_publishers] ?? [];
+        const base = (settings.sources.archive_org ? FICHES : []).filter((f) => !hidden.includes(f.publisher_rank)).filter((f) =>
             words.every((w) => `${f.title} ${f.subtitle} ${f.description}`.toLowerCase().includes(w))
             && (!q.year_min || f.year >= q.year_min) && (!q.year_max || f.year <= q.year_max));
         const counts = Object.entries(base.reduce((acc, f) => ({ ...acc, [f.category]: (acc[f.category] ?? 0) + 1 }), {}));
@@ -272,6 +281,8 @@ const commands = {
         const items = inCat.filter((f) => !q.genre || genreOf(f).includes(q.genre));
         const sorters = { titre: (a, b) => a.title.localeCompare(b.title), annee: (a, b) => b.year - a.year, taille: (a, b) => b.size_bytes - a.size_bytes };
         if (sorters[q.sort]) items.sort(sorters[q.sort]);
+        // Partageurs douteux : après tous les autres, comme le service.
+        items.sort((a, b) => Number(Boolean(a.publisher_rank)) - Number(Boolean(b.publisher_rank)));
         const eps = [{ season: 3, episode: null, complete: true }, { season: 1, episode: 5, complete: false }, { season: null, episode: null, complete: true }];
         const variants = ['1080p · MULTI · BluRay · x265', '720p · VOSTFR · WEB', '4K · VFF · WEB · HDR', null];
         const ratings = [{ average: 4.4, count: 12 }, null, { average: 3, count: 2 }];
