@@ -1,0 +1,11 @@
+/* Durée de partage d'un téléchargement (seed-time.js). */
+.seed-time { display: grid; gap: var(--space-2); }
+.seed-time__name { font-weight: 600; }
+.seed-time__option { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; }
+.seed-time__option:has(input:checked) { border-color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.seed-time__option input[type="radio"] { accent-color: var(--color-primary); }
+.seed-time__option small { margin-left: auto; color: var(--color-text-muted); font-size: 0.78rem; }
+.seed-time__date { margin-left: auto; width: auto; min-height: 32px; }
+.seed-time__button--set { color: var(--color-primary); border-color: color-mix(in srgb, var(--color-primary) 50%, transparent); }
+.seed-time__tag { display: inline-flex; align-items: center; gap: var(--space-1); padding: 1px var(--space-2); border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600; color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.seed-time__tag--ended { color: var(--color-text-muted); background-color: var(--color-surface-raised); }

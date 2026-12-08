@@ -294,6 +294,25 @@ pub async fn torrent_contents(magnet: String) -> CommandResult<Value> {
     .await
 }
 
+/// Durée de partage d'un téléchargement : `days` jours après la fin, ou
+/// jusqu'à `until` (secondes Unix). Ni l'un ni l'autre : sans fin.
+#[tauri::command]
+pub async fn torrent_seed_time(
+    id: String,
+    days: Option<u32>,
+    until: Option<i64>,
+) -> CommandResult<Value> {
+    if !is_hex(&id, 40) {
+        return Err("Action impossible.".into());
+    }
+    service(
+        "POST",
+        format!("/v1/torrents/{id}/duree"),
+        Some(json!({ "days": days, "until": until })),
+    )
+    .await
+}
+
 #[tauri::command]
 pub async fn torrent_action(id: String, action: String) -> CommandResult<Value> {
     const ACTIONS: [&str; 4] = ["pause", "reprendre", "supprimer", "supprimer-fichiers"];

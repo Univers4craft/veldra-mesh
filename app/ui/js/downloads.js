@@ -9,6 +9,7 @@ import { api } from './api.js';
 import * as details from './download-details.js';
 import { availabilityLine, problemBox, queueSummary, renderHealth } from './download-problems.js';
 import { executablesBox } from './fiche-executables.js';
+import { seedButton, seedLine } from './seed-time.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, formatBytes, formatDuration, formatSpeed, icon, setLoading, toast } from './ui.js';
 
@@ -89,7 +90,7 @@ export function initDownloads() {
         const health = await api.torrentsHealth().catch(() => null);
         renderHealth(view.querySelector('[data-dl-health]'), health);
         details.forget(items.map((i) => i.id));
-        list.replaceChildren(...items.map((item) => row(item, { act, askRemove, health, toggle })));
+        list.replaceChildren(...items.map((item) => row(item, { act, askRemove, health, toggle, refresh })));
         view.querySelector('[data-dl-empty]').hidden = items.length > 0;
         const active = items.filter((i) => ACTIVE.includes(i.state)).length;
         view.querySelector('[data-dl-summary]').textContent = items.length
@@ -124,8 +125,8 @@ async function openFicheOf(item) {
     }
 }
 
-function row(item, { act, askRemove, health, toggle }) {
-    const paused = ['pause', 'file'].includes(item.state);
+function row(item, { act, askRemove, health, toggle, refresh }) {
+    const paused = ['pause', 'file', 'partage_fini'].includes(item.state);
     const meta = [
         item.total_bytes ? `${formatBytes(item.downloaded_bytes)} / ${formatBytes(item.total_bytes)}` : null,
         item.state === 'actif' ? `↓ ${formatSpeed(item.download_bps)}` : null,
@@ -150,8 +151,10 @@ function row(item, { act, askRemove, health, toggle }) {
             }),
             el('span', { class: `badge${warn ? ' badge--warning' : ''}`, text: item.problem === 'aucun_pair' ? t('dl.state.attente') : stateLabel(item) }),
             details.mainButton(item),
+            item.seed && seedButton(item, refresh),
             el('span', { class: 'download__actions' },
                 item.main_file && button('gauge', t('dl.details'), () => toggle(item)),
+                !item.seed && seedButton(item, refresh),
                 details.mainCastButton(item),
                 !['metadonnees', 'erreur', 'disque'].includes(item.state)
                     && (paused
@@ -162,6 +165,7 @@ function row(item, { act, askRemove, health, toggle }) {
         el('progress', { class: 'progress', max: '100', value: String(percent), dataset: { state: item.state }, 'aria-label': `${percent} %` }),
         el('div', { class: 'download__meta' }, el('span', { text: `${percent.toLocaleString(locale())} %` }), meta.map((m) => el('span', { text: m }))),
         el('div', { class: 'download__meta' }, availabilityLine(item)),
+        seedLine(item, () => act(item, 'reprendre')),
         problemBox(item, health),
         executablesBox(item.executables),
         details.panelFor(item));

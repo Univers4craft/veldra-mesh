@@ -951,6 +951,24 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             check_hash(id)?;
             to_json(s.engine.check_trackers(id).map_err(bad)?)
         }
+        // Durée de partage d'un téléchargement : `{"days": 7}`,
+        // `{"until": …}` ou `{}` pour sans fin.
+        (Method::Post, ["v1", "torrents", id, "duree"]) => {
+            check_hash(id)?;
+            #[derive(Deserialize)]
+            struct Seed {
+                days: Option<u32>,
+                until: Option<i64>,
+            }
+            let seed: Seed = body(request)?;
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs() as i64);
+            let limit =
+                crate::torrent::duree::parse(seed.days, seed.until, now).map_err(|e| (400, e))?;
+            s.engine.set_seed_time(id, limit).map_err(bad)?;
+            Ok(json!({}))
+        }
         (Method::Post, ["v1", "torrents", id, action]) => {
             match *action {
                 "pause" => s.engine.pause(id),

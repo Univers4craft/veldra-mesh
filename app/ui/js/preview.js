@@ -146,7 +146,7 @@ const torrents = [
     { id: '4a0c2f3b8e1d6c7a9b0e1f2d3c4b5a6978877665', name: 'Elephants Dream', state: 'disque', progress: 0.1, downloaded_bytes: 70 * MB, uploaded_bytes: 0, total_bytes: 700 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 0, seeders: 0, availability: 'aucun', problem: 'espace_disque', missing_bytes: 420 * MB },
     { id: '5b1d3e4c9f2e7d8b0c1f2e3d4c5b6a7988776655', name: 'Spring', state: 'file', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 450 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 0, seeders: 0, availability: 'aucun', problem: null, missing_bytes: null },
     { id: '6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766', name: 'Film.Exemple.2024.1080p', state: 'pause', progress: 0.01, downloaded_bytes: 9 * MB, uploaded_bytes: 0, total_bytes: 1.4 * GB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 5, seeders: 0, availability: 'aucun', problem: null, missing_bytes: null, executables: { names: ['Film.Exemple.2024.1080p/Codec-Setup.exe', 'Film.Exemple.2024.1080p/Lire le film.lnk'], total: 2, category: 'film', unexpected: true, auto_paused: true } },
-    { id: '08ada5a7a6183aae1e09d831df6748d566095a10', name: 'Sintel', state: 'termine', progress: 1, downloaded_bytes: 1.1 * GB, uploaded_bytes: 1.3 * GB, total_bytes: 1.1 * GB, download_bps: 0, upload_bps: 120 * 1024, eta_secs: null, error: null, folder: settings.download_dir, peers: 1, peers_seen: 3, seeders: 0, availability: 'complet', problem: null, missing_bytes: null },
+    { id: '08ada5a7a6183aae1e09d831df6748d566095a10', name: 'Sintel', state: 'termine', progress: 1, downloaded_bytes: 1.1 * GB, uploaded_bytes: 1.3 * GB, total_bytes: 1.1 * GB, download_bps: 0, upload_bps: 120 * 1024, eta_secs: null, error: null, folder: settings.download_dir, peers: 1, peers_seen: 3, seeders: 0, availability: 'complet', problem: null, missing_bytes: null, seed: { days: 7, until: null, finished_at: Math.floor(Date.now() / 1000) - 2 * 86400, deadline: Math.floor(Date.now() / 1000) + 5 * 86400, ended: false } },
 ];
 
 function tick() {
@@ -367,10 +367,23 @@ const commands = {
             ? { state: 'pret', name: 'Exemple', files: 3, names: ['Exemple/Setup.exe'], total: 1 }
             : { state: 'pret', name: 'Film', files: 2, names: [], total: 0 };
     },
+    torrent_seed_time: ({ id, days, until }) => {
+        const item = torrents.find((t) => t.id === id);
+        const finished = item.seed?.finished_at ?? (item.progress >= 1 ? Math.floor(Date.now() / 1000) - 3600 : null);
+        item.seed = days || until ? {
+            days, until, finished_at: finished, ended: false,
+            deadline: until ?? (finished ? finished + days * 86400 : null),
+        } : null;
+        if (item.state === 'partage_fini') item.state = 'termine';
+        return {};
+    },
     torrent_action: ({ id, action }) => {
         const i = torrents.findIndex((t) => t.id === id);
         if (action === 'pause') torrents[i].state = 'pause';
-        else if (action === 'reprendre') torrents[i].state = 'actif';
+        else if (action === 'reprendre' && torrents[i].state === 'partage_fini') {
+            torrents[i].state = 'termine';
+            torrents[i].seed = { ...torrents[i].seed, ended: false, finished_at: Math.floor(Date.now() / 1000), deadline: Math.floor(Date.now() / 1000) + (torrents[i].seed.days ?? 1) * 86400 };
+        } else if (action === 'reprendre') torrents[i].state = 'actif';
         else torrents.splice(i, 1);
         return {};
     },

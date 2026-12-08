@@ -101,6 +101,7 @@ export const api = {
     torrentFile: (magnet) => call('torrent_file', { magnet }),
     torrentContents: (magnet) => call('torrent_contents', { magnet }),
     torrentAction: (id, action) => call('torrent_action', { id, action }),
+    torrentSeedTime: (id, days, until) => call('torrent_seed_time', { id, days: days ?? null, until: until ?? null }),
     torrentFiles: (id) => call('torrent_files', { id }),
     torrentDetail: (id) => call('torrent_detail', { id }),
     torrentTrackers: (id) => call('torrent_trackers', { id }),

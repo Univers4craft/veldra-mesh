@@ -48,6 +48,7 @@ pub fn start(engine: Engine, settings: Arc<RwLock<Settings>>) {
             if let Some(limits) = limits {
                 tick(&engine, &limits, Instant::now());
             }
+            engine.seed_tick();
             thread::sleep(TICK);
         });
 }
