@@ -26,6 +26,9 @@ pub const GRACE: u64 = 3600;
 const MISSES: u32 = 2;
 /// Vivant vu il y a moins de ça (par nous ou un pair) : pas besoin de relever.
 pub const FRESH: u64 = 24 * 3600;
+/// Nombre de sources annoncé par un pair au-delà duquel on le ramène (un
+/// pair malveillant ne fait pas afficher « 4 milliards de sources »).
+const MAX_REPORTED: u32 = 10_000;
 /// Après un premier relevé vide, on revérifie au bout d'une heure.
 const CONFIRM_AFTER: u64 = 3600;
 /// Une fiche cachée est relevée de nouveau deux fois par jour.
@@ -75,7 +78,12 @@ impl Catalogue {
                     // Fiche d'un autre partageur : ce PC ne la relève pas
                     // tant qu'un pair l'a vue vivante récemment (`FRESH`).
                     // On montre alors le nombre de sources de ce pair.
-                    let by_peer = reported_at > checked_at && reported > 0;
+                    // Un pair peut annoncer n'importe quel nombre : notre
+                    // propre relevé passe toujours avant, sauf s'il date de
+                    // plus de `FRESH` par rapport à celui du pair.
+                    let by_peer = reported > 0
+                        && reported_at > checked_at
+                        && (checked_at == 0 || reported_at > checked_at + FRESH);
                     let (peers, checked_at) = if by_peer {
                         (reported, reported_at)
                     } else {
@@ -210,7 +218,7 @@ impl Catalogue {
                 }
                 let at = o.t.min(now) as i64;
                 if o.n > 0 {
-                    alive.execute(params![hash, at, o.n])?;
+                    alive.execute(params![hash, at, o.n.min(MAX_REPORTED)])?;
                     back += unhide.execute([&hash])?;
                 } else {
                     dead.execute(params![hash, at])?;
@@ -406,9 +414,14 @@ mod tests {
         c.record_check(&hash, 5, NOW).unwrap();
         let h = c.get(&id).unwrap().unwrap().health.unwrap();
         assert_eq!((h.peers, h.checked_at, h.by_peer), (5, NOW, false));
-        // Puis un pair plus récent encore.
+        // Un pair juste après ne remplace pas notre relevé récent…
         c.record_reports(&[obs(9, NOW + 10)], NOW + 20).unwrap();
-        assert_eq!(c.get(&id).unwrap().unwrap().health.unwrap().peers, 9);
+        assert_eq!(c.get(&id).unwrap().unwrap().health.unwrap().peers, 5);
+        // … seulement quand le nôtre est trop vieux, et le nombre est borné.
+        let later = NOW + FRESH + 10;
+        c.record_reports(&[obs(u32::MAX, later)], later).unwrap();
+        let h = c.get(&id).unwrap().unwrap().health.unwrap();
+        assert_eq!((h.peers, h.by_peer), (MAX_REPORTED, true));
     }
 
     #[test]
