@@ -497,6 +497,15 @@ impl Catalogue {
                  PRAGMA user_version = 16;",
             )?;
         }
+        if version < 17 {
+            // Mes fiches revenues des pairs en double d'une fiche de ce PC
+            // (même torrent, publiées séparément) : `insert` les écarte
+            // désormais, on retire celles déjà là.
+            // Refait au démarrage suivant si l'index manque encore.
+            if catalogue.drop_own_echoes(None)?.is_some() {
+                catalogue.db.execute_batch("PRAGMA user_version = 17;")?;
+            }
+        }
         Ok(catalogue)
     }
 
@@ -520,6 +529,16 @@ impl Catalogue {
         }
         let b = &fiche.body;
         let id = fiche.id();
+        // Une de mes fiches revenue par un pair, alors que ce PC a déjà sa
+        // propre fiche du même torrent (publiée séparément, sous une autre
+        // source) : ce serait un doublon.
+        if origin == ORIGIN_PEER {
+            if let Some(hash) = b.magnet.as_deref().and_then(hashes::btih) {
+                if self.has_local_copy(&b.publisher, &hash, source_key(fiche).as_deref())? {
+                    return Err("Déjà sur ce PC.".into());
+                }
+            }
+        }
         let json = serde_json::to_string(fiche).map_err(|e| e.to_string())?;
         let body_text = [
             // « M3GAN » se trouve aussi en tapant « megan ».
@@ -610,7 +629,75 @@ impl Catalogue {
             ],
         )
         .map_err(|e| e.to_string())?;
-        tx.commit().map_err(|e| e.to_string())
+        tx.commit().map_err(|e| e.to_string())?;
+        if origin != ORIGIN_PEER {
+            // Publiée ici après être revenue d'un pair : la copie du pair part.
+            self.drop_own_echoes(Some(&id)).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// Vrai si ce PC a une fiche à lui (pas reçue d'un pair), signée de
+    /// `publisher`, pour le torrent `hash`, sous une autre source.
+    fn has_local_copy(
+        &self,
+        publisher: &str,
+        hash: &str,
+        source: Option<&str>,
+    ) -> Result<bool, String> {
+        self.db
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM fiche_hashes h JOIN fiches g ON g.id = h.id
+                 WHERE h.hash = ?1 AND g.publisher = ?2 AND g.origin != ?3
+                   AND g.source IS NOT ?4)",
+                params![hash, publisher, ORIGIN_PEER, source],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())
+    }
+
+    /// Retire les fiches reçues de pairs qui doublent une fiche de ce PC :
+    /// même clé, même torrent. Avec `of`, seulement les doublons de cette
+    /// fiche-là. `None` si le grand ménage attend l'index `fiches_par_id`
+    /// (construit en arrière-plan, voir `index_vues`) : sans lui, lire
+    /// l'origine de chaque fiche, rangée après l'image, prendrait 20 s.
+    fn drop_own_echoes(&self, of: Option<&str>) -> rusqlite::Result<Option<usize>> {
+        let indexed: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'fiches_par_id')",
+            [],
+            |r| r.get(0),
+        )?;
+        if of.is_none() && !indexed {
+            return Ok(None);
+        }
+        let by = if indexed {
+            "INDEXED BY fiches_par_id"
+        } else {
+            ""
+        };
+        // Part des seuls torrents partagés par plusieurs fiches.
+        let ids: Vec<String> = self
+            .db
+            .prepare(&format!(
+                "SELECT DISTINCT p.id FROM
+                   (SELECT hash FROM fiche_hashes WHERE ?2 IS NULL GROUP BY hash HAVING COUNT(*) > 1
+                    UNION SELECT hash FROM fiche_hashes WHERE id = ?2) d
+                 CROSS JOIN fiche_hashes hg ON hg.hash = d.hash
+                 CROSS JOIN fiches g {by} ON g.id = hg.id
+                 CROSS JOIN fiche_hashes hp ON hp.hash = d.hash AND hp.id != hg.id
+                 CROSS JOIN fiches p {by} ON p.id = hp.id
+                 WHERE g.origin != ?1 AND (?2 IS NULL OR g.id = ?2)
+                   AND p.origin = ?1 AND p.publisher = g.publisher"
+            ))?
+            .query_map(params![ORIGIN_PEER, of], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        if ids.is_empty() {
+            return Ok(Some(0));
+        }
+        // Une seule fois le ménage des compléments et avis orphelins.
+        let ids = serde_json::to_string(&ids).unwrap_or_default();
+        self.remove_where("id IN (SELECT value FROM json_each(?1))", &ids)
+            .map(Some)
     }
 
     /// Vrai si une fiche de cette source (voir `source_key`) existe.
@@ -1360,6 +1447,9 @@ pub fn source_key(fiche: &Fiche) -> Option<String> {
     Some(format!("{}:{name}:{id}", fiche.body.publisher))
 }
 
+/// Origine des fiches reçues des pairs (voir `crate::peers::ORIGIN`).
+const ORIGIN_PEER: &str = "pair";
+
 /// Genre des fiches de contenu X (voir `veldra_core::genres`).
 const ADULT_GENRE: &str = "xxx";
 
@@ -1526,6 +1616,8 @@ mod tests {
             body.title = title.into();
             body.external_ids =
                 std::collections::BTreeMap::from([("archive_org".to_owned(), title.to_owned())]);
+            // Torrents distincts : sinon la fiche revenue serait un doublon.
+            body.magnet = Some(format!("magnet:?xt=urn:btih:{:0>40}", title.len()));
             c.insert(&body.sign(id).unwrap(), origin).unwrap();
         };
         add(&moi, "Publiee ici", "moi");
@@ -1542,6 +1634,61 @@ mod tests {
         };
         assert_eq!(titles("autres"), ["Fiche d'un autre"]);
         assert_eq!(titles("moi"), ["Publiee ici", "Revenue des pairs"]);
+    }
+
+    /// Ma fiche revenue d'un pair, publiée séparément pour un torrent que ce
+    /// PC a déjà publié : pas de doublon, dans un sens comme dans l'autre.
+    #[test]
+    fn mes_fiches_revenues_ne_font_pas_doublon() {
+        let c = Catalogue::in_memory().unwrap();
+        let (_, sample) = filled().since(0, 1).unwrap().remove(0);
+        let moi = veldra_core::Identity::generate();
+        let autre = veldra_core::Identity::generate();
+        let fiche = |id: &veldra_core::Identity, source: &str, hash: char| {
+            let mut body = sample.body.clone();
+            body.publisher = id.public_key_hex();
+            body.title = source.into();
+            body.magnet = Some(format!(
+                "magnet:?xt=urn:btih:{}",
+                hash.to_string().repeat(40)
+            ));
+            body.external_ids =
+                std::collections::BTreeMap::from([("archive_org".to_owned(), source.to_owned())]);
+            body.sign(id).unwrap()
+        };
+        c.insert(&fiche(&moi, "ici", 'a'), "moi").unwrap();
+        assert!(c.insert(&fiche(&moi, "ailleurs", 'a'), "pair").is_err());
+        // Autre torrent, ou fiche d'un autre partageur : elles entrent.
+        c.insert(&fiche(&moi, "autre-torrent", 'b'), "pair")
+            .unwrap();
+        c.insert(&fiche(&autre, "meme-torrent", 'a'), "pair")
+            .unwrap();
+        // Revenue d'abord, publiée ici ensuite : la copie du pair part.
+        c.insert(&fiche(&moi, "revenue", 'c'), "pair").unwrap();
+        c.insert(&fiche(&moi, "republiee", 'c'), "moi").unwrap();
+        // Doublon d'avant la correction : retiré par le nettoyage.
+        c.insert(&fiche(&moi, "vieux-doublon", 'a'), "moi").unwrap();
+        c.db.execute(
+            "UPDATE fiches SET origin = 'pair' WHERE title = 'vieux-doublon'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(c.drop_own_echoes(None).unwrap(), None);
+        c.db.execute_batch("CREATE INDEX fiches_par_id ON fiches(id, adult, origin)")
+            .unwrap();
+        assert_eq!(c.drop_own_echoes(None).unwrap(), Some(1));
+        let mut titles: Vec<String> =
+            c.db.prepare("SELECT title FROM fiches")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap();
+        titles.sort();
+        assert_eq!(
+            titles,
+            ["autre-torrent", "ici", "meme-torrent", "republiee"]
+        );
     }
 
     /// « One Piece » : la fiche qui a ces mots dans son titre passe avant
