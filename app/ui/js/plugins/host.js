@@ -45,11 +45,56 @@ function sweep() {
     frames.forEach((_, frame) => { if (!frame.isConnected) frames.delete(frame); });
 }
 
-/** Prévient tous les plugins affichés (changement de thème…). */
-export function broadcast(event, data) {
+/**
+ * Prévient les plugins affichés (changement de thème…). Avec `permission`,
+ * seulement ceux qui l'ont : un événement ne donne rien de plus que ce que
+ * la permission permet déjà de lire.
+ */
+export function broadcast(event, data, permission = null) {
     sweep();
-    frames.forEach((_, frame) => frame.contentWindow?.postMessage({ veldra: 1, event, data }, '*'));
+    frames.forEach((ctx, frame) => {
+        if (permission && !ctx.plugin.permissions.includes(permission)) return;
+        frame.contentWindow?.postMessage({ veldra: 1, event, data }, '*');
+    });
 }
+
+const hasFrameWith = (permission) => {
+    sweep();
+    return [...frames.values()].some((ctx) => ctx.plugin.permissions.includes(permission));
+};
+
+/** De nouvelles fiches : `catalogue.changed` aux plugins « catalogue ». */
+let catalogueTimer = 0;
+function catalogueChanged() {
+    clearTimeout(catalogueTimer);
+    // Un relevé des pairs envoie plusieurs signaux de suite : un seul événement.
+    catalogueTimer = setTimeout(() => broadcast('catalogue.changed', {}, 'catalogue'), 1500);
+}
+document.addEventListener('catalogue:changed', catalogueChanged);
+document.addEventListener('catalogue:synced', catalogueChanged);
+
+/**
+ * Téléchargements terminés : `download.finished` aux plugins « downloads ».
+ * Relevé toutes les 5 s, seulement tant qu'un tel plugin est affiché.
+ */
+const FINISH_POLL_MS = 5000;
+let finishState = null; // nom → état au relevé précédent
+async function watchDownloads() {
+    if (!hasFrameWith('downloads')) { finishState = null; return; }
+    let list;
+    try { list = await api.torrents(); } catch { return; }
+    const now = new Map(list.map((d) => [d.id ?? d.name, d]));
+    if (finishState) {
+        now.forEach((d, key) => {
+            const before = finishState.get(key);
+            if (d.state === 'termine' && before && before !== 'termine') {
+                broadcast('download.finished', { name: d.name, size_bytes: d.total_bytes ?? null }, 'downloads');
+            }
+        });
+    }
+    finishState = new Map([...now].map(([key, d]) => [key, d.state]));
+}
+setInterval(watchDownloads, FINISH_POLL_MS);
 
 window.addEventListener('message', (event) => {
     const msg = event.data;
@@ -119,7 +164,11 @@ async function run(ctx, method, p) {
         });
         return {
             total: r.total,
-            items: r.items.map((i) => ({ id: i.id, title: i.title, year: i.year ?? null, category: i.category })),
+            items: r.items.map((i) => ({
+                id: i.id, title: i.title, year: i.year ?? null, category: i.category,
+                size_bytes: i.size_bytes ?? 0, publisher_name: i.publisher_name ?? '',
+                variant: i.variant ?? null, rating: i.rating ?? null,
+            })),
         };
     }
     case 'catalogue.fiche': need(ctx, 'catalogue'); return api.catalogueFiche(str(p.id, 200));
@@ -142,6 +191,17 @@ async function run(ctx, method, p) {
         if (!(await confirmDownload(plugin, magnet))) throw new Error('refused_by_user');
         await api.torrentAdd(magnet);
         return null;
+    }
+    case 'shares.list': {
+        need(ctx, 'shares');
+        const list = await api.shares();
+        // Jamais le chemin : seulement le nom du dossier ou du fichier.
+        return (Array.isArray(list) ? list : list?.shares ?? []).map((s) => ({
+            name: String(s.path ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '',
+            status: s.status,
+            total_bytes: s.total_bytes ?? 0,
+            progress: s.status === 'preparation' && s.total_bytes ? Math.min(1, (s.done_bytes ?? 0) / s.total_bytes) : (s.status === 'partage' ? 1 : 0),
+        }));
     }
     case 'theme.set':
         need(ctx, 'theme');

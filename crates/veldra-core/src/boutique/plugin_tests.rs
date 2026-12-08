@@ -171,3 +171,65 @@ fn dossier_racine_accepte() {
     );
     assert!(read_manifest(&mixed).is_err());
 }
+
+/// Les exemples d'intégration de docs/exemples-plugins (#63) sont des
+/// plugins valides, permission « shares » comprise.
+#[test]
+fn exemples_d_integration_valides() {
+    macro_rules! exemple {
+        ($dir:literal) => {{
+            let files: [(&str, &[u8]); 5] = [
+                (
+                    "manifest.json",
+                    include_bytes!(concat!(
+                        "../../../../docs/exemples-plugins/",
+                        $dir,
+                        "/manifest.json"
+                    )),
+                ),
+                (
+                    "index.html",
+                    include_bytes!(concat!(
+                        "../../../../docs/exemples-plugins/",
+                        $dir,
+                        "/index.html"
+                    )),
+                ),
+                (
+                    "style.css",
+                    include_bytes!(concat!(
+                        "../../../../docs/exemples-plugins/",
+                        $dir,
+                        "/style.css"
+                    )),
+                ),
+                (
+                    "js/veldra.js",
+                    include_bytes!(concat!(
+                        "../../../../docs/exemples-plugins/",
+                        $dir,
+                        "/js/veldra.js"
+                    )),
+                ),
+                (
+                    "js/app.js",
+                    include_bytes!(concat!(
+                        "../../../../docs/exemples-plugins/",
+                        $dir,
+                        "/js/app.js"
+                    )),
+                ),
+            ];
+            write(&files, true)
+        }};
+    }
+    let news = read_manifest(&exemple!("nouveautes-catalogue")).unwrap();
+    assert!(!can_leak(&news.permissions));
+    let done = read_manifest(&exemple!("fin-de-telechargement")).unwrap();
+    assert!(done.permissions.iter().any(|p| p == "shares"));
+    assert!(!can_leak(&done.permissions));
+    // Jellyfin parle à internet et voit les téléchargements : jamais de
+    // mise à jour automatique.
+    let jellyfin = read_manifest(&exemple!("lecteur-jellyfin")).unwrap();
+    assert!(can_leak(&jellyfin.permissions));
+}

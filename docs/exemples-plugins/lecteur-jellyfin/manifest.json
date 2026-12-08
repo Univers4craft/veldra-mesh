@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "name": "Relier à Jellyfin",
+  "version": "1.0.0",
+  "description": "Demande à votre serveur Jellyfin de relire sa médiathèque dès qu'un téléchargement se termine. Envoie à votre serveur (et à lui seul) une demande de mise à jour, sans aucun nom de fichier. Comme il a « internet » et « downloads », ses mises à jour attendent toujours votre accord.",
+  "permissions": ["menu", "downloads", "storage", "notify", "internet"],
+  "menu": { "title": "Jellyfin", "section": "files" }
+}
