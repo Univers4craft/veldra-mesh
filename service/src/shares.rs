@@ -192,7 +192,7 @@ impl Shares {
         let rescan = this.clone();
         this.rt.spawn(async move {
             loop {
-                tokio::time::sleep(RESCAN).await;
+                crate::veille::pause(RESCAN).await;
                 let config = rescan.config.lock().map(|c| c.clone()).unwrap_or_default();
                 if !config.iter().any(|s| s.library) {
                     continue;

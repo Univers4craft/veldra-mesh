@@ -187,6 +187,16 @@ remplace pas tout seul, et « Démarrer », « Arrêter », « Mettre à jour »
   `PUID:PGID`, et `/telechargements` seulement s'il est vide. Un dossier
   du NAS déjà rempli n'est jamais modifié : choisissez alors `PUID`/`PGID`
   selon son propriétaire.
+- **Veille des disques** (Réglages › Serveur, tout relais) : le relais
+  regroupe son travail sur le disque en une séance de quelques minutes
+  toutes les 1, 2, 3, 4, 6, 12 ou 24 h (et au démarrage). Entre deux, il
+  n'écrit plus rien : relevé des fiches des pairs, sources, TMDB, courrier
+  relayé (refusé, l'expéditeur réessaie), mises à jour, journal du
+  catalogue et table du DHT attendent la séance suivante. Le DHT, les
+  recherches et le Maillage continuent depuis la mémoire. Un téléchargement
+  d'un fichier partagé réveille forcément le disque : décochez « Continuer à
+  partager entre deux séances » pour mettre les torrents en pause pendant
+  le repos. Activez aussi la mise en veille des disques dans le NAS.
 - **Santé** : le conteneur se déclare `healthy` quand le service répond
   (`veldrad status`).
 - **Compiler l'image soi-même** : `docker build -t veldra-mesh .` à la racine
@@ -210,6 +220,11 @@ relays other Veldra peers while your PCs are off.
   for **amd64** and **arm64**. Built on GitHub from this repository with the
   same compiler and `Cargo.lock` as the packages. The service never runs as
   root (`PUID`/`PGID`).
+- Disk sleep (Settings › Server, any relay): the relay groups its disk work
+  into a session of a few minutes every 1, 2, 3, 4, 6, 12 or 24 h; in
+  between it writes nothing and keeps answering from memory. A download of a
+  shared file always wakes the disk: untick "Keep sharing between sessions"
+  to pause torrents while resting.
 - Volumes: `/donnees` (identity, catalogue, settings, token: back it up),
   `/telechargements` (downloads), `/partages/<Name>` (each NAS folder to
   share, mounted read-only).

@@ -55,6 +55,8 @@ pub fn start(
     rt.spawn(async move {
         tokio::time::sleep(FIRST_PASS_AFTER).await;
         loop {
+            crate::veille::wait_session().await;
+            let busy = crate::veille::busy();
             let began = now();
             let result = pass(&catalogue, &shares, &share_key).await;
             if let Err(e) = &result {
@@ -67,6 +69,7 @@ pub fn start(
                 PASS_EVERY
             };
             crate::scan::end(SCAN_ID, result.err().map(|e| format!("{e:#}")));
+            drop(busy);
             crate::arrivals::wait(next, &wake, &crate::arrivals::TMDB).await;
         }
     });

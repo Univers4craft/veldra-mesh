@@ -2,13 +2,17 @@
  * Faux service de l'aperçu : Réglages › Serveur (relais en mémoire).
  */
 const GB = 1024 ** 3;
-let server = { configured: false, job: null };
-let installed = false;
+// `?serveur=docker` : aperçu ouvert sur un conteneur déjà relié et installé.
+const scenario = new URLSearchParams(location.search).get('serveur');
+let server = scenario === 'docker'
+    ? { configured: true, kind: 'direct', host: '192.168.1.20', port: 47820, username: '', auth: 'password', fingerprint: '' }
+    : { configured: false, job: null };
+let installed = scenario === 'docker';
 let active = true;
 let job = null;
 let relayConfig = {
     cache_limit_mb: 20 * 1024, upload_limit_kib: 0, keep_adult: false, archive_org: true, peers: true,
-    refresh: 'semaine', custom: [], upnp: false, fiche_port: 47812, torrent_port: 47813, dht_port: 47814,
+    refresh: 'semaine', custom: [], veille: { active: true, every_hours: 3, seed_between: true }, upnp: false, fiche_port: 47812, torrent_port: 47813, dht_port: 47814,
 };
 let torznab = {
     key: '5f0c2e9a7b14d8e36a90c1f2b4d7e815', url: 'http://127.0.0.1:47811/torznab', api_path: '/api', local_port: 47811,
@@ -78,6 +82,7 @@ export const serveurCommands = {
             torznab: active ? torznab : null,
             config: relayConfig, fiches: 18432, fiches_pairs: 17210, data_bytes: 2.7 * GB, disk_free: 41 * GB, disk_total: 64 * GB,
             cache_ceiling_mb: 30 * 1024,
+            veille: relayConfig.veille?.active ? { working: false, next_at: Math.floor(Date.now() / 1000 / 3600 + 2) * 3600, last_at: Math.floor(Date.now() / 1000 / 3600 - 1) * 3600, last_secs: 190, last_fiches: 214 } : null,
         };
     },
     serveur_config: ({ config }) => { relayConfig = config; return { saved: true }; },

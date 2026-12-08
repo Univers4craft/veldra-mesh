@@ -44,6 +44,11 @@ pub fn start(engine: Engine, settings: Arc<RwLock<Settings>>) {
     let _ = thread::Builder::new()
         .name("superviseur".into())
         .spawn(move || loop {
+            // Veille des disques, partage en pause : on ne relance rien.
+            if crate::veille::seed_paused() {
+                thread::sleep(TICK);
+                continue;
+            }
             let limits = settings.read().map(|s| Limits::from(&*s)).ok();
             if let Some(limits) = limits {
                 tick(&engine, &limits, Instant::now());

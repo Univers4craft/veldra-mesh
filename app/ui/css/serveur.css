@@ -43,3 +43,24 @@
 .srv-dk__cmd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
 .srv-dk__ports { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
 .srv-dk__ports > .icon { flex: none; margin-top: 3px; }
+/* Veille des disques (js/serveur/veille.js). */
+.srv-veille { display: grid; gap: var(--space-3); }
+.srv-veille__body { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
+.srv-veille__body[hidden] { display: none; }
+.srv-veille__timeline { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }
+.srv-veille__cell { height: 22px; border-radius: 4px; background-color: color-mix(in srgb, var(--color-text-muted) 14%, transparent); }
+.srv-veille__cell--work { background-color: var(--color-primary); }
+.srv-veille__hours { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--color-text-muted); }
+.srv-veille__legend { display: flex; flex-wrap: wrap; gap: var(--space-4); font-size: 0.8rem; color: var(--color-text-muted); }
+.srv-veille__legend > span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.srv-veille__dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background-color: color-mix(in srgb, var(--color-text-muted) 14%, transparent); }
+.srv-veille__dot--work { background-color: var(--color-primary); }
+.srv-veille__facts { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: 0.86rem; }
+.srv-veille__facts li { display: flex; align-items: flex-start; gap: var(--space-2); }
+.srv-veille__facts .icon { flex: none; margin-top: 2px; }
+.srv-veille__ok .icon { color: var(--color-success, #2e9e5b); }
+.srv-veille__awake .icon { color: var(--color-warning, #d08a17); }
+.srv-veille .field__help { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
+.srv-veille .field__help .icon { flex: none; margin-top: 2px; }
+.srv-veille__now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.srv-veille__status { margin: 0; font-size: 0.86rem; color: var(--color-text-muted); }

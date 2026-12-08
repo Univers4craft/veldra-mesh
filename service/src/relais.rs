@@ -10,6 +10,7 @@
 //!   veldrad relais-config               réglages (JSON) lus sur l'entrée
 //!   veldrad relais-ports                ports à ouvrir (fiches, torrents, DHT)
 //!   veldrad relais-torznab <action>     Torznab du relais (voir `torznab`)
+//!   veldrad relais-seance               séance de la veille des disques
 //!
 //! Dans l'image Docker, il n'y a ni SSH ni systemd : le même état et les
 //! mêmes réglages passent par la connexion directe (`crate::direct`).
@@ -20,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use veldra_core::network::NetworkSettings;
 use veldra_core::settings::{cache_ceiling_mb, Settings};
 use veldra_core::sources::{CustomSource, SharedFolder};
+use veldra_core::veille::Veille;
 use veldra_core::{local_api, paths, release};
 
 use crate::torrent::disk;
@@ -52,6 +54,9 @@ pub struct RelayConfig {
     /// sous-dossiers de `VELDRA_PARTAGES`. Absent = partages inchangés.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shares: Option<Vec<SharedFolder>>,
+    /// Veille des disques. Absente (application plus ancienne) = inchangée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub veille: Option<Veille>,
 }
 
 impl RelayConfig {
@@ -75,6 +80,7 @@ impl RelayConfig {
             torrent_port: s.network.torrent_port,
             dht_port: s.network.dht_port,
             shares: crate::direct::ecoute::share_root().map(|_| s.shares.clone()),
+            veille: Some(s.veille.clone()),
         }
     }
 
@@ -104,6 +110,9 @@ impl RelayConfig {
         };
         if let (Some(list), Some(root)) = (&self.shares, crate::direct::ecoute::share_root()) {
             s.shares = shares_in(&root, list);
+        }
+        if let Some(v) = &self.veille {
+            s.veille = v.clone();
         }
         s.start_with_pc = true;
         s.sanitized()
@@ -149,6 +158,9 @@ struct State {
     /// Torznab du relais (adresse, clé, réseau privé), pour brancher le
     /// Prowlarr de l'utilisateur ; absent si le service est arrêté.
     torznab: Option<serde_json::Value>,
+    /// Veille des disques en cours (séances), absente si désactivée ou
+    /// si le service est arrêté.
+    veille: Option<serde_json::Value>,
 }
 
 /// Actions Torznab que l'application peut demander au relais. Elles passent
@@ -195,6 +207,15 @@ pub fn command(name: &str) -> std::io::Result<()> {
             print_ports(&settings);
             Ok(())
         }
+        "relais-seance" => {
+            local_api::request("POST", "/v1/veille/seance", None).map_err(|_| {
+                std::io::Error::other(
+                    "le relais ne répond pas, ou sa veille des disques est coupée",
+                )
+            })?;
+            println!("OK");
+            Ok(())
+        }
         "relais-ports" => {
             print_ports(&Settings::load());
             Ok(())
@@ -224,6 +245,11 @@ fn state(mode: String, service: String) -> State {
     let fiche_bytes = std::fs::metadata(data.join("catalogue.sqlite3")).map_or(0, |m| m.len());
     let status = local_api::fetch_status().ok();
     let torznab = status.as_ref().and_then(|_| torznab_call("etat").ok());
+    let veille = status
+        .as_ref()
+        .and_then(|_| local_api::request("GET", "/v1/veille", None).ok())
+        .and_then(|raw| serde_json::from_slice::<serde_json::Value>(&raw).ok())
+        .filter(|v| !v.is_null());
     State {
         mode,
         service,
@@ -232,6 +258,7 @@ fn state(mode: String, service: String) -> State {
         platform: release::platform(),
         status,
         torznab,
+        veille,
         config: RelayConfig::from_settings(&settings),
         fiches,
         fiches_pairs,
@@ -259,7 +286,7 @@ fn state(mode: String, service: String) -> State {
 }
 
 /// Nombre de fiches (et de fiches reçues des autres), en lecture seule.
-fn count_fiches(path: &std::path::Path) -> (u64, u64) {
+pub(crate) fn count_fiches(path: &std::path::Path) -> (u64, u64) {
     use rusqlite::{Connection, OpenFlags};
     let Ok(db) = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY) else {
         return (0, 0);

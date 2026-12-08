@@ -92,6 +92,8 @@ pub struct Settings {
     pub sources: CatalogueSources,
     pub shares: Vec<SharedFolder>,
     pub network: NetworkSettings,
+    /// Veille des disques (relais seulement, Réglages › Serveur).
+    pub veille: crate::veille::Veille,
 }
 
 impl Default for Settings {
@@ -117,6 +119,7 @@ impl Default for Settings {
             sources: CatalogueSources::default(),
             shares: Vec::new(),
             network: NetworkSettings::default(),
+            veille: crate::veille::Veille::default(),
         }
     }
 }
@@ -206,6 +209,7 @@ impl Settings {
         self.sources = self.sources.sanitized();
         self.shares = sanitize_shares(self.shares);
         self.network = self.network.sanitized();
+        self.veille = self.veille.sanitized();
         if self.download_dir.as_os_str().is_empty() || !self.download_dir.is_absolute() {
             self.download_dir = default_download_dir();
         }

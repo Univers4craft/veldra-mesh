@@ -235,7 +235,7 @@ pub fn start(rt: &tokio::runtime::Handle, mail: Arc<CreatorMail>, peers: PeerLis
             for peer in list.into_iter().take(50) {
                 let _ = pull(&mail, &client, peer).await;
             }
-            tokio::time::sleep(PASS_EVERY).await;
+            crate::veille::pause(PASS_EVERY).await;
         }
     });
 }

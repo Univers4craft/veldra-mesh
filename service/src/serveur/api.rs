@@ -12,7 +12,8 @@
 //! - `GET /v1/serveur/etat` : état du relais.
 //! - `PUT /v1/serveur/config` : réglages du relais, puis relance.
 //! - `GET /v1/serveur/journal` : fin du journal du relais.
-//! - `POST /v1/serveur/action` : `{action}` demarrer, arreter, redemarrer.
+//! - `POST /v1/serveur/action` : `{action}` demarrer, arreter, redemarrer,
+//!   seance (veille des disques).
 //! - `POST /v1/serveur/torznab` : `{action}` etat, cle, lan-oui, lan-non (Torznab du relais).
 
 use std::sync::Arc;

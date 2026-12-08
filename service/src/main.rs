@@ -68,6 +68,7 @@ mod torrent_maker;
 mod torznab;
 mod trailer;
 mod update;
+mod veille;
 mod vpn;
 mod wants;
 
@@ -99,7 +100,7 @@ fn main() -> ExitCode {
             std::thread::sleep(std::time::Duration::from_secs(4));
             run()
         }
-        "relais-etat" | "relais-config" | "relais-ports" | "relais-torznab" => {
+        "relais-etat" | "relais-config" | "relais-ports" | "relais-torznab" | "relais-seance" => {
             relais::command(&command)
         }
         "jeton" => direct::ecoute::print_token(),
@@ -153,6 +154,7 @@ fn run() -> std::io::Result<()> {
         direct::ecoute::start();
     }
     let settings = Settings::load();
+    veille::configure(&settings.veille);
     vpn::init(&settings.network.vpn_interface);
     startup::step("port ouvert par le VPN");
     vpn::natpmp::startup(&settings.network);
@@ -379,6 +381,21 @@ fn run() -> std::io::Result<()> {
     portmap::start(settings.clone(), status.clone());
     vpn::natpmp::start(settings.clone());
     torrent::supervisor::start(engine.clone(), settings.clone());
+    {
+        let counted = catalogue_path.clone();
+        let flushed = catalogue.clone();
+        veille::start(veille::Hooks {
+            count: Box::new(move || relais::count_fiches(&counted).0),
+            flush: Box::new(move || {
+                if let Ok(c) = flushed.lock() {
+                    if let Err(e) = c.checkpoint() {
+                        eprintln!("veille des disques : journal du catalogue : {e}");
+                    }
+                }
+            }),
+            engine: engine.clone(),
+        });
+    }
     torrent::planning::start(engine.clone(), settings.clone());
     torrent::executables::start(engine.clone(), readers.clone(), settings.clone());
 
@@ -443,7 +460,7 @@ fn checkpoint_catalogue(catalogue: Arc<Mutex<Catalogue>>) {
     let _ = std::thread::Builder::new()
         .name("catalogue-wal".into())
         .spawn(move || {
-            std::thread::sleep(Duration::from_secs(90));
+            veille::pause_blocking(Duration::from_secs(90));
             loop {
                 if let Ok(cat) = catalogue.lock() {
                     match cat.checkpoint() {
@@ -454,7 +471,7 @@ fn checkpoint_catalogue(catalogue: Arc<Mutex<Catalogue>>) {
                         Err(e) => eprintln!("journal du catalogue : {e}"),
                     }
                 }
-                std::thread::sleep(CHECKPOINT_EVERY);
+                veille::pause_blocking(CHECKPOINT_EVERY);
             }
         });
 }
@@ -466,7 +483,7 @@ fn refresh_sources(importer: import::Importer, settings: Arc<RwLock<Settings>>) 
     let _ = std::thread::Builder::new()
         .name("sources".into())
         .spawn(move || loop {
-            std::thread::sleep(CHECK_SOURCES);
+            veille::pause_blocking(CHECK_SOURCES);
             if let Ok(s) = settings.read() {
                 importer.start_if_due(&s.active_sources());
             }

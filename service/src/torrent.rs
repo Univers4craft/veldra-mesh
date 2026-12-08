@@ -391,6 +391,41 @@ impl Engine {
         self.rt.block_on(self.session.unpause(&h))
     }
 
+    /// Veille des disques : met en pause tous les torrents qui tournent,
+    /// partages compris, et rend leurs empreintes pour les relancer ensuite.
+    pub(crate) fn veille_pause(&self) -> Vec<String> {
+        let all = self
+            .session
+            .with_torrents(|it| it.map(|(_, h)| h.clone()).collect::<Vec<_>>());
+        let mut paused = Vec::new();
+        for h in all {
+            let running = !matches!(
+                h.stats().state,
+                librqbit::TorrentStatsState::Paused
+                    | librqbit::TorrentStatsState::Initializing { paused: true }
+            );
+            if running && self.rt.block_on(self.session.pause(&h)).is_ok() {
+                paused.push(h.info_hash().as_string());
+            }
+        }
+        paused
+    }
+
+    /// Relance les torrents mis en pause par `veille_pause`.
+    pub(crate) fn veille_resume(&self, hashes: &[String]) {
+        for hash in hashes {
+            let Some(h) = parse_hash(hash)
+                .ok()
+                .and_then(|id| self.session.get(TorrentIdOrHash::Hash(id)))
+            else {
+                continue;
+            };
+            if let Err(e) = self.rt.block_on(self.session.unpause(&h)) {
+                eprintln!("veille : reprise du partage impossible : {e:#}");
+            }
+        }
+    }
+
     /// Mise en pause par le superviseur (file d'attente, place disque).
     pub(crate) fn hold(&self, h: &Arc<ManagedTorrent>) {
         if let Err(e) = self.rt.block_on(self.session.pause(h)) {
@@ -529,7 +564,11 @@ fn options_normal(
         dht: Some(librqbit::DhtSessionConfig {
             persistence: Some(librqbit::dht::DhtPersistenceConfig {
                 config_filename: Some(torrents_dir.join("dht.json")),
-                ..Default::default()
+                // Veille des disques : la table du DHT n'est réécrite qu'une
+                // fois par écart entre deux séances (60 s sinon).
+                dump_interval: (settings.veille.active && crate::relais::active()).then(|| {
+                    std::time::Duration::from_secs(u64::from(settings.veille.every_hours) * 3600)
+                }),
             }),
             ..Default::default()
         }),

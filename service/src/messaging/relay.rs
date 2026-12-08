@@ -113,6 +113,8 @@ async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerLi
     let mut fiche_fetched: HashMap<(SocketAddrV4, String), u64> = HashMap::new();
     tokio::time::sleep(FIRST_EXCHANGE_AFTER).await;
     loop {
+        // Veille des disques : le courrier relayé attend la séance.
+        crate::veille::wait_session().await;
         let now = now();
         let watched = m.watched_fiches(now);
         fiche_fetched.retain(|(_, room), at| {

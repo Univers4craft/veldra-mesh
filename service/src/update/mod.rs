@@ -750,7 +750,7 @@ pub fn start(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList
             if updater.status().enabled {
                 updater.check(&peers, false).await;
             }
-            tokio::time::sleep(CHECK_EVERY).await;
+            crate::veille::pause(CHECK_EVERY).await;
         }
     });
 }

@@ -428,6 +428,14 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let ask: Ask = body(request)?;
             s.torznab.set_lan(ask.lan).map_err(|e| (500, e))
         }
+        (Method::Get, ["v1", "veille"]) => Ok(serde_json::json!(crate::veille::state())),
+        (Method::Post, ["v1", "veille", "seance"]) => {
+            if crate::veille::run_now() {
+                Ok(serde_json::json!({ "done": true }))
+            } else {
+                Err((409, "La veille des disques n'est pas activée.".into()))
+            }
+        }
         (Method::Get, ["v1", "maillage", "relais"]) => Ok(serde_json::json!({
             "relais": crate::relais_vus::list(crate::import::text::now()),
         })),

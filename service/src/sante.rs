@@ -58,7 +58,7 @@ async fn run(
         return;
     };
     let mut cursors: HashMap<SocketAddrV4, u64> = HashMap::new();
-    tokio::time::sleep(FIRST_AFTER).await;
+    crate::veille::pause(FIRST_AFTER).await;
     loop {
         if settings.read().map(|s| s.sources.peers).unwrap_or(false) {
             pull_all(&client, &catalogue, &peers, &mut cursors).await;
@@ -67,7 +67,7 @@ async fn run(
         let c = catalogue.clone();
         let _ = tokio::task::spawn_blocking(move || c.lock().map(|c| c.refresh_hidden(now())).ok())
             .await;
-        tokio::time::sleep(EVERY).await;
+        crate::veille::pause(EVERY).await;
     }
 }
 

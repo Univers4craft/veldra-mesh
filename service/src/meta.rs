@@ -210,6 +210,8 @@ pub fn start(
     rt.spawn(async move {
         let _ = tokio::time::timeout(FIRST_PASS_AFTER, wake.notified()).await;
         loop {
+            crate::veille::wait_session().await;
+            let busy = crate::veille::busy();
             let began = now();
             let result = pass(&catalogue, &key).await;
             if let Err(e) = &result {
@@ -225,6 +227,7 @@ pub fn start(
             for id in SCAN_IDS {
                 crate::scan::end(id, error.clone());
             }
+            drop(busy);
             crate::arrivals::wait(next, &wake, &crate::arrivals::META).await;
         }
     });

@@ -181,6 +181,7 @@ pub fn action(action: &str) -> Result<(), String> {
         "demarrer" => "demarrer",
         "arreter" => "arreter",
         "redemarrer" => "redemarrer",
+        "seance" => "seance",
         _ => return Err("Action inconnue.".into()),
     };
     let (_, out) = once(&relay(args), None)?;

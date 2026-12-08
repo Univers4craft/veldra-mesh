@@ -91,7 +91,7 @@ impl Home {
                 let mut finished: Option<HashSet<String>> = None;
                 loop {
                     looping.tick(&mut finished);
-                    std::thread::sleep(EVERY);
+                    crate::veille::pause_blocking(EVERY);
                 }
             });
         home

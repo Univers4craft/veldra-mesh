@@ -44,7 +44,7 @@ impl Pseudos {
                 // Laisse le temps au nœud de rejoindre le réseau.
                 thread::sleep(Duration::from_secs(60));
                 worker.republish();
-                thread::sleep(REPUBLISH_EVERY);
+                crate::veille::pause_blocking(REPUBLISH_EVERY);
             });
         me
     }

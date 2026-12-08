@@ -368,8 +368,10 @@ async fn pull_loop(
     let mut seen: HashMap<SocketAddrV4, (i64, i64, i64)> = HashMap::new();
     let daily = daily();
     plan_pull(FIRST_PULL_AFTER);
-    tokio::time::sleep(FIRST_PULL_AFTER).await;
+    crate::veille::pause(FIRST_PULL_AFTER).await;
     loop {
+        // Veille des disques : relevé seulement pendant les séances.
+        let busy = crate::veille::busy();
         if enabled(&settings) {
             // Tampons de nos propres clés, avant d'en servir les fiches.
             let own = catalogue.clone();
@@ -406,8 +408,9 @@ async fn pull_loop(
             }
             boutique.after_pull();
         }
+        drop(busy);
         plan_pull(PULL_EVERY);
-        tokio::time::sleep(PULL_EVERY).await;
+        crate::veille::pause(PULL_EVERY).await;
     }
 }
 

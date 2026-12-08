@@ -54,6 +54,9 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
     let reply = match (method, path) {
         (Method::Get, "/v1/presence") => Ok(json!(m.presences(0))),
         (Method::Post, "/v1/presence") => announce(m, request),
+        // Veille des disques : rien n'est écrit pendant le repos. Le courrier
+        // non acquitté reste chez l'expéditeur, qui réessaie plus tard.
+        (Method::Post, "/v1/courrier") if crate::veille::resting() => Err(()),
         (Method::Post, "/v1/courrier") => {
             let from = crate::quic::provenance(request.remote_addr());
             body::<Envelope>(request)

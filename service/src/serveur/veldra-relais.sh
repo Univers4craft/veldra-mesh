@@ -10,7 +10,7 @@
 #   veldra-relais config                lit les réglages (JSON) sur l'entrée
 #   veldra-relais journal [lignes]      fin du journal
 #   veldra-relais torznab [action]      Torznab du relais : etat, cle, lan-oui, lan-non
-#   veldra-relais demarrer|arreter|redemarrer
+#   veldra-relais demarrer|arreter|redemarrer|seance
 #   veldra-relais desinstaller [--donnees]
 #
 # En root : utilisateur système « veldra-relais », service système.
@@ -211,6 +211,7 @@ case "$commande" in
             *) echec "action Torznab inconnue" ;;
         esac
         ;;
+    seance) veldrad relais-seance ;;
     demarrer) ctl start "$UNIT"; echo OK ;;
     arreter) ctl stop "$UNIT"; echo OK ;;
     redemarrer) ctl restart "$UNIT"; echo OK ;;

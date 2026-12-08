@@ -8,6 +8,7 @@ import { fillCategories } from '../catalogue.js';
 import { t } from '../i18n.js';
 import { el, errorMessage, formatBytes, icon, setLoading, toast } from '../ui.js';
 import { field } from './connexion.js';
+import { veilleBlock } from './veille.js';
 import { PORT_INPUT_ATTRS, PORT_MAX, PORT_MIN, parsePort } from '../port-field.js';
 
 const GB = 1024;
@@ -44,6 +45,15 @@ export function relayConfigForm({ onApplied }) {
         el('h4', { class: 'srv-subtitle', text: t('srv.sharesTitle') }),
         el('p', { class: 'field__help', text: t('srv.sharesHelp') }),
         sharesList, sharesEmpty);
+    const veille = veilleBlock();
+    veille.now.addEventListener('click', async () => {
+        try {
+            await api.serveurAction('seance');
+            toast(t('srv.veille.started'));
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        }
+    });
     const apply = el('button', { class: 'btn btn--primary btn--sm', type: 'submit', text: t('srv.apply') });
     const switchRow = (label, input, help) => el('label', { class: 'setting switch' },
         el('span', { class: 'setting__label', text: label }),
@@ -64,6 +74,7 @@ export function relayConfigForm({ onApplied }) {
         customList, customEmpty,
         el('div', { class: 'form form--inline srv-new-source' }, newKind, newName, newValue, newCategory, add),
         sharesBox,
+        veille.root,
         el('h4', { class: 'srv-subtitle', text: t('srv.ports') }),
         switchRow(t('srv.upnp'), upnp, t('srv.upnpHelp')),
         el('div', { class: 'form form--inline' },
@@ -159,6 +170,7 @@ export function relayConfigForm({ onApplied }) {
                 fiche_port: fiche,
                 torrent_port: torrent,
                 dht_port: dht,
+                veille: veille.value(),
                 ...(folders ? { shares: chosenShares() } : {}),
             });
             toast(t('srv.applied'));
@@ -189,6 +201,7 @@ export function relayConfigForm({ onApplied }) {
         sharesBox.hidden = !state.folders;
         if (state.folders) drawShares(state);
         else folders = null;
+        veille.fill(c.veille, state.veille);
         showPorts();
     }
 
