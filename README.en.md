@@ -123,13 +123,13 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
-- ["Service busy" when opening a listing](https://github.com/Veldra-opensource/veldra-mesh/issues/123): investigating what still blocks on a very large database
-- [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29): collective anti-spam computed locally, with no central server
-- [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63): documentation and API so anyone can connect Veldra Mesh to other software
 - [Signed Windows installers](https://github.com/Veldra-opensource/veldra-mesh/issues/19): Authenticode signing on GitHub, key kept in an HSM, for fewer SmartScreen warnings; the workflow is ready and waits for the certificate ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md), in French)
 
 Already done:
 
+- [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29) (next release): each sharer gets a score computed on your PC from signed reviews (yours and those of trusted sharers weigh more); a "Doubtful" or "Trap reported" badge on cards, full reputation on the listing, badly rated sharers' listings sorted last, and Settings › Catalogue to hide those reported as traps (default) or doubtful ones too
+- [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (next release): "catalogue changed" and "download finished" events, read-only "Shares" permission, a [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) guide and three example plugins in [docs/exemples-plugins](docs/exemples-plugins)
+- ["Service busy" when opening a listing](https://github.com/Veldra-opensource/veldra-mesh/issues/123): fixed in 0.3.8, counting listings no longer blocks opening them
 - [Version 0.3.9](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.9): Settings › Server split into three tabs (Linux, Docker, NAS), and a relay wiki focused on Docker
 - [Version 0.3.8](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.8): fix, "Add a share" opens again on Linux
 - [Version 0.3.7](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.7): rescan the whole database, Wiki under Community, "My listings / Others" filter, "Check" sources button, Torznab on the relay server to connect your own Prowlarr ([#106](https://github.com/Veldra-opensource/veldra-mesh/issues/106)), share a folder item by item ([#124](https://github.com/Veldra-opensource/veldra-mesh/issues/124)), new messages shown without scrolling, and a batch of fixes

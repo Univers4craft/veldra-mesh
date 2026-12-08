@@ -121,15 +121,15 @@ Vous avez trouvé une faille ? Merci de ne pas la publier dans une issue : utili
 
 Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aissue%20label%3A%22feuille%20de%20route%22), rangée sur le tableau en **Idées**, **Prévu**, **En cours** ou **Fait**. Le tableau avance au fil du développement, et une issue se ferme toute seule (colonne Fait) quand le travail est livré.
 
-**Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantiers en cours :
+**Priorité actuelle : la solidité.** Les nouvelles fonctions sont gelées le temps de renforcer la sécurité et la fiabilité. Chantier en cours :
 
-- [« Service occupé » à l'ouverture d'une fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/123) : enquête sur ce qui bloque encore sur une très grosse base
-- [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) : anti-spam collectif calculé chez soi, sans serveur central
-- [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) : documentation et API pour que chacun relie Veldra Mesh à d'autres logiciels
 - [Signature des installateurs Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/19) : signature Authenticode sur GitHub, clé gardée dans un HSM, pour moins d'alertes SmartScreen ; le workflow est prêt, en attente du certificat ([docs/SIGNATURE-WINDOWS.md](docs/SIGNATURE-WINDOWS.md))
 
 Déjà fait :
 
+- [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) (prochaine version) : chaque partageur reçoit une note calculée sur votre PC à partir des avis signés (les vôtres et ceux des partageurs de confiance comptent plus) ; badge « Douteux » ou « Piège signalé » sur les cartes, réputation détaillée sur la fiche, fiches des partageurs mal notés rangées en bas, et Réglages › Catalogue pour cacher ceux signalés comme pièges (par défaut) ou aussi les douteux
+- [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (prochaine version) : événements « catalogue modifié » et « téléchargement terminé », permission « Partages » en lecture, guide [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) et trois plugins d'exemple dans [docs/exemples-plugins](docs/exemples-plugins)
+- [« Service occupé » à l'ouverture d'une fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/123) : corrigé dans la 0.3.8, le comptage des fiches ne bloque plus leur ouverture
 - [Version 0.3.9](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.9) : Réglages › Serveur en trois onglets (Linux, Docker, NAS), et wiki du relais centré sur Docker
 - [Version 0.3.8](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.8) : correctif, « Ajouter un partage » s'ouvre de nouveau sous Linux
 - [Version 0.3.7](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.7) : rescanner toute la base, Wiki dans Communauté, filtre « Mes fiches / Les autres », bouton « Vérifier » les sources, Torznab du relais serveur pour brancher son propre Prowlarr ([#106](https://github.com/Veldra-opensource/veldra-mesh/issues/106)), partage d'un dossier élément par élément ([#124](https://github.com/Veldra-opensource/veldra-mesh/issues/124)), nouveaux messages affichés sans défiler, et une série de correctifs
