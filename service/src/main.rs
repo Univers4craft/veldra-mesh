@@ -189,11 +189,17 @@ fn run() -> std::io::Result<()> {
         let _ = std::thread::Builder::new()
             .name("menage-catalogue".into())
             .spawn(move || {
+                let plan = match catalogue.lock().map(|c| c.tidy_plan()) {
+                    Ok(Ok(plan)) => plan,
+                    Ok(Err(e)) => {
+                        eprintln!("ménage du catalogue : {e}");
+                        return;
+                    }
+                    Err(_) => return,
+                };
                 let mut total = 0;
-                loop {
-                    let step = catalogue.lock().map(|c| c.tidy_step());
-                    match step {
-                        Ok(Ok(0)) => break,
+                for batch in plan.chunks(crate::catalogue::TIDY_BATCH) {
+                    match catalogue.lock().map(|c| c.tidy_batch(batch)) {
                         Ok(Ok(n)) => total += n,
                         Ok(Err(e)) => {
                             eprintln!("ménage du catalogue : {e}");
@@ -204,7 +210,10 @@ fn run() -> std::io::Result<()> {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
                 if total > 0 {
-                    eprintln!("ménage du catalogue : {total} doublons retirés");
+                    eprintln!("ménage du catalogue : {total} copies Archive.org retirées");
+                }
+                if let Ok(Err(e)) = catalogue.lock().map(|c| c.tidy_once()) {
+                    eprintln!("ménage du catalogue : {e}");
                 }
             });
     }
