@@ -183,6 +183,54 @@ pub async fn catalogue_unmask(publisher: String) -> CommandResult<Value> {
     service("DELETE", format!("/v1/catalogue/masques/{key}"), None).await
 }
 
+/// Chaînes suivies : partageurs suivis par leur clé.
+#[tauri::command]
+pub async fn channels_list() -> CommandResult<Value> {
+    service("GET", "/v1/chaines".into(), None).await
+}
+
+#[tauri::command]
+pub async fn channel_follow(publisher: String, name: String) -> CommandResult<Value> {
+    if !is_hex(&publisher, 64) {
+        return Err("Partageur inconnu.".into());
+    }
+    let body = json!({ "publisher": publisher.to_ascii_lowercase(), "name": name });
+    service("POST", "/v1/chaines".into(), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn channel_unfollow(publisher: String) -> CommandResult<Value> {
+    if !is_hex(&publisher, 64) {
+        return Err("Partageur inconnu.".into());
+    }
+    let key = publisher.to_ascii_lowercase();
+    service("DELETE", format!("/v1/chaines/{key}"), None).await
+}
+
+#[tauri::command]
+pub async fn channel_notify(publisher: String, on: bool) -> CommandResult<Value> {
+    if !is_hex(&publisher, 64) {
+        return Err("Partageur inconnu.".into());
+    }
+    let key = publisher.to_ascii_lowercase();
+    service(
+        "POST",
+        format!("/v1/chaines/{key}/prevenir"),
+        Some(json!({ "on": on })),
+    )
+    .await
+}
+
+/// Chaînes vues : plus de nouveautés à compter (une seule, ou toutes).
+#[tauri::command]
+pub async fn channels_seen(publisher: Option<String>) -> CommandResult<Value> {
+    if publisher.as_deref().is_some_and(|p| !is_hex(p, 64)) {
+        return Err("Partageur inconnu.".into());
+    }
+    let body = json!({ "publisher": publisher.map(|p| p.to_ascii_lowercase()) });
+    service("POST", "/v1/chaines/vues".into(), Some(body)).await
+}
+
 /// Sources proposées par les autres utilisateurs.
 #[tauri::command]
 pub async fn catalogue_proposals() -> CommandResult<Value> {

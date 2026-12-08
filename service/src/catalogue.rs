@@ -12,6 +12,7 @@ use veldra_core::genres::{genres_of, is_known, rules as genre_rules};
 use veldra_core::identity::fingerprint_of;
 
 mod by_work;
+pub mod channels;
 mod complements;
 mod enrich;
 mod filters;
@@ -1231,7 +1232,7 @@ fn subtitle(fiche: &Fiche) -> Option<String> {
     .find_map(|k| fiche.body.details.get(*k).cloned())
 }
 
-fn fingerprint_hex(publisher: &str) -> String {
+pub(crate) fn fingerprint_hex(publisher: &str) -> String {
     hex::decode(publisher)
         .ok()
         .and_then(|v| <[u8; 32]>::try_from(v).ok())

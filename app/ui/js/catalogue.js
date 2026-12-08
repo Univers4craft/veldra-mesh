@@ -17,6 +17,7 @@ import { bindDialog, debounce, el, errorMessage, formatBytes, formatDate, icon, 
 import { executablesCheck } from './fiche-executables.js';
 import { healthWithRecheck } from './fiche-recheck.js';
 import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './fiche-parts.js';
+import { followButton } from './channels.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
@@ -489,7 +490,7 @@ function ficheView(f) {
 
     const right = el('div', { class: 'fb-col fb-col--right' },
         box(null, healthWithRecheck(f)),
-        box(t('fiche.publisher'), publisherBlock(f, maskButton(f))),
+        box(t('fiche.publisher'), publisherBlock(f, el('div', { class: 'channel-follow__group' }, followButton(f), maskButton(f)))),
         box(t('fiche.reviews'), ficheReviews(f, { titled: false })));
 
     return el('div', { class: 'fiche fiche-b' }, head, el('div', { class: 'fb-cols' }, left, center, right));

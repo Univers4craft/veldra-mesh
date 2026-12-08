@@ -140,6 +140,12 @@ function previewReviews() {
     const average = all.reduce((sum, r) => sum + r.rating, 0) / all.length;
     return { target: 'ab'.repeat(20), can_review: true, rating: { average, count: all.length }, stars, mine: myReview, items };
 }
+const chNow = () => Math.floor(Date.now() / 1000);
+let channels = [
+    { publisher: 'c'.repeat(64), name: 'Lecteur_77', fingerprint: 'E41B', at: chNow() - 30 * 86400, notify: true, seen_at: chNow() - 86400, notified_at: chNow() - 7200, fiches: 128, last_added: chNow() - 7200 },
+    { publisher: 'd'.repeat(64), name: 'CinéPhil', fingerprint: 'A07C', at: chNow() - 9 * 86400, notify: false, seen_at: chNow(), notified_at: chNow(), fiches: 64, last_added: chNow() - 86400 },
+];
+
 const torrents = [
     { id: 'dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c', name: 'Big Buck Bunny', state: 'actif', progress: 0.42, downloaded_bytes: 116 * MB, uploaded_bytes: 54 * MB, total_bytes: 276 * MB, download_bps: 2.4 * MB, upload_bps: 310 * 1024, eta_secs: 0, error: null, folder: settings.download_dir, peers: 4, peers_seen: 11, seeders: 2, availability: 'verifie', problem: null, missing_bytes: null },
     { id: 'c9e15763f722f23e98a29decdfae341b98d53056', name: 'Cosmos Laundromat', state: 'actif', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 900 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 6, seeders: 0, availability: 'vus', problem: 'pairs_injoignables', missing_bytes: null },
@@ -278,7 +284,8 @@ const commands = {
         const inCat = base.filter((f) => !q.category || f.category === q.category);
         const genreOf = (f) => GENRES[f.id.slice(0, 2)] ?? [];
         const genres = q.category ? Object.entries(inCat.flatMap(genreOf).reduce((acc, g) => ({ ...acc, [g]: (acc[g] ?? 0) + 1 }), {})) : [];
-        const items = inCat.filter((f) => !q.genre || genreOf(f).includes(q.genre));
+        const items = inCat.filter((f) => !q.genre || genreOf(f).includes(q.genre))
+            .filter((f, i) => !q.publisher_keys?.length || i % 3 === q.publisher_keys.length % 3);
         const sorters = { titre: (a, b) => a.title.localeCompare(b.title), annee: (a, b) => b.year - a.year, taille: (a, b) => b.size_bytes - a.size_bytes };
         if (sorters[q.sort]) items.sort(sorters[q.sort]);
         // Partageurs douteux : après tous les autres, comme le service.
@@ -326,6 +333,15 @@ const commands = {
     catalogue_masked: () => [{ publisher: 'b'.repeat(64), publisher_name: 'Spammeur', publisher_fingerprint: '9C1E', at: Math.floor(Date.now() / 1000) - 86400 }],
     catalogue_mask: () => ({ removed: 3 }),
     catalogue_unmask: () => ({ found: true }),
+    // Chaînes suivies : deux partageurs déjà suivis.
+    channels_list: () => ({ items: channels.map((c) => ({ ...c, fresh: c.seen_at < chNow() - 3600 ? 3 : 0 })) }),
+    channel_follow: ({ publisher, name }) => {
+        if (!channels.some((c) => c.publisher === publisher)) channels.push({ publisher, name, fingerprint: publisher.slice(0, 4).toUpperCase(), at: chNow(), notify: true, seen_at: chNow(), notified_at: chNow(), fiches: 12, last_added: chNow() - 7200 });
+        return {};
+    },
+    channel_unfollow: ({ publisher }) => { channels = channels.filter((c) => c.publisher !== publisher); return { found: true }; },
+    channel_notify: ({ publisher, on }) => { channels.find((c) => c.publisher === publisher).notify = on; return {}; },
+    channels_seen: ({ publisher }) => { channels.filter((c) => !publisher || c.publisher === publisher).forEach((c) => { c.seen_at = chNow(); }); return {}; },
     catalogue_enrich: () => ({}),
     catalogue_proposals: () => [
         { kind: 'archive', name: 'Films noirs', value: 'film_noir', category: 'film', by: ['bob', 'carla', 'dan'] },

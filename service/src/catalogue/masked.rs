@@ -29,7 +29,7 @@ pub(super) fn init(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     )
 }
 
-pub(super) fn is_key(publisher: &str) -> bool {
+pub(crate) fn is_key(publisher: &str) -> bool {
     publisher.len() == 64
         && publisher
             .bytes()

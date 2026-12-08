@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="css/serveur.css">
     <link rel="stylesheet" href="css/wiki.css">
     <link rel="stylesheet" href="css/seed-time.css">
+    <link rel="stylesheet" href="css/channels.css">
     <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -224,7 +225,7 @@
             <a class="sidebar__link" href="#accueil" data-view-link="accueil"><svg class="icon"><use href="#i-home"/></svg><span class="sidebar__text" data-i18n="nav.home">Accueil</span><span class="badge sidebar__badge" data-home-badge hidden></span></a>
             <a class="sidebar__link" href="#catalogue" data-view-link="catalogue"><svg class="icon"><use href="#i-grid"/></svg><span class="sidebar__text" data-i18n="nav.catalogue">Catalogue</span></a>
             <a class="sidebar__link" href="#demandes" data-view-link="demandes"><svg class="icon"><use href="#i-wish"/></svg><span class="sidebar__text" data-i18n="nav.wishes">Demandes</span><span class="badge sidebar__badge" data-wish-badge hidden></span></a>
-            <a class="sidebar__link" href="#chaines" data-view-link="chaines"><svg class="icon"><use href="#i-star"/></svg><span class="sidebar__text" data-i18n="nav.channels">Chaînes suivies</span></a>
+            <a class="sidebar__link" href="#chaines" data-view-link="chaines"><svg class="icon"><use href="#i-star"/></svg><span class="sidebar__text" data-i18n="nav.channels">Chaînes suivies</span><span class="badge sidebar__badge" data-channels-badge hidden></span></a>
             <a class="sidebar__link" href="#maillage" data-view-link="maillage"><svg class="icon"><use href="#i-network"/></svg><span class="sidebar__text" data-i18n="nav.mesh">Maillage</span></a>
             <p class="sidebar__section" data-i18n="nav.myFiles">Mes fichiers</p>
             <a class="sidebar__link" href="#partages" data-view-link="partages"><svg class="icon"><use href="#i-folder"/></svg><span class="sidebar__text" data-i18n="nav.shares">Mes partages</span><span class="badge badge--warning sidebar__badge" data-shares-badge hidden></span></a>
@@ -354,7 +355,23 @@
                 </div>
             </section>
 
-            <section class="view" data-view="chaines" hidden><div class="empty card"><svg class="icon empty__icon"><use href="#i-star"/></svg><h2 data-i18n="channels.title">Aucune chaîne suivie</h2><p data-i18n="channels.text">Suivez des publieurs de confiance pour voir leurs nouveautés en premier.</p></div></section>
+            <section class="view" data-view="chaines" hidden>
+                <div class="view-head">
+                    <div>
+                        <h1 class="view-head__title" data-i18n="nav.channels">Chaînes suivies</h1>
+                        <p class="view-head__sub" data-i18n="channels.intro">Les partageurs que vous suivez. Vous êtes prévenu quand ils publient ; personne d'autre ne sait qui vous suivez.</p>
+                    </div>
+                </div>
+                <div class="empty card" data-channels-empty><svg class="icon empty__icon"><use href="#i-star"/></svg><h2 data-i18n="channels.title">Aucune chaîne suivie</h2><p data-i18n="channels.text">Ouvrez une fiche et cliquez sur « Suivre » sous son partageur : ses nouvelles publications arriveront ici en premier.</p></div>
+                <div class="channels" data-channels-content hidden>
+                    <ul class="channels__list" data-channels-list></ul>
+                    <div class="channels__head">
+                        <h2 class="channels__title" data-channels-grid-title data-i18n="channels.latest">Leurs dernières publications</h2>
+                        <button class="btn btn--ghost btn--sm" type="button" data-channels-all hidden data-i18n="channels.backAll">Toutes les chaînes</button>
+                    </div>
+                    <div class="posters channels__grid" data-channels-grid></div>
+                </div>
+            </section>
             <section class="view mesh-view" data-view="maillage" hidden>
                 <div class="view-head">
                     <div>

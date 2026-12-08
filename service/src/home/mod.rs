@@ -4,6 +4,7 @@
 //! minutes ; les routes de l'API locale sont dans `api`.
 
 pub mod api;
+pub mod channels;
 pub mod duplicates;
 pub mod episodes;
 pub mod follows;
@@ -34,6 +35,7 @@ const FIRST_AFTER: Duration = Duration::from_secs(20);
 pub struct Home {
     pub notices: Arc<notify::Notices>,
     pub follows: follows::Follows,
+    pub channels: channels::Channels,
     pub goals: goals::Goals,
     pub wishes: wishes::Wishes,
     engine: Engine,
@@ -57,6 +59,7 @@ impl Home {
         let home = Arc::new(Self {
             notices: notify::Notices::open(dir.join("notifications.json")),
             follows: follows::Follows::open(dir.join("suivis.json")),
+            channels: channels::Channels::open(dir.join("chaines.json")),
             goals: goals::Goals::open(dir.join("objectifs.json")),
             wishes: wishes::Wishes::open(key, dir.join("demandes.json")),
             engine,
@@ -87,7 +90,7 @@ impl Home {
         // Téléchargements finis depuis le dernier tour (pas au démarrage).
         let done: HashSet<String> = items
             .iter()
-            .filter(|i| i.state == "termine")
+            .filter(|i| matches!(i.state, "termine" | "partage_fini"))
             .map(|i| i.id.clone())
             .collect();
         if let Some(before) = finished.as_ref() {
@@ -111,10 +114,19 @@ impl Home {
             notify::push(kind, &[("name", &name)], Some("app:goals"));
         }
 
-        let (found, fulfilled) = {
+        let (found, fulfilled, published) = {
             let cat = self.readers.heavy();
-            (self.follows.check(&cat), self.wishes.fulfilled(&cat))
+            (
+                self.follows.check(&cat),
+                self.wishes.fulfilled(&cat),
+                self.channels.check(&cat, crate::import::text::now()),
+            )
         };
+        for (name, n, fiche) in published {
+            let link = fiche.map_or_else(|| "#chaines".to_owned(), |f| format!("fiche:{f}"));
+            let kind = if n == 1 { "chaine" } else { "chaine_n" };
+            notify::push(kind, &[("name", &name), ("n", &n.to_string())], Some(&link));
+        }
         for (title, episode, fiche) in &found.notices {
             notify::push(
                 "episode",

@@ -29,6 +29,8 @@ pub struct Advanced {
     pub added_days: Option<u32>,
     /// Une partie du pseudo de l'éditeur.
     pub publisher: String,
+    /// Clés exactes de partageurs (Chaînes suivies), 200 au plus.
+    pub publisher_keys: Vec<String>,
     /// Mots à exclure du titre, séparés par des espaces.
     pub exclude: String,
     pub quality: Vec<String>,
@@ -146,6 +148,23 @@ pub fn push(a: &Advanced, now: u64, filters: &mut Vec<String>, args: &mut Vec<Va
     if !publisher.is_empty() {
         filters.push("f.publisher_name LIKE ? ESCAPE '\\'".into());
         args.push(format!("%{}%", escape_like(publisher)).into());
+    }
+    let keys: Vec<&String> = a
+        .publisher_keys
+        .iter()
+        .filter(|k| super::masked::is_key(k))
+        .take(200)
+        .collect();
+    if !a.publisher_keys.is_empty() {
+        if keys.is_empty() {
+            filters.push("0".into());
+        } else {
+            filters.push(format!(
+                "f.publisher IN ({})",
+                vec!["?"; keys.len()].join(", ")
+            ));
+            args.extend(keys.into_iter().map(|k| Value::from(k.clone())));
+        }
     }
     for word in a.exclude.split_whitespace().take(10) {
         filters.push("f.title NOT LIKE ? ESCAPE '\\'".into());

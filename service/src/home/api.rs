@@ -39,6 +39,62 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
             })
         }
 
+        // Chaînes suivies : partageurs suivis par leur clé.
+        (Method::Get, ["v1", "chaines"]) => {
+            let cat = home.readers.get();
+            Ok(json!({ "items": home.channels.view(&cat) }))
+        }
+        (Method::Post, ["v1", "chaines"]) => {
+            #[derive(Deserialize)]
+            struct Add {
+                publisher: String,
+                #[serde(default)]
+                name: String,
+            }
+            body::<Add>(request).and_then(|a| {
+                let own = !home
+                    .readers
+                    .get()
+                    .signed_by(&a.publisher.to_ascii_lowercase())
+                    .unwrap_or_default()
+                    .is_empty();
+                if own {
+                    return Err((400, "Ce sont vos propres fiches.".to_owned()));
+                }
+                home.channels
+                    .add(&a.publisher, &a.name, crate::import::text::now())
+                    .map_err(|e| (400, e))?;
+                Ok(json!({}))
+            })
+        }
+        (Method::Post, ["v1", "chaines", "vues"]) => {
+            #[derive(Deserialize, Default)]
+            #[serde(default)]
+            struct Seen {
+                publisher: Option<String>,
+            }
+            body::<Seen>(request).map(|s| {
+                home.channels
+                    .mark_seen(s.publisher.as_deref(), crate::import::text::now());
+                json!({})
+            })
+        }
+        (Method::Post, ["v1", "chaines", key, "prevenir"]) => {
+            #[derive(Deserialize)]
+            struct Notify {
+                on: bool,
+            }
+            body::<Notify>(request).and_then(|n| {
+                if home.channels.set_notify(key, n.on) {
+                    Ok(json!({}))
+                } else {
+                    Err((404, "Chaîne inconnue.".to_owned()))
+                }
+            })
+        }
+        (Method::Delete, ["v1", "chaines", key]) => {
+            Ok(json!({ "found": home.channels.remove(key) }))
+        }
         (Method::Get, ["v1", "suivis"]) => Ok(follows(home)),
         (Method::Post, ["v1", "suivis"]) => {
             #[derive(Deserialize)]
