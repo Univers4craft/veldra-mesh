@@ -26,6 +26,9 @@ pub const GRACE: u64 = 3600;
 const MISSES: u32 = 2;
 /// Vivant vu il y a moins de ça (par nous ou un pair) : pas besoin de relever.
 pub const FRESH: u64 = 24 * 3600;
+/// Nombre de sources annoncé par un pair au-delà duquel on le ramène (un
+/// pair malveillant ne fait pas afficher « 4 milliards de sources »).
+const MAX_REPORTED: u32 = 10_000;
 /// Après un premier relevé vide, on revérifie au bout d'une heure.
 const CONFIRM_AFTER: u64 = 3600;
 /// Une fiche cachée est relevée de nouveau deux fois par jour.
@@ -45,12 +48,15 @@ pub struct Observation {
 /// Santé d'un torrent telle que la fiche l'affiche.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct FicheHealth {
-    /// Sources vues sur le DHT au dernier relevé.
+    /// Sources vues sur le DHT au dernier relevé, le nôtre ou celui d'un
+    /// pair s'il est plus récent.
     pub peers: u32,
     /// Date du dernier relevé (0 : jamais relevé, seulement signalé).
     pub checked_at: u64,
     /// Dernière fois qu'on l'a vu vivant (ce PC ou un pair), 0 si jamais.
     pub alive_at: u64,
+    /// `peers` et `checked_at` viennent du relevé d'un autre Veldra.
+    pub by_peer: bool,
 }
 
 impl Catalogue {
@@ -58,15 +64,36 @@ impl Catalogue {
     pub fn health_of(&self, id: &str) -> Option<FicheHealth> {
         self.db
             .query_row(
-                "SELECT t.peers, t.checked_at, t.alive_at FROM fiche_hashes h
+                "SELECT t.peers, t.checked_at, t.alive_at, t.reported_peers, t.reported_at
+                 FROM fiche_hashes h
                  JOIN torrent_health t ON t.hash = h.hash
-                 WHERE h.id = ?1 ORDER BY t.checked_at DESC LIMIT 1",
+                 WHERE h.id = ?1
+                 ORDER BY max(t.checked_at, t.reported_at) DESC LIMIT 1",
                 [id],
                 |r| {
+                    let peers: u32 = r.get(0)?;
+                    let checked_at = r.get::<_, i64>(1)?.max(0) as u64;
+                    let reported: u32 = r.get(3)?;
+                    let reported_at = r.get::<_, i64>(4)?.max(0) as u64;
+                    // Fiche d'un autre partageur : ce PC ne la relève pas
+                    // tant qu'un pair l'a vue vivante récemment (`FRESH`).
+                    // On montre alors le nombre de sources de ce pair.
+                    // Un pair peut annoncer n'importe quel nombre : notre
+                    // propre relevé passe toujours avant, sauf s'il date de
+                    // plus de `FRESH` par rapport à celui du pair.
+                    let by_peer = reported > 0
+                        && reported_at > checked_at
+                        && (checked_at == 0 || reported_at > checked_at + FRESH);
+                    let (peers, checked_at) = if by_peer {
+                        (reported, reported_at)
+                    } else {
+                        (peers, checked_at)
+                    };
                     Ok(FicheHealth {
-                        peers: r.get(0)?,
-                        checked_at: r.get::<_, i64>(1)?.max(0) as u64,
+                        peers,
+                        checked_at,
                         alive_at: r.get::<_, i64>(2)?.max(0) as u64,
+                        by_peer,
                     })
                 },
             )
@@ -85,7 +112,9 @@ impl Catalogue {
                  peers INTEGER NOT NULL DEFAULT 0,
                  misses INTEGER NOT NULL DEFAULT 0,
                  reported_dead_at INTEGER NOT NULL DEFAULT 0,
-                 hidden INTEGER NOT NULL DEFAULT 0
+                 hidden INTEGER NOT NULL DEFAULT 0,
+                 reported_peers INTEGER NOT NULL DEFAULT 0,
+                 reported_at INTEGER NOT NULL DEFAULT 0
              ) WITHOUT ROWID;
              CREATE INDEX IF NOT EXISTS torrent_health_checked ON torrent_health(checked_at);
              CREATE INDEX IF NOT EXISTS torrent_health_hidden ON torrent_health(hidden);
@@ -94,7 +123,17 @@ impl Catalogue {
                  JOIN fiche_hashes h ON h.hash = t.hash
                  JOIN fiches f ON f.id = h.id
                  WHERE t.hidden = 1 AND f.origin NOT IN ('archive', 'moi');",
-        )
+        )?;
+        // Bases créées avant le nombre de sources des pairs.
+        let _ = self.db.execute(
+            "ALTER TABLE torrent_health ADD COLUMN reported_peers INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+        let _ = self.db.execute(
+            "ALTER TABLE torrent_health ADD COLUMN reported_at INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+        Ok(())
     }
 
     /// Résultat d'un relevé DHT fait par ce PC.
@@ -155,8 +194,12 @@ impl Catalogue {
         {
             let mut known = tx.prepare_cached("SELECT 1 FROM fiche_hashes WHERE hash = ?1")?;
             let mut alive = tx.prepare_cached(
-                "INSERT INTO torrent_health (hash, alive_at) VALUES (?1, ?2)
-                 ON CONFLICT(hash) DO UPDATE SET alive_at = max(alive_at, ?2)",
+                "INSERT INTO torrent_health (hash, alive_at, reported_peers, reported_at)
+                 VALUES (?1, ?2, ?3, ?2)
+                 ON CONFLICT(hash) DO UPDATE SET
+                     alive_at = max(alive_at, ?2),
+                     reported_peers = CASE WHEN ?2 >= reported_at THEN ?3 ELSE reported_peers END,
+                     reported_at = max(reported_at, ?2)",
             )?;
             let mut dead = tx.prepare_cached(
                 "INSERT INTO torrent_health (hash, reported_dead_at) VALUES (?1, ?2)
@@ -175,7 +218,7 @@ impl Catalogue {
                 }
                 let at = o.t.min(now) as i64;
                 if o.n > 0 {
-                    alive.execute(params![hash, at])?;
+                    alive.execute(params![hash, at, o.n.min(MAX_REPORTED)])?;
                     back += unhide.execute([&hash])?;
                 } else {
                     dead.execute(params![hash, at])?;
@@ -347,6 +390,38 @@ mod tests {
         c.record_check(&hash, 7, NOW).unwrap();
         let h = c.get(&id).unwrap().unwrap().health.unwrap();
         assert_eq!((h.peers, h.checked_at, h.alive_at), (7, NOW, NOW));
+    }
+
+    #[test]
+    fn la_fiche_d_un_autre_montre_les_sources_vues_par_un_pair() {
+        let (c, hash, id) = setup();
+        let obs = |n, t| Observation {
+            h: hash.clone(),
+            n,
+            t,
+        };
+        c.record_reports(&[obs(12, NOW - 60)], NOW).unwrap();
+        let h = c.get(&id).unwrap().unwrap().health.unwrap();
+        assert_eq!(
+            (h.peers, h.checked_at, h.alive_at),
+            (12, NOW - 60, NOW - 60)
+        );
+        assert!(h.by_peer);
+        // Un relevé plus ancien d'un autre pair ne remplace pas le nombre.
+        c.record_reports(&[obs(3, NOW - 600)], NOW).unwrap();
+        assert_eq!(c.get(&id).unwrap().unwrap().health.unwrap().peers, 12);
+        // Notre propre relevé, plus récent, l'emporte.
+        c.record_check(&hash, 5, NOW).unwrap();
+        let h = c.get(&id).unwrap().unwrap().health.unwrap();
+        assert_eq!((h.peers, h.checked_at, h.by_peer), (5, NOW, false));
+        // Un pair juste après ne remplace pas notre relevé récent…
+        c.record_reports(&[obs(9, NOW + 10)], NOW + 20).unwrap();
+        assert_eq!(c.get(&id).unwrap().unwrap().health.unwrap().peers, 5);
+        // … seulement quand le nôtre est trop vieux, et le nombre est borné.
+        let later = NOW + FRESH + 10;
+        c.record_reports(&[obs(u32::MAX, later)], later).unwrap();
+        let h = c.get(&id).unwrap().unwrap().health.unwrap();
+        assert_eq!((h.peers, h.by_peer), (MAX_REPORTED, true));
     }
 
     #[test]

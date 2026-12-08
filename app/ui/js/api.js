@@ -58,7 +58,7 @@ export const api = {
     catalogueRemoteSearch: (query) => call('catalogue_remote_search', { query }),
     catalogueFiche: (id) => call('catalogue_fiche', { id }),
     catalogueCopies: (id) => call('catalogue_copies', { id }),
-    catalogueFicheRecheck: (id) => call('catalogue_fiche_recheck', { id }),
+    catalogueFicheRecheck: (id, auto = false) => call('catalogue_fiche_recheck', { id, auto }),
     catalogueTorrent: (hash) => call('catalogue_torrent', { hash }),
     catalogueImage: (id) => call('catalogue_image', { id }),
     trailerOpen: (id, lang) => call('trailer_open', { id, lang }),

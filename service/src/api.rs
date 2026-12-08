@@ -464,7 +464,17 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         // « Vérifier » sur la fiche : relève tout de suite ses torrents sur le
         // DHT. Toujours aucune source : la fiche quitte le catalogue (voir
         // `catalogue::health`).
+        // Avec `"auto": true` (fiche ouverte sans aucun relevé), c'est un
+        // relevé ordinaire : un résultat vide ne la retire pas tout de suite.
         (Method::Post, ["v1", "catalogue", "fiche", id, "sante"]) => {
+            #[derive(serde::Deserialize, Default)]
+            struct Recheck {
+                #[serde(default)]
+                auto: bool,
+            }
+            let auto = body_up_to::<Recheck>(request, 1024)
+                .unwrap_or_default()
+                .auto;
             let id = &s.readers.get().current_id(id).map_err(internal)?;
             hidden_adult(s, id)?;
             let hashes = s.readers.get().fiche_torrents(id).map_err(internal)?;
@@ -500,8 +510,12 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 let cat = s.catalogue.lock().map_err(|_| internal("catalogue"))?;
                 let now = crate::import::text::now();
                 for (hash, peers) in &found {
-                    cat.record_manual_check(hash, *peers, now)
-                        .map_err(internal)?;
+                    if auto {
+                        cat.record_check(hash, *peers, now).map_err(internal)?;
+                    } else {
+                        cat.record_manual_check(hash, *peers, now)
+                            .map_err(internal)?;
+                    }
                 }
             }
             let reader = s.readers.get();

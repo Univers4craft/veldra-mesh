@@ -5,7 +5,7 @@
  * revoit vivante. Voir `catalogue::health` côté service.
  */
 import { api } from './api.js';
-import { healthBlock, healthPill } from './fiche-parts.js';
+import { healthBlock, healthPill, healthState } from './fiche-parts.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, icon, toast } from './ui.js';
 
@@ -15,33 +15,40 @@ export function healthWithRecheck(f, note = null) {
     const label = el('span', { text: t('fiche.recheck') });
     const button = el('button', { class: 'btn btn--ghost btn--sm fp-recheck', type: 'button', title: t('fiche.recheckHelp') },
         icon('refresh', 'icon--sm'), label);
-    button.addEventListener('click', async () => {
+    // `auto` : relevé lancé tout seul à l'ouverture d'une fiche jamais
+    // relevée. Un résultat vide ne la retire pas du catalogue (voir le service).
+    const run = async (auto) => {
         button.disabled = true;
         button.classList.add('is-busy');
         label.textContent = t('fiche.rechecking');
         try {
-            const r = await api.catalogueFicheRecheck(f.id);
+            const r = await api.catalogueFicheRecheck(f.id, auto);
             const next = { ...f, health: r.health ?? f.health };
             const peers = r.health?.peers ?? 0;
-            let text = t('fiche.recheckKept');
+            let text = t(auto ? 'fiche.recheckAutoNone' : 'fiche.recheckKept');
             if (peers > 0) text = t('fiche.recheckAlive', { n: peers.toLocaleString(locale()) });
-            else if (r.hidden) text = t('fiche.recheckHidden');
+            else if (r.hidden && !auto) text = t('fiche.recheckHidden');
+            if (!block.isConnected) return;
             block.replaceWith(healthWithRecheck(next, { text, tone: peers > 0 ? 'ok' : 'bad' }));
             const pill = block.ownerDocument.querySelector('.fb-head__tags .fp-pill');
             const nextPill = healthPill(next);
             if (pill && nextPill) pill.replaceWith(nextPill);
-            document.dispatchEvent(new Event('catalogue:reload'));
+            if (!auto || peers > 0) document.dispatchEvent(new Event('catalogue:reload'));
         } catch (err) {
-            toast(errorMessage(err), 'error');
+            // Relevé automatique raté (DHT pas prêt…) : on laisse le bouton.
+            if (!auto) toast(errorMessage(err), 'error');
             button.disabled = false;
             button.classList.remove('is-busy');
             label.textContent = t('fiche.recheck');
         }
-    });
+    };
+    button.addEventListener('click', () => run(false));
     block.querySelector('.fp-health__head')?.append(button);
     if (note) {
         block.append(el('p', { class: `fp-recheck__note fp-recheck__note--${note.tone}`, role: 'status' },
             icon(note.tone === 'ok' ? 'check-circle' : 'info', 'icon--sm'), el('span', { text: note.text })));
+    } else if (!f.health && healthState(f)?.key === 'inconnue') {
+        queueMicrotask(() => run(true));
     }
     return block;
 }

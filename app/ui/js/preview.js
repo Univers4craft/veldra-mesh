@@ -118,6 +118,9 @@ const FICHES = [
 // Réputation (#29) : deux fiches de partageurs mal notés, rangées en bas.
 FICHES.push(
     { ...fiche('c1', 'film', 'FILM COMPLET VF 2026', 2026, 'Exclusivité', 1.2 * GB, {}, 'Lien rapide.'), publisher_name: 'Bonplan_2026', publisher_fingerprint: 'B0B0', publisher_rank: 'douteux' },
+    // Fiche d'un autre partageur, arrivée par le réseau et pas encore relevée
+    // sur le DHT : aucune santé connue (cas du filtre « Celles des autres »).
+    { ...fiche('d1', 'film', 'Night of the Living Dead', 1968, 'George A. Romero', 1.9 * GB, { realisation: 'George A. Romero', duree: '96 min' }, 'Des survivants se barricadent dans une ferme.'), origin: 'pair', publisher_name: 'Cinephile_42', publisher_fingerprint: '9A2C', magnet: `magnet:?xt=urn:btih:${'d1'.repeat(20)}&dn=Night.of.the.Living.Dead.1968` },
     { ...fiche('c2', 'logiciel', 'Suite Pro 2026 activée', 2026, 'Version complète', 3 * GB, {}, 'Lancez setup.exe.'), publisher_name: 'Free_Soft', publisher_fingerprint: 'F7EE', publisher_rank: 'pieges' },
 );
 // Doublons : la même œuvre en d'autres versions (répartition dans la grille).
@@ -345,8 +348,10 @@ const commands = {
         myReview = null;
         return previewReviews();
     },
-    catalogue_fiche_recheck: async () => {
+    catalogue_fiche_recheck: async ({ id }) => {
         await new Promise((resolve) => { setTimeout(resolve, 1500); });
+        const now = Math.floor(Date.now() / 1000);
+        if (id.startsWith('d1')) return { health: { peers: 14, checked_at: now, alive_at: now }, hidden: false };
         return { health: { peers: 0, checked_at: Math.floor(Date.now() / 1000), alive_at: 0 }, hidden: true };
     },
     catalogue_torrent: ({ hash }) => {
