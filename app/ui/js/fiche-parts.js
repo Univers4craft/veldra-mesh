@@ -36,13 +36,19 @@ export function magnetSources(magnet) {
 
 /**
  * État de santé : « bonne » (10 sources et plus), « faible », « aucune »,
- * ou « serveur » pour Archive.org, toujours servi par ses serveurs.
+ * « serveur » pour Archive.org, toujours servi par ses serveurs, « pair »
+ * quand seul un autre Veldra l'a vue vivante, ou « inconnue » quand ce PC
+ * ne l'a pas encore relevée (fiche arrivée récemment d'un autre partageur).
  */
 export function healthState(f) {
     const h = f.health;
     const web = magnetSources(f.magnet).web.length > 0;
-    if (!h) return f.origin === 'archive' || web ? { tone: 'ok', key: 'serveur' } : null;
+    if (!h) {
+        if (f.origin === 'archive' || web) return { tone: 'ok', key: 'serveur' };
+        return /xt=urn:btih:/i.test(f.magnet ?? '') ? { tone: 'muted', key: 'inconnue' } : null;
+    }
     if (h.peers >= 10) return { tone: 'ok', key: 'bonne' };
+    if (h.peers === 0 && !(h.checked_at > 0) && h.alive_at > 0) return { tone: 'ok', key: 'pair' };
     if (h.peers > 0) return { tone: 'warn', key: 'faible' };
     if (f.origin === 'archive' || web) return { tone: 'ok', key: 'serveur' };
     return { tone: 'bad', key: 'aucune' };

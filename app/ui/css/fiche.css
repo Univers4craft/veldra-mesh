@@ -9,6 +9,7 @@
 .fp-pill--ok { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 14%, transparent); }
 .fp-pill--warn { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 14%, transparent); }
 .fp-pill--bad { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
+.fp-pill--muted { color: var(--color-text-muted); background: color-mix(in srgb, var(--color-text-muted) 14%, transparent); }
 .fp-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 0.74rem; font-weight: 600; color: var(--color-text-muted); border: 1px solid var(--color-border); white-space: nowrap; }
 .fp-tag--accent { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 40%, transparent); background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
 .fp-variant, .fp-genres { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -26,6 +27,7 @@
 .fp-health--ok .fp-health__label { color: var(--color-success); }
 .fp-health--warn .fp-health__label { color: var(--color-warning); }
 .fp-health--bad .fp-health__label { color: var(--color-danger); }
+.fp-health--muted .fp-health__label { color: var(--color-text-muted); }
 .fp-meter { height: 6px; border-radius: var(--radius-full); background: var(--color-border); overflow: hidden; }
 .fp-meter__bar { display: block; height: 100%; border-radius: inherit; background: var(--color-success); }
 .fp-health--bad .fp-meter__bar { background: var(--color-danger); }
