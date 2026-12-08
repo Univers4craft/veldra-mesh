@@ -2284,4 +2284,8 @@ export const de = {
     'fiche.health.pair': 'Aktiv (von einem anderen Veldra gesehen)',
     'fiche.recheckAutoNone': 'Gerade geprüft: im Moment keine Quelle gefunden. Versuch es später mit „Prüfen“ erneut.',
     'fiche.checkedByPeer': 'von einem anderen Veldra gesehen {when}',
+    'dl.search.metadonnees': 'Suche nach der Datei und nach Leuten, die sie teilen…',
+    'dl.search.pairs': 'Suche nach Leuten, die diese Datei teilen…',
+    'dl.search.connexion': '{n} Peer(s) gefunden, verbinde…',
+    'dl.search.wait': 'Bitte warten: Das Finden der ersten Quellen kann ein paar Minuten dauern. Der Download startet von selbst, und du kannst Veldra währenddessen weiter nutzen.',
 };
