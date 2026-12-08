@@ -23,6 +23,13 @@ const INDEXES: &[(&str, &str)] = &[
         "fiches_par_id",
         "CREATE INDEX IF NOT EXISTS fiches_par_id ON fiches(id, adult, origin)",
     ),
+    // Genres (sous-catégories) : les fiches du genre sont retrouvées par
+    // leur id, et triées ou filtrées sans relire la fiche (voir `search`).
+    (
+        "fiches_par_id_tri",
+        "CREATE INDEX IF NOT EXISTS fiches_par_id_tri
+             ON fiches(id, category, adult, added_at, year, size_bytes, title, origin)",
+    ),
     // Comptage des fiches de ce PC par clé (`own_publishers`), refait au
     // début de chaque relevé des pairs. Sans cet index il relisait toute la
     // base (85 s mesurées sur 100 000 fiches) en tenant le catalogue : le
@@ -98,6 +105,41 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(n, 1, "{name}");
+        }
+    }
+
+    /// Page d'un genre : choisie sur les index seuls, quel que soit le tri.
+    #[test]
+    fn page_d_un_genre_sans_lire_les_fiches() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.sqlite3");
+        drop(Catalogue::open(&path).unwrap());
+        build(&path).unwrap();
+        let db = Connection::open(&path).unwrap();
+        for order in [
+            "f.added_at DESC, f.rowid DESC",
+            "f.title COLLATE NOCASE ASC",
+            "f.year IS NULL, f.year DESC, f.title COLLATE NOCASE",
+            "f.size_bytes DESC",
+        ] {
+            let sql = format!(
+                "EXPLAIN QUERY PLAN SELECT f.rowid FROM fiches f
+                 WHERE f.adult = 0 AND +f.category = 'film'
+                   AND f.id IN (SELECT id FROM fiche_genres WHERE genre = 'drame')
+                 ORDER BY {order} LIMIT 48 OFFSET 96"
+            );
+            let plan: Vec<String> = db
+                .prepare(&sql)
+                .unwrap()
+                .query_map([], |r| r.get::<_, String>(3))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            assert!(
+                plan.iter()
+                    .any(|p| p.contains("COVERING INDEX fiches_par_id_tri")),
+                "{order} : {plan:?}"
+            );
         }
     }
 

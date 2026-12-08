@@ -884,6 +884,13 @@ impl Catalogue {
             if let Some(g) = q.genre.as_deref().filter(|g| is_known(cat, g)) {
                 filters.push("f.id IN (SELECT id FROM fiche_genres WHERE genre = ?)".into());
                 args.push(g.to_owned().into());
+                // Fiches du genre retrouvées par leur id dans `fiches_par_id_tri`
+                // (voir `index_vues`), qui suffit au tri et aux filtres : sans
+                // le `+`, SQLite parcourait la catégorie et relisait chaque
+                // fiche en entier (24 s à froid pour Série › Drame).
+                if let Some(f) = filters.iter_mut().find(|f| *f == "f.category = ?") {
+                    *f = "+f.category = ?".into();
+                }
             }
         }
         let full_where = where_clause(&filters);
@@ -987,6 +994,9 @@ impl Catalogue {
     }
 
     /// Une page de la grille : fiches de `full_where`, dans l'ordre `order`.
+    /// La page est d'abord choisie sur les index seuls, puis seules ses
+    /// fiches sont lues : trier en lisant tout (`json` contient l'image)
+    /// relisait des milliers de fiches pour en montrer 48.
     fn page(
         &self,
         full_where: &str,
@@ -1005,7 +1015,10 @@ impl Catalogue {
                     {rating},
                     (SELECT score FROM fiches_reputation r WHERE r.id = f.id),
                     {copies}
-             FROM fiches f {full_where} ORDER BY {order} LIMIT {limit} OFFSET {offset}",
+             FROM fiches f
+             WHERE f.rowid IN (SELECT f.rowid FROM fiches f {full_where}
+                               ORDER BY {order} LIMIT {limit} OFFSET {offset})
+             ORDER BY {order}",
             rating = reviews::RATING_SQL,
             copies = copies::count_sql(),
         );
