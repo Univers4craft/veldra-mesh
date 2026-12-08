@@ -11,6 +11,8 @@ import { ratingBadge } from './fiche-reviews.js';
 export const CATEGORIES = ['film', 'serie', 'musique', 'livre', 'document', 'logiciel', 'jeu', 'image', 'autre'];
 /** Deux versions d'une même œuvre sont séparées par au moins ce nombre de cartes. */
 const SPACING = 30;
+/** Cartes gardées au plus pour la page suivante (voir `spread`). */
+const WAITING_MAX = 8;
 
 /**
  * Répartit les cartes : une œuvre déjà montrée parmi les `SPACING`
@@ -37,8 +39,15 @@ export function spread(items, memo, last) {
             break;
         }
     }
+    // Au plus WAITING_MAX cartes attendent la page suivante ; les autres
+    // sont montrées tout de suite, même trop près : une page faite surtout
+    // de versions d'une même œuvre (XXX, classiques) n'affichait sinon
+    // qu'une dizaine de cartes, et « Charger plus » n'en ajoutait aucune.
     if (last) queue.forEach(place);
-    else memo.waiting = queue;
+    else {
+        queue.splice(WAITING_MAX).forEach(place);
+        memo.waiting = queue;
+    }
     return out;
 }
 
