@@ -2278,4 +2278,8 @@ export const de = {
     'wiki.copy': 'Kopieren',
     'wiki.copied': 'Kopiert.',
     'wiki.copyFailed': 'Kopieren fehlgeschlagen.',
+    'fiche.health.inconnue': 'Quellen noch nicht geprüft',
+    'fiche.health.pair': 'Aktiv (von einem anderen Veldra gesehen)',
+    'fiche.recheckAutoNone': 'Gerade geprüft: im Moment keine Quelle gefunden. Versuch es später mit „Prüfen“ erneut.',
+    'fiche.checkedByPeer': 'von einem anderen Veldra gesehen {when}',
 };

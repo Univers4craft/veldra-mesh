@@ -2278,4 +2278,8 @@ export const pt = {
     'wiki.copy': 'Copiar',
     'wiki.copied': 'Copiado.',
     'wiki.copyFailed': 'Não foi possível copiar.',
+    'fiche.health.inconnue': 'Fontes ainda não verificadas',
+    'fiche.health.pair': 'Ativo (visto por outro Veldra)',
+    'fiche.recheckAutoNone': 'Verificado agora: nenhuma fonte encontrada no momento. Tente de novo mais tarde com “Verificar”.',
+    'fiche.checkedByPeer': 'visto por outro Veldra {when}',
 };
