@@ -29,7 +29,8 @@ impl Catalogue {
 
     /// Films et séries à chercher sur TMDB, selon leur provenance :
     /// - `Todo::Imports` : imports signés par ce PC (Archive.org, flux RSS) ;
-    /// - `Todo::Folders` : torrents publics des dossiers de .torrent ;
+    /// - `Todo::Folders` : torrents publics des dossiers de .torrent et
+    ///   torrents publiés depuis la seedbox ;
     /// - `Todo::Peers` : fiches d'autres éditeurs sans complément connu.
     ///
     /// Une fiche est reprise si elle n'a jamais été cherchée, si elle l'a été
@@ -46,7 +47,9 @@ impl Catalogue {
         self.init_enrich()?;
         let which = match todo {
             Todo::Imports => "origin NOT IN ('pair', 'moi')",
-            Todo::Folders => "origin = 'moi' AND source LIKE '%:dossier:%'",
+            Todo::Folders => {
+                "origin = 'moi' AND (source LIKE '%:dossier:%' OR source LIKE '%:seedbox:%')"
+            }
             Todo::Peers => "origin = 'pair' AND id NOT IN (SELECT fiche_id FROM complements)",
         };
         let sql = format!(

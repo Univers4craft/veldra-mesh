@@ -23,6 +23,18 @@ export const seedboxCommands = {
         if (!seedbox.configured) throw "Aucune seedbox n'est configurée.";
         return { down_bps: 18 * MB, up_bps: 3.3 * MB, free_bytes: 412 * GB, uploaded: 2.4 * 1024 * GB, downloaded: 1.1 * 1024 * GB, ratio: 2.18, torrents };
     },
+    seedbox_publish: ({ hash }) => {
+        const x = torrents.find((t) => t.hash === hash);
+        if (!x) throw "Ce torrent n'est plus sur la seedbox.";
+        if (x.progress < 1) throw "Ce torrent n'est pas encore complet sur la seedbox : publiez-le une fois téléchargé en entier.";
+        x.published = true;
+        return { published: true, id: hash, title: x.name.replace(/\./g, ' ').replace(/ (\d{4}).*$/, '') };
+    },
+    seedbox_unpublish: ({ hash }) => {
+        const x = torrents.find((t) => t.hash === hash);
+        if (x) x.published = false;
+        return { removed: true };
+    },
     seedbox_send: ({ magnet }) => {
         if (!/^magnet:\?/.test(magnet)) throw "Ce n'est pas un lien magnet valide.";
         const name = new URLSearchParams(magnet.split('?')[1]).get('dn') ?? 'Nouveau torrent';

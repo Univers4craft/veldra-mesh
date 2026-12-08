@@ -411,7 +411,7 @@
                     <div class="empty card" data-seedbox-empty>
                         <svg class="icon empty__icon"><use href="#i-cloud"/></svg>
                         <h2 data-i18n="seedbox.emptyTitle">Reliez votre seedbox</h2>
-                        <p data-i18n="seedbox.emptyText">qBittorrent, Transmission, Deluge ou rTorrent/ruTorrent : suivez ses torrents, ses débits, son ratio et sa place libre, et envoyez-lui un magnet ou une fiche du catalogue.</p>
+                        <p data-i18n="seedbox.emptyText">qBittorrent, Transmission, Deluge ou rTorrent/ruTorrent : suivez ses torrents, ses débits, son ratio et sa place libre, envoyez-lui un magnet ou une fiche du catalogue, et publiez au catalogue ce qu'elle partage déjà.</p>
                         <button class="btn btn--primary" type="button" data-seedbox-setup><svg class="icon icon--sm"><use href="#i-plus"/></svg><span data-i18n="seedbox.setup">Configurer ma seedbox</span></button>
                     </div>
                     <div class="seedbox__body" data-seedbox-body hidden>
@@ -431,7 +431,11 @@
                             <input class="input" name="magnet" autocomplete="off" spellcheck="false" data-i18n-placeholder="seedbox.magnetHint" placeholder="Lien magnet à envoyer à la seedbox" aria-label="Lien magnet à envoyer à la seedbox">
                             <button class="btn btn--primary" type="submit"><svg class="icon icon--sm"><use href="#i-send"/></svg><span data-i18n="seedbox.send">Envoyer</span></button>
                         </form>
-                        <input class="input seedbox__search" type="search" data-seedbox-search data-i18n-placeholder="seedbox.searchHint" placeholder="Chercher un torrent de la seedbox" aria-label="Chercher un torrent de la seedbox">
+                        <div class="seedbox__tools">
+                            <input class="input seedbox__search" type="search" data-seedbox-search data-i18n-placeholder="seedbox.searchHint" placeholder="Chercher un torrent de la seedbox" aria-label="Chercher un torrent de la seedbox">
+                            <button class="btn btn--ghost" type="button" data-seedbox-publish-all hidden data-i18n-title="seedbox.publishAllHelp" title="Publie au catalogue tous les torrents terminés de la seedbox. Les torrents privés sont ignorés."><svg class="icon icon--sm"><use href="#i-upload"/></svg><span data-i18n="seedbox.publishAll">Tout publier</span></button>
+                        </div>
+                        <p class="seedbox__hint" data-i18n="seedbox.publishIntro">Publiez au catalogue un torrent terminé de la seedbox : sa fiche est signée avec votre pseudo, et c'est la seedbox qui le partage. Rien n'est téléchargé sur ce PC. Les torrents privés sont refusés.</p>
                         <ul class="seedbox__list" data-seedbox-list></ul>
                         <p class="shares-nomatch" data-seedbox-none hidden data-i18n="seedbox.none">Aucun torrent sur la seedbox.</p>
                     </div>

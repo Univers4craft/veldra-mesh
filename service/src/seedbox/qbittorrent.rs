@@ -7,7 +7,7 @@ use reqwest::StatusCode;
 use serde::Deserialize;
 
 use super::{
-    bad_login, net_error, ratio, session, set_session, Answer, Ask, Login, Status, Torrent,
+    bad_login, net_error, ratio, session, set_session, Answer, Ask, Details, Login, Status, Torrent,
 };
 
 #[derive(Deserialize, Default)]
@@ -49,18 +49,58 @@ struct Item {
     state: String,
 }
 
+/// `torrents/info` (filtré sur une empreinte).
+#[derive(Deserialize, Default)]
+struct Info {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    total_size: i64,
+    #[serde(default)]
+    progress: f64,
+    /// qBittorrent 5.x seulement.
+    #[serde(default)]
+    private: Option<bool>,
+}
+
+#[derive(Deserialize, Default)]
+struct Properties {
+    /// qBittorrent 5.x seulement.
+    #[serde(default)]
+    is_private: Option<bool>,
+}
+
+#[derive(Deserialize, Default)]
+struct File {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    size: i64,
+}
+
+#[derive(Deserialize, Default)]
+struct Tracker {
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    msg: String,
+}
+
 pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, String> {
+    if let Ask::Details(hash) = ask {
+        return details(login, hash).await.map(Answer::Details);
+    }
     for attempt in 0..2 {
         let cookie = match session() {
             Some(c) if attempt == 0 => c,
             _ => connect(login).await?,
         };
         let sent = match &ask {
-            Ask::Status => login.client.get(login.url("api/v2/sync/maindata")?),
             Ask::Add(magnet) => login
                 .client
                 .post(login.url("api/v2/torrents/add")?)
                 .form(&[("urls", *magnet)]),
+            _ => login.client.get(login.url("api/v2/sync/maindata")?),
         }
         .header(COOKIE, &cookie)
         .send()
@@ -78,13 +118,99 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
         }
         return match ask {
             Ask::Add(_) => Ok(Answer::Added),
-            Ask::Status => {
+            _ => {
                 let data: MainData = sent.json().await.map_err(net_error)?;
                 Ok(Answer::Status(status(data)))
             }
         };
     }
     Err(bad_login())
+}
+
+/// GET d'une route de l'API, reconnecté une fois si la session a expiré.
+async fn get<T: serde::de::DeserializeOwned>(
+    login: &Login<'_>,
+    path: &str,
+    query: &[(&str, &str)],
+) -> Result<T, String> {
+    for attempt in 0..2 {
+        let cookie = match session() {
+            Some(c) if attempt == 0 => c,
+            _ => connect(login).await?,
+        };
+        let sent = login
+            .client
+            .get(login.url(path)?)
+            .query(query)
+            .header(COOKIE, &cookie)
+            .send()
+            .await
+            .map_err(net_error)?;
+        if matches!(
+            sent.status(),
+            StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED
+        ) {
+            set_session(None);
+            continue;
+        }
+        if sent.status() == StatusCode::NOT_FOUND {
+            return Err("Ce torrent n'est plus sur la seedbox.".into());
+        }
+        if !sent.status().is_success() {
+            return Err(format!("La seedbox a répondu {}.", sent.status()));
+        }
+        return sent.json().await.map_err(net_error);
+    }
+    Err(bad_login())
+}
+
+async fn details(login: &Login<'_>, hash: &str) -> Result<Details, String> {
+    let list: Vec<Info> = get(login, "api/v2/torrents/info", &[("hashes", hash)]).await?;
+    let info = list
+        .into_iter()
+        .next()
+        .ok_or("Ce torrent n'est plus sur la seedbox.")?;
+    let props: Properties = get(login, "api/v2/torrents/properties", &[("hash", hash)])
+        .await
+        .unwrap_or_default();
+    let files: Vec<File> = get(login, "api/v2/torrents/files", &[("hash", hash)]).await?;
+    let trackers: Vec<Tracker> = get(login, "api/v2/torrents/trackers", &[("hash", hash)]).await?;
+    Ok(details_of(hash, info, props, files, trackers))
+}
+
+fn details_of(
+    hash: &str,
+    info: Info,
+    props: Properties,
+    files: Vec<File>,
+    trackers: Vec<Tracker>,
+) -> Details {
+    // qBittorrent 4.x ne dit pas si le torrent est privé, mais ses pseudo-
+    // trackers DHT, PeX et LSD affichent « This torrent is private ».
+    let flagged = trackers
+        .iter()
+        .any(|t| t.url.starts_with("** [") && t.msg.to_lowercase().contains("private"));
+    let private = match info.private.or(props.is_private) {
+        Some(p) => Some(p || flagged),
+        None if flagged => Some(true),
+        None => None,
+    };
+    Details {
+        hash: hash.to_owned(),
+        name: info.name,
+        size: info.total_size.max(0) as u64,
+        progress: info.progress.clamp(0.0, 1.0),
+        private,
+        trackers: trackers
+            .into_iter()
+            .map(|t| t.url)
+            .filter(|u| !u.starts_with("** ["))
+            .collect(),
+        files: files
+            .into_iter()
+            .map(|f| (f.name, f.size.max(0) as u64))
+            .collect(),
+    }
 }
 
 async fn connect(login: &Login<'_>) -> Result<String, String> {
@@ -165,6 +291,7 @@ fn status(data: MainData) -> Status {
             down_bps: t.dlspeed,
             up_bps: t.upspeed,
             ratio: t.ratio.max(0.0),
+            published: false,
             state: state(&t.state),
         })
         .collect();
@@ -262,9 +389,55 @@ mod tests {
         let answer = rt.block_on(run(&login, Ask::Status));
         match answer {
             Ok(Answer::Status(st)) => println!("OK, {} torrents", st.torrents.len()),
-            Ok(Answer::Added) => unreachable!(),
+            Ok(_) => unreachable!(),
             Err(e) => panic!("{e}"),
         }
+    }
+
+    #[test]
+    fn details_are_read() {
+        // Réponses relevées contre qbittorrent-nox 4.6 : pas de champ « private ».
+        let info: Vec<Info> = serde_json::from_str(
+            r#"[{"name":"Film.2008.1080p","total_size":1000,"progress":1,"state":"stalledUP"}]"#,
+        )
+        .unwrap();
+        let files: Vec<File> =
+            serde_json::from_str(r#"[{"name":"Film.2008.1080p/film.mkv","size":990}]"#).unwrap();
+        let public: Vec<Tracker> = serde_json::from_str(
+            r#"[{"url":"** [DHT] **","msg":""},{"url":"udp://tracker.example:1337/announce","msg":""}]"#,
+        )
+        .unwrap();
+        let info0 = || Info {
+            name: info[0].name.clone(),
+            total_size: info[0].total_size,
+            progress: info[0].progress,
+            private: info[0].private,
+        };
+        let files0 = || {
+            files
+                .iter()
+                .map(|f| File {
+                    name: f.name.clone(),
+                    size: f.size,
+                })
+                .collect::<Vec<_>>()
+        };
+        let d = details_of("ab", info0(), Properties::default(), files0(), public);
+        assert_eq!(d.private, None);
+        assert_eq!(d.trackers, ["udp://tracker.example:1337/announce"]);
+        assert_eq!(d.files, [("Film.2008.1080p/film.mkv".to_owned(), 990)]);
+        let private: Vec<Tracker> =
+            serde_json::from_str(r#"[{"url":"** [DHT] **","msg":"This torrent is private"}]"#)
+                .unwrap();
+        let d = details_of("ab", info0(), Properties::default(), files0(), private);
+        assert_eq!(d.private, Some(true));
+        let v5 = Properties {
+            is_private: Some(false),
+        };
+        assert_eq!(
+            details_of("ab", info0(), v5, files0(), Vec::new()).private,
+            Some(false)
+        );
     }
 
     #[test]

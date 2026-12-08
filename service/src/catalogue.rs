@@ -700,6 +700,22 @@ impl Catalogue {
         self.remove_where_like_source(&format!("{publisher}:dossier:%"))
     }
 
+    /// Sources des fiches dont la source commence par `prefix` (fiches de
+    /// seedbox publiées, par exemple).
+    pub fn sources_with_prefix(&self, prefix: &str) -> rusqlite::Result<Vec<String>> {
+        let pattern = format!("{}%", prefix.replace(['%', '_'], ""));
+        let mut stmt = self
+            .db
+            .prepare("SELECT source FROM fiches WHERE source LIKE ?1")?;
+        let rows = stmt.query_map([pattern], |r| r.get::<_, String>(0))?;
+        Ok(rows.filter_map(Result::ok).collect())
+    }
+
+    /// Retire les fiches dont la source commence par `prefix`.
+    pub fn remove_sources_with_prefix(&self, prefix: &str) -> rusqlite::Result<usize> {
+        self.remove_where_like_source(&format!("{}%", prefix.replace(['%', '_'], "")))
+    }
+
     fn remove_where_like_source(&self, pattern: &str) -> rusqlite::Result<usize> {
         self.remove_where("source LIKE ?1", pattern)
     }
