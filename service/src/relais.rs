@@ -183,6 +183,13 @@ struct State {
     /// l'application (pseudo et date, jamais la clé).
     page_web: Option<u16>,
     compte_web: Option<serde_json::Value>,
+    /// Accès de la page web : « public », « reseau » ou « tunnel » (absent
+    /// si coupée).
+    page_web_acces: Option<&'static str>,
+    /// Empreinte du certificat HTTPS de la page publique.
+    page_web_empreinte: Option<String>,
+    /// Ce relais sait allumer ou couper sa page web sur demande.
+    page_web_reglable: bool,
 }
 
 /// Actions Torznab que l'application peut demander au relais. Elles passent
@@ -316,6 +323,18 @@ pub fn command(name: &str) -> std::io::Result<()> {
             println!("OK");
             Ok(())
         }
+        "relais-page-web" => {
+            let mut raw = Vec::new();
+            std::io::stdin().take(64 * 1024).read_to_end(&mut raw)?;
+            let page = serde_json::from_slice(&raw)
+                .map_err(|e| std::io::Error::other(format!("réglage illisible : {e}")))?;
+            // Lu par le script : « port accès » (pare-feu), ou « port coupee ».
+            match crate::pageweb::configure(page)? {
+                Some((port, access)) => println!("{port} {}", access.name()),
+                None => println!("{} coupee", crate::pageweb::DEFAULT_PORT),
+            }
+            Ok(())
+        }
         "relais-cle-export" => {
             println!("{}", serde_json::to_string(&export_keys())?);
             Ok(())
@@ -372,6 +391,11 @@ fn state(mode: String, service: String) -> State {
     State {
         maj,
         page_web: crate::pageweb::port(),
+        page_web_acces: crate::pageweb::access(),
+        page_web_empreinte: (crate::pageweb::access() == Some("public"))
+            .then(crate::pageweb::certificate_fingerprint)
+            .flatten(),
+        page_web_reglable: true,
         compte_web: crate::pageweb::account().map(|a| a.public()),
         mode,
         service,

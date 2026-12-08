@@ -96,3 +96,9 @@
 .srv-dk__found--other .srv-dk__dot { background-color: var(--color-text-muted); box-shadow: none; }
 .srv-dk__nas { flex-wrap: wrap; }
 @media (max-width: 640px) { .srv-dk__ready, .srv-dk__found { grid-template-columns: auto 1fr; } .srv-dk__ready > .btn, .srv-dk__found > .btn { grid-column: 1 / -1; } }
+/* Page web du serveur : accès (Internet, réseau local, tunnel SSH). */
+.srv-web__ways { justify-content: flex-start; justify-self: start; align-self: start; }
+.srv-web__ways span { white-space: nowrap; }
+.srv-web__ways label[hidden] { display: none; }
+.srv-web__details { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
+.srv-web__details .mono { font-family: var(--font-mono, monospace); font-size: 0.82rem; }

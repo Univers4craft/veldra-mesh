@@ -8640,6 +8640,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "tokio",
+ "tokio-rustls",
  "unicode-normalization",
  "url",
  "veldra-core",

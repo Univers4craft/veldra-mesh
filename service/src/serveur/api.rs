@@ -19,6 +19,10 @@
 //! - `POST /v1/serveur/cle/lire` : clés du serveur (en clair, pour que
 //!   l'application les chiffre par le mot de passe dans le fichier ; met à
 //!   jour la copie de ce PC).
+//! - `PUT /v1/serveur/pageweb` : `{active, acces}` allume ou coupe la page
+//!   web du serveur (accès public, reseau ou tunnel).
+//! - `POST /v1/serveur/pageweb/ouvrir` : adresse à ouvrir (tunnel SSH ouvert
+//!   au besoin) ; `DELETE /v1/serveur/pageweb/tunnel` le ferme.
 //! - `PUT /v1/serveur/cle` : remet des clés sur le serveur (`{"copie": true}`
 //!   pour la copie de ce PC), qui redémarre.
 
@@ -155,7 +159,8 @@ pub fn route(cx: &Context<'_>, request: &mut Request, path: &[&str]) -> Reply {
         }
         (Method::Get, ["tache"]) => Ok(job_json()),
         (Method::Get, ["etat"]) => {
-            let state = distant::state().map_err(remote)?;
+            let mut state = distant::state().map_err(remote)?;
+            state["tunnel_port"] = super::tunnel::local_port().into();
             if state["installed"].as_bool() == Some(true) {
                 super::cle::refresh_copy_soon();
             }
@@ -225,6 +230,19 @@ pub fn route(cx: &Context<'_>, request: &mut Request, path: &[&str]) -> Reply {
             };
             distant::import_keys(&keys).map_err(remote)?;
             Ok(json!({ "done": true, "fingerprint": keys.fingerprint }))
+        }
+        (Method::Put, ["pageweb"]) => {
+            let page: veldra_core::relais_reglages::PageWeb = body(request)?;
+            distant::set_web_page(&page).map_err(remote)?;
+            Ok(json!({ "saved": true }))
+        }
+        (Method::Post, ["pageweb", "ouvrir"]) => {
+            let url = distant::web_page_url().map_err(remote)?;
+            Ok(json!({ "url": url }))
+        }
+        (Method::Delete, ["pageweb", "tunnel"]) => {
+            super::tunnel::close();
+            Ok(json!({ "closed": true }))
         }
         (Method::Get, ["journal"]) => {
             let text = distant::journal().map_err(remote)?;

@@ -7,9 +7,18 @@
 //! dans l'application. Le mot de passe ne passe jamais sur le réseau : le
 //! navigateur prouve qu'il le connaît en répondant à un défi.
 //!
-//! Limites : la page est en HTTP (pas de certificat sur un réseau local).
-//! Elle refuse toute adresse qui n'est pas locale (192.168…, 10…, 172.16-31…,
-//! Tailscale 100.64…), et le port ne doit jamais être ouvert dans la box.
+//! Allumée ou éteinte depuis l'application (Réglages › Serveur), avec trois
+//! accès (voir `relais_reglages::PageWeb`) :
+//!
+//! - « public » : HTTPS sur toutes les adresses (certificat propre au
+//!   serveur, créé une fois, empreinte affichée dans l'application). Le
+//!   chiffrement est fait par un petit relais TLS (`tls`) devant le serveur
+//!   HTTP interne, qui n'écoute que sur 127.0.0.1. Sessions plus courtes,
+//!   cookie `Secure`, essais limités par adresse et au total.
+//! - « reseau » : HTTP, réseau local et Tailscale seulement (192.168…, 10…,
+//!   172.16-31…, 100.64…) ; toute autre adresse est refusée.
+//! - « tunnel » : HTTP sur 127.0.0.1 seulement ; l'application l'ouvre par
+//!   un tunnel SSH (lien `http://localhost:…` sur le PC).
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -19,6 +28,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tiny_http::{Header, Method, Request, Response, Server};
+
+mod tls;
 use veldra_core::compte_web::WebAccount;
 use veldra_core::{fsutil, local_api, paths};
 
@@ -37,9 +48,15 @@ mod interface {
 pub const DEFAULT_PORT: u16 = 47_821;
 const ACCOUNT_FILE: &str = "compte-web.json";
 const COOKIE: &str = "veldra_web";
-/// Session : 12 heures, ou 30 jours avec « Rester connecté ».
+/// Session : 12 heures, ou 30 jours avec « Rester connecté ». Page
+/// publique : 2 heures, ou 7 jours.
 const SESSION: Duration = Duration::from_secs(12 * 3600);
 const SESSION_LONG: Duration = Duration::from_secs(30 * 24 * 3600);
+const SESSION_PUBLIC: Duration = Duration::from_secs(2 * 3600);
+const SESSION_PUBLIC_LONG: Duration = Duration::from_secs(7 * 24 * 3600);
+/// Page publique : au-delà de tant d'échecs en tout (toutes adresses) en
+/// 10 minutes, plus aucun essai n'est accepté avant la fin de la pause.
+const MAX_FAILS_ALL: u32 = 30;
 const CHALLENGE_LIFE: Duration = Duration::from_secs(120);
 /// Échecs permis par adresse avant une pause de 10 minutes.
 const MAX_FAILS: u32 = 5;
@@ -53,15 +70,89 @@ const DENIED: &[&str] = &[
     "/v1/maj/contresigner",
 ];
 
-/// Port de la page web : `VELDRA_PAGE_WEB` (numéro, ou 1 pour 47821, 0 pour
-/// la couper). Seulement sur un relais.
-pub fn port() -> Option<u16> {
+/// Port donné par `VELDRA_PAGE_WEB` (numéro, ou 1 pour 47821, 0 pour la
+/// couper), réglage de départ d'un conteneur Docker.
+fn env_port() -> Option<u16> {
     let raw = std::env::var("VELDRA_PAGE_WEB").ok()?;
     match raw.trim() {
         "" | "0" | "non" | "no" | "false" => None,
         "1" | "oui" | "yes" | "true" => Some(DEFAULT_PORT),
         p => p.parse().ok().filter(|p| *p >= 1024),
     }
+}
+
+/// Accès à la page web.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    Public,
+    Reseau,
+    Tunnel,
+}
+
+impl Access {
+    pub fn name(self) -> &'static str {
+        match self {
+            Access::Public => "public",
+            Access::Reseau => "reseau",
+            Access::Tunnel => "tunnel",
+        }
+    }
+}
+
+/// Port de la page web, si elle est allumée. Le réglage choisi dans
+/// l'application l'emporte sur l'environnement. Seulement sur un relais.
+pub fn port() -> Option<u16> {
+    mode().map(|(port, _)| port)
+}
+
+/// Accès choisi (rien si la page est éteinte).
+pub fn access() -> Option<&'static str> {
+    mode().map(|(_, a)| a.name())
+}
+
+/// Port et accès, d'après le réglage de l'application, sinon d'après
+/// l'environnement (conteneur Docker : réseau local, comme avant).
+pub fn mode() -> Option<(u16, Access)> {
+    let port = env_port().unwrap_or(DEFAULT_PORT);
+    match veldra_core::settings::Settings::load().page_web {
+        Some(p) if !p.active => None,
+        Some(p) => Some((
+            port,
+            match p.acces.as_str() {
+                "tunnel" => Access::Tunnel,
+                "reseau" => Access::Reseau,
+                _ => Access::Public,
+            },
+        )),
+        None => env_port().map(|port| (port, Access::Reseau)),
+    }
+}
+
+/// Accès de la page en marche (fixé au démarrage du service).
+fn running() -> &'static OnceLock<Access> {
+    static A: OnceLock<Access> = OnceLock::new();
+    &A
+}
+
+fn public() -> bool {
+    running().get() == Some(&Access::Public)
+}
+
+/// Réglage demandé par l'application ; renvoie le port et l'accès qui en
+/// découlent (le service redémarre ensuite pour les prendre).
+pub fn configure(
+    page: veldra_core::relais_reglages::PageWeb,
+) -> std::io::Result<Option<(u16, Access)>> {
+    let mut settings = veldra_core::settings::Settings::load();
+    settings.page_web = Some(page.sanitized());
+    settings.save()?;
+    Ok(mode())
+}
+
+/// Empreinte SHA-256 du certificat HTTPS (accès public), pour que
+/// l'utilisateur reconnaisse son serveur dans l'avertissement du navigateur.
+pub fn certificate_fingerprint() -> Option<String> {
+    tls::fingerprint()
 }
 
 // --- Compte ------------------------------------------------------------------
@@ -144,6 +235,17 @@ fn take_challenge(c: &str) -> bool {
 
 fn locked_out(ip: IpAddr) -> bool {
     let mut all = fails().lock().unwrap_or_else(|e| e.into_inner());
+    if public() {
+        let now = Instant::now();
+        let recent: u32 = all
+            .values()
+            .filter(|(_, at)| now.duration_since(*at) < LOCKOUT)
+            .map(|(n, _)| *n)
+            .sum();
+        if recent >= MAX_FAILS_ALL {
+            return true;
+        }
+    }
     match all.get(&ip) {
         Some((n, at)) if at.elapsed() >= LOCKOUT => {
             let _ = n;
@@ -157,6 +259,9 @@ fn locked_out(ip: IpAddr) -> bool {
 
 fn record_fail(ip: IpAddr) {
     let mut all = fails().lock().unwrap_or_else(|e| e.into_inner());
+    if all.len() > 10_000 {
+        all.retain(|_, (_, at)| at.elapsed() < LOCKOUT);
+    }
     let entry = all.entry(ip).or_insert((0, Instant::now()));
     entry.0 += 1;
     entry.1 = Instant::now();
@@ -185,16 +290,44 @@ fn session_of(request: &Request) -> Option<String> {
 
 /// Lance la page web, si elle est demandée (relais seulement).
 pub fn start() {
-    let Some(port) = port() else { return };
-    let server = match Server::http(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), port)) {
+    let Some((port, access)) = mode() else { return };
+    let _ = running().set(access);
+    // Accès public : le serveur HTTP n'écoute que sur 127.0.0.1 (port
+    // choisi par le système), derrière le relais TLS.
+    let inner = match access {
+        Access::Public | Access::Tunnel => SocketAddr::new(
+            IpAddr::V4(Ipv4Addr::LOCALHOST),
+            if access == Access::Tunnel { port } else { 0 },
+        ),
+        Access::Reseau => SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), port),
+    };
+    let server = match Server::http(inner) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("page web : port {port} indisponible : {e}");
             return;
         }
     };
+    if access == Access::Public {
+        let Some(inner) = server.server_addr().to_ip() else {
+            return;
+        };
+        if let Err(e) = tls::start(port, inner) {
+            eprintln!("page web : HTTPS impossible sur le port {port} : {e}");
+            return;
+        }
+    }
     eprintln!(
-        "page web : http://<adresse locale du serveur>:{port} (réseau local seulement){}",
+        "page web : {}{}",
+        match access {
+            Access::Public => format!(
+                "https://<adresse du serveur>:{port} (publique, certificat {})",
+                tls::fingerprint().unwrap_or_default()
+            ),
+            Access::Tunnel => format!("127.0.0.1:{port}, ouverte par l'application (tunnel SSH)"),
+            Access::Reseau =>
+                format!("http://<adresse locale du serveur>:{port} (réseau local seulement)"),
+        },
         if interface::FILES.is_empty() {
             " — interface absente de cette compilation"
         } else {
@@ -247,10 +380,18 @@ fn error(request: Request, status: u16, message: &str) {
 }
 
 fn handle(mut request: Request) {
-    let ip = request
-        .remote_addr()
-        .map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |a| a.ip());
-    if !crate::direct::local_address(ip) {
+    let from = request.remote_addr().copied();
+    let ip = match from {
+        // Accès public : la connexion vient du relais TLS, qui a noté
+        // l'adresse réelle du navigateur.
+        Some(a) if public() => match tls::client_of(a) {
+            Some(ip) => ip,
+            None => return error(request, 403, "Passez par https://."),
+        },
+        Some(a) => a.ip(),
+        None => IpAddr::V4(Ipv4Addr::UNSPECIFIED),
+    };
+    if !public() && !crate::direct::local_address(ip) {
         return error(request, 403, "Page web réservée au réseau local.");
     }
     let url = request.url().to_owned();
@@ -305,6 +446,7 @@ fn web_route(mut request: Request, method: &Method, path: &str, ip: IpAddr) {
                     "compte": acc.as_ref().map(WebAccount::public),
                     "connecte": connected,
                     "nom": server_name(),
+                    "acces": running().get().map(|a| a.name()),
                 }),
                 Vec::new(),
             );
@@ -347,14 +489,20 @@ fn web_route(mut request: Request, method: &Method, path: &str, ip: IpAddr) {
                 .unwrap_or_else(|e| e.into_inner())
                 .remove(&ip);
             let long = value["remember"].as_bool() == Some(true);
-            let life = if long { SESSION_LONG } else { SESSION };
+            let life = match (public(), long) {
+                (true, true) => SESSION_PUBLIC_LONG,
+                (true, false) => SESSION_PUBLIC,
+                (false, true) => SESSION_LONG,
+                (false, false) => SESSION,
+            };
             let id = random_hex();
             sessions()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .insert(id.clone(), Instant::now() + life);
             let cookie = format!(
-                "{COOKIE}={id}; Path=/; HttpOnly; SameSite=Strict{}",
+                "{COOKIE}={id}; Path=/; HttpOnly; SameSite=Strict{}{}",
+                if public() { "; Secure" } else { "" },
                 if long {
                     format!("; Max-Age={}", life.as_secs())
                 } else {

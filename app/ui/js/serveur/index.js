@@ -42,7 +42,7 @@ export function initServeur() {
     const updates = relayUpdates({ onChanged: () => refresh() });
     const key = relayKey({ onChanged: () => refresh() });
     const alerts = relayAlerts();
-    const webPage = relayWebPage();
+    const webPage = relayWebPage({ onChanged: () => setTimeout(refresh, 5000) });
     const settings = relayConfigForm({ onApplied: () => setTimeout(refresh, 4000) });
     const torznab = relayTorznab();
     const journalText = el('pre', { class: 'srv-journal' });

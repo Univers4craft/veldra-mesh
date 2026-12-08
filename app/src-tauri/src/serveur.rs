@@ -153,6 +153,41 @@ pub async fn serveur_web_account(
     service("PUT", "/v1/serveur/compte".into(), Some(value)).await
 }
 
+/// Page web du serveur : l'allumer ou la couper, et choisir son accès
+/// (`public`, `reseau`, `tunnel`).
+#[tauri::command]
+pub async fn serveur_web_page(active: bool, acces: String) -> CommandResult<Value> {
+    remote(
+        "PUT",
+        "pageweb",
+        Some(json!({ "active": active, "acces": acces })),
+    )
+    .await
+}
+
+/// Ouvre la page web du serveur dans le navigateur du système (par le
+/// tunnel SSH si c'est l'accès choisi). Renvoie l'adresse ouverte.
+#[tauri::command]
+pub async fn serveur_web_open() -> CommandResult<Value> {
+    let reply = remote("POST", "pageweb/ouvrir", None).await?;
+    let url = reply["url"].as_str().unwrap_or_default().to_owned();
+    if !web_page_url_ok(&url) {
+        return Err("Adresse de la page web invalide.".into());
+    }
+    crate::system::open_in_browser(&url)?;
+    Ok(json!({ "url": url }))
+}
+
+/// Seulement une adresse http(s) simple, sans espace ni caractère qui
+/// pourrait passer pour une option.
+fn web_page_url_ok(url: &str) -> bool {
+    (url.starts_with("http://") || url.starts_with("https://"))
+        && url.len() < 300
+        && url
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"[]:./-_".contains(&b))
+}
+
 /// Jeton préparé pour le fichier d'installation d'un conteneur.
 #[tauri::command]
 pub async fn serveur_prepared_token() -> CommandResult<Value> {
@@ -321,4 +356,19 @@ pub async fn serveur_key_restore(
 
 async fn remote(method: &'static str, route: &str, body: Option<Value>) -> CommandResult<Value> {
     service_timeout(method, format!("/v1/serveur/{route}"), body, REMOTE_TIMEOUT).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::web_page_url_ok;
+
+    #[test]
+    fn adresses_de_la_page_web() {
+        assert!(web_page_url_ok("https://51.38.1.2:47821/"));
+        assert!(web_page_url_ok("http://localhost:47821/"));
+        assert!(web_page_url_ok("http://[fd00::1]:47821/"));
+        assert!(!web_page_url_ok("file:///etc/passwd"));
+        assert!(!web_page_url_ok("https://a b"));
+        assert!(!web_page_url_ok("https://a/?x=1&y=2"));
+    }
 }

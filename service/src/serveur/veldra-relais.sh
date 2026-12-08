@@ -14,6 +14,7 @@
 #   veldra-relais maj verifier|installer|precedente
 #   veldra-relais cle-export | cle-import   (clé du serveur, JSON sur l'entrée/la sortie)
 #   veldra-relais compte   (compte de la page web, JSON sur l'entrée)
+#   veldra-relais page-web (allume/coupe la page web, JSON sur l'entrée)
 #   veldra-relais desinstaller [--donnees]
 #
 # En root : utilisateur système « veldra-relais », service système.
@@ -81,6 +82,36 @@ ouvrir_ports() {
     # d'adresse du relais (port de fiches + 5).
     ufw allow "$1/udp" > /dev/null && ufw allow "$(($1 + 5))/udp" > /dev/null \
         && etape "Ports Iroh $1/udp et $(($1 + 5))/udp ouverts dans ufw"
+}
+
+# Page web du serveur (port $1, accès $2), si ufw est actif (root
+# seulement) : « public » ouvre le port (HTTPS) ; « reseau » ne l'ouvre
+# qu'aux réseaux locaux et à Tailscale ; « tunnel » ou coupée retire ces
+# règles. En « reseau », le service refuse de toute façon les adresses non
+# locales ; en « tunnel », il n'écoute que sur 127.0.0.1.
+pare_feu_page_web() {
+    [ "$MODE" = systeme ] || return 0
+    command -v ufw > /dev/null 2>&1 || return 0
+    ufw status 2> /dev/null | grep -q "Status: active" || return 0
+    [ -n "${1:-}" ] || return 0
+    for reseau in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10; do
+        if [ "${2:-}" = reseau ]; then
+            ufw allow from "$reseau" to any port "$1" proto tcp > /dev/null || true
+        else
+            ufw delete allow from "$reseau" to any port "$1" proto tcp > /dev/null 2>&1 || true
+        fi
+    done
+    case "${2:-}" in
+        public)
+            ufw allow "$1/tcp" > /dev/null || true
+            etape "Page web : port $1/tcp ouvert dans ufw (HTTPS)"
+            ;;
+        reseau)
+            ufw delete allow "$1/tcp" > /dev/null 2>&1 || true
+            etape "Page web : port $1/tcp ouvert dans ufw aux réseaux locaux et à Tailscale seulement"
+            ;;
+        *) ufw delete allow "$1/tcp" > /dev/null 2>&1 || true ;;
+    esac
 }
 
 # Garde le service utilisateur allumé après la déconnexion SSH. Le mot de
@@ -217,6 +248,12 @@ case "$commande" in
     seance) veldrad relais-seance ;;
     cle-export) veldrad relais-cle-export ;;
     compte) veldrad relais-compte ;;
+    page-web)
+        reponse=$(veldrad relais-page-web)
+        pare_feu_page_web $reponse
+        ctl restart "$UNIT"
+        echo OK
+        ;;
     cle-import)
         veldrad relais-cle-import
         ctl restart "$UNIT"

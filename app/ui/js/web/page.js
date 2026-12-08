@@ -38,7 +38,7 @@ export function initWebPage() {
     document.body.prepend(banner);
     const showWho = () => {
         const s = webServer();
-        who.textContent = s.connecte && s.compte ? t('web.who', { pseudo: s.compte.pseudo }) : t('web.local');
+        who.textContent = s.connecte && s.compte ? t('web.who', { pseudo: s.compte.pseudo }) : t(s.acces === 'public' ? 'web.public' : 'web.local');
     };
     showWho();
 

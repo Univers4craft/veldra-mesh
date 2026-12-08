@@ -326,6 +326,19 @@ fn route(method: &Method, url: &str, body: &[u8]) -> Routed {
             crate::pageweb::set_account(&account).map_err(|e| (400, e))?;
             Ok((json!({ "done": true }), false))
         }
+        (Method::Put, "/pageweb") => {
+            let page: veldra_core::relais_reglages::PageWeb =
+                serde_json::from_slice(body).map_err(|_| (400, "Réglage invalide.".to_owned()))?;
+            // Pas de SSH vers un conteneur : la page sert sur le réseau local.
+            let page = veldra_core::relais_reglages::PageWeb {
+                acces: "reseau".into(),
+                ..page
+            };
+            crate::pageweb::configure(page)
+                .map_err(|e| (500, format!("Réglage non enregistré : {e}")))?;
+            eprintln!("connexion directe : page web réglée, redémarrage");
+            Ok((json!({ "saved": true }), true))
+        }
         (Method::Get, "/journal") => Ok((json!({ "text": journal() }), false)),
         (Method::Post, "/torznab") => {
             #[derive(serde::Deserialize)]

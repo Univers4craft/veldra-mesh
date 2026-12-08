@@ -270,6 +270,31 @@ impl Session {
         })
     }
 
+    /// Ouvre un tunnel vers `127.0.0.1:port` sur le serveur (« direct-tcpip »,
+    /// comme `ssh -L`). `from` : port local d'où vient la connexion.
+    pub async fn forward(
+        &self,
+        port: u16,
+        from: u16,
+    ) -> Result<russh::ChannelStream<client::Msg>, String> {
+        let channel = self
+            .handle
+            .channel_open_direct_tcpip("127.0.0.1", u32::from(port), "127.0.0.1", u32::from(from))
+            .await
+            .map_err(|e| {
+                format!(
+                    "Le serveur SSH refuse le tunnel ({e}). Vérifiez que « AllowTcpForwarding » \
+                     n'est pas à « no » dans /etc/ssh/sshd_config."
+                )
+            })?;
+        Ok(channel.into_stream())
+    }
+
+    /// La connexion est-elle encore ouverte ?
+    pub fn alive(&self) -> bool {
+        !self.handle.is_closed()
+    }
+
     pub async fn close(self) {
         let _ = self
             .handle

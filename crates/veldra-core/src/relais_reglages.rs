@@ -2,7 +2,8 @@
 //! Réglages › Serveur de l'application :
 //!
 //! - ses mises à jour, indépendantes de l'application (`MajServeur`) ;
-//! - ses ressources, pour les petits NAS (`Ressources`).
+//! - ses ressources, pour les petits NAS (`Ressources`) ;
+//! - sa page web (`PageWeb`).
 
 use serde::{Deserialize, Serialize};
 
@@ -102,6 +103,49 @@ impl Ressources {
     }
 }
 
+/// Accès à la page web du serveur.
+pub const ACCES: [&str; 3] = ["public", "reseau", "tunnel"];
+
+/// Page web du serveur, allumée ou éteinte depuis l'application.
+///
+/// - `public` (par défaut, choix de damien) : joignable par l'adresse du
+///   serveur depuis Internet, en HTTPS (certificat du serveur, empreinte
+///   affichée dans l'application), essais de connexion limités.
+/// - `tunnel` : la page n'écoute que sur le serveur lui-même (127.0.0.1) ;
+///   l'application l'ouvre par un tunnel SSH chiffré (lien
+///   `http://localhost:…` sur le PC). Rien n'est ouvert sur Internet.
+/// - `reseau` : la page écoute sur le réseau local et Tailscale (conteneur
+///   Docker, NAS, serveur de la maison) ; toute autre adresse est refusée.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PageWeb {
+    pub active: bool,
+    pub acces: String,
+}
+
+impl Default for PageWeb {
+    fn default() -> Self {
+        Self {
+            active: false,
+            acces: "public".into(),
+        }
+    }
+}
+
+impl PageWeb {
+    pub fn sanitized(mut self) -> Self {
+        if !ACCES.contains(&self.acces.as_str()) {
+            self.acces = "public".into();
+        }
+        self
+    }
+
+    /// Seulement sur le serveur lui-même (tunnel SSH).
+    pub fn tunnel(&self) -> bool {
+        self.acces == "tunnel"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,5 +184,19 @@ mod tests {
             (r.memoire_mo, r.coeurs, r.torrents, r.connexions),
             (256, 64, 1, 20)
         );
+    }
+
+    #[test]
+    fn page_web_acces_inconnu() {
+        let p = PageWeb {
+            active: true,
+            acces: "internet".into(),
+        }
+        .sanitized();
+        assert_eq!(p.acces, "public");
+        let p: PageWeb = serde_json::from_str(r#"{"active":true}"#).unwrap();
+        assert!(p.active && p.acces == "public");
+        let p: PageWeb = serde_json::from_str(r#"{"active":true,"acces":"tunnel"}"#).unwrap();
+        assert!(p.sanitized().tunnel());
     }
 }

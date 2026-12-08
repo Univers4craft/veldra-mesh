@@ -144,7 +144,7 @@ pub fn open_magnet(magnet: String) -> CommandResult<()> {
     })
 }
 
-fn open_in_browser(url: &str) -> CommandResult<()> {
+pub fn open_in_browser(url: &str) -> CommandResult<()> {
     let mut command = if cfg!(windows) {
         // `start` lit `&` comme un séparateur : rundll32 ouvre l'adresse telle quelle.
         let mut c = veldra_core::process::command("rundll32");

@@ -103,9 +103,8 @@ fn main() -> ExitCode {
             run()
         }
         "relais-etat" | "relais-config" | "relais-ports" | "relais-torznab" | "relais-seance"
-        | "relais-maj" | "relais-cle-export" | "relais-cle-import" | "relais-compte" => {
-            relais::command(&command)
-        }
+        | "relais-maj" | "relais-cle-export" | "relais-cle-import" | "relais-compte"
+        | "relais-page-web" => relais::command(&command),
         "jeton" => direct::ecoute::print_token(),
         "build-id" => {
             println!("{}", veldra_core::release::BUILD);

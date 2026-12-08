@@ -253,6 +253,32 @@ remplace pas tout seul, et « Démarrer », « Arrêter », « Mettre à jour »
   passe à partir d'un défi et de sa réponse, d'où un mot de passe long. Le
   chat, les messages, le compte et le VPN restent dans l'application.
   `VELDRA_NOM` donne le nom affiché ; `VELDRA_PAGE_WEB=0` coupe la page.
+- **Allumer la page web depuis l'application** (Réglages › Serveur › Page
+  web du serveur, pour chaque serveur : Linux par SSH, Docker, NAS) : un
+  interrupteur l'allume ou la coupe à distance (le serveur redémarre, le
+  compte lui est renvoyé), avec trois accès. Le réglage est gardé dans
+  `settings.json` du serveur (`page_web`) et l'emporte sur
+  `VELDRA_PAGE_WEB`.
+  - **Internet (HTTPS)**, choisi par défaut : la page écoute sur toutes les
+    adresses en HTTPS. Le certificat est créé une fois, propre au serveur
+    (`page-web-cert.der`, `page-web-cle.der`), sans autorité : le
+    navigateur avertit à la première visite et l'application affiche son
+    empreinte SHA-256 pour le reconnaître. Le chiffrement est fait par un
+    relais TLS (rustls) devant le serveur HTTP interne, qui n'écoute que sur
+    127.0.0.1 et refuse ce qui ne vient pas du relais. Sessions de 2 h (7
+    jours avec « Rester connecté »), cookie `Secure`, 5 échecs par adresse
+    = 10 minutes de pause, et plus aucun essai après 30 échecs en tout en
+    10 minutes. Sur un relais root avec ufw actif, le port est ouvert.
+    Risque restant : la page de connexion est visible de tous, le mot de
+    passe est la seule protection.
+  - **Réseau local et Tailscale** : HTTP, adresses non locales refusées
+    (ufw : port ouvert à 10/8, 172.16/12, 192.168/16 et 100.64/10
+    seulement).
+  - **Tunnel SSH** (serveur joint par SSH seulement) : la page n'écoute que
+    sur 127.0.0.1 du serveur ; l'application ouvre un tunnel dans la
+    connexion SSH (comme `ssh -L`) et la page s'ouvre sur le PC
+    (`http://localhost:47821`). Rien n'est ouvert sur Internet. Il faut
+    `AllowTcpForwarding` permis dans sshd (valeur par défaut).
 - **Alertes** : l'application relit l'état du serveur toutes les 5 minutes
   (10 minutes en SSH) et prévient dans ses notifications, et celles du
   système fenêtre fermée : serveur muet depuis 15 minutes (puis de retour),
@@ -332,6 +358,16 @@ relays other Veldra peers while your PCs are off.
   encrypted with the token); the browser answers a challenge, so the
   password never crosses the network. HTTP on the local network or
   Tailscale only, never open it in your router.
+- Turn the web page on from the app (Settings › Server › Server web page,
+  for every server: Linux over SSH, Docker, NAS), with three kinds of
+  access: **Internet (HTTPS)** by default (self-signed certificate made
+  once per server, fingerprint shown in the app, 2-hour sessions or 7 days,
+  `Secure` cookie, 5 failures per address then a 10-minute pause, 30 in
+  total locks every attempt for 10 minutes; the sign-in page is visible to
+  anyone, so the password is the only protection), **local network and
+  Tailscale** (HTTP, other addresses refused) or **SSH tunnel** (SSH
+  servers only: the page only listens on the server's 127.0.0.1 and the app
+  opens it through the SSH connection at `http://localhost:47821`).
 - Alerts (Settings › Server › Alerts): server silent for 15 minutes (then
   back), less than 10 GB free, server update installed, failed or rolled
   back, shown in the app's and the system's notifications.

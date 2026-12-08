@@ -2,12 +2,18 @@
  * Faux service de l'aperçu : Réglages › Serveur (relais en mémoire).
  */
 const GB = 1024 ** 3;
-// `?serveur=docker` : aperçu ouvert sur un conteneur déjà relié et installé.
+// `?serveur=docker` : aperçu ouvert sur un conteneur déjà relié et installé ;
+// `?serveur=ssh` : sur un VPS joint par SSH, relais installé.
 const scenario = new URLSearchParams(location.search).get('serveur');
 let server = scenario === 'docker'
     ? { configured: true, kind: 'direct', host: '192.168.1.20', port: 47820, username: '', auth: 'password', fingerprint: '' }
-    : { configured: false, job: null };
-let installed = scenario === 'docker';
+    : scenario === 'ssh'
+        ? { configured: true, kind: 'ssh', host: '51.38.120.7', port: 22, username: 'damien', auth: 'password', fingerprint: 'SHA256:3pW8m0bVq0dS6g9Jx1n4oX2kq3m7Yt9b0uFQ0sJ8r2c', has_secret: true }
+        : { configured: false, job: null };
+let installed = scenario === 'docker' || scenario === 'ssh';
+// `?pageweb=public|reseau|tunnel` : page web déjà allumée avec cet accès.
+const webScenario = new URLSearchParams(location.search).get('pageweb');
+let web = webScenario ? { active: true, acces: webScenario } : null;
 let active = true;
 let job = null;
 let relayConfig = {
@@ -91,8 +97,12 @@ export const serveurCommands = {
                     { version: '1.3.0', date: '2026-11-28', notes: 'Interface web du serveur' },
                 ],
             } : null,
-            page_web: docker() && active ? 47821 : null,
-            compte_web: docker() && active ? { pseudo: 'damien', fingerprint: '7F3A·C2D9', set_at: Math.floor(Date.now() / 1000) - 600 } : null,
+            page_web: active && (web ? web.active : docker()) ? 47821 : null,
+            page_web_acces: active && (web ? web.active : docker()) ? (web?.acces ?? 'reseau') : null,
+            page_web_reglable: true,
+            page_web_empreinte: active && web?.active && web.acces === 'public' ? '9C:4E:1A:77:D0:3B:52:E8:0F:A6:21:5C:93:BD:47:08:6E:F1:2A:C5:38:90:7D:B4:E2:13:6F:A9:04:58:CB:71' : null,
+            tunnel_port: web?.active && web.acces === 'tunnel' ? 47821 : null,
+            compte_web: active && (web ? web.active : docker()) ? { pseudo: 'damien', fingerprint: '7F3A·C2D9', set_at: Math.floor(Date.now() / 1000) - 600 } : null,
             torznab: active ? torznab : null,
             config: relayConfig, fiches: 18432, fiches_pairs: 17210, data_bytes: 2.7 * GB, disk_free: 41 * GB, disk_total: 64 * GB,
             cache_ceiling_mb: 30 * 1024,
@@ -119,6 +129,8 @@ export const serveurCommands = {
     },
     serveur_save_text: ({ name }) => `C:\\Users\\moi\\Documents\\${name}`,
     serveur_web_account: () => ({ saved: true }),
+    serveur_web_page: ({ active: on, acces }) => { web = { active: on, acces }; return { saved: true }; },
+    serveur_web_open: () => ({ url: web?.acces === 'tunnel' ? 'http://localhost:47821/' : `${web?.acces === 'public' ? 'https' : 'http'}://${server.host}:47821/` }),
     serveur_alerts: () => ({ hors_ligne: true, disque: true, maj: true }),
     serveur_alerts_save: () => ({ saved: true }),
     serveur_key_info: () => (installed ? { copie: true, fingerprint: '7F3A·C2D9·41BE·08F6', created_at: Math.floor(Date.now() / 1000) - 3 * 3600, host: 'nas' } : { copie: false }),

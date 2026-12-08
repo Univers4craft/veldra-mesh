@@ -236,6 +236,56 @@ pub fn push_account(account: &veldra_core::compte_web::WebAccount) -> Result<(),
     check(&out)
 }
 
+/// Allume ou coupe la page web du serveur, avec son accès (« public »,
+/// « reseau », « tunnel »). Le serveur redémarre pour la prendre ; le
+/// compte de l'application lui est renvoyé.
+pub fn set_web_page(page: &veldra_core::relais_reglages::PageWeb) -> Result<(), String> {
+    let page = page.clone().sanitized();
+    if !page.active || !page.tunnel() {
+        super::tunnel::close();
+    }
+    let json = serde_json::to_vec(&page).map_err(|e| e.to_string())?;
+    if let Some(config) = container() {
+        if page.tunnel() {
+            return Err("Pas de tunnel SSH vers un conteneur : choisissez « Internet » ou « Réseau local ».".into());
+        }
+        super::direct::call(ssh::runtime(), &config, "PUT", "pageweb", Some(&json))?;
+    } else {
+        let (_, out) = once(&relay("page-web"), Some(&json))?;
+        if out.stderr.contains("commande inconnue") {
+            return Err("Ce relais est trop ancien : mettez-le à jour (bouton « Mettre à jour » plus haut), puis réessayez.".into());
+        }
+        check(&out)?;
+    }
+    if page.active {
+        if let Some(account) = super::compte::local() {
+            push_account(&account)?;
+        }
+    }
+    Ok(())
+}
+
+/// Adresse à ouvrir pour la page web du serveur, d'après son état : par le
+/// tunnel SSH (ouvert ici au besoin), ou directement.
+pub fn web_page_url() -> Result<String, String> {
+    let config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
+    let state = state()?;
+    let port = state["page_web"]
+        .as_u64()
+        .and_then(|p| u16::try_from(p).ok())
+        .ok_or("La page web du serveur est coupée.")?;
+    let host = if config.host.contains(':') {
+        format!("[{}]", config.host)
+    } else {
+        config.host.clone()
+    };
+    Ok(match state["page_web_acces"].as_str() {
+        Some("tunnel") => format!("http://localhost:{}/", super::tunnel::open(port)?),
+        Some("public") => format!("https://{host}:{port}/"),
+        _ => format!("http://{host}:{port}/"),
+    })
+}
+
 /// Torznab du relais : `etat`, `cle` (nouvelle clé), `lan-oui`, `lan-non`.
 pub fn torznab(action: &str) -> Result<Value, String> {
     let action = match action {

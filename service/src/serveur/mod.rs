@@ -23,6 +23,7 @@ mod direct;
 mod distant;
 mod ssh;
 mod trouver;
+mod tunnel;
 
 use serde::{Deserialize, Serialize};
 use veldra_core::keychain::Keychain;
@@ -145,6 +146,9 @@ pub struct NewSecrets {
 
 pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
     let old = load();
+    // Secrets ou serveur peut-être changés : le tunnel de la page web se
+    // rouvrira à la demande avec les nouveaux.
+    tunnel::close();
     // Autre serveur : on oublie l'empreinte retenue et l'installation.
     if let Some(old) = &old {
         if (old.kind, old.host.as_str(), old.port)
@@ -183,6 +187,7 @@ pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
 }
 
 pub fn forget() -> Result<(), String> {
+    tunnel::close();
     let _ = std::fs::remove_file(path());
     for name in [SECRET_PASSWORD, SECRET_KEY, SECRET_PASSPHRASE, SECRET_TOKEN] {
         Keychain.delete(name).map_err(|e| e.to_string())?;

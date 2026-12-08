@@ -98,6 +98,10 @@ pub struct Settings {
     pub relais_maj: crate::relais_reglages::MajServeur,
     /// Ressources du serveur, pour les petits NAS (relais seulement).
     pub ressources: crate::relais_reglages::Ressources,
+    /// Page web du serveur (relais seulement). Absente : réglage de
+    /// l'environnement (`VELDRA_PAGE_WEB`, image Docker).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page_web: Option<crate::relais_reglages::PageWeb>,
 }
 
 impl Default for Settings {
@@ -126,6 +130,7 @@ impl Default for Settings {
             veille: crate::veille::Veille::default(),
             relais_maj: crate::relais_reglages::MajServeur::default(),
             ressources: crate::relais_reglages::Ressources::default(),
+            page_web: None,
         }
     }
 }
@@ -217,6 +222,9 @@ impl Settings {
         self.network = self.network.sanitized();
         self.veille = self.veille.sanitized();
         self.ressources = self.ressources.sanitized();
+        self.page_web = self
+            .page_web
+            .map(crate::relais_reglages::PageWeb::sanitized);
         if self.download_dir.as_os_str().is_empty() || !self.download_dir.is_absolute() {
             self.download_dir = default_download_dir();
         }
