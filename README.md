@@ -107,6 +107,8 @@ Veldra Mesh utilise BitTorrent pour les fichiers. Comme dans tout client BitTorr
 
 Pour cacher votre adresse IP et votre trafic, utilisez un VPN. Dans **Réglages › VPN**, choisissez la carte réseau de votre VPN : Veldra Mesh ne passera que par elle, et **coupe tout** (DHT, pairs, trackers) si le VPN se déconnecte, puis reprend tout seul à son retour. Sans VPN choisi, un avertissement rappelle que votre IP publique est visible.
 
+Si votre VPN ouvre un port (Proton VPN avec « Redirection de port », en NAT-PMP), Veldra Mesh le demande, le renouvelle toutes les 45 secondes et suit ses changements à chaque reconnexion : les autres peuvent se connecter à vous même derrière le VPN.
+
 ### Autres protections
 
 - Les pairs annoncés avec une adresse locale ou privée sont ignorés, pour qu'un pair malveillant ne puisse pas viser votre réseau local.
@@ -127,6 +129,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 Déjà fait :
 
+- [Port ouvert par le VPN suivi automatiquement](https://github.com/Veldra-opensource/veldra-mesh/issues/147) (prochaine version) : avec Proton VPN (« Redirection de port ») ou un autre VPN qui parle NAT-PMP, Veldra Mesh demande le port, le renouvelle toutes les 45 secondes et, quand il change à une reconnexion, le moteur torrent l'écoute et l'annonce aussitôt ; port, adresse publique et état dans Réglages › VPN
 - [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) (prochaine version) : chaque partageur reçoit une note calculée sur votre PC à partir des avis signés (les vôtres et ceux des partageurs de confiance comptent plus) ; badge « Douteux » ou « Piège signalé » sur les cartes, réputation détaillée sur la fiche, fiches des partageurs mal notés rangées en bas, et Réglages › Catalogue pour cacher ceux signalés comme pièges (par défaut) ou aussi les douteux
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (prochaine version) : événements « catalogue modifié » et « téléchargement terminé », permission « Partages » en lecture, guide [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) et trois plugins d'exemple dans [docs/exemples-plugins](docs/exemples-plugins)
 - [« Service occupé » à l'ouverture d'une fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/123) : corrigé dans la 0.3.8, le comptage des fiches ne bloque plus leur ouverture
