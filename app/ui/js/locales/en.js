@@ -1750,6 +1750,8 @@ export const en = {
     "fiche.health.faible": "Health: weak",
     "fiche.health.aucune": "No source right now",
     "fiche.health.serveur": "Always available (web server)",
+    "fiche.health.annoncee": "Sources reported by another Veldra",
+    "fiche.sourcesByPeer": "{n} sources reported",
     "fiche.health.inconnue": "Sources not checked yet",
     "fiche.health.pair": "Active (seen by another Veldra)",
     "fiche.recheckAutoNone": "Checked just now: no source found for the moment. Try again later with “Check”.",

@@ -315,9 +315,9 @@ fn ask_addresses(
     else {
         return outcome;
     };
-    let Ok(client) = rt.block_on(async {
-        crate::safe_http::peer_client(PEER_TIMEOUT, Duration::from_secs(3))
-    }) else {
+    let Ok(client) =
+        rt.block_on(async { crate::safe_http::peer_client(PEER_TIMEOUT, Duration::from_secs(3)) })
+    else {
         return outcome;
     };
     let mut path = url::form_urlencoded::Serializer::new(String::new());

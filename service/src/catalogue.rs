@@ -245,9 +245,10 @@ impl Catalogue {
     /// recherche devait le parcourir. Attend au plus `busy_timeout` que les
     /// lectures en cours finissent ; sinon, nouvel essai au prochain tour.
     pub fn checkpoint(&self) -> rusqlite::Result<(i64, i64, i64)> {
-        self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })
+        self.db
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
     }
 
     fn init(db: Connection) -> rusqlite::Result<Self> {
@@ -1437,7 +1438,8 @@ mod tests {
             body.publisher = id.public_key_hex();
             body.title = title.into();
             body.description = description.into();
-            body.external_ids = std::collections::BTreeMap::from([("archive_org".to_owned(), title.to_owned())]);
+            body.external_ids =
+                std::collections::BTreeMap::from([("archive_org".to_owned(), title.to_owned())]);
             let fiche = body.sign(&id).unwrap();
             c.insert(&fiche, "pair").unwrap();
             c.db.execute(
@@ -1447,7 +1449,11 @@ mod tests {
             .unwrap();
         };
         add("One Piece Film Red", "", 100);
-        add("Ghost Story Collection 001", "one story, piece by piece", 300);
+        add(
+            "Ghost Story Collection 001",
+            "one story, piece by piece",
+            300,
+        );
         add("Concert live", "Piece number one", 200);
         let r = search(&c, |q| q.query = "one piece".into());
         assert_eq!(r.total, 3);

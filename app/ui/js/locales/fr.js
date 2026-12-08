@@ -1486,6 +1486,8 @@ export const fr = {
     "fiche.health.faible": "Santé : faible",
     "fiche.health.aucune": "Aucune source en ce moment",
     "fiche.health.serveur": "Toujours disponible (serveur web)",
+    "fiche.health.annoncee": "Sources annoncées par un autre Veldra",
+    "fiche.sourcesByPeer": "{n} sources annoncées",
     "fiche.health.inconnue": "Sources pas encore vérifiées",
     "fiche.health.pair": "Active (vue par un autre Veldra)",
     "fiche.recheckAutoNone": "Vérifiée à l’instant : aucune source trouvée pour le moment. Réessayez plus tard avec « Vérifier ».",

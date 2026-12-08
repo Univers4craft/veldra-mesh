@@ -406,7 +406,9 @@ fn checkpoint_catalogue(catalogue: Arc<Mutex<Catalogue>>) {
                 if let Ok(cat) = catalogue.lock() {
                     match cat.checkpoint() {
                         Ok((0, _, _)) => {}
-                        Ok(_) => eprintln!("journal du catalogue : lectures en cours, nouvel essai plus tard"),
+                        Ok(_) => eprintln!(
+                            "journal du catalogue : lectures en cours, nouvel essai plus tard"
+                        ),
                         Err(e) => eprintln!("journal du catalogue : {e}"),
                     }
                 }

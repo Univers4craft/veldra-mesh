@@ -47,8 +47,11 @@ export function healthState(f) {
     const web = magnetSources(f.magnet).web.length > 0;
     if (!h) {
         if (f.origin === 'archive' || web) return { tone: 'ok', key: 'serveur' };
-        return /xt=urn:btih:/i.test(f.magnet ?? '') ? { tone: 'muted', key: 'inconnue' } : null;
+        return healthCheckable(f) ? { tone: 'muted', key: 'inconnue' } : null;
     }
+    // Nombre annoncé par un autre Veldra, pas encore mesuré par ce PC :
+    // affiché comme tel, jamais comme une santé « bonne ».
+    if (h.by_peer && h.peers > 0) return { tone: 'muted', key: 'annoncee' };
     if (h.peers >= 10) return { tone: 'ok', key: 'bonne' };
     if (h.peers === 0 && !(h.checked_at > 0) && h.alive_at > 0) return { tone: 'ok', key: 'pair' };
     if (h.peers > 0) return { tone: 'warn', key: 'faible' };
@@ -56,11 +59,27 @@ export function healthState(f) {
     return { tone: 'bad', key: 'aucune' };
 }
 
+/**
+ * Ce PC peut-il chercher le torrent sur le DHT ? Jamais pour ses propres
+ * fiches ni les fiches taguées « prive » (le service refuse aussi).
+ */
+export function healthCheckable(f) {
+    return f.origin !== 'moi' && !(f.tags ?? []).includes('prive') && /xt=urn:btih:/i.test(f.magnet ?? '');
+}
+
+/** Relevé local à lancer tout seul à l'ouverture : aucun relevé de ce PC. */
+export function needsLocalCheck(f) {
+    const h = f.health;
+    return healthCheckable(f) && (!h || h.by_peer || !(h.checked_at > 0));
+}
+
 /** Pastille courte pour l'en-tête : « ● 37 sources ». */
 export function healthPill(f) {
     const state = healthState(f);
     if (!state) return null;
-    const text = f.health?.peers > 0 ? t('fiche.sources', { n: nf(f.health.peers) }) : t(`fiche.health.${state.key}`);
+    const n = f.health?.peers > 0 ? nf(f.health.peers) : null;
+    const text = n === null ? t(`fiche.health.${state.key}`)
+        : t(f.health.by_peer ? 'fiche.sourcesByPeer' : 'fiche.sources', { n });
     return el('span', { class: `fp-pill fp-pill--${state.tone}` }, el('span', { class: 'fp-dot' }), text);
 }
 
@@ -82,7 +101,7 @@ export function healthBlock(f) {
         el('div', { class: 'fp-health__head' },
             el('span', { class: 'fp-health__label' }, el('span', { class: 'fp-dot' }), t(`fiche.health.${state.key}`)),
             h?.checked_at > 0 && el('span', { class: 'fp-muted', text: t(h.by_peer ? 'fiche.checkedByPeer' : 'fiche.checked', { when: ago(h.checked_at) }) })),
-        h && el('div', { class: 'fp-meter' }, bar('fp-meter__bar', Math.min(1, h.peers / 20) * 100)),
+        h && !h.by_peer && el('div', { class: 'fp-meter' }, bar('fp-meter__bar', Math.min(1, h.peers / 20) * 100)),
         h?.alive_at > 0 && h.peers === 0 && el('p', { class: 'fp-muted fp-small', text: t('fiche.lastAlive', { when: ago(h.alive_at) }) }),
         el('ul', { class: 'fp-sources' }, sources));
 }
