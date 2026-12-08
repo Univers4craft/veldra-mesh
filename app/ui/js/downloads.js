@@ -7,7 +7,7 @@
  */
 import { api } from './api.js';
 import * as details from './download-details.js';
-import { availabilityLine, problemBox, queueSummary, renderHealth } from './download-problems.js';
+import { availabilityLine, problemBox, queueSummary, isSearching, renderHealth, searchingBox } from './download-problems.js';
 import { executablesBox } from './fiche-executables.js';
 import { playbackLine } from './resume.js';
 import { seedButton, seedLine } from './seed-time.js';
@@ -150,7 +150,7 @@ function row(item, { act, askRemove, health, toggle, refresh }) {
                 title: t('dl.openFiche'),
                 onclick: () => openFicheOf(item),
             }),
-            el('span', { class: `badge${warn ? ' badge--warning' : ''}`, text: item.problem === 'aucun_pair' ? t('dl.state.attente') : stateLabel(item) }),
+            el('span', { class: `badge${warn ? ' badge--warning' : ''}`, text: item.problem === 'aucun_pair' ? t('dl.state.attente') : isSearching(item) ? t('dl.state.metadonnees') : stateLabel(item) }),
             details.mainButton(item),
             item.seed && seedButton(item, refresh),
             el('span', { class: 'download__actions' },
@@ -163,11 +163,12 @@ function row(item, { act, askRemove, health, toggle, refresh }) {
                         : button('pause', t('dl.pause'), () => act(item, 'pause'))),
                 item.folder && button('folder', t('dl.openFolder'), () => api.openFolder(item.folder).catch((e) => toast(errorMessage(e), 'error'))),
                 button('trash', t('dl.remove'), () => askRemove(item)))),
-        el('progress', { class: 'progress', max: '100', value: String(percent), dataset: { state: item.state }, 'aria-label': `${percent} %` }),
+        el('progress', { class: `progress${isSearching(item) ? ' progress--searching' : ''}`, max: '100', value: String(percent), dataset: { state: item.state }, 'aria-label': `${percent} %` }),
         el('div', { class: 'download__meta' }, el('span', { text: `${percent.toLocaleString(locale())} %` }), meta.map((m) => el('span', { text: m }))),
         el('div', { class: 'download__meta' }, availabilityLine(item)),
         seedLine(item, () => act(item, 'reprendre')),
         !['metadonnees', 'erreur'].includes(item.state) && playbackLine(item, () => details.mainButton(item)?.click(), refresh),
+        searchingBox(item),
         problemBox(item, health),
         executablesBox(item.executables),
         details.panelFor(item));
@@ -180,7 +181,7 @@ function renderMini(items) {
     list.replaceChildren(...active.slice(0, 5).map((item) => el('li', { class: 'mini-download' },
         el('span', { class: 'mini-download__name', text: item.name, title: item.name }),
         el('progress', { class: 'progress', max: '100', value: String(Math.round(item.progress * 100)) }),
-        el('span', { class: 'mini-download__meta', text: item.state === 'actif' ? `${Math.round(item.progress * 100)} % · ↓ ${formatSpeed(item.download_bps)}` : stateLabel(item) }))));
+        el('span', { class: 'mini-download__meta', text: isSearching(item) ? t('dl.state.metadonnees') : item.state === 'actif' ? `${Math.round(item.progress * 100)} % · ↓ ${formatSpeed(item.download_bps)}` : stateLabel(item) }))));
     document.querySelector('[data-mini-empty]').hidden = active.length > 0;
     const more = document.querySelector('[data-mini-more]');
     more.hidden = active.length <= 5;
