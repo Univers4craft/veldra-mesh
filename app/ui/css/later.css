@@ -1,0 +1,12 @@
+/* « À voir plus tard » (later.js). */
+.poster-card { position: relative; }
+.later-mark { position: absolute; top: var(--space-2); right: var(--space-2); z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--color-text); background-color: rgb(0 0 0 / 0.55); opacity: 0; cursor: pointer; transition: opacity var(--duration-fast) var(--easing), background-color var(--duration-fast) var(--easing); }
+.poster-card:hover .later-mark, .poster-card:focus-within .later-mark, .later-mark:focus-visible { opacity: 1; }
+.later-mark:hover { background-color: rgb(0 0 0 / 0.8); }
+.later-mark.is-on { opacity: 1; color: var(--color-on-solid); background-color: var(--color-primary); }
+.later-mark.is-on .icon, .later-button.is-on .icon { fill: currentColor; }
+.posters--liste .later-mark, .posters--details .later-mark { top: 50%; right: var(--space-3); transform: translateY(-50%); }
+.chip--later { gap: var(--space-1); }
+.chip--later .icon { width: 14px; height: 14px; }
+.later-button { width: 100%; justify-content: center; }
+.later-button.is-on { color: var(--color-primary); border-color: color-mix(in srgb, var(--color-primary) 50%, transparent); }

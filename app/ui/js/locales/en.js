@@ -1866,4 +1866,11 @@ export const en = {
     "resume.seen": "Watched",
     "resume.unsee": "Mark as unwatched",
     "resume.markSeen": "Mark as watched",
+
+    "nav.later": "Watch later",
+    "later.tab": "Watch later",
+    "later.add": "Watch later",
+    "later.remove": "Remove from \"Watch later\"",
+    "later.saved": "Saved for later",
+    "later.full": "List full ({n} items): remove a few first.",
 };

@@ -281,7 +281,7 @@ const commands = {
             words.every((w) => `${f.title} ${f.subtitle} ${f.description}`.toLowerCase().includes(w))
             && (!q.year_min || f.year >= q.year_min) && (!q.year_max || f.year <= q.year_max));
         const counts = Object.entries(base.reduce((acc, f) => ({ ...acc, [f.category]: (acc[f.category] ?? 0) + 1 }), {}));
-        const inCat = base.filter((f) => !q.category || f.category === q.category);
+        const inCat = base.filter((f) => (!q.category || f.category === q.category) && (!q.ids || q.ids.includes(f.id)));
         const genreOf = (f) => GENRES[f.id.slice(0, 2)] ?? [];
         const genres = q.category ? Object.entries(inCat.flatMap(genreOf).reduce((acc, g) => ({ ...acc, [g]: (acc[g] ?? 0) + 1 }), {})) : [];
         const items = inCat.filter((f) => !q.genre || genreOf(f).includes(q.genre))

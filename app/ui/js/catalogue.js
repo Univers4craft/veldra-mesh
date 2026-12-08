@@ -18,6 +18,7 @@ import { executablesCheck } from './fiche-executables.js';
 import { healthWithRecheck } from './fiche-recheck.js';
 import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './fiche-parts.js';
 import { followButton } from './channels.js';
+import { laterButton, laterIds, laterMark } from './later.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
@@ -44,7 +45,7 @@ export function initCatalogue() {
     bindDialog(dialog);
 
     const state = {
-        category: null, genre: null, query: '', offset: 0, loaded: false, request: 0,
+        category: null, genre: null, query: '', offset: 0, loaded: false, request: 0, later: false,
         mode: 'affiches', items: [], memo: { recent: [], waiting: [] }, work: null,
     };
     // « Voir tous les torrents de la série » : bandeau au-dessus de la grille.
@@ -88,6 +89,8 @@ export function initCatalogue() {
             genre: state.genre,
             query: state.query,
             work: state.work?.work ?? null,
+            // « À voir plus tard » : seulement les fiches gardées (aucune → rien).
+            ...(state.later ? { ids: laterIds().length ? laterIds() : ['-'] } : {}),
             offset: state.offset,
             limit: PAGE,
         };
@@ -99,7 +102,7 @@ export function initCatalogue() {
         try {
             const result = await api.catalogueSearch(query());
             if (ticket !== state.request) return; // une recherche plus récente a pris le relais
-            renderChips(chips, result.counts, state.category);
+            renderChips(chips, result.counts, state.category, state.later);
             renderGenres(genres, result.genres ?? [], state.genre, result.total);
             lastCounts = JSON.stringify([result.counts, result.genres, result.total]);
             if (!append) state.memo = { recent: [], waiting: [] };
@@ -183,7 +186,7 @@ export function initCatalogue() {
             const counts = JSON.stringify([result.counts, result.genres, result.total]);
             if (counts === lastCounts) return;
             lastCounts = counts;
-            renderChips(chips, result.counts, state.category);
+            renderChips(chips, result.counts, state.category, state.later);
             renderGenres(genres, result.genres ?? [], state.genre, result.total);
             more.hidden = state.offset + PAGE >= result.total;
             view.querySelector('[data-cat-empty]').hidden = result.total > 0 || grid.children.length > 0;
@@ -195,9 +198,10 @@ export function initCatalogue() {
     setInterval(refreshCounts, 30_000);
 
     chips.addEventListener('click', (event) => {
-        const chip = event.target.closest('[data-category]');
+        const chip = event.target.closest('[data-category], [data-later]');
         if (!chip) return;
-        state.category = chip.dataset.category || null;
+        state.later = 'later' in chip.dataset;
+        state.category = state.later ? null : chip.dataset.category || null;
         state.genre = null;
         load();
     });
@@ -231,7 +235,11 @@ export function initCatalogue() {
         search.value = suggest.dataset.title;
         search.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const makeCard = (item) => card(item, () => openFiche(dialog, item.id), images);
+    const makeCard = (item) => {
+        const node = card(item, () => openFiche(dialog, item.id), images);
+        node.append(laterMark(item));
+        return node;
+    };
     const drawShowcase = () => renderShowcase(showcase, state.items, {
         byGenre: Boolean(state.category), makeCard, images, open: (item) => openFiche(dialog, item.id),
     });
@@ -272,6 +280,16 @@ export function initCatalogue() {
         else refreshCounts();
     });
     document.addEventListener('catalogue:changed', () => { state.loaded = false; });
+    document.addEventListener('catalogue:later', () => {
+        state.later = true;
+        state.category = null;
+        state.genre = null;
+        load();
+    });
+    document.addEventListener('later:changed', () => {
+        if (state.later) load();
+        else chips.querySelector('[data-later] .chip__count')?.replaceChildren(String(laterIds().length));
+    });
     document.addEventListener('catalogue:reload', () => load());
     document.addEventListener('catalogue:synced', refreshCounts);
 }
@@ -281,16 +299,19 @@ function summary(total, query) {
     return t(total === 1 ? 'cat.totalOne' : 'cat.total', { n: total });
 }
 
-function renderChips(container, counts, active) {
+function renderChips(container, counts, active, later = false) {
     const map = new Map(counts);
     const all = counts.reduce((sum, [, n]) => sum + n, 0);
     const chip = (value, label, n) => el('button', {
         class: 'chip',
         type: 'button',
-        'aria-pressed': String((value || null) === active),
+        'aria-pressed': String(!later && (value || null) === active),
         dataset: { category: value },
     }, label, el('span', { class: 'chip__count', text: n.toLocaleString(locale()) }));
+    const saved = laterIds().length;
     container.replaceChildren(
+        el('button', { class: 'chip chip--later', type: 'button', 'aria-pressed': String(later), dataset: { later: '' } },
+            icon('bookmark', 'icon--sm'), t('later.tab'), el('span', { class: 'chip__count', text: saved.toLocaleString(locale()) })),
         chip('', t('cat.all'), all),
         ...CATEGORIES.map((c) => chip(c, t(`category.${c}`), map.get(c) ?? 0)),
     );
@@ -477,7 +498,7 @@ function ficheView(f) {
         el('div', { class: 'fb-head__tags' }, variantTags(f), healthPill(f)));
 
     const left = el('div', { class: 'fb-col fb-col--left' },
-        poster(f.category, f.title, f.image_hex), download, actions, owned,
+        poster(f.category, f.title, f.image_hex), download, laterButton(f), actions, owned,
         !f.magnet && el('p', { class: 'field__help', text: t('cat.noLink') }));
 
     const center = el('div', { class: 'fb-col fb-col--center' },

@@ -1605,4 +1605,10 @@ export const fr = {
     "resume.seen": "Vu",
     "resume.unsee": "Marquer comme non vu",
     "resume.markSeen": "Marquer comme vu",
+
+    "later.tab": "À voir plus tard",
+    "later.add": "À voir plus tard",
+    "later.remove": "Retirer de « À voir plus tard »",
+    "later.saved": "Gardée pour plus tard",
+    "later.full": "Liste pleine ({n} fiches) : retirez-en quelques-unes d'abord.",
 };
