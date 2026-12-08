@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="css/channels.css">
     <link rel="stylesheet" href="css/subtitles.css">
     <link rel="stylesheet" href="css/later.css">
+    <link rel="stylesheet" href="css/alerts.css">
     <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -351,8 +352,10 @@
                     <button class="chip" type="button" data-tab="toutes" aria-pressed="true" data-i18n="wish.tab.all">Toutes</button>
                     <button class="chip" type="button" data-tab="miennes" aria-pressed="false" data-i18n="wish.tab.mine">Mes demandes</button>
                     <button class="chip" type="button" data-tab="disponibles" aria-pressed="false" data-i18n="wish.tab.available">Disponibles</button>
+                    <button class="chip" type="button" data-tab="alertes" aria-pressed="false"><svg class="icon icon--sm"><use href="#i-bell"/></svg><span data-i18n="alerts.tab">Alertes</span><span class="chip__count" data-alerts-count hidden></span></button>
                 </div>
                 <div class="wish-grid" data-wish-list></div>
+                <div class="alerts" data-alerts hidden></div>
                 <div class="empty card" data-wish-empty hidden>
                     <svg class="icon empty__icon"><use href="#i-wish"/></svg>
                     <h2 data-i18n="wish.emptyTitle">Aucune demande</h2>

@@ -141,6 +141,11 @@ function previewReviews() {
     return { target: 'ab'.repeat(20), can_review: true, rating: { average, count: all.length }, stars, mine: myReview, items };
 }
 const chNow = () => Math.floor(Date.now() / 1000);
+const alerts = [
+    { id: 1, words: 'dune 4k', category: 'film', quality: '2160p', publishers: 'tous', at: 0, seen_at: 0, notified_at: 0, last_hit: chNow() - 1200, fresh: 2 },
+    { id: 2, words: "baldur's gate 3", category: 'jeu', quality: null, publishers: 'sans_douteux', at: 0, seen_at: 0, notified_at: 0, last_hit: null, fresh: 0 },
+    { id: 3, words: 'brandon sanderson', category: 'livre', quality: null, publishers: 'tous', at: 0, seen_at: 0, notified_at: 0, last_hit: chNow() - 90000, fresh: 1 },
+];
 let channels = [
     { publisher: 'c'.repeat(64), name: 'Lecteur_77', fingerprint: 'E41B', at: chNow() - 30 * 86400, notify: true, seen_at: chNow() - 86400, notified_at: chNow() - 7200, fiches: 128, last_added: chNow() - 7200 },
     { publisher: 'd'.repeat(64), name: 'CinéPhil', fingerprint: 'A07C', at: chNow() - 9 * 86400, notify: false, seen_at: chNow(), notified_at: chNow(), fiches: 64, last_added: chNow() - 86400 },
@@ -334,6 +339,25 @@ const commands = {
     catalogue_mask: () => ({ removed: 3 }),
     catalogue_unmask: () => ({ found: true }),
     // Chaînes suivies : deux partageurs déjà suivis.
+    alerts_list: () => ({ items: alerts, max: 50 }),
+    alert_add: ({ words, category, quality, publishers }) => {
+        if (words.trim().length < 2) throw 'Indiquez au moins un mot de deux lettres.';
+        const a = { id: alerts.length + 1, words: words.trim(), category, quality, publishers, at: chNow(), seen_at: chNow(), notified_at: chNow(), last_hit: null, fresh: 0 };
+        alerts.push(a);
+        return a;
+    },
+    alert_update: ({ id, words, category, quality, publishers }) => {
+        Object.assign(alerts.find((a) => a.id === id), { words, category, quality, publishers });
+        return {};
+    },
+    alert_remove: ({ id }) => {
+        alerts.splice(alerts.findIndex((a) => a.id === id), 1);
+        return { found: true };
+    },
+    alerts_seen: ({ id }) => {
+        alerts.filter((a) => id === null || a.id === id).forEach((a) => { a.fresh = 0; });
+        return {};
+    },
     channels_list: () => ({ items: channels.map((c) => ({ ...c, fresh: c.seen_at < chNow() - 3600 ? 3 : 0 })) }),
     channel_follow: ({ publisher, name }) => {
         if (!channels.some((c) => c.publisher === publisher)) channels.push({ publisher, name, fingerprint: publisher.slice(0, 4).toUpperCase(), at: chNow(), notify: true, seen_at: chNow(), notified_at: chNow(), fiches: 12, last_added: chNow() - 7200 });

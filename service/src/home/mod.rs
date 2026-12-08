@@ -3,6 +3,7 @@
 //! partage, doublons et demandes. Un seul fil fait le tour toutes les
 //! minutes ; les routes de l'API locale sont dans `api`.
 
+pub mod alerts;
 pub mod api;
 pub mod channels;
 pub mod duplicates;
@@ -36,6 +37,7 @@ pub struct Home {
     pub notices: Arc<notify::Notices>,
     pub follows: follows::Follows,
     pub channels: channels::Channels,
+    pub alerts: alerts::Alerts,
     pub goals: goals::Goals,
     pub wishes: wishes::Wishes,
     engine: Engine,
@@ -60,6 +62,7 @@ impl Home {
             notices: notify::Notices::open(dir.join("notifications.json")),
             follows: follows::Follows::open(dir.join("suivis.json")),
             channels: channels::Channels::open(dir.join("chaines.json")),
+            alerts: alerts::Alerts::open(dir.join("alertes.json")),
             goals: goals::Goals::open(dir.join("objectifs.json")),
             wishes: wishes::Wishes::open(key, dir.join("demandes.json")),
             engine,
@@ -114,14 +117,24 @@ impl Home {
             notify::push(kind, &[("name", &name)], Some("app:goals"));
         }
 
-        let (found, fulfilled, published) = {
+        let (found, fulfilled, published, alerted) = {
             let cat = self.readers.heavy();
+            let now = crate::import::text::now();
             (
                 self.follows.check(&cat),
                 self.wishes.fulfilled(&cat),
-                self.channels.check(&cat, crate::import::text::now()),
+                self.channels.check(&cat, now),
+                self.alerts.check(&cat, now),
             )
         };
+        for (words, n, fiche) in alerted {
+            let kind = if n == 1 { "alerte" } else { "alerte_n" };
+            notify::push(
+                kind,
+                &[("words", &words), ("n", &n.to_string())],
+                Some(&format!("fiche:{fiche}")),
+            );
+        }
         for (name, n, fiche) in published {
             let link = fiche.map_or_else(|| "#chaines".to_owned(), |f| format!("fiche:{f}"));
             let kind = if n == 1 { "chaine" } else { "chaine_n" };

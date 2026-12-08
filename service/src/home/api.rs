@@ -95,6 +95,42 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
         (Method::Delete, ["v1", "chaines", key]) => {
             Ok(json!({ "found": home.channels.remove(key) }))
         }
+        // Alertes par mot-clé (onglet « Alertes » de Demandes).
+        (Method::Get, ["v1", "alertes"]) => {
+            let cat = home.readers.get();
+            Ok(json!({ "items": home.alerts.view(&cat), "max": super::alerts::MAX }))
+        }
+        (Method::Post, ["v1", "alertes"]) => {
+            body::<super::alerts::AlertInput>(request).and_then(|a| {
+                let alert = home
+                    .alerts
+                    .add(a, crate::import::text::now())
+                    .map_err(|e| (400, e))?;
+                Ok(json!(alert))
+            })
+        }
+        (Method::Post, ["v1", "alertes", "vues"]) => {
+            #[derive(Deserialize, Default)]
+            #[serde(default)]
+            struct Seen {
+                id: Option<u32>,
+            }
+            body::<Seen>(request).map(|s| {
+                home.alerts.mark_seen(s.id, crate::import::text::now());
+                json!({})
+            })
+        }
+        (Method::Put, ["v1", "alertes", id]) => match id.parse::<u32>() {
+            Ok(id) => body::<super::alerts::AlertInput>(request).and_then(|a| {
+                home.alerts.update(id, a).map_err(|e| (400, e))?;
+                Ok(json!({}))
+            }),
+            Err(_) => Err((404, "Alerte introuvable.".to_owned())),
+        },
+        (Method::Delete, ["v1", "alertes", id]) => match id.parse::<u32>() {
+            Ok(id) => Ok(json!({ "found": home.alerts.remove(id) })),
+            Err(_) => Err((404, "Alerte introuvable.".to_owned())),
+        },
         (Method::Get, ["v1", "suivis"]) => Ok(follows(home)),
         (Method::Post, ["v1", "suivis"]) => {
             #[derive(Deserialize)]

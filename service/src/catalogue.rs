@@ -11,6 +11,7 @@ use veldra_core::fiche::{Category, Fiche};
 use veldra_core::genres::{genres_of, is_known, rules as genre_rules};
 use veldra_core::identity::fingerprint_of;
 
+pub mod alerts;
 mod by_work;
 pub mod channels;
 mod complements;

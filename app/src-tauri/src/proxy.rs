@@ -231,6 +231,54 @@ pub async fn channels_seen(publisher: Option<String>) -> CommandResult<Value> {
     service("POST", "/v1/chaines/vues".into(), Some(body)).await
 }
 
+/// Alertes par mot-clé (onglet « Alertes » de Demandes).
+#[tauri::command]
+pub async fn alerts_list() -> CommandResult<Value> {
+    service("GET", "/v1/alertes".into(), None).await
+}
+
+fn alert_body(
+    words: String,
+    category: Option<String>,
+    quality: Option<String>,
+    publishers: String,
+) -> Value {
+    json!({ "words": words, "category": category, "quality": quality, "publishers": publishers })
+}
+
+#[tauri::command]
+pub async fn alert_add(
+    words: String,
+    category: Option<String>,
+    quality: Option<String>,
+    publishers: String,
+) -> CommandResult<Value> {
+    let body = alert_body(words, category, quality, publishers);
+    service("POST", "/v1/alertes".into(), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn alert_update(
+    id: u32,
+    words: String,
+    category: Option<String>,
+    quality: Option<String>,
+    publishers: String,
+) -> CommandResult<Value> {
+    let body = alert_body(words, category, quality, publishers);
+    service("PUT", format!("/v1/alertes/{id}"), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn alert_remove(id: u32) -> CommandResult<Value> {
+    service("DELETE", format!("/v1/alertes/{id}"), None).await
+}
+
+#[tauri::command]
+pub async fn alerts_seen(id: Option<u32>) -> CommandResult<Value> {
+    service("POST", "/v1/alertes/vues".into(), Some(json!({ "id": id }))).await
+}
+
 /// Sources proposées par les autres utilisateurs.
 #[tauri::command]
 pub async fn catalogue_proposals() -> CommandResult<Value> {

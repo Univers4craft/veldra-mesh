@@ -280,6 +280,16 @@ export function initCatalogue() {
         else refreshCounts();
     });
     document.addEventListener('catalogue:changed', () => { state.loaded = false; });
+    // « Voir » d'une alerte : ses mots, dans sa catégorie.
+    document.addEventListener('catalogue:search', (event) => {
+        state.later = false;
+        state.work = null;
+        showWork();
+        state.category = event.detail.category ?? null;
+        state.genre = null;
+        search.value = event.detail.query;
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     document.addEventListener('catalogue:later', () => {
         state.later = true;
         state.category = null;
