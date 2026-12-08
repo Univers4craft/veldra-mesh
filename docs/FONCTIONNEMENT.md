@@ -106,16 +106,21 @@ ce PC.
   morts exclus, fiches sans lien magnet jamais rendues. Quand le catalogue trouve moins
   de 5 fiches, la question part chez les autres Veldra comme avec le bouton de recherche
   (#15), si l'échange avec les pairs est activé.
-- Réseau local (choix explicite dans les Réglages, coupé par défaut) : un second serveur
-  écoute sur TCP 47818, ne sert que `/torznab/api`, et refuse toute adresse qui n'est
-  pas locale (10/8, 172.16/12, 192.168/16, 100.64/10 de Tailscale, fc00::/7, fe80::/10).
-  La clé reste exigée.
+- Réseau local (interrupteur dans les Réglages, ouvert par défaut depuis la version 2
+  de `torznab.json`) : l'API locale écoute sur `0.0.0.0:47811`. Toute demande qui ne
+  vient pas de 127.0.0.1 reçoit 403, sauf `/torznab/api` depuis une adresse locale
+  (10/8, 172.16/12, 192.168/16, 100.64/10 de Tailscale, fc00::/7, fe80::/10), et la clé
+  reste exigée. Le jeton de l'application ne sert donc jamais hors du PC. L'adresse
+  affichée est celle de la carte de la box (avant Tailscale, puis les ponts Docker/VM),
+  car `127.0.0.1` désigne le conteneur pour un Prowlarr dans Docker. L'ancien port
+  réservé TCP 47818 répond encore pour les Prowlarr déjà réglés dessus.
 - Sur le relais (Réglages › Serveur, en bas) : le relais sert la même API, avec sa
   propre clé, pour un Prowlarr qui doit marcher quand le PC est éteint. La page lit
   l'état par SSH (`veldra-relais torznab etat|cle|lan-oui|lan-non`, qui passe par l'API
   locale du relais) et propose trois voies, sans jamais ouvrir le relais à Internet :
-  Prowlarr sur le serveur (`127.0.0.1:47811`), Tailscale ou Docker (réseau privé du
-  relais, port 47818, adresses publiques refusées même avec la clé), ou un tunnel SSH
+  Prowlarr sur le serveur (`127.0.0.1:47811`), réseau local, Tailscale ou Docker
+  (`http://<adresse du serveur>:47811/torznab`, adresses publiques refusées même avec
+  la clé ; l'image Docker publie le port 47811), ou un tunnel SSH
   (`ssh -N -L 47821:127.0.0.1:47811 compte@serveur`, URL `http://127.0.0.1:47821/torznab`).
 
 ## Sources du catalogue
@@ -420,8 +425,9 @@ box (UPnP, renouvelée toutes les 20 minutes, à activer soi-même). Ports par d
 (torrents), TCP 47812 (fiches et relais Iroh), UDP 47814 (DHT). Iroh utilise en plus
 UDP 47812 (connexions directes) et UDP 47817 (découverte d'adresse du relais) : ouverts
 par UPnP s'il est activé, sinon Iroh passe par le hole punching ou un relais. L'API
-Torznab ouverte au réseau local (Réglages › Torznab) écoute sur TCP 47818, jamais
-ouvert par UPnP. Un
+Torznab ouverte au réseau local (Réglages › Torznab) répond sur TCP 47811 (et l'ancien
+47818), jamais ouvert par UPnP ; « Autoriser dans le pare-feu » ne l'ouvre qu'aux
+réseaux locaux. Un
 changement de port s'applique au redémarrage du service (bouton dans les réglages).
 
 ## Service d'arrière-plan

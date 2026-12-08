@@ -17,7 +17,7 @@ import { t } from '../i18n.js';
 import { el, errorMessage, icon, setLoading, toast } from '../ui.js';
 
 const IMAGE = 'ghcr.io/veldra-opensource/veldra-mesh:latest';
-const PORTS = ['47812:47812/tcp', '47812:47812/udp', '47813:47813/tcp', '47814:47814/udp', '47817:47817/udp', '47820:47820/tcp', '47821:47821/tcp'];
+const PORTS = ['47812:47812/tcp', '47812:47812/udp', '47813:47813/tcp', '47814:47814/udp', '47817:47817/udp', '47820:47820/tcp', '47821:47821/tcp', '47811:47811/tcp'];
 
 /** Dossier du projet sur chaque NAS, et exemple de dossier à partager. */
 const PLACES = {
@@ -97,7 +97,7 @@ export function composeFile({ base, puid, pgid, folders, token }) {
         `      - ${dir}/telechargements:/telechargements`,
         ...shares.map((s) => `      - ${quote(`${s.path}:/partages/${s.name}:ro`)}`),
         '    ports:',
-        ...PORTS.map((p) => `      - "${p}"${p.startsWith('4782') ? `   # ${t('srvdk.never')}` : ''}`),
+        ...PORTS.map((p) => `      - "${p}"${p.startsWith('4782') || p.startsWith('47811') ? `   # ${t('srvdk.never')}` : ''}`),
     ];
     const vol = (v) => `-v ${/\s/.test(v) ? `"${v}"` : v}`;
     const run = [

@@ -5,8 +5,11 @@
  * joindre le relais sans jamais l'ouvrir à Internet.
  *
  *  - Prowlarr sur le serveur lui-même : 127.0.0.1, rien à ouvrir.
- *  - Prowlarr ailleurs, par Tailscale (ou un autre réseau privé) : le relais
- *    accepte alors le port 47818, mais seulement depuis des adresses privées.
+ *  - Prowlarr ailleurs, sur le réseau local, Tailscale ou Docker : le relais
+ *    accepte le port 47811 depuis des adresses privées seulement (Torznab
+ *    seul, avec la clé). L'adresse proposée d'abord est celle par laquelle
+ *    l'application joint le serveur : dans Docker, les adresses vues par le
+ *    relais sont celles du conteneur, injoignables depuis le réseau.
  *  - Prowlarr ailleurs, par un tunnel SSH : rien à ouvrir sur le serveur.
  */
 import { api } from '../api.js';
@@ -77,7 +80,11 @@ export function relayTorznab() {
     const lanUrls = () => {
         const urls = state?.lan_urls ?? [];
         const tailscale = urls.filter((u) => /\/\/100\./.test(u));
-        return [...tailscale, ...urls.filter((u) => !tailscale.includes(u))];
+        const host = server?.host && !/^(localhost|127\.)/.test(server.host)
+            ? [`http://${server.host.includes(':') ? `[${server.host}]` : server.host}:${state?.lan_port ?? 47811}/torznab`]
+            : [];
+        const rest = [...tailscale, ...urls.filter((u) => !tailscale.includes(u))];
+        return [...host, ...rest.filter((u) => !host.includes(u))];
     };
     const tunnelCommand = () => {
         const port = server?.port && server.port !== 22 ? ` -p ${server.port}` : '';

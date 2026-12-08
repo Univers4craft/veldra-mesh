@@ -71,10 +71,12 @@ VOLUME ["/donnees", "/telechargements"]
 
 # 47812/tcp fiches et relais Iroh · 47812/udp Iroh · 47813/tcp torrents
 # 47814/udp DHT · 47817/udp découverte d'adresse Iroh
+# 47811/tcp recherche Torznab pour Prowlarr (réseau local seulement, clé
+# obligatoire ; le reste de l'API ne répond qu'au conteneur lui-même)
 # 47820/tcp connexion directe de l'application (réseau local seulement :
 # ne jamais l'ouvrir dans la box) · 47821/tcp page web du serveur (même
 # interface et même compte que l'application, réseau local seulement).
-EXPOSE 47812/tcp 47812/udp 47813/tcp 47814/udp 47817/udp 47820/tcp 47821/tcp
+EXPOSE 47811/tcp 47812/tcp 47812/udp 47813/tcp 47814/udp 47817/udp 47820/tcp 47821/tcp
 
 HEALTHCHECK --interval=60s --timeout=15s --start-period=3m --retries=3 \
     CMD veldrad status > /dev/null || exit 1

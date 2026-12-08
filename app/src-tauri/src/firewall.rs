@@ -89,6 +89,13 @@ fn ufw_script(n: &NetworkSettings) -> String {
             "ufw allow proto udp from {net} port 1900 comment 'Veldra Mesh tele'"
         ));
     }
+    // Torznab (Prowlarr dans Docker, sur un NAS) : réseau local seulement.
+    for net in TORZNAB_NETS {
+        rules.push(format!(
+            "ufw allow proto tcp from {net} to any port {} comment 'Veldra Mesh Torznab'",
+            veldra_core::local_api::PORT
+        ));
+    }
     if let Some(gw) = veldra_core::network::default_gateway() {
         rules.push(format!(
             "ufw allow proto udp from {gw} comment 'Veldra Mesh UPnP (box)'"
@@ -99,6 +106,13 @@ fn ufw_script(n: &NetworkSettings) -> String {
 
 /// Réseaux locaux d'où peuvent répondre les télés.
 const LAN_NETS: [&str; 3] = ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"];
+/// Réseaux d'où Prowlarr peut chercher (Torznab) : box, Docker, Tailscale.
+const TORZNAB_NETS: [&str; 4] = [
+    "192.168.0.0/16",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "100.64.0.0/10",
+];
 
 fn firewalld_script(n: &NetworkSettings) -> String {
     let box_rule = veldra_core::network::default_gateway()
@@ -116,8 +130,17 @@ fn firewalld_script(n: &NetworkSettings) -> String {
             )
         })
         .collect();
+    let torznab_rules: String = TORZNAB_NETS
+        .iter()
+        .map(|net| {
+            format!(
+                " --add-rich-rule='rule family=ipv4 source address={net} port port={} protocol=tcp accept'",
+                veldra_core::local_api::PORT
+            )
+        })
+        .collect();
     format!(
-        "firewall-cmd --permanent --add-port={}/tcp --add-port={}/tcp --add-port={}/udp --add-port={}/tcp{box_rule}{tv_rules} && firewall-cmd --reload",
+        "firewall-cmd --permanent --add-port={}/tcp --add-port={}/tcp --add-port={}/udp --add-port={}/tcp{box_rule}{tv_rules}{torznab_rules} && firewall-cmd --reload",
         n.torrent_port,
         n.fiche_port,
         n.dht_port,
@@ -211,5 +234,9 @@ mod tests {
         assert!(s.starts_with("ufw allow 50001/tcp"));
         assert!(s.contains("47814/udp"));
         assert!(firewalld_script(&n).contains("--add-port=50001/tcp"));
+        // Torznab : réseau local seulement, jamais « ufw allow 47811/tcp ».
+        assert!(s.contains("ufw allow proto tcp from 192.168.0.0/16 to any port 47811"));
+        assert!(!s.contains("allow 47811/tcp"));
+        assert!(firewalld_script(&n).contains("source address=172.16.0.0/12 port port=47811"));
     }
 }

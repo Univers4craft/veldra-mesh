@@ -23,9 +23,9 @@ let relayConfig = {
 };
 let torznab = {
     key: '5f0c2e9a7b14d8e36a90c1f2b4d7e815', url: 'http://127.0.0.1:47811/torznab', api_path: '/api', local_port: 47811,
-    lan: false, lan_open: false, lan_port: 47818, lan_urls: [], lan_error: null,
+    lan: false, lan_open: false, lan_port: 47811, lan_urls: [], lan_error: null,
 };
-const tzUrls = () => ['http://100.87.41.12:47818/torznab', 'http://172.17.0.1:47818/torznab'];
+const tzUrls = () => ['http://100.87.41.12:47811/torznab', 'http://172.17.0.1:47811/torznab'];
 const docker = () => server.kind === 'direct';
 const test = () => (docker()
     ? { system: 'Docker', machine: 'linux-aarch64', user: '', fingerprint: '', installed: true }

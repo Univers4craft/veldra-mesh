@@ -1,15 +1,20 @@
 //! API Torznab locale : Prowlarr, Sonarr, Radarr… peuvent utiliser Veldra
 //! Mesh comme indexeur et chercher dans le catalogue de fiches.
 //!
-//! - Adresse : `http://127.0.0.1:47811/torznab/api` (le port de l'API
-//!   locale). Prowlarr la décrit en deux morceaux : URL
-//!   `http://127.0.0.1:47811/torznab`, chemin `/api`.
+//! - Adresse : `http://<IP locale du PC>:47811/torznab/api` (le port de
+//!   l'API locale, qui écoute sur toutes les cartes). Prowlarr la décrit en
+//!   deux morceaux : URL `http://192.168.1.20:47811/torznab`, chemin `/api`.
+//!   Un Prowlarr dans Docker ne peut pas utiliser 127.0.0.1 : c'est le
+//!   conteneur lui-même.
 //! - Clé propre à Torznab (`apikey=`), affichée dans Réglages › Torznab,
 //!   distincte du jeton de l'application : elle ne donne accès qu'à la
 //!   recherche, jamais au reste de l'API locale.
-//! - Ouverture au réseau local (Prowlarr sur un NAS) : choix explicite dans
-//!   les Réglages. Un second serveur écoute alors sur `LAN_PORT`, ne sert
-//!   que la recherche Torznab et refuse toute adresse qui n'est pas privée.
+//! - Réseau local (Prowlarr dans Docker, sur un NAS) : ouvert par défaut,
+//!   interrupteur dans les Réglages. Seules les adresses privées (box,
+//!   Docker, Tailscale) sont acceptées, avec la clé ; le reste de l'API
+//!   locale refuse tout ce qui ne vient pas de 127.0.0.1 (voir `api.rs`).
+//!   L'ancien port réservé `LAN_PORT` (47818) répond encore, pour les
+//!   Prowlarr déjà réglés dessus.
 //! - Mêmes règles que le catalogue : fiches masquées (partageurs masqués,
 //!   contenu X si masqué) et torrents morts exclus, fiches sans lien
 //!   magnet jamais rendues. Rien n'est envoyé aux autres Veldra, sauf la
@@ -36,7 +41,8 @@ pub use search::Ask;
 
 /// Chemin de l'API Torznab, sur l'API locale comme sur le réseau local.
 pub const PATH: &str = "/torznab/api";
-/// Port du serveur Torznab ouvert au réseau local (quand on l'a choisi).
+/// Ancien port du serveur Torznab du réseau local, gardé pour les Prowlarr
+/// déjà réglés dessus. L'adresse affichée utilise désormais le port 47811.
 pub const LAN_PORT: u16 = 47_818;
 const CONFIG_FILE: &str = "torznab.json";
 
@@ -54,7 +60,13 @@ struct Config {
     key: String,
     #[serde(default)]
     lan: bool,
+    /// Version des réglages : avant la 2, le réseau local était fermé par
+    /// défaut, et Prowlarr dans Docker ne trouvait jamais Veldra.
+    #[serde(default)]
+    version: u8,
 }
+
+const CONFIG_VERSION: u8 = 2;
 
 pub struct Torznab {
     path: PathBuf,
@@ -79,6 +91,11 @@ impl Torznab {
         if fresh {
             config.key = new_key();
         }
+        let migrated = config.version < CONFIG_VERSION;
+        if migrated {
+            config.lan = true;
+            config.version = CONFIG_VERSION;
+        }
         let me = Arc::new(Self {
             path,
             config: RwLock::new(config.clone()),
@@ -86,13 +103,19 @@ impl Torznab {
             lan_error: Mutex::default(),
             ctx,
         });
-        if fresh {
+        if fresh || migrated {
             let _ = me.save(&config);
         }
         if config.lan {
             me.open_lan();
         }
         me
+    }
+
+    /// Vrai si une demande Torznab venue de cette adresse (autre que ce PC)
+    /// peut être servie : réseau local ouvert et adresse privée.
+    pub fn accepts(&self, ip: IpAddr) -> bool {
+        self.config.read().is_ok_and(|c| c.lan) && is_local(ip)
     }
 
     /// Vrai si cette adresse (chemin et requête) est celle de l'API Torznab.
@@ -137,24 +160,38 @@ impl Torznab {
     pub fn state(&self) -> Value {
         let config = self.config.read().map(|c| c.clone()).unwrap_or_default();
         let open = self.lan.lock().is_ok_and(|l| l.is_some());
-        let lan_urls: Vec<String> = if open {
-            private_ips()
-                .into_iter()
-                .map(|ip| format!("http://{ip}:{LAN_PORT}/torznab"))
-                .collect()
-        } else {
-            Vec::new()
+        let local_url = format!("http://127.0.0.1:{}/torznab", veldra_core::local_api::PORT);
+        // Adresses où le serveur du réseau local répond (ou répondra une fois
+        // ouvert) : la première est celle à donner à Prowlarr. 127.0.0.1 ne
+        // marche que pour un Prowlarr installé directement sur ce PC : dans
+        // Docker ou sur un NAS, « 127.0.0.1 » désigne le conteneur lui-même.
+        let port = veldra_core::local_api::PORT;
+        let lan_urls: Vec<String> = private_ips()
+            .into_iter()
+            .map(|ip| format!("http://{ip}:{port}/torznab"))
+            .collect();
+        let url = match lan_urls.first() {
+            Some(first) if config.lan => first.clone(),
+            _ => local_url.clone(),
         };
         json!({
             "key": config.key,
-            "url": format!("http://127.0.0.1:{}/torznab", veldra_core::local_api::PORT),
+            "url": url,
+            "local_url": local_url,
             "local_port": veldra_core::local_api::PORT,
             "api_path": "/api",
             "lan": config.lan,
-            "lan_open": open,
-            "lan_port": LAN_PORT,
+            // Le port 47811 écoute toujours sur toutes les cartes : l'accès
+            // est ouvert dès que l'interrupteur l'est. `old_port_open` :
+            // l'ancien port 47818.
+            "lan_open": config.lan,
+            "old_port_open": open,
+            "lan_port": port,
             "lan_urls": lan_urls,
-            "lan_error": self.lan_error.lock().ok().and_then(|e| e.clone()),
+            // L'ancien port 47818 qui ne s'ouvre pas ne gêne plus personne :
+            // on ne l'affiche plus comme une erreur.
+            "lan_error": Value::Null,
+            "old_port_error": self.lan_error.lock().ok().and_then(|e| e.clone()),
         })
     }
 
@@ -246,23 +283,65 @@ fn serve_lan(server: &Server, me: &std::sync::Weak<Torznab>) {
     }
 }
 
-/// Adresses IPv4 de cette machine joignables par le serveur du réseau local :
-/// réseau privé (box, Docker) et Tailscale (100.64.0.0/10), Tailscale d'abord.
+/// Adresses IPv4 de cette machine joignables par le serveur du réseau local,
+/// la plus utile d'abord : carte du réseau de la box (192.168.x.x…), puis
+/// Tailscale, puis les ponts virtuels (Docker, machines virtuelles, WSL), dont
+/// l'adresse ne sert qu'aux conteneurs de ce PC.
 fn private_ips() -> Vec<Ipv4Addr> {
     use network_interface::{Addr, NetworkInterface, NetworkInterfaceConfig};
-    let mut ips: Vec<Ipv4Addr> = NetworkInterface::show()
+    let mut ips: Vec<(u8, Ipv4Addr)> = NetworkInterface::show()
         .unwrap_or_default()
         .into_iter()
-        .flat_map(|card| card.addr)
-        .filter_map(|a| match a {
-            Addr::V4(v4) => Some(v4.ip),
-            Addr::V6(_) => None,
+        .flat_map(|card| {
+            let virtual_card = is_virtual_card(&card.name);
+            card.addr.into_iter().filter_map(move |a| match a {
+                Addr::V4(v4) => Some((virtual_card, v4.ip)),
+                Addr::V6(_) => None,
+            })
         })
-        .filter(|ip| is_local(IpAddr::V4(*ip)) && !ip.is_loopback() && !ip.is_link_local())
+        .filter(|(_, ip)| is_local(IpAddr::V4(*ip)) && !ip.is_loopback() && !ip.is_link_local())
+        .map(|(virtual_card, ip)| (rank(ip, virtual_card), ip))
         .collect();
-    ips.sort_by_key(|ip| (!is_tailscale(*ip), *ip));
+    ips.sort();
+    let mut ips: Vec<Ipv4Addr> = ips.into_iter().map(|(_, ip)| ip).collect();
     ips.dedup();
     ips
+}
+
+/// Ordre d'affichage : 0 réseau de la box, 1 Tailscale, 2 pont virtuel.
+fn rank(ip: Ipv4Addr, virtual_card: bool) -> u8 {
+    if is_tailscale(ip) {
+        1
+    } else if virtual_card || is_docker_default(ip) {
+        2
+    } else {
+        0
+    }
+}
+
+/// Cartes réseau virtuelles : Docker, Podman, libvirt, LXC, WSL/Hyper-V…
+fn is_virtual_card(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    const PREFIXES: [&str; 8] = [
+        "br-", "veth", "virbr", "vmnet", "vboxnet", "lxc", "lxd", "cni",
+    ];
+    const ANYWHERE: [&str; 8] = [
+        "docker",
+        "podman",
+        "flannel",
+        "vethernet",
+        "wsl",
+        "hyper-v",
+        "virtualbox",
+        "vmware",
+    ];
+    PREFIXES.iter().any(|p| name.starts_with(p)) || ANYWHERE.iter().any(|p| name.contains(p))
+}
+
+/// 172.17.0.0/16 : réseau par défaut de Docker.
+fn is_docker_default(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    a == 172 && b == 17
 }
 
 fn is_tailscale(ip: Ipv4Addr) -> bool {
@@ -350,6 +429,24 @@ mod tests {
         for ip in private_ips() {
             assert!(is_local(IpAddr::V4(ip)) && !ip.is_loopback());
         }
+    }
+
+    #[test]
+    fn reseau_de_la_box_avant_docker() {
+        let box_ip = Ipv4Addr::new(192, 168, 1, 41);
+        let docker = Ipv4Addr::new(172, 17, 0, 1);
+        let tailscale = Ipv4Addr::new(100, 87, 41, 12);
+        assert!(rank(box_ip, false) < rank(tailscale, false));
+        assert!(rank(tailscale, false) < rank(docker, false));
+        assert!(rank(Ipv4Addr::new(172, 18, 0, 1), true) > rank(box_ip, false));
+        assert!(is_virtual_card("docker0"));
+        assert!(is_virtual_card("br-3f2a9c"));
+        assert!(is_virtual_card("vEthernet (WSL)"));
+        assert!(is_virtual_card("virbr0"));
+        assert!(!is_virtual_card("enp3s0"));
+        assert!(!is_virtual_card("wlan0"));
+        assert!(!is_virtual_card("Ethernet"));
+        assert!(!is_virtual_card("Wi-Fi"));
     }
 
     #[test]

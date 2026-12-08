@@ -41,6 +41,10 @@ services:
       # ouvrir ce port dans la box. Pour le limiter à une carte réseau du
       # NAS : "<adresse locale du NAS>:47820:47820/tcp".
       - "47820:47820/tcp"
+      # Prowlarr, Sonarr, Radarr (Torznab) : réseau local seulement, clé
+      # obligatoire, jamais à ouvrir dans la box. URL dans Prowlarr :
+      # http://<adresse locale du NAS>:47811/torznab, chemin /api.
+      - "47811:47811/tcp"
     # Variante : réseau de l'hôte (plus simple pour le pair à pair, et
     # nécessaire pour l'ouverture automatique des ports par UPnP). Retirez
     # alors la section « ports » ci-dessus.

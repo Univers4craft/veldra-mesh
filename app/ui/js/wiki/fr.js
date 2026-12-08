@@ -18,7 +18,7 @@ export const articles = [
             { list: [
                 "Veldra Mesh allumé sur ce PC.",
                 "Prowlarr installé (sur ce PC, ou sur un NAS ou un autre appareil de la maison).",
-                "Dans **Réglages › Torznab**, trois informations : l'**adresse** (`http://127.0.0.1:47811/torznab`), le **chemin de l'API** (`/api`) et la **clé d'API**. Les boutons **Copier** les mettent dans le presse-papiers.",
+                "Dans **Réglages › Torznab**, trois informations : l'**adresse** (comme `http://192.168.1.20:47811/torznab`, l'adresse locale de votre PC), le **chemin de l'API** (`/api`) et la **clé d'API**. Les boutons **Copier** les mettent dans le presse-papiers.",
             ] },
 
             { h: "Cas 1 : Prowlarr est installé sur ce PC" },
@@ -27,21 +27,21 @@ export const articles = [
                 "Allez dans **Indexers**, puis cliquez sur **Add Indexer**.",
                 "Dans la recherche, tapez `Torznab` et choisissez **Generic Torznab**.",
                 "**Name** : écrivez `Veldra Mesh`.",
-                "**URL** : collez l'adresse copiée dans Réglages › Torznab : `http://127.0.0.1:47811/torznab`.",
+                "**URL** : collez l'adresse copiée dans Réglages › Torznab, comme `http://192.168.1.20:47811/torznab` (`http://127.0.0.1:47811/torznab` marche aussi quand Prowlarr est installé directement sur ce PC, hors Docker).",
                 "**API Path** : laissez ou écrivez `/api`.",
                 "**API Key** : collez la clé copiée dans Réglages › Torznab.",
                 "Cliquez sur **Test** : une coche verte doit apparaître. Puis cliquez sur **Save**.",
             ] },
 
             { h: "Cas 2 : Prowlarr est sur un NAS, un autre PC ou dans Docker" },
-            { p: "Par sécurité, l'adresse `127.0.0.1` ne répond qu'aux logiciels de ce PC. Pour un Prowlarr installé ailleurs dans la maison, il faut ouvrir l'accès au réseau local :" },
+            { p: "L'adresse `127.0.0.1` désigne toujours la machine (ou le conteneur) de Prowlarr lui-même : ailleurs que sur ce PC, il faut l'adresse locale du PC, comme `192.168.1.20`." },
             { steps: [
-                "Dans **Réglages › Torznab**, activez **Ouvrir au réseau local**.",
-                "Une ligne **Depuis le réseau local** apparaît, avec une adresse comme `http://192.168.1.20:47818/torznab`. C'est elle qu'il faut mettre dans le champ **URL** de Prowlarr (le chemin reste `/api`, la clé ne change pas).",
-                "Si Windows (ou le pare-feu du PC) demande d'autoriser Veldra Mesh, acceptez pour le **réseau privé** : le port utilisé est 47818.",
+                "Dans **Réglages › Torznab**, vérifiez que **Ouvrir au réseau local** est activé (c'est le réglage par défaut).",
+                "L'**Adresse (URL)** affichée est alors celle du PC sur votre réseau, comme `http://192.168.1.20:47811/torznab`. Mettez-la dans le champ **URL** de Prowlarr (le chemin reste `/api`, la clé ne change pas).",
+                "Si Windows (ou le pare-feu du PC) demande d'autoriser Veldra Mesh, acceptez pour le **réseau privé** : le port utilisé est 47811. Sous Linux, **Réglages › Réseau › Autoriser dans le pare-feu** l'ouvre au réseau local seulement.",
             ] },
-            { tip: "Prowlarr dans Docker sur ce même PC ? Pour lui, `127.0.0.1` désigne le conteneur, pas votre PC : utilisez aussi l'adresse « Depuis le réseau local »." },
-            { warn: "N'ouvrez jamais le port 47818 dans votre box. Veldra Mesh refuse de toute façon les adresses d'Internet : seules celles du réseau local (et de Tailscale) sont acceptées, avec la clé." },
+            { tip: "Prowlarr dans Docker sur ce même PC ? Pour lui, `127.0.0.1` désigne le conteneur, pas votre PC : utilisez aussi l'adresse locale du PC (`192.168.…`) affichée dans les Réglages." },
+            { warn: "N'ouvrez jamais le port 47811 dans votre box. Veldra Mesh refuse de toute façon les adresses d'Internet : seules celles du réseau local (box, Docker, Tailscale) peuvent faire une recherche, avec la clé. Le reste de Veldra Mesh ne répond qu'à ce PC." },
 
             { h: "Faire profiter Sonarr et Radarr" },
             { p: "Inutile d'ajouter Veldra Mesh dans Sonarr et Radarr à la main : Prowlarr leur transmet ses indexeurs." },
@@ -65,7 +65,7 @@ export const articles = [
             { list: [
                 "**Le Test échoue** : vérifiez que Veldra Mesh est allumé, et que l'URL et la clé ont été collées sans espace en trop.",
                 "**Unauthorized / clé refusée** : la clé a peut-être été changée (bouton **Changer la clé**). Recopiez la nouvelle dans Prowlarr.",
-                "**Prowlarr sur le NAS n'arrive pas à se connecter** : **Ouvrir au réseau local** est-il activé ? Le pare-feu du PC autorise-t-il le port 47818 ?",
+                "**Prowlarr sur le NAS n'arrive pas à se connecter** : **Ouvrir au réseau local** est-il activé ? Le pare-feu du PC autorise-t-il le port 47811 ? L'URL est-elle bien l'adresse locale du PC (pas `127.0.0.1` ni `localhost`) ?",
                 "**Peu de résultats** : le catalogue de votre PC ne contient que les fiches déjà reçues du réseau. Laissez Veldra Mesh allumé, il en reçoit de nouvelles en continu.",
             ] },
         ],

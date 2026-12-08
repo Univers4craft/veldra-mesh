@@ -1,8 +1,11 @@
 //! API locale entre le client graphique et le service d'arrière-plan.
 //!
-//! Le service écoute uniquement sur 127.0.0.1 et exige un jeton aléatoire,
-//! rangé dans un fichier lisible par le seul utilisateur. Un autre compte du
-//! PC, ou une page web, ne peut donc pas interroger le service.
+//! Le service exige un jeton aléatoire, rangé dans un fichier lisible par le
+//! seul utilisateur. Un autre compte du PC, ou une page web, ne peut donc pas
+//! interroger le service. Il écoute sur toutes les cartes réseau
+//! (`listen_address`) pour que Prowlarr (dans Docker, sur un NAS) joigne
+//! l'API Torznab, mais toute demande qui ne vient pas de 127.0.0.1 est
+//! refusée, sauf la recherche Torznab (clé à part, réseau local seulement).
 //!
 //! Avant d'envoyer le jeton, le client vérifie que c'est bien le service qui
 //! écoute (voir `CHALLENGE_PATH`) : un autre programme qui aurait pris le
@@ -28,8 +31,15 @@ pub const CHALLENGE_PATH: &str = "/v1/defi";
 /// Réponse de l'API pendant le démarrage du service (avant qu'il soit prêt).
 pub const STARTING: &str = "Le service démarre…";
 
+/// Adresse où le client joint le service (toujours sur ce PC).
 pub fn address() -> SocketAddrV4 {
     SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT)
+}
+
+/// Adresse d'écoute du service : toutes les cartes, pour l'API Torznab
+/// depuis le réseau local. Le reste de l'API ne répond qu'à 127.0.0.1.
+pub fn listen_address() -> SocketAddrV4 {
+    SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PORT)
 }
 
 /// État du réseau tel que l'affiche le panneau « Réseau et activité ».

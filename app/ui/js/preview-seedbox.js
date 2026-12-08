@@ -80,13 +80,13 @@ export const seedboxCommands = {
 };
 
 const randomKey = () => Array.from({ length: 32 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
-let torznab = { key: randomKey(), url: 'http://127.0.0.1:47811/torznab', api_path: '/api', lan: false, lan_open: false, lan_port: 47818, lan_urls: [], lan_error: null };
+let torznab = { key: randomKey(), url: 'http://127.0.0.1:47811/torznab', api_path: '/api', lan: false, lan_open: false, lan_port: 47811, lan_urls: [], lan_error: null };
 
 export const torznabCommands = {
     torznab_get: () => torznab,
     torznab_renew_key: () => { torznab = { ...torznab, key: randomKey() }; return torznab; },
     torznab_set_lan: ({ lan }) => {
-        torznab = { ...torznab, lan, lan_open: lan, lan_urls: lan ? ['http://192.168.1.20:47818/torznab'] : [] };
+        torznab = { ...torznab, lan, lan_open: lan, lan_urls: lan ? ['http://192.168.1.20:47811/torznab'] : [] };
         return torznab;
     },
 };

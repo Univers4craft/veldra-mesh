@@ -61,7 +61,46 @@ pub(crate) type Reply = Result<serde_json::Value, (u16, String)>;
 /// Ouvre l'API. Échoue si le port est pris, c'est-à-dire si un autre service
 /// Veldra tourne déjà.
 pub fn bind() -> std::io::Result<Server> {
-    Server::http(local_api::address()).map_err(std::io::Error::other)
+    // Un service qui écoute déjà sur 127.0.0.1 seulement (ancienne version)
+    // n'empêche pas toujours d'écouter sur 0.0.0.0 (Windows) : on vérifie
+    // d'abord que personne ne répond sur ce PC.
+    let taken = std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::V4(local_api::address()),
+        std::time::Duration::from_millis(500),
+    )
+    .is_ok();
+    if taken {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AddrInUse,
+            format!("le port {} est déjà pris", local_api::PORT),
+        ));
+    }
+    Server::http(local_api::listen_address()).map_err(std::io::Error::other)
+}
+
+/// Demande venue d'une autre machine que ce PC.
+fn from_elsewhere(request: &Request) -> bool {
+    request.remote_addr().is_none_or(|a| {
+        let ip = match a.ip() {
+            std::net::IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(a.ip(), std::net::IpAddr::V4),
+            ip => ip,
+        };
+        !ip.is_loopback()
+    })
+}
+
+/// Demande venue d'ailleurs : seule la recherche Torznab est servie, et
+/// seulement si l'accès au réseau local est ouvert et l'adresse privée. Tout
+/// le reste (jeton de l'application ou non) est refusé : l'API privée ne
+/// sort jamais de ce PC.
+fn outside_allowed(request: &Request, ready: Option<&Services>) -> bool {
+    let Some(services) = ready else {
+        return false;
+    };
+    crate::torznab::Torznab::handles(request.url())
+        && request
+            .remote_addr()
+            .is_some_and(|a| services.torznab.accepts(a.ip()))
 }
 
 /// Files de demandes, chacune avec ses propres fils : une demande longue
@@ -189,6 +228,10 @@ pub fn serve_early(server: Server, token: String) -> Starting {
         );
         std::thread::spawn(move || {
             while let Ok(request) = server.recv() {
+                if from_elsewhere(&request) && !outside_allowed(&request, ready.get()) {
+                    let _ = request.respond(Response::empty(403));
+                    continue;
+                }
                 // Défi du client, même pendant le démarrage : il vérifie que
                 // c'est bien ce service qui écoute avant d'envoyer le jeton.
                 if request.url().starts_with(local_api::CHALLENGE_PATH) {

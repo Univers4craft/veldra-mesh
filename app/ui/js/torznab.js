@@ -33,6 +33,9 @@ export function initTorznab() {
     const renew = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('tz.renew') });
     const lan = el('input', { class: 'setting__control', type: 'checkbox' });
     const lanError = el('p', { class: 'field__error', hidden: true });
+    // Réseau local fermé : 127.0.0.1 ne marche pas pour un Prowlarr dans
+    // Docker ou sur un autre appareil (c'est le conteneur lui-même).
+    const lanClosed = el('p', { class: 'alert alert--info', hidden: true });
 
     section.replaceChildren(
         el('div', { class: 'section__head' },
@@ -43,6 +46,7 @@ export function initTorznab() {
             el('dt', { text: t('tz.path') }), el('dd', {}, path),
             el('dt', { text: t('tz.key') }), el('dd', {}, key, ' ', copyButton(() => state?.key ?? '')),
             ...lanRow),
+        lanClosed,
         el('div', { class: 'row' }, renew),
         el('div', { class: 'section__group' },
             el('label', { class: 'setting switch' },
@@ -66,8 +70,13 @@ export function initTorznab() {
         key.textContent = state.key;
         lan.checked = state.lan;
         const urls = state.lan_urls ?? [];
-        lanUrls.replaceChildren(...urls.flatMap((u, i) => [i ? el('br') : '', el('code', { class: 'code', text: u })]));
-        lanRow.forEach((n) => { n.hidden = !state.lan_open || !urls.length; });
+        // Autres adresses : les autres cartes (Tailscale, Docker) et 127.0.0.1
+        // pour un Prowlarr installé directement sur ce PC.
+        const others = state.lan_open ? [...urls.slice(1), state.local_url].filter(Boolean) : [];
+        lanUrls.replaceChildren(...others.flatMap((u, i) => [i ? el('br') : '', el('code', { class: 'code', text: u })]));
+        lanRow.forEach((n) => { n.hidden = !others.length; });
+        lanClosed.hidden = state.lan_open || !urls.length;
+        lanClosed.textContent = urls.length ? t('tz.lanClosed', { url: urls[0] }) : '';
         lanError.hidden = !state.lan_error;
         lanError.textContent = state.lan_error ?? '';
     }
