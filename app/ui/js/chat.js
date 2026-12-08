@@ -4,7 +4,6 @@
  * Les messages voyagent chiffrés entre les services des participants.
  */
 import { api } from './api.js';
-import { roomName } from './languages.js';
 import { t } from './i18n.js';
 import { menuItem, openMenu, personHeader } from './person-menu.js';
 import { bindComposer, personRow, renderMessages } from './talk.js';
@@ -27,6 +26,13 @@ export function initChat({ onWriteTo }) {
     let visible = false;
     /** Personnes en ligne (tous salons), pour la carte d'un pseudo. */
     let online = [];
+    // Chat coupé (réglage de ce PC) : ni pastille ni salon visible, mais les
+    // messages continuent d'arriver et sont tous là quand on le réactive.
+    const OFF_KEY = 'veldra.chat.coupe';
+    const item = document.querySelector('[data-chat-item]');
+    const toggle = document.querySelector('[data-chat-toggle]');
+    const offCard = view.querySelector('[data-chat-off]');
+    const isOff = () => prefs.get(OFF_KEY) != null;
 
     const composer = bindComposer(view.querySelector('[data-chat-form]'), async (text, replyTo, attachment) => {
         try {
@@ -39,9 +45,48 @@ export function initChat({ onWriteTo }) {
         }
     });
 
+    toggle.addEventListener('change', () => setEnabled(toggle.checked));
+    view.querySelector('[data-chat-on]').addEventListener('click', () => setEnabled(true));
+
+    function setEnabled(on) {
+        if (on === !isOff()) return;
+        if (on) {
+            const since = Number(prefs.get(OFF_KEY));
+            const n = messages.filter((m) => m.sent_at > since && m.from !== me).length;
+            prefs.remove(OFF_KEY);
+            toast(n ? t('chat.backOnCount', { n }) : t('chat.backOn'));
+        } else {
+            prefs.set(OFF_KEY, String(Math.floor(Date.now() / 1000)));
+        }
+        applyOff();
+        show(visible);
+        if (on && visible) composer.focus();
+    }
+
+    function applyOff() {
+        const off = isOff();
+        toggle.checked = !off;
+        setText('[data-chat-toggle-label]', t(off ? 'chat.off' : 'chat.on'), view);
+        item.toggleAttribute('data-off', off);
+        view.toggleAttribute('data-off', off);
+        offCard.hidden = !off;
+        view.querySelector('.talk').inert = off;
+        if (off) badge.hidden = true;
+    }
+    applyOff();
+
+    // Pendant la coupure : combien de messages attendent dans le salon.
+    function showWaiting() {
+        const since = Number(prefs.get(OFF_KEY));
+        const n = messages.filter((m) => m.sent_at > since && m.from !== me).length;
+        const count = view.querySelector('[data-chat-off-count]');
+        count.hidden = n === 0;
+        count.textContent = t('chat.offWaiting', { n });
+    }
+
     document.addEventListener('view:show', (event) => {
         visible = event.detail === 'chat';
-        if (visible) {
+        if (visible && !isOff()) {
             markRead();
             refresh();
             refreshPeople();
@@ -53,7 +98,6 @@ export function initChat({ onWriteTo }) {
         try {
             const reply = await api.chatMessages();
             room = reply.room;
-            setText('[data-chat-room-name]', t('chat.room', { room: roomName(room) }), view);
             messages = reply.messages;
             show();
         } catch {
@@ -64,7 +108,8 @@ export function initChat({ onWriteTo }) {
     function show(toBottom = false) {
         renderMessages(list, messages, { me, toBottom, onReply: (m) => composer.setReply(m), onHide: hide, onPerson: showCard });
         view.querySelector('[data-chat-empty]').hidden = messages.length > 0;
-        if (visible) markRead();
+        if (isOff()) showWaiting();
+        else if (visible) markRead();
         else showUnread();
     }
 

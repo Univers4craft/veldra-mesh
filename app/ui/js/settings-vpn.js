@@ -40,6 +40,7 @@ export function initVpn() {
         section.querySelector('[data-vpn-on-title]').textContent = t('vpn.onTitle', { name: vpn.interface });
         section.querySelector('[data-vpn-cut-title]').textContent = t('vpn.cutTitle', { name: vpn.interface });
         drawTunnels(vpn);
+        drawPort(vpn);
     }
 
     const list = section.querySelector('[data-vpn-wg-list]');
@@ -85,6 +86,67 @@ export function initVpn() {
                 remove);
         }));
     }
+
+    const portForm = section.querySelector('[data-vpn-port]');
+    const portState = portForm.querySelector('[data-vpn-port-state]');
+
+    /** Port ouvert par le VPN (NAT-PMP) : réglage et état en direct. */
+    function drawPort(vpn) {
+        const pf = vpn.port_forward ?? {};
+        portForm.querySelector('[data-vpn-port-toggle]').checked = vpn.port_forward_enabled !== false;
+        const gateway = portForm.querySelector('[data-vpn-port-gateway]');
+        if (document.activeElement !== gateway) gateway.value = vpn.gateway_setting ?? '';
+        const vars = {
+            port: pf.port ?? '',
+            listening: pf.listening_port ?? '',
+            ip: pf.public_ip ?? '',
+            gateway: pf.gateway ?? '',
+            ago: pf.renewed_secs_ago ?? 0,
+            detail: pf.detail ?? '',
+        };
+        let key = `vpn.port_${pf.state ?? 'sans_vpn'}`;
+        if (pf.state === 'actif' && pf.public_ip) key = 'vpn.port_actif_ip';
+        portState.textContent = t(key, vars);
+        portState.className = 'vpn-port__state'
+            + (pf.state === 'actif' ? ' vpn-port__state--ok' : '')
+            + (pf.state === 'indisponible' || pf.state === 'a_appliquer' ? ' vpn-port__state--warn' : '');
+    }
+
+    portForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = portForm.querySelector('[data-vpn-port-save]');
+        button.disabled = true;
+        try {
+            const current = await api.settings();
+            const saved = await api.saveSettings({
+                ...current,
+                network: {
+                    ...current.network,
+                    vpn_port_forward: portForm.querySelector('[data-vpn-port-toggle]').checked,
+                    vpn_gateway: portForm.querySelector('[data-vpn-port-gateway]').value.trim(),
+                },
+            });
+            document.dispatchEvent(new CustomEvent('settings:changed', { detail: saved }));
+            await api.restartService();
+            toast(t('vpn.applied'));
+            setTimeout(refresh, 8000);
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    // L'état du port bouge tout seul (renouvellement, reconnexion du VPN) :
+    // relu toutes les 15 s tant que la page VPN est affichée.
+    setInterval(async () => {
+        if (section.offsetParent === null || document.hidden) return;
+        try {
+            drawPort(await api.vpnStatus());
+        } catch {
+            // Service en redémarrage : on réessaiera au prochain tour.
+        }
+    }, 15000);
 
     /** Enregistre la carte (ou le tunnel) choisie et relance le service. */
     async function choose(name) {

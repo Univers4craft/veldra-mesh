@@ -107,6 +107,8 @@ Veldra Mesh uses BitTorrent for files. As with any BitTorrent client, **your IP 
 
 To hide your IP address and traffic, use a VPN. In **Settings › VPN**, pick your VPN's network adapter: Veldra Mesh will only use it, and **cuts everything** (DHT, peers, trackers) if the VPN drops, then resumes on its own when it comes back. With no VPN selected, a warning reminds you that your public IP is visible.
 
+If your VPN opens a port (Proton VPN with “Port forwarding”, over NAT-PMP), Veldra Mesh asks for it, renews it every 45 seconds and follows its changes on every reconnection: others can connect to you even behind the VPN.
+
 ### Other protections
 
 - Peers announced with a local or private address are ignored, so a malicious peer cannot target your local network.
@@ -128,6 +130,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 Already done:
 
 - Ten new features (next version): sharing duration chosen per torrent (1, 2, 7 or 30 days); follow a sharer (Discover › Followed channels, with a notification for each new entry); subtitles in the viewer (files from the torrent, .srt added by hand, OpenSubtitles search with your own key); playback resume and "watched" mark; "Watch later" list; keyword alerts (tab in Requests); "Statistics" app on the Home screen; the same file published several times grouped into one card; Plex / Jellyfin style library through hard links, without stopping sharing; interface in Spanish, German, Italian and Portuguese
+- [VPN-opened port followed automatically](https://github.com/Veldra-opensource/veldra-mesh/issues/147) (next release): with Proton VPN (“Port forwarding”) or another VPN that speaks NAT-PMP, Veldra Mesh asks for the port, renews it every 45 seconds and, when it changes on a reconnection, the torrent engine listens on it and announces it right away; port, public address and state in Settings › VPN
 - [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29) (next release): each sharer gets a score computed on your PC from signed reviews (yours and those of trusted sharers weigh more); a "Doubtful" or "Trap reported" badge on cards, full reputation on the listing, badly rated sharers' listings sorted last, and Settings › Catalogue to hide those reported as traps (default) or doubtful ones too
 - [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (next release): "catalogue changed" and "download finished" events, read-only "Shares" permission, a [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) guide and three example plugins in [docs/exemples-plugins](docs/exemples-plugins)
 - ["Service busy" when opening a listing](https://github.com/Veldra-opensource/veldra-mesh/issues/123): fixed in 0.3.8, counting listings no longer blocks opening them

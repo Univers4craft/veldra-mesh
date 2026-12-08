@@ -438,13 +438,8 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .category
                 .as_deref()
                 .and_then(veldra_core::fiche::Category::parse);
-            let outcome = crate::recherche::ask(
-                &s.peers,
-                &s.catalogue,
-                &s.settings,
-                &ask.query,
-                category,
-            );
+            let outcome =
+                crate::recherche::ask(&s.peers, &s.catalogue, &s.settings, &ask.query, category);
             to_json(outcome)
         }
         (Method::Get, ["v1", "catalogue", "fiche", id]) => {
@@ -477,6 +472,12 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .auto;
             let id = &s.readers.get().current_id(id).map_err(internal)?;
             hidden_adult(s, id)?;
+            if !s.readers.get().health_checkable(id).map_err(internal)? {
+                return Err((
+                    403,
+                    "Cette fiche n'est pas vérifiée sur le réseau (fiche privée ou à vous).".into(),
+                ));
+            }
             let hashes = s.readers.get().fiche_torrents(id).map_err(internal)?;
             if hashes.is_empty() {
                 return Err((404, "Cette fiche n'a pas de torrent à vérifier.".into()));
@@ -802,12 +803,12 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         }
         (Method::Get, ["v1", "createur", "lettres"]) => to_json(s.creator_mail.all()),
         (Method::Get, ["v1", "vpn"]) => {
-            let configured = s
+            let network = s
                 .settings
                 .read()
-                .map(|st| st.network.vpn_interface.clone())
+                .map(|st| st.network.clone())
                 .unwrap_or_default();
-            to_json(crate::vpn::report(&configured))
+            to_json(crate::vpn::report(&network))
         }
         (Method::Post, ["v1", "vpn", "wireguard"]) => {
             #[derive(Deserialize)]

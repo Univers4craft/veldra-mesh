@@ -190,13 +190,8 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
     // Peu de résultats ici : on demande aux autres Veldra, puis on relit.
     if ids.len() < FEW && ask.offset == 0 && text.chars().count() >= 2 {
         let category = (wanted.len() == 1).then(|| wanted[0]);
-        let outcome = crate::recherche::ask(
-            &ctx.peers,
-            &ctx.catalogue,
-            &ctx.settings,
-            &text,
-            category,
-        );
+        let outcome =
+            crate::recherche::ask(&ctx.peers, &ctx.catalogue, &ctx.settings, &text, category);
         if outcome.added > 0 {
             (ids, exact) = collect(ctx, &plan)?;
         }

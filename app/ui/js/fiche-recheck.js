@@ -5,18 +5,19 @@
  * revoit vivante. Voir `catalogue::health` côté service.
  */
 import { api } from './api.js';
-import { healthBlock, healthPill, healthState } from './fiche-parts.js';
+import { healthBlock, healthCheckable, healthPill, needsLocalCheck } from './fiche-parts.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, icon, toast } from './ui.js';
 
 export function healthWithRecheck(f, note = null) {
     const block = healthBlock(f);
-    if (!block || !/xt=urn:btih:/i.test(f.magnet ?? '')) return block;
+    if (!block || !healthCheckable(f)) return block;
     const label = el('span', { text: t('fiche.recheck') });
     const button = el('button', { class: 'btn btn--ghost btn--sm fp-recheck', type: 'button', title: t('fiche.recheckHelp') },
         icon('refresh', 'icon--sm'), label);
-    // `auto` : relevé lancé tout seul à l'ouverture d'une fiche jamais
-    // relevée. Un résultat vide ne la retire pas du catalogue (voir le service).
+    // `auto` : relevé lancé tout seul à l'ouverture d'une fiche que ce PC n'a
+    // jamais mesurée (rien, ou seulement le nombre annoncé par un autre
+    // Veldra). Un résultat vide ne la retire pas du catalogue (voir le service).
     const run = async (auto) => {
         button.disabled = true;
         button.classList.add('is-busy');
@@ -47,7 +48,7 @@ export function healthWithRecheck(f, note = null) {
     if (note) {
         block.append(el('p', { class: `fp-recheck__note fp-recheck__note--${note.tone}`, role: 'status' },
             icon(note.tone === 'ok' ? 'check-circle' : 'info', 'icon--sm'), el('span', { text: note.text })));
-    } else if (!f.health && healthState(f)?.key === 'inconnue') {
+    } else if (needsLocalCheck(f)) {
         queueMicrotask(() => run(true));
     }
     return block;

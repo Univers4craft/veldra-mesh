@@ -241,7 +241,7 @@
             <a class="sidebar__link" href="#telechargements" data-view-link="telechargements"><svg class="icon"><use href="#i-download"/></svg><span class="sidebar__text" data-i18n="nav.downloads">Téléchargements</span><span class="badge sidebar__badge" data-dl-badge hidden></span></a>
             <p class="sidebar__section" data-i18n="nav.community">Communauté</p>
             <a class="sidebar__link" href="#wiki" data-view-link="wiki"><svg class="icon"><use href="#i-book"/></svg><span class="sidebar__text" data-i18n="nav.wiki">Wiki</span></a>
-            <a class="sidebar__link" href="#chat" data-view-link="chat"><svg class="icon"><use href="#i-chat"/></svg><span class="sidebar__text" data-i18n="nav.chat">Chat</span><span class="badge sidebar__badge" data-chat-badge hidden></span></a>
+            <a class="sidebar__link" href="#chat" data-view-link="chat" data-chat-item><svg class="icon"><use href="#i-chat"/></svg><span class="sidebar__text" data-i18n="nav.chat">Chat</span><span class="badge sidebar__badge" data-chat-badge hidden></span></a>
             <a class="sidebar__link" href="#messages" data-view-link="messages"><svg class="icon"><use href="#i-mail"/></svg><span class="sidebar__text" data-i18n="nav.messages">Messages</span><span class="badge sidebar__badge" data-dm-badge hidden></span></a>
         </nav>
         <div class="sidebar__foot">
@@ -502,9 +502,16 @@
                 <div class="view-head">
                     <div>
                         <h1 class="view-head__title" data-i18n="nav.chat">Chat</h1>
-                        <p class="view-head__sub" data-chat-room-name></p>
+                        <p class="view-head__sub lock-note"><svg class="icon icon--sm"><use href="#i-lock"/></svg><span data-i18n="chat.lock">Chiffré : seuls les membres du salon peuvent lire.</span></p>
                     </div>
-                    <p class="lock-note"><svg class="icon icon--sm"><use href="#i-lock"/></svg><span data-i18n="chat.lock">Chiffré : seuls les utilisateurs de Veldra Mesh présents dans le salon peuvent lire.</span></p>
+                    <label class="switch chat-head__switch"><span data-chat-toggle-label data-i18n="chat.on">Chat activé</span><input type="checkbox" data-chat-toggle checked data-i18n-title="chat.toggle" title="Activer ou désactiver le chat" aria-label="Activer ou désactiver le chat"></label>
+                </div>
+                <div class="chat-off card" data-chat-off hidden>
+                    <span class="chat-off__icon"><svg class="icon"><use href="#i-pause"/></svg></span>
+                    <h2 class="chat-off__title" data-i18n="chat.offTitle">Chat temporairement désactivé</h2>
+                    <p class="muted" data-i18n="chat.offText">Vous avez désactivé le chat : plus de pastille ni de notification. Les messages du salon continuent d'arriver en arrière-plan, vous les retrouverez en le réactivant.</p>
+                    <p class="chat-off__count" data-chat-off-count hidden></p>
+                    <button class="btn btn--primary" type="button" data-chat-on><svg class="icon icon--sm"><use href="#i-chat"/></svg><span data-i18n="chat.turnOn">Réactiver le chat</span></button>
                 </div>
                 <div class="talk">
                     <div class="talk__main card">
@@ -986,6 +993,23 @@
                                 </div>
                             </form>
                             </details>
+                            <form class="section__group form vpn-port" data-vpn-port novalidate>
+                                <h3 class="vpn-wg__title" data-i18n="vpn.portTitle">Port ouvert par le VPN</h3>
+                                <label class="setting switch">
+                                    <span class="setting__label" data-i18n="vpn.portToggle">Demander un port au VPN et suivre ses changements</span>
+                                    <span class="setting__help" data-i18n="vpn.portHelp">Derrière un VPN, personne ne peut se connecter à vous, sauf par le port que le VPN ouvre (NAT-PMP). Il change à chaque reconnexion : Veldra Mesh le redemande toutes les 45 secondes et l'utilise aussitôt pour les torrents. Proton VPN : activez « Redirection de port » et choisissez un serveur P2P.</span>
+                                    <input class="setting__control" type="checkbox" name="forward" data-vpn-port-toggle>
+                                </label>
+                                <p class="vpn-port__state" data-vpn-port-state></p>
+                                <label class="field">
+                                    <span class="field__label" data-i18n="vpn.portGateway">Passerelle du VPN (facultatif)</span>
+                                    <input class="input" type="text" name="gateway" autocomplete="off" spellcheck="false" maxlength="15" placeholder="10.2.0.1" data-vpn-port-gateway>
+                                    <span class="field__help" data-i18n="vpn.portGatewayHelp">Vide : la première adresse du réseau du VPN (10.2.0.1 chez Proton VPN).</span>
+                                </label>
+                                <div class="row">
+                                    <button class="btn btn--primary btn--sm" type="submit" data-vpn-port-save data-i18n="vpn.save">Appliquer</button>
+                                </div>
+                            </form>
                         </section>
 
                         <!-- Réglages › Serveur : rempli par js/serveur/index.js. -->

@@ -122,6 +122,8 @@ FICHES.push(
     // Fiche d'un autre partageur, arrivée par le réseau et pas encore relevée
     // sur le DHT : aucune santé connue (cas du filtre « Celles des autres »).
     { ...fiche('d1', 'film', 'Night of the Living Dead', 1968, 'George A. Romero', 1.9 * GB, { realisation: 'George A. Romero', duree: '96 min' }, 'Des survivants se barricadent dans une ferme.'), origin: 'pair', publisher_name: 'Cinephile_42', publisher_fingerprint: '9A2C', magnet: `magnet:?xt=urn:btih:${'d1'.repeat(20)}&dn=Night.of.the.Living.Dead.1968` },
+    // Même cas, mais un autre Veldra a annoncé un nombre de sources.
+    { ...fiche('d2', 'film', 'Carnival of Souls', 1962, 'Herk Harvey', 1.1 * GB, { realisation: 'Herk Harvey', duree: '78 min' }, 'Après un accident, une organiste est hantée par une silhouette.'), origin: 'pair', publisher_name: 'Cinephile_42', publisher_fingerprint: '9A2C', magnet: `magnet:?xt=urn:btih:${'d2'.repeat(20)}&dn=Carnival.of.Souls.1962`, health: { peers: 4000, checked_at: Math.floor(Date.now() / 1000) - 300, alive_at: Math.floor(Date.now() / 1000) - 300, by_peer: true } },
     { ...fiche('c2', 'logiciel', 'Suite Pro 2026 activée', 2026, 'Version complète', 3 * GB, {}, 'Lancez setup.exe.'), publisher_name: 'Free_Soft', publisher_fingerprint: 'F7EE', publisher_rank: 'pieges' },
 );
 // Doublons : la même œuvre en d'autres versions (répartition dans la grille).
@@ -356,7 +358,7 @@ const commands = {
     catalogue_fiche_recheck: async ({ id }) => {
         await new Promise((resolve) => { setTimeout(resolve, 1500); });
         const now = Math.floor(Date.now() / 1000);
-        if (id.startsWith('d1')) return { health: { peers: 14, checked_at: now, alive_at: now }, hidden: false };
+        if (id.startsWith('d1') || id.startsWith('d2')) return { health: { peers: 14, checked_at: now, alive_at: now }, hidden: false };
         return { health: { peers: 0, checked_at: Math.floor(Date.now() / 1000), alive_at: 0 }, hidden: true };
     },
     catalogue_torrent: ({ hash }) => {
@@ -668,7 +670,14 @@ const commands = {
         direct.splice(0, direct.length, ...direct.filter((m) => !rows.includes(m.row)));
         return { effaces: rows.length };
     },
-    vpn_status: () => ({ state: settings.network?.vpn_interface ? 'actif' : 'aucun', interface: settings.network?.vpn_interface ?? '', detected: true, cards: [{ name: 'wg0', vpn: true }, { name: 'enp3s0', vpn: false }, { name: 'wlan0', vpn: false }], tunnels: wgTunnels, wireguard: true, wireguard_missing: false }),
+    vpn_status: () => ({ state: settings.network?.vpn_interface ? 'actif' : 'aucun', interface: settings.network?.vpn_interface ?? '', detected: true, cards: [{ name: 'wg0', vpn: true }, { name: 'enp3s0', vpn: false }, { name: 'wlan0', vpn: false }], tunnels: wgTunnels, wireguard: true, wireguard_missing: false,
+        port_forward_enabled: settings.network?.vpn_port_forward !== false,
+        gateway_setting: settings.network?.vpn_gateway ?? '',
+        port_forward: !settings.network?.vpn_interface
+            ? { state: 'sans_vpn', listening_port: 47813 }
+            : settings.network?.vpn_port_forward === false
+                ? { state: 'desactive', listening_port: 47813 }
+                : { state: 'actif', port: 51234, listening_port: 51234, public_ip: '185.159.157.7', gateway: '10.2.0.1', renewed_secs_ago: 12, detail: '' } }),
     vpn_wireguard_import: () => { const tunnel = { interface: `vwg-fr-${wgTunnels.length + 12}`, endpoint: 'fr-12.protonvpn.net', active: false }; wgTunnels.push(tunnel); return tunnel; },
     vpn_wireguard_remove: ({ name }) => { wgTunnels = wgTunnels.filter((x) => x.interface !== name); return {}; },
     creator_write: () => ({}),

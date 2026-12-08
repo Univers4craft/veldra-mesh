@@ -176,6 +176,21 @@ impl Catalogue {
         rows.collect()
     }
 
+    /// Peut-on chercher le torrent de cette fiche sur le DHT ? Pas pour les
+    /// fiches de l'utilisateur, les fiches de démonstration ni celles taguées
+    /// « prive » : les chercher dirait au DHT qu'on s'intéresse à ce torrent
+    /// (même règle que `health_todo`, qui ne les relève jamais).
+    pub fn health_checkable(&self, id: &str) -> rusqlite::Result<bool> {
+        self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM fiches f
+                 WHERE f.id = ?1 AND f.origin != 'moi' AND f.demo = 0
+                   AND NOT EXISTS (SELECT 1 FROM json_each(f.json, '$.tags')
+                                   WHERE value = 'prive'))",
+            [id],
+            |r| r.get(0),
+        )
+    }
+
     /// La fiche est-elle cachée du catalogue parce que son torrent est mort ?
     pub fn is_hidden(&self, id: &str) -> rusqlite::Result<bool> {
         self.db.query_row(
@@ -422,6 +437,27 @@ mod tests {
         c.record_reports(&[obs(u32::MAX, later)], later).unwrap();
         let h = c.get(&id).unwrap().unwrap().health.unwrap();
         assert_eq!((h.peers, h.by_peer), (MAX_REPORTED, true));
+    }
+
+    #[test]
+    fn les_fiches_perso_ou_privees_ne_sont_jamais_cherchees_sur_le_dht() {
+        let (c, _, id) = setup();
+        assert!(c.health_checkable(&id).unwrap());
+        let (_, sample) = c.since(0, 1).unwrap().remove(0);
+        let key = veldra_core::Identity::generate();
+        let mut body = sample.body.clone();
+        body.title = "Ma fiche à moi".into();
+        body.magnet = Some("magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef".into());
+        body.publisher = key.public_key_hex();
+        let mine = body.clone().sign(&key).unwrap();
+        c.insert(&mine, "moi").unwrap();
+        assert!(!c.health_checkable(&mine.id()).unwrap());
+        body.title = "Fiche privée".into();
+        body.tags = vec!["prive".into()];
+        let private = body.sign(&key).unwrap();
+        c.insert(&private, "pair").unwrap();
+        assert!(!c.health_checkable(&private.id()).unwrap());
+        assert!(!c.health_checkable("inconnue").unwrap());
     }
 
     #[test]

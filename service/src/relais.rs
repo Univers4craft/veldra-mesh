@@ -100,6 +100,7 @@ impl RelayConfig {
             dht_port: self.dht_port,
             vpn_interface: String::new(),
             rendezvous_key: s.network.rendezvous_key,
+            ..Default::default()
         };
         if let (Some(list), Some(root)) = (&self.shares, crate::direct::ecoute::share_root()) {
             s.shares = shares_in(&root, list);
