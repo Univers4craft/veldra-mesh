@@ -88,8 +88,16 @@ pub struct Status {
     pub torrents: Vec<Torrent>,
 }
 
-/// Jeton de session gardé entre deux appels (cookie ou identifiant RPC).
-static SESSION: Mutex<Option<String>> = Mutex::new(None);
+/// Jetons de session gardés entre deux appels (cookie ou identifiant RPC),
+/// un par cible : la seedbox, et le logiciel torrent de ce PC (« Où télécharger »).
+static SESSION: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new());
+
+thread_local! {
+    /// Cible de l'appel en cours ; `block_on` exécute le pilote sur ce fil.
+    static SLOT: std::cell::Cell<&'static str> = const { std::cell::Cell::new(SEEDBOX_SLOT) };
+}
+
+const SEEDBOX_SLOT: &str = "seedbox";
 
 fn path() -> std::path::PathBuf {
     veldra_core::paths::data_dir().join(FILE)
@@ -156,15 +164,34 @@ fn password() -> Result<String, String> {
 }
 
 fn reset_session() {
-    *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    reset_slot(SEEDBOX_SLOT);
+}
+
+/// Oublie le jeton de session d'une cible (adresse ou mot de passe changé).
+pub fn reset_slot(slot: &'static str) {
+    SESSION
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(s, _)| *s != slot);
 }
 
 fn session() -> Option<String> {
-    SESSION.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    let slot = SLOT.with(|s| s.get());
+    SESSION
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|(s, _)| *s == slot)
+        .map(|(_, t)| t.clone())
 }
 
 fn set_session(token: Option<String>) {
-    *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = token;
+    let slot = SLOT.with(|s| s.get());
+    let mut all = SESSION.lock().unwrap_or_else(|e| e.into_inner());
+    all.retain(|(s, _)| *s != slot);
+    if let Some(t) = token {
+        all.push((slot, t));
+    }
 }
 
 fn client() -> Result<reqwest::Client, String> {
@@ -194,22 +221,37 @@ pub enum Answer {
 pub fn run(rt: &tokio::runtime::Handle, ask: Ask<'_>) -> Result<Answer, String> {
     let config = load().ok_or("Aucune seedbox n'est configurée.")?;
     let password = password()?;
+    run_with(rt, SEEDBOX_SLOT, &config, &password, ask)
+}
+
+/// Interroge un logiciel torrent décrit par `config` (la seedbox ou un
+/// logiciel de ce PC) ; `slot` sépare les jetons de session des deux.
+pub fn run_with(
+    rt: &tokio::runtime::Handle,
+    slot: &'static str,
+    config: &Config,
+    password: &str,
+    ask: Ask<'_>,
+) -> Result<Answer, String> {
     let client = client()?;
     let base = url::Url::parse(&config.url).map_err(|_| "Adresse de la seedbox invalide.")?;
     let login = Login {
         client: &client,
         base: &base,
         user: &config.username,
-        password: &password,
+        password,
     };
-    rt.block_on(async {
+    let previous = SLOT.with(|s| s.replace(slot));
+    let answer = rt.block_on(async {
         match config.kind {
             Kind::Qbittorrent => qbittorrent::run(&login, ask).await,
             Kind::Transmission => transmission::run(&login, ask).await,
             Kind::Deluge => deluge::run(&login, ask).await,
             Kind::Rtorrent => rtorrent::run(&login, ask).await,
         }
-    })
+    });
+    SLOT.with(|s| s.set(previous));
+    answer
 }
 
 pub(crate) struct Login<'a> {

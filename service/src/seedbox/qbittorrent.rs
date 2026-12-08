@@ -113,6 +113,10 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
             set_session(None);
             continue;
         }
+        // qBittorrent 5 répond 409 quand le torrent est déjà dans sa liste.
+        if matches!(ask, Ask::Add(_)) && sent.status() == StatusCode::CONFLICT {
+            return Err("Ce torrent est déjà dans la seedbox.".into());
+        }
         if !sent.status().is_success() {
             return Err(format!("La seedbox a répondu {}.", sent.status()));
         }

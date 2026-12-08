@@ -17,6 +17,7 @@ import { bindPorts } from './settings-ports.js';
 import { initVpn } from './settings-vpn.js';
 import { initServeur } from './serveur/index.js';
 import { initTorznab } from './torznab.js';
+import { initDestination } from './destination.js';
 import { initSources } from './sources.js';
 import { initRescan } from './rescan.js';
 import { bindSpeedPlan } from './speed-plan.js';
@@ -51,6 +52,7 @@ export function initSettings({ onRenamed, onDeleted }) {
     initVpn();
     initServeur();
     initTorznab();
+    initDestination(view);
     // Réglage changé ailleurs (contenu X depuis le catalogue, par exemple).
     document.addEventListener('settings:changed', (event) => {
         if (event.detail === current) return;

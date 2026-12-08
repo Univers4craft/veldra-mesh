@@ -72,3 +72,39 @@ pub async fn seedbox_unpublish(hash: String) -> CommandResult<Value> {
     }
     service("DELETE", format!("/v1/seedbox/publier/{hash}"), None).await
 }
+
+// « Où télécharger » : réglage, test et envoi au logiciel torrent de ce PC.
+
+#[tauri::command]
+pub async fn destination_get() -> CommandResult<Value> {
+    service("GET", "/v1/destination".into(), None).await
+}
+
+#[tauri::command]
+pub async fn destination_save(mode: Option<String>, client: Option<Value>) -> CommandResult<Value> {
+    let body = json!({ "mode": mode, "client": client });
+    service("PUT", "/v1/destination".into(), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn client_test() -> CommandResult<Value> {
+    service_timeout(
+        "POST",
+        "/v1/destination/tester".into(),
+        None,
+        SEEDBOX_TIMEOUT,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn client_send(magnet: String) -> CommandResult<Value> {
+    let body = json!({ "magnet": magnet });
+    service_timeout(
+        "POST",
+        "/v1/destination/envoyer".into(),
+        Some(body),
+        SEEDBOX_TIMEOUT,
+    )
+    .await
+}

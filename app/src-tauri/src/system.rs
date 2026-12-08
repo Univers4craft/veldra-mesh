@@ -120,6 +120,30 @@ pub fn open_wireguard_download() -> CommandResult<()> {
     open_in_browser(WIREGUARD_DOWNLOAD)
 }
 
+/// Lien magnet ouvrable par le système : `magnet:?…xt=urn:btih:…`, sans
+/// espace ni caractère de contrôle (rien qui puisse passer pour une option).
+pub fn is_magnet(link: &str) -> bool {
+    link.starts_with("magnet:?")
+        && link.len() < 8192
+        && link.to_ascii_lowercase().contains("xt=urn:btih:")
+        && link.bytes().all(|b| b.is_ascii_graphic())
+}
+
+/// « Où télécharger › Lien magnet » : le logiciel que le système associe aux
+/// liens magnet (µTorrent, BitTorrent, qBittorrent…) reçoit le lien.
+#[tauri::command]
+pub fn open_magnet(magnet: String) -> CommandResult<()> {
+    let magnet = magnet.trim();
+    if !is_magnet(magnet) {
+        return Err("Ce n'est pas un lien magnet valide.".into());
+    }
+    open_in_browser(magnet).map_err(|_| {
+        "Aucun logiciel n'ouvre les liens magnet sur ce PC : installez votre logiciel \
+         torrent ou associez-le aux liens magnet."
+            .to_owned()
+    })
+}
+
 fn open_in_browser(url: &str) -> CommandResult<()> {
     let mut command = if cfg!(windows) {
         // `start` lit `&` comme un séparateur : rundll32 ouvre l'adresse telle quelle.
@@ -244,5 +268,21 @@ pub async fn api_key_test(id: String, state: State<'_, AppState>) -> CommandResu
                 .map_err(|_| "Il manque le secret client IGDB : collez-le dans la ligne juste en dessous, puis testez.".to_owned())?;
             keycheck::twitch(&client, &id, &secret).await
         }
+    }
+}
+
+#[cfg(test)]
+mod magnet_tests {
+    use super::is_magnet;
+
+    #[test]
+    fn seuls_les_vrais_liens_magnet_sont_ouverts() {
+        assert!(is_magnet(
+            "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Film"
+        ));
+        assert!(!is_magnet("https://example.org/a.torrent"));
+        assert!(!is_magnet("magnet:?dn=sans-empreinte"));
+        assert!(!is_magnet("magnet:?xt=urn:btih:abc --option"));
+        assert!(!is_magnet("magnet:?xt=urn:btih:abc\n"));
     }
 }

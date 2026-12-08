@@ -14,13 +14,15 @@ import { frServeur } from './locales/fr-serveur.js';
 import { enServeur } from './locales/en-serveur.js';
 import { frTorznab } from './locales/fr-torznab.js';
 import { enTorznab } from './locales/en-torznab.js';
+import { frDestination } from './locales/fr-destination.js';
+import { enDestination } from './locales/en-destination.js';
 import { frWiki } from './locales/fr-wiki.js';
 import { enWiki } from './locales/en-wiki.js';
 import { TRANSLATED, chatRoom } from './languages.js';
 
 // Accueil, suivi de séries et demandes : textes rangés à part.
-const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab, ...frWiki };
-const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab, ...enWiki };
+const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab, ...frDestination, ...frWiki };
+const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab, ...enDestination, ...enWiki };
 const DICTIONARIES = { fr, en };
 
 let current = 'fr-FR';

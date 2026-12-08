@@ -189,3 +189,22 @@
 @media (prefers-reduced-motion: reduce) {
     .maj__status--fresh { animation: none; }
 }
+
+/* Où télécharger */
+.dest__list { display: grid; gap: var(--space-2); margin-block: var(--space-3); }
+.dest__option { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); cursor: pointer; transition: border-color var(--duration-base) var(--easing), background-color var(--duration-base) var(--easing); }
+.dest__option:hover { border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-border)); }
+.dest__option:has(input:checked) { border-color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 10%, var(--color-background)); }
+.dest__option input { flex: none; margin: 0; accent-color: var(--color-primary); }
+.dest__icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--radius-sm); background-color: var(--color-surface-raised); color: var(--color-primary); }
+.dest__text { display: grid; gap: 2px; min-width: 0; }
+.dest__name { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.dest__desc { font-size: 0.85rem; color: var(--color-text-muted); }
+.dest__panel { display: grid; gap: var(--space-3); margin: calc(-1 * var(--space-2)) 0 var(--space-1) var(--space-8); padding: var(--space-4); border: 1px solid var(--color-border); border-top: 0; border-radius: 0 0 var(--radius-md) var(--radius-md); background-color: var(--color-surface); }
+.dest__panel[hidden] { display: none; }
+.dest__status { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 0.88rem; color: var(--color-text-muted); }
+.dest__status--ok { color: var(--color-success); }
+.dest__status--error { color: var(--color-danger); }
+.dest__panel .form--inline { align-items: start; }
+.dest__panel .segmented { flex-wrap: nowrap; justify-content: flex-start; width: max-content; }
+.dest__panel .segmented span { white-space: nowrap; padding-inline: var(--space-3); }

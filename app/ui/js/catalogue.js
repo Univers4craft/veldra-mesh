@@ -11,7 +11,7 @@ import { ficheChat } from './fiche-chat.js';
 import { ficheExtras } from './fiche-extras.js';
 import { ficheReviews } from './fiche-reviews.js';
 import { renderShowcase } from './catalogue-showcase.js';
-import { seedboxButton } from './seedbox.js';
+import { downloadButton } from './destination.js';
 import { locale, t } from './i18n.js';
 import { bindDialog, debounce, el, errorMessage, formatBytes, formatDate, icon, toast } from './ui.js';
 import { executablesCheck } from './fiche-executables.js';
@@ -525,18 +525,7 @@ function ficheView(f) {
     row(t('cat.licence'), f.licence);
     row(t('cat.published'), f.published_at ? formatDate(f.published_at) : null);
 
-    const download = el('button', { class: 'btn btn--primary btn--block', type: 'button' }, icon('download', 'icon--sm'), t('cat.download'));
-    if (!f.magnet) download.disabled = true;
-    download.addEventListener('click', async () => {
-        try {
-            await api.torrentAdd(f.magnet);
-            toast(t('dl.added', { name: f.title }));
-            location.hash = 'telechargements';
-            download.closest('dialog').close();
-        } catch (err) {
-            toast(errorMessage(err), 'error');
-        }
-    });
+    const download = downloadButton(f);
 
     const exeCheck = executablesCheck(f);
 
@@ -564,7 +553,7 @@ function ficheView(f) {
     const extras = ficheExtras(f);
     const owned = extras.pop();
     const actions = el('div', { class: 'fb-actions' },
-        trailer, torrentFileButton(f), seedboxButton(f), exeCheck.button, allOfWork, ...extras);
+        trailer, torrentFileButton(f), exeCheck.button, allOfWork, ...extras);
     actions.querySelectorAll('.btn').forEach((b) => b.classList.add('btn--sm'));
 
     const head = el('header', { class: 'fb-head' },
