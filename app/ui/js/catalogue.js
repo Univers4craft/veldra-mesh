@@ -20,6 +20,7 @@ import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './
 import { followButton } from './channels.js';
 import { laterButton, laterIds, laterMark } from './later.js';
 import { ficheCopies } from './fiche-copies.js';
+import { moreProgress } from './catalogue-more.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
@@ -129,9 +130,21 @@ export function initCatalogue() {
         };
     }
 
+    // « Charger plus » : panneau animé avec l'étape en cours (voir catalogue-more.js).
+    const progress = moreProgress({
+        more, grid, page: PAGE,
+        onCancel: () => {
+            // La réponse qui arrivera sera ignorée ; le bouton revient.
+            state.request += 1;
+            state.offset = Math.max(0, state.offset - PAGE);
+            more.hidden = false;
+        },
+    });
+
     async function load(append = false) {
         state.offset = append ? state.offset + PAGE : 0;
         const ticket = ++state.request;
+        const suivi = append ? progress.begin() : (progress.end(), null);
         // Au-delà d'un instant sans réponse, le bandeau « Recherche… » s'affiche.
         const slow = append ? 0 : setTimeout(() => {
             if (ticket !== state.request) return;
@@ -139,7 +152,7 @@ export function initCatalogue() {
             showBusy();
         }, LOCAL_BUSY_AFTER);
         try {
-            const result = await api.catalogueSearch(query());
+            const result = await api.catalogueSearch({ ...query(), ...(suivi ? { suivi } : {}) });
             if (ticket !== state.request) return; // une recherche plus récente a pris le relais
             clearTimeout(slow);
             busy.local = false;
@@ -151,10 +164,13 @@ export function initCatalogue() {
             const items = spread(result.items, state.memo, last);
             state.items = append ? [...state.items, ...items] : items;
             const cards = items.map(makeCard);
-            if (append) grid.append(...cards);
-            else grid.replaceChildren(...cards);
+            if (append) {
+                progress.clearSkeletons();
+                grid.append(...cards);
+            } else grid.replaceChildren(...cards);
             if (state.mode === 'vitrine') drawShowcase();
-            more.hidden = last;
+            if (suivi) progress.images(cards).then(() => { if (ticket === state.request) more.hidden = last; });
+            else more.hidden = last;
             showSummary(result);
             showSuggestion(result.suggestion);
             state.loaded = true;
@@ -166,6 +182,11 @@ export function initCatalogue() {
                 clearTimeout(slow);
                 busy.local = false;
                 showBusy();
+                if (suivi) {
+                    progress.end();
+                    state.offset = Math.max(0, state.offset - PAGE);
+                    more.hidden = false;
+                }
             }
             toast(errorMessage(err), 'error');
         }
@@ -278,7 +299,7 @@ export function initCatalogue() {
             lastCounts = counts;
             renderChips(chips, result.counts, state.category, state.later);
             renderGenres(genres, result.genres ?? [], state.genre, result.total);
-            more.hidden = state.offset + PAGE >= result.total;
+            more.hidden = progress.active || state.offset + PAGE >= result.total;
             view.querySelector('[data-cat-empty]').hidden = result.total > 0 || grid.children.length > 0 || busy.remote === remoteKey();
             showSummary(result);
         } catch {

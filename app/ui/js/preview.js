@@ -237,7 +237,23 @@ function majCheck() {
     return { ...maj };
 }
 
+/** Fin de chaque étape d'une recherche suivie, en ms (aperçu `?recherche=lente`). */
+const PREVIEW_STEPS = [400, 1900, 2600, 3600];
+const previewSteps = new Map();
+function previewStep(id) {
+    const start = previewSteps.get(id);
+    if (start === undefined) return { etape: null };
+    const spent = Date.now() - start;
+    const done = PREVIEW_STEPS.filter((end) => end <= spent);
+    return {
+        etape: done.length,
+        durees_ms: done.map((end, i) => end - (PREVIEW_STEPS[i - 1] ?? 0)),
+        fini: done.length === PREVIEW_STEPS.length,
+    };
+}
+
 const commands = {
+    catalogue_etape: ({ id }) => previewStep(id),
     ...boutiqueCommands,
     ...seedboxCommands,
     ...torznabCommands,
@@ -306,7 +322,11 @@ const commands = {
     // `?recherche=lente` : ce PC met 0,9 s, les autres Veldra 6 s.
     catalogue_remote_search: () => new Promise((done) => setTimeout(() => done({ asked: 3, answered: 3, added: 0 }), slowSearch ? 6000 : 600)),
     catalogue_search: async ({ query: q }) => {
-        if (slowSearch && q.limit > 1) await new Promise((done) => setTimeout(done, 900));
+        // « Charger plus » suivi : étapes simulées (voir `catalogue_etape`).
+        if (q.suivi) {
+            previewSteps.set(q.suivi, Date.now());
+            if (slowSearch) await new Promise((done) => setTimeout(done, PREVIEW_STEPS.at(-1)));
+        } else if (slowSearch && q.limit > 1) await new Promise((done) => setTimeout(done, 900));
         const words = q.query.toLowerCase().split(/\s+/).filter(Boolean);
         const hidden = { pieges: ['pieges'], douteux: ['pieges', 'douteux'] }[settings.hide_publishers] ?? [];
         const base = (settings.sources.archive_org ? FICHES : []).filter((f) => !hidden.includes(f.publisher_rank)).filter((f) =>

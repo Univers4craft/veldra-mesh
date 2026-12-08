@@ -55,6 +55,7 @@ export const api = {
     backupRestore: (path, password, parts) => call('backup_restore', { path, password, parts }),
 
     catalogueSearch: (query) => call('catalogue_search', { query }),
+    catalogueStep: (id) => call('catalogue_etape', { id }),
     catalogueRemoteSearch: (query) => call('catalogue_remote_search', { query }),
     catalogueFiche: (id) => call('catalogue_fiche', { id }),
     catalogueCopies: (id) => call('catalogue_copies', { id }),

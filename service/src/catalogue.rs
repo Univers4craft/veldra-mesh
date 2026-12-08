@@ -18,6 +18,7 @@ pub mod channels;
 mod complements;
 pub mod copies;
 mod enrich;
+pub mod etapes;
 mod filters;
 mod fts;
 pub mod hashes;
@@ -104,6 +105,8 @@ pub struct SearchQuery {
     /// Filtres avancés du panneau « Filtres ».
     #[serde(flatten)]
     pub advanced: filters::Advanced,
+    /// Numéro de suivi : l'avancement se lit pendant la recherche (voir `etapes`).
+    pub suivi: Option<String>,
 }
 
 /// Ce que la grille affiche d'une fiche.
@@ -1042,6 +1045,7 @@ impl Catalogue {
     }
 
     pub fn search(&self, q: &SearchQuery) -> rusqlite::Result<SearchResult> {
+        let suivi = etapes::Suiveur::new(q.suivi.as_deref());
         let mut filters: Vec<String> = Vec::new();
         let mut args: Vec<rusqlite::types::Value> = Vec::new();
 
@@ -1093,6 +1097,7 @@ impl Catalogue {
             &format!("SELECT f.category, COUNT(*) FROM fiches f {base_where} GROUP BY f.category"),
             &args,
         )?;
+        suivi.passe(etapes::Etape::Compteurs);
 
         if let Some(cat) = q.category.as_deref().and_then(Category::parse) {
             filters.push("f.category = ?".into());
@@ -1133,6 +1138,7 @@ impl Catalogue {
             )?
             .first()
             .map_or(0, |(_, n)| *n);
+        suivi.passe(etapes::Etape::Partageurs);
 
         // Torrents d'une série, ordre par défaut : saison puis épisode, en
         // nombres (S02E3 avant S02E12), la saison complète en tête de sa saison.
@@ -1196,6 +1202,7 @@ impl Catalogue {
             let mut high_args = args.clone();
             high_args.push(reputation::DOUBTFUL.into());
             let high_total = total.saturating_sub(low_total);
+            suivi.passe(etapes::Etape::Page);
             let mut items = Vec::new();
             if q.offset < high_total {
                 items = self.page(&where_clause(&high), &high_args, order, limit, q.offset)?;
@@ -1207,6 +1214,7 @@ impl Catalogue {
             }
             items
         } else {
+            suivi.passe(etapes::Etape::Page);
             self.page(&full_where, &args, order, limit, q.offset)?
         };
 

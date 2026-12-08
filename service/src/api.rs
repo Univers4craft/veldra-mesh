@@ -433,6 +433,16 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let found = s.readers.heavy().search(&q).map_err(busy)?;
             to_json(found)
         }
+        // Avancement d'une recherche en cours (« Charger plus ») : file rapide.
+        (Method::Get, ["v1", "catalogue", "etape", id]) => {
+            if !crate::catalogue::etapes::valide(id) {
+                return Err((400, "Numéro de suivi invalide.".into()));
+            }
+            match crate::catalogue::etapes::lire(id) {
+                Some(a) => to_json(a),
+                None => Ok(serde_json::json!({ "etape": null })),
+            }
+        }
         // Peu de résultats ici : la question part chez les autres Veldra.
         (Method::Post, ["v1", "catalogue", "recherche-distante"]) => {
             #[derive(serde::Deserialize)]
@@ -1222,6 +1232,7 @@ mod tests {
         assert_eq!(get("/v1/settings"), Kind::Quick);
         assert_eq!(get("/v1/torrents"), Kind::Quick);
         assert_eq!(kind(&Method::Post, "/v1/catalogue/search"), Kind::Catalogue);
+        assert_eq!(kind(&Method::Get, "/v1/catalogue/etape/a1"), Kind::Quick);
         assert_eq!(get("/v1/catalogue/sources"), Kind::Catalogue);
         assert_eq!(get("/v1/catalogue/rescan"), Kind::Catalogue);
         assert_eq!(

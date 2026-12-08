@@ -143,6 +143,7 @@ fn main() {
             backup::backup_pick,
             backup::backup_restore,
             proxy::catalogue_search,
+            proxy::catalogue_etape,
             proxy::catalogue_remote_search,
             proxy::vpn_status,
             proxy::vpn_wireguard_import,

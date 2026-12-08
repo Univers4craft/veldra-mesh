@@ -212,3 +212,44 @@
 @media (prefers-reduced-motion: reduce) {
     .cat-busy, .cat-busy__spin, .cat-busy::after { animation: none; }
 }
+
+/* « Charger plus » : panneau d'avancement et cartes vides (catalogue-more.js). */
+.card-skeleton { display: grid; gap: var(--space-2); align-content: start; }
+.card-skeleton__poster { aspect-ratio: 2 / 3; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: linear-gradient(100deg, var(--color-surface-raised) 30%, color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised)) 50%, var(--color-surface-raised) 70%); background-size: 300% 100%; animation: skeleton-shine 1.6s ease-in-out infinite; animation-delay: var(--delay, 0ms); }
+.card-skeleton__line { height: 10px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface-raised); }
+.card-skeleton__line--short { width: 55%; }
+@keyframes skeleton-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+.more-load { justify-self: center; width: min(560px, 100%); display: grid; gap: var(--space-3); margin-top: var(--space-2); padding: var(--space-4) var(--space-5); border: 1px solid color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-raised)); box-shadow: var(--shadow-md); animation: fade 160ms var(--easing); }
+.more-load[hidden] { display: none; }
+.more-load__head { display: flex; align-items: center; gap: var(--space-3); }
+.more-load__mesh { flex: none; width: 44px; height: 44px; }
+.more-load__mesh line { stroke: var(--color-border); stroke-width: 2; transition: stroke 300ms var(--easing); }
+.more-load__mesh line.is-done { stroke: var(--color-primary); }
+.more-load__mesh circle { fill: var(--color-surface); stroke: var(--color-text-muted); stroke-width: 2; transition: fill 300ms var(--easing), stroke 300ms var(--easing); }
+.more-load__mesh circle.is-done { fill: var(--color-primary); stroke: var(--color-primary); }
+.more-load__mesh circle.is-now { fill: color-mix(in srgb, var(--color-accent) 60%, var(--color-surface)); stroke: var(--color-accent); transform-box: fill-box; transform-origin: center; animation: more-load-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes more-load-pulse { from { transform: scale(0.8); } to { transform: scale(1.25); } }
+.more-load__title { font-weight: 700; font-size: 1.02rem; }
+.more-load__now { color: var(--color-text-muted); font-size: 0.9rem; }
+.more-load__now b { color: var(--color-text); font-weight: 600; }
+.more-load__time { margin-inline-start: auto; align-self: start; white-space: nowrap; color: var(--color-text-muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.more-load__bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.more-load__bar span { position: relative; height: 5px; overflow: hidden; border-radius: 3px; background: var(--color-border); }
+.more-load__bar span.is-done { background: var(--color-primary); }
+.more-load__bar span.is-now { background: color-mix(in srgb, var(--color-primary) 25%, var(--color-border)); }
+.more-load__bar span.is-now::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill, 10%); border-radius: 3px; background: var(--color-primary); transition: width 300ms var(--easing); }
+.more-load__steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; }
+.more-load__steps li { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-muted); }
+.more-load__steps li.is-todo { opacity: 0.55; }
+.more-load__steps li.is-now { color: var(--color-text); font-weight: 600; }
+.more-load__ico { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--radius-full); }
+.more-load__steps li.is-done .more-load__ico { background: var(--color-success); }
+.more-load__steps li.is-done .more-load__ico::after { content: ""; width: 7px; height: 4px; margin-top: -2px; border: solid #fff; border-width: 0 0 2px 2px; rotate: -45deg; }
+.more-load__steps li.is-todo .more-load__ico { border: 2px solid var(--color-border); }
+.more-load__steps li.is-now .more-load__ico { border: 2px solid var(--color-border); border-top-color: var(--color-primary); border-right-color: var(--color-primary); animation: spin 0.8s linear infinite; }
+.more-load__dur { margin-inline-start: auto; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.more-load__cancel { justify-self: center; }
+@media (prefers-reduced-motion: reduce) {
+    .card-skeleton__poster, .more-load, .more-load__mesh circle.is-now, .more-load__steps li.is-now .more-load__ico { animation: none; }
+}

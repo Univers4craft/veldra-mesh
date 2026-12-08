@@ -65,6 +65,16 @@ pub async fn catalogue_search(query: Value) -> CommandResult<Value> {
     }
 }
 
+/// Avancement de la recherche en cours (voir `etapes` côté service) :
+/// lu pendant « Charger plus » pour dire l'étape en cours.
+#[tauri::command]
+pub async fn catalogue_etape(id: String) -> CommandResult<Value> {
+    if id.is_empty() || id.len() > 32 || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Err("Numéro de suivi invalide.".into());
+    }
+    service("GET", format!("/v1/catalogue/etape/{id}"), None).await
+}
+
 /// Pose la recherche aux autres Veldra connectés (voir `recherche` côté
 /// service) : jusqu'à 20 pairs, quelques secondes chacun.
 #[tauri::command]
