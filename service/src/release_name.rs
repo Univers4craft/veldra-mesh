@@ -295,6 +295,14 @@ pub fn parse(raw: &str) -> Release {
                 out.year = base.parse().ok();
             }
             title_done = true;
+        } else if !title_done
+            && !title.is_empty()
+            && matches!(base, "2.0" | "3.0" | "4.0")
+            && tokens.get(i + 1).is_some_and(|n| is_year(n))
+        {
+            // « M3gan.2.0.2025 » : juste avant l'année, c'est un numéro de
+            // suite, pas un nombre de canaux audio.
+            title.push(tok);
         } else if let Some(prefix) = glued_integrale(tok) {
             // « NCIS Los AngelesiNTEGRALE »
             if !title_done {
@@ -608,6 +616,8 @@ mod tests {
                 Some(2015),
             ),
             ("Amélie.2001.SUBFRENCH.DVDRip", "Amélie", Some(2001)),
+            ("M3gan.2.0.2025.Multi.WEBRIP.mp4", "M3gan 2.0", Some(2025)),
+            ("Film.2020.1080p.AAC.2.0.x264", "Film", Some(2020)),
             (
                 "Le.Comte.de.Monte-Cristo.2024.FRENCH.1080p.WEB-DL.EAC3",
                 "Le Comte de Monte-Cristo",
