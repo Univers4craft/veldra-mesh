@@ -28,6 +28,12 @@ const MAX_TRACKERS: usize = 8;
 pub const PRIVATE: &str = "Torrent privé : Veldra Mesh ne publie pas les torrents \
                            des trackers privés (leurs règles l'interdisent).";
 
+/// Erreur affichée quand la seedbox ne dit pas si le torrent est privé et
+/// qu'un de ses trackers pourrait l'être.
+pub const UNKNOWN: &str = "La seedbox ne dit pas si ce torrent est privé et un de \
+                           ses trackers pourrait l'être : par prudence, Veldra Mesh \
+                           ne le publie pas.";
+
 /// Source (au catalogue) de la fiche du torrent `hash`.
 pub fn source_key(publisher: &str, hash: &str) -> String {
     format!("{publisher}:{ID}:{hash}")
@@ -74,6 +80,15 @@ pub fn body(
     let (magnet, had_secret) = crate::import::public_magnet(&magnet);
     if had_secret {
         return Err(PRIVATE.into());
+    }
+    // Logiciel muet sur le drapeau privé (ancien qBittorrent, réponse en
+    // échec) : refus par défaut dès qu'un tracker n'est pas sûrement ouvert.
+    if d.private.is_none()
+        && d.trackers
+            .iter()
+            .any(|t| !crate::import::is_open_tracker(t.trim()))
+    {
+        return Err(UNKNOWN.into());
     }
     let mut contents = Contents::default();
     for (path, size) in &d.files {
@@ -165,6 +180,19 @@ mod tests {
             ..film()
         };
         assert!(body(&partial, None, "", &publisher).is_err());
+        // Drapeau privé inconnu et tracker HTTP qui n'est pas un simple
+        // « /announce » : refus par défaut.
+        let unknown = Details {
+            trackers: vec!["https://tracker.example/a1b2/announce.php".into()],
+            ..film()
+        };
+        assert_eq!(body(&unknown, None, "", &publisher).err().unwrap(), UNKNOWN);
+        // Le même tracker passe si la seedbox dit le torrent public.
+        let public = Details {
+            private: Some(false),
+            ..unknown
+        };
+        assert!(body(&public, None, "", &publisher).is_ok());
     }
 
     #[test]
