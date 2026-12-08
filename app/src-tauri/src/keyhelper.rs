@@ -172,6 +172,9 @@ async fn save(app: &AppHandle, found: Vec<(ApiKey, String)>) -> CommandResult<bo
         ApiKey::Tmdb => keycheck::tmdb(&client, value(ApiKey::Tmdb)).await?,
         ApiKey::AcoustId => keycheck::acoustid(&client, value(ApiKey::AcoustId)).await?,
         ApiKey::GoogleBooks => keycheck::google_books(&client, value(ApiKey::GoogleBooks)).await?,
+        ApiKey::OpenSubtitles => {
+            keycheck::opensubtitles(&client, value(ApiKey::OpenSubtitles)).await?
+        }
         ApiKey::IgdbClientId | ApiKey::IgdbClientSecret => {
             let (id, secret) = (value(ApiKey::IgdbClientId), value(ApiKey::IgdbClientSecret));
             keycheck::twitch(&client, id, secret).await?
@@ -215,6 +218,7 @@ fn plausible(key: ApiKey, v: &str) -> bool {
                     .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
         }
         ApiKey::IgdbClientId | ApiKey::IgdbClientSecret => token(20, 64),
+        ApiKey::OpenSubtitles => token(16, 64),
     }
 }
 

@@ -13,6 +13,7 @@ const KEYS = [
     { id: 'igdb_client_id', site: 'dev.twitch.tv/console/apps', provider: 'igdb' },
     { id: 'igdb_client_secret', site: 'dev.twitch.tv/console/apps', provider: 'igdb' },
     { id: 'google_books', site: 'console.cloud.google.com/apis/library/books.googleapis.com', provider: 'openlibrary' },
+    { id: 'opensubtitles', site: 'opensubtitles.com/consumers', provider: 'opensubtitles', helper: false },
 ];
 
 /** Textes du bandeau posé sur le site de TMDB (fenêtre « Me créer ma clé »). */
@@ -98,7 +99,7 @@ function keyBlock(key, hint, reload) {
             el('span', { class: 'api-key__name', text: t(`keys.${key.id}.name`) }),
             el('span', { class: `badge${hint ? '' : ' badge--muted'}`, text: hint ? t('keys.set') : t('keys.unset') }),
             // Seulement pour une clé absente : une clé enregistrée n'est plus à créer.
-            hint ? null : createButton(key.provider, setStatus)),
+            hint || key.helper === false ? null : createButton(key.provider, setStatus)),
         el('p', { class: 'api-key__help' }, t(`keys.${key.id}.help`), ' ', el('code', { class: 'code', text: key.site })),
         el('div', { class: 'row' }, input, save, test, clear),
         status);

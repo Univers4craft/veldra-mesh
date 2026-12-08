@@ -35,6 +35,14 @@
     <link rel="stylesheet" href="css/mesh.css">
     <link rel="stylesheet" href="css/serveur.css">
     <link rel="stylesheet" href="css/wiki.css">
+    <link rel="stylesheet" href="css/seed-time.css">
+    <link rel="stylesheet" href="css/channels.css">
+    <link rel="stylesheet" href="css/subtitles.css">
+    <link rel="stylesheet" href="css/later.css">
+    <link rel="stylesheet" href="css/alerts.css">
+    <link rel="stylesheet" href="css/my-stats.css">
+    <link rel="stylesheet" href="css/fiche-copies.css">
+    <link rel="stylesheet" href="css/library.css">
     <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -84,7 +92,9 @@
     <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="1.5"/><path d="M9 21h6M8.5 2.5 12 6l3.5-3.5"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5v-3a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 4 8.5 4.5L12 13 3.5 8.5zM3.5 12.5 12 17l8.5-4.5M3.5 16.5 12 21l8.5-4.5"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 4.5h11v15.5L12 16l-5.5 4z"/></symbol>
     <symbol id="i-wish" viewBox="0 0 24 24"><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.8 2.8M15.2 15.2 18 18M6 18l2.8-2.8M15.2 8.8 18 6"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="16" height="6.5" rx="1.5"/><path d="M7.5 7.25h.01M7.5 16.75h.01M11 7.25h5.5M11 16.75h5.5"/></symbol>
     <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6-1A4.5 4.5 0 0 0 7 18.5z"/></symbol>
@@ -223,7 +233,8 @@
             <a class="sidebar__link" href="#accueil" data-view-link="accueil"><svg class="icon"><use href="#i-home"/></svg><span class="sidebar__text" data-i18n="nav.home">Accueil</span><span class="badge sidebar__badge" data-home-badge hidden></span></a>
             <a class="sidebar__link" href="#catalogue" data-view-link="catalogue"><svg class="icon"><use href="#i-grid"/></svg><span class="sidebar__text" data-i18n="nav.catalogue">Catalogue</span></a>
             <a class="sidebar__link" href="#demandes" data-view-link="demandes"><svg class="icon"><use href="#i-wish"/></svg><span class="sidebar__text" data-i18n="nav.wishes">Demandes</span><span class="badge sidebar__badge" data-wish-badge hidden></span></a>
-            <a class="sidebar__link" href="#chaines" data-view-link="chaines"><svg class="icon"><use href="#i-star"/></svg><span class="sidebar__text" data-i18n="nav.channels">Chaînes suivies</span></a>
+            <a class="sidebar__link" href="#chaines" data-view-link="chaines"><svg class="icon"><use href="#i-star"/></svg><span class="sidebar__text" data-i18n="nav.channels">Chaînes suivies</span><span class="badge sidebar__badge" data-channels-badge hidden></span></a>
+            <a class="sidebar__link" href="#catalogue" data-later-link><svg class="icon"><use href="#i-bookmark"/></svg><span class="sidebar__text" data-i18n="nav.later">À voir plus tard</span><span class="badge sidebar__badge" data-later-badge hidden></span></a>
             <a class="sidebar__link" href="#maillage" data-view-link="maillage"><svg class="icon"><use href="#i-network"/></svg><span class="sidebar__text" data-i18n="nav.mesh">Maillage</span></a>
             <p class="sidebar__section" data-i18n="nav.myFiles">Mes fichiers</p>
             <a class="sidebar__link" href="#partages" data-view-link="partages"><svg class="icon"><use href="#i-folder"/></svg><span class="sidebar__text" data-i18n="nav.shares">Mes partages</span><span class="badge badge--warning sidebar__badge" data-shares-badge hidden></span></a>
@@ -344,8 +355,10 @@
                     <button class="chip" type="button" data-tab="toutes" aria-pressed="true" data-i18n="wish.tab.all">Toutes</button>
                     <button class="chip" type="button" data-tab="miennes" aria-pressed="false" data-i18n="wish.tab.mine">Mes demandes</button>
                     <button class="chip" type="button" data-tab="disponibles" aria-pressed="false" data-i18n="wish.tab.available">Disponibles</button>
+                    <button class="chip" type="button" data-tab="alertes" aria-pressed="false"><svg class="icon icon--sm"><use href="#i-bell"/></svg><span data-i18n="alerts.tab">Alertes</span><span class="chip__count" data-alerts-count hidden></span></button>
                 </div>
                 <div class="wish-grid" data-wish-list></div>
+                <div class="alerts" data-alerts hidden></div>
                 <div class="empty card" data-wish-empty hidden>
                     <svg class="icon empty__icon"><use href="#i-wish"/></svg>
                     <h2 data-i18n="wish.emptyTitle">Aucune demande</h2>
@@ -353,7 +366,23 @@
                 </div>
             </section>
 
-            <section class="view" data-view="chaines" hidden><div class="empty card"><svg class="icon empty__icon"><use href="#i-star"/></svg><h2 data-i18n="channels.title">Aucune chaîne suivie</h2><p data-i18n="channels.text">Suivez des publieurs de confiance pour voir leurs nouveautés en premier.</p></div></section>
+            <section class="view" data-view="chaines" hidden>
+                <div class="view-head">
+                    <div>
+                        <h1 class="view-head__title" data-i18n="nav.channels">Chaînes suivies</h1>
+                        <p class="view-head__sub" data-i18n="channels.intro">Les partageurs que vous suivez. Vous êtes prévenu quand ils publient ; personne d'autre ne sait qui vous suivez.</p>
+                    </div>
+                </div>
+                <div class="empty card" data-channels-empty><svg class="icon empty__icon"><use href="#i-star"/></svg><h2 data-i18n="channels.title">Aucune chaîne suivie</h2><p data-i18n="channels.text">Ouvrez une fiche et cliquez sur « Suivre » sous son partageur : ses nouvelles publications arriveront ici en premier.</p></div>
+                <div class="channels" data-channels-content hidden>
+                    <ul class="channels__list" data-channels-list></ul>
+                    <div class="channels__head">
+                        <h2 class="channels__title" data-channels-grid-title data-i18n="channels.latest">Leurs dernières publications</h2>
+                        <button class="btn btn--ghost btn--sm" type="button" data-channels-all hidden data-i18n="channels.backAll">Toutes les chaînes</button>
+                    </div>
+                    <div class="posters channels__grid" data-channels-grid></div>
+                </div>
+            </section>
             <section class="view mesh-view" data-view="maillage" hidden>
                 <div class="view-head">
                     <div>
@@ -895,6 +924,7 @@
                                 </label>
                             </form>
                             <p class="field__help" data-i18n="set.limitsHelp">0 = sans limite. Les changements s'appliquent immédiatement.</p>
+                            <div class="section__group library" data-library></div>
                             <div class="section__group speed-plan" data-speed-plan>
                                 <label class="setting switch">
                                     <span class="setting__label" data-i18n="set.planTitle">Planning de vitesse</span>

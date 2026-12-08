@@ -146,6 +146,34 @@ function previewReviews() {
     const average = all.reduce((sum, r) => sum + r.rating, 0) / all.length;
     return { target: 'ab'.repeat(20), can_review: true, rating: { average, count: all.length }, stars, mine: myReview, items };
 }
+const chNow = () => Math.floor(Date.now() / 1000);
+let libraryConfig = { enabled: true, model: 'plex', root: '', templates: {}, server: { enabled: false, kind: 'jellyfin', url: '', token: '' } };
+const LIBRARY_DEFAULTS = { films: 'Vidéos/Films/{Titre} ({Année})', series: 'Vidéos/Séries/{Série}/Saison {S}', musique: 'Musique/{Artiste}/{Album} ({Année})', livres: 'Livres/{Auteur}', programmes: 'Programmes/{Titre}' };
+function libraryView(draft = libraryConfig) {
+    const tpl = (g) => (draft.model === 'perso' && draft.templates[g]) || (draft.model === 'kodi' && g === 'series' ? 'Vidéos/Séries/{Série}/Season {S}' : LIBRARY_DEFAULTS[g]);
+    const fill = (s) => s.replace('{Titre}', 'Nosferatu').replace('{Série}', 'Pioneer One').replace('{S}', '1').replace('{Année}', '1922').replace('{Artiste}', 'Nine Inch Nails').replace('{Album}', 'Ghosts I-IV').replace('{Auteur}', 'Victor Hugo');
+    const ex = {
+        films: ['Nosferatu.1922.1080p.BluRay.x264-GRP.mkv', ['Nosferatu (1922).mkv']],
+        series: ['Pioneer.One.S01E03.720p.WEB.x264-GRP.mkv', ['Pioneer One - S01E03.mkv', 'Pioneer One - S01E03.fr.srt']],
+        musique: ['Nine Inch Nails - Ghosts I-IV (2008) [FLAC]', ['01 - 1 Ghosts I.flac', 'cover.jpg']],
+        livres: ['Victor Hugo - Les Misérables.epub', ['Victor Hugo - Les Misérables.epub']],
+        programmes: ['Blender-4.3-linux-x64', ['blender', 'README.txt']],
+    };
+    return {
+        config: draft, has_token: false, root: draft.root || '/home/alice/Téléchargements/Médiathèque',
+        examples: Object.keys(ex).map((g) => ({ group: g, template: tpl(g), source: ex[g][0], result: ex[g][1].map((f) => `${fill(tpl(g))}/${f}`) })),
+    };
+}
+const alerts = [
+    { id: 1, words: 'dune 4k', category: 'film', quality: '2160p', publishers: 'tous', at: 0, seen_at: 0, notified_at: 0, last_hit: chNow() - 1200, fresh: 2 },
+    { id: 2, words: "baldur's gate 3", category: 'jeu', quality: null, publishers: 'sans_douteux', at: 0, seen_at: 0, notified_at: 0, last_hit: null, fresh: 0 },
+    { id: 3, words: 'brandon sanderson', category: 'livre', quality: null, publishers: 'tous', at: 0, seen_at: 0, notified_at: 0, last_hit: chNow() - 90000, fresh: 1 },
+];
+let channels = [
+    { publisher: 'c'.repeat(64), name: 'Lecteur_77', fingerprint: 'E41B', at: chNow() - 30 * 86400, notify: true, seen_at: chNow() - 86400, notified_at: chNow() - 7200, fiches: 128, last_added: chNow() - 7200 },
+    { publisher: 'd'.repeat(64), name: 'CinéPhil', fingerprint: 'A07C', at: chNow() - 9 * 86400, notify: false, seen_at: chNow(), notified_at: chNow(), fiches: 64, last_added: chNow() - 86400 },
+];
+
 const torrents = [
     { id: 'dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c', name: 'Big Buck Bunny', state: 'actif', progress: 0.42, downloaded_bytes: 116 * MB, uploaded_bytes: 54 * MB, total_bytes: 276 * MB, download_bps: 2.4 * MB, upload_bps: 310 * 1024, eta_secs: 0, error: null, folder: settings.download_dir, peers: 4, peers_seen: 11, seeders: 2, availability: 'verifie', problem: null, missing_bytes: null },
     { id: '7d3f5a6e1b4a9f0d2e3b4a5f6e7d8c9b0a998877', name: 'Tears of Steel', state: 'metadonnees', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 0, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: '', peers: 0, peers_seen: 0, seeders: 0, availability: 'aucun', problem: null, missing_bytes: null },
@@ -154,7 +182,7 @@ const torrents = [
     { id: '4a0c2f3b8e1d6c7a9b0e1f2d3c4b5a6978877665', name: 'Elephants Dream', state: 'disque', progress: 0.1, downloaded_bytes: 70 * MB, uploaded_bytes: 0, total_bytes: 700 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 0, seeders: 0, availability: 'aucun', problem: 'espace_disque', missing_bytes: 420 * MB },
     { id: '5b1d3e4c9f2e7d8b0c1f2e3d4c5b6a7988776655', name: 'Spring', state: 'file', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 450 * MB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 0, seeders: 0, availability: 'aucun', problem: null, missing_bytes: null },
     { id: '6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766', name: 'Film.Exemple.2024.1080p', state: 'pause', progress: 0.01, downloaded_bytes: 9 * MB, uploaded_bytes: 0, total_bytes: 1.4 * GB, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: settings.download_dir, peers: 0, peers_seen: 5, seeders: 0, availability: 'aucun', problem: null, missing_bytes: null, executables: { names: ['Film.Exemple.2024.1080p/Codec-Setup.exe', 'Film.Exemple.2024.1080p/Lire le film.lnk'], total: 2, category: 'film', unexpected: true, auto_paused: true } },
-    { id: '08ada5a7a6183aae1e09d831df6748d566095a10', name: 'Sintel', state: 'termine', progress: 1, downloaded_bytes: 1.1 * GB, uploaded_bytes: 1.3 * GB, total_bytes: 1.1 * GB, download_bps: 0, upload_bps: 120 * 1024, eta_secs: null, error: null, folder: settings.download_dir, peers: 1, peers_seen: 3, seeders: 0, availability: 'complet', problem: null, missing_bytes: null },
+    { id: '08ada5a7a6183aae1e09d831df6748d566095a10', name: 'Sintel', state: 'termine', progress: 1, downloaded_bytes: 1.1 * GB, uploaded_bytes: 1.3 * GB, total_bytes: 1.1 * GB, download_bps: 0, upload_bps: 120 * 1024, eta_secs: null, error: null, folder: settings.download_dir, peers: 1, peers_seen: 3, seeders: 0, availability: 'complet', problem: null, missing_bytes: null, seed: { days: 7, until: null, finished_at: Math.floor(Date.now() / 1000) - 2 * 86400, deadline: Math.floor(Date.now() / 1000) + 5 * 86400, ended: false } },
 ];
 
 function tick() {
@@ -285,10 +313,11 @@ const commands = {
             words.every((w) => `${f.title} ${f.subtitle} ${f.description}`.toLowerCase().includes(w))
             && (!q.year_min || f.year >= q.year_min) && (!q.year_max || f.year <= q.year_max));
         const counts = Object.entries(base.reduce((acc, f) => ({ ...acc, [f.category]: (acc[f.category] ?? 0) + 1 }), {}));
-        const inCat = base.filter((f) => !q.category || f.category === q.category);
+        const inCat = base.filter((f) => (!q.category || f.category === q.category) && (!q.ids || q.ids.includes(f.id)));
         const genreOf = (f) => GENRES[f.id.slice(0, 2)] ?? [];
         const genres = q.category ? Object.entries(inCat.flatMap(genreOf).reduce((acc, g) => ({ ...acc, [g]: (acc[g] ?? 0) + 1 }), {})) : [];
-        const items = inCat.filter((f) => !q.genre || genreOf(f).includes(q.genre));
+        const items = inCat.filter((f) => !q.genre || genreOf(f).includes(q.genre))
+            .filter((f, i) => !q.publisher_keys?.length || i % 3 === q.publisher_keys.length % 3);
         const sorters = { titre: (a, b) => a.title.localeCompare(b.title), annee: (a, b) => b.year - a.year, taille: (a, b) => b.size_bytes - a.size_bytes };
         if (sorters[q.sort]) items.sort(sorters[q.sort]);
         // Partageurs douteux : après tous les autres, comme le service.
@@ -296,8 +325,18 @@ const commands = {
         const eps = [{ season: 3, episode: null, complete: true }, { season: 1, episode: 5, complete: false }, { season: null, episode: null, complete: true }];
         const variants = ['1080p · MULTI · BluRay · x265', '720p · VOSTFR · WEB', '4K · VFF · WEB · HDR', null];
         const ratings = [{ average: 4.4, count: 12 }, null, { average: 3, count: 2 }];
-        const withEp = (f, i) => ({ ...(f.category === 'serie' ? { ...f, episode: eps[i % eps.length] } : f), variant: variants[i % variants.length], genres: genreOf(f), rating: ratings[i % ratings.length] ?? undefined });
+        const withEp = (f, i) => ({ ...(f.category === 'serie' ? { ...f, episode: eps[i % eps.length] } : f), variant: variants[i % variants.length], genres: genreOf(f), rating: ratings[i % ratings.length] ?? undefined, copies: f.category === 'film' && i % 4 === 0 ? 3 : undefined });
         return { total: items.length, counts, genres, items: items.slice(q.offset, q.offset + q.limit).map(withEp), suggestion: items.length === 0 && words.length ? FICHES[0].title : undefined };
+    },
+    catalogue_copies: ({ id }) => {
+        const f = FICHES.find((x) => x.id === id);
+        if (!f || f.category !== 'film') return [];
+        const others = FICHES.filter((x) => x.category === 'film' && x.id !== id).slice(0, 2);
+        return [
+            { id: others[0]?.id ?? id, publisher_name: 'Archive.org', publisher_fingerprint: '5FDA', origin: 'archive', size_bytes: f.size_bytes, peers: 38, rank: 'fiable', chosen: true },
+            { id, publisher_name: f.publisher_name, publisher_fingerprint: f.publisher_fingerprint ?? 'E41B', origin: 'pair', size_bytes: f.size_bytes, peers: 0, rank: 'pieges', chosen: false },
+            { id: others[1]?.id ?? id, publisher_name: 'CinéPhil', publisher_fingerprint: 'A07C', origin: 'pair', size_bytes: f.size_bytes, peers: 7, rank: 'neutre', chosen: false },
+        ];
     },
     catalogue_fiche: ({ id }) => {
         const f = FICHES.find((x) => x.id === id);
@@ -338,6 +377,53 @@ const commands = {
     catalogue_masked: () => [{ publisher: 'b'.repeat(64), publisher_name: 'Spammeur', publisher_fingerprint: '9C1E', at: Math.floor(Date.now() / 1000) - 86400 }],
     catalogue_mask: () => ({ removed: 3 }),
     catalogue_unmask: () => ({ found: true }),
+    // Chaînes suivies : deux partageurs déjà suivis.
+    library_get: () => libraryView(),
+    library_set: ({ config }) => { libraryConfig = structuredClone(config); return libraryView(); },
+    library_preview: ({ config }) => libraryView(config),
+    library_organize_all: () => ({ torrents: 2, outcome: { linked: 5, already: 0, failed: [] } }),
+    library_test_server: () => ({}),
+    stats: ({ days }) => {
+        const today = Math.floor(Date.now() / 86400000);
+        const n = days || 120;
+        const list = Array.from({ length: n }, (_, i) => {
+            const x = Math.sin(i * 1.7) * 0.5 + 0.5;
+            const y = Math.cos(i * 1.3) * 0.5 + 0.5;
+            return { up: Math.round((1 + x * 5) * 7e8), down: Math.round((0.5 + y * 4) * 6e8), seed_secs: 3600 * (6 + Math.round(x * 14)) };
+        });
+        const sum = (k) => list.reduce((a, d) => a + d[k], 0);
+        const up = sum('up');
+        const top = [['Big Buck Bunny', 0.43], ['Pioneer One S01', 0.28], ['Ghosts I-IV', 0.11], ['Blender 4.3', 0.09]];
+        return { first_day: today - n + 1, days: list, up, down: sum('down'), seed_secs: sum('seed_secs'), since_day: today - 120,
+            top: top.map(([name, part], i) => ({ id: String(i), name, up: Math.round(up * part), down: 0 })) };
+    },
+    alerts_list: () => ({ items: alerts, max: 50 }),
+    alert_add: ({ words, category, quality, publishers }) => {
+        if (words.trim().length < 2) throw 'Indiquez au moins un mot de deux lettres.';
+        const a = { id: alerts.length + 1, words: words.trim(), category, quality, publishers, at: chNow(), seen_at: chNow(), notified_at: chNow(), last_hit: null, fresh: 0 };
+        alerts.push(a);
+        return a;
+    },
+    alert_update: ({ id, words, category, quality, publishers }) => {
+        Object.assign(alerts.find((a) => a.id === id), { words, category, quality, publishers });
+        return {};
+    },
+    alert_remove: ({ id }) => {
+        alerts.splice(alerts.findIndex((a) => a.id === id), 1);
+        return { found: true };
+    },
+    alerts_seen: ({ id }) => {
+        alerts.filter((a) => id === null || a.id === id).forEach((a) => { a.fresh = 0; });
+        return {};
+    },
+    channels_list: () => ({ items: channels.map((c) => ({ ...c, fresh: c.seen_at < chNow() - 3600 ? 3 : 0 })) }),
+    channel_follow: ({ publisher, name }) => {
+        if (!channels.some((c) => c.publisher === publisher)) channels.push({ publisher, name, fingerprint: publisher.slice(0, 4).toUpperCase(), at: chNow(), notify: true, seen_at: chNow(), notified_at: chNow(), fiches: 12, last_added: chNow() - 7200 });
+        return {};
+    },
+    channel_unfollow: ({ publisher }) => { channels = channels.filter((c) => c.publisher !== publisher); return { found: true }; },
+    channel_notify: ({ publisher, on }) => { channels.find((c) => c.publisher === publisher).notify = on; return {}; },
+    channels_seen: ({ publisher }) => { channels.filter((c) => !publisher || c.publisher === publisher).forEach((c) => { c.seen_at = chNow(); }); return {}; },
     catalogue_enrich: () => ({}),
     catalogue_proposals: () => [
         { kind: 'archive', name: 'Films noirs', value: 'film_noir', category: 'film', by: ['bob', 'carla', 'dan'] },
@@ -379,10 +465,31 @@ const commands = {
             ? { state: 'pret', name: 'Exemple', files: 3, names: ['Exemple/Setup.exe'], total: 1 }
             : { state: 'pret', name: 'Film', files: 2, names: [], total: 0 };
     },
+    subtitles_search: ({ query, lang }) => {
+        if (!keys.opensubtitles) throw 'no_key';
+        return [1, 2, 3].map((n) => ({ file_id: 900 + n, name: `${query.replace(/ /g, '.')}.${lang}.${n === 1 ? 'WEB' : n === 2 ? 'BluRay' : 'HI'}.srt`, language: lang, downloads: 1200 / n, hearing_impaired: n === 3 }));
+    },
+    subtitles_download: ({ fileId }) => ({
+        name: `opensubtitles-${fileId}.srt`, remaining: 17,
+        text: '1\n00:00:00,500 --> 00:00:03,500\nSous-titre d\'OpenSubtitles (aperçu).\n\n2\n00:00:04,000 --> 00:00:07,000\n<i>Rien n\'est exécuté.</i>\n',
+    }),
+    torrent_seed_time: ({ id, days, until }) => {
+        const item = torrents.find((t) => t.id === id);
+        const finished = item.seed?.finished_at ?? (item.progress >= 1 ? Math.floor(Date.now() / 1000) - 3600 : null);
+        item.seed = days || until ? {
+            days, until, finished_at: finished, ended: false,
+            deadline: until ?? (finished ? finished + days * 86400 : null),
+        } : null;
+        if (item.state === 'partage_fini') item.state = 'termine';
+        return {};
+    },
     torrent_action: ({ id, action }) => {
         const i = torrents.findIndex((t) => t.id === id);
         if (action === 'pause') torrents[i].state = 'pause';
-        else if (action === 'reprendre') torrents[i].state = 'actif';
+        else if (action === 'reprendre' && torrents[i].state === 'partage_fini') {
+            torrents[i].state = 'termine';
+            torrents[i].seed = { ...torrents[i].seed, ended: false, finished_at: Math.floor(Date.now() / 1000), deadline: Math.floor(Date.now() / 1000) + (torrents[i].seed.days ?? 1) * 86400 };
+        } else if (action === 'reprendre') torrents[i].state = 'actif';
         else torrents.splice(i, 1);
         return {};
     },
@@ -526,7 +633,7 @@ const commands = {
     maj_countersign: () => Object.assign(maj, { latest: { ...maj.latest, legacy: true } }),
     app_restart: () => null,
     interface_set: ({ prefs }) => { interfacePrefs = prefs; return prefs; },
-    api_keys: () => ['tmdb', 'acoustid', 'igdb_client_id', 'igdb_client_secret', 'google_books'].map((id) => ({ id, hint: keys[id]?.slice(-4) ?? null })),
+    api_keys: () => ['tmdb', 'acoustid', 'igdb_client_id', 'igdb_client_secret', 'google_books', 'opensubtitles'].map((id) => ({ id, hint: keys[id]?.slice(-4) ?? null })),
     api_key_set: ({ id, value }) => { if (value) keys[id] = value; else delete keys[id]; },
     api_key_test: ({ id }) => (keys[id] ?? '').length >= 16,
     key_helper_open: () => {

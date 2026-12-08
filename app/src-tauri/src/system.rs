@@ -258,6 +258,9 @@ pub async fn api_key_test(id: String, state: State<'_, AppState>) -> CommandResu
         ApiKey::GoogleBooks => {
             keycheck::google_books(&client, &read(ApiKey::GoogleBooks).await?).await
         }
+        ApiKey::OpenSubtitles => {
+            keycheck::opensubtitles(&client, &read(ApiKey::OpenSubtitles).await?).await
+        }
         ApiKey::IgdbClientId | ApiKey::IgdbClientSecret => {
             // Les deux sont nécessaires : on dit lequel manque.
             let id = read(ApiKey::IgdbClientId)

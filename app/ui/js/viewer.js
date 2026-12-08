@@ -10,6 +10,8 @@
 import { api } from './api.js';
 import { playableUrl } from './compat.js';
 import { t } from './i18n.js';
+import { trackPlayback } from './resume.js';
+import { subtitleBar } from './subtitles.js';
 import { el, errorMessage, icon } from './ui.js';
 
 /** Au-delà, un texte n'est montré qu'en partie. */
@@ -82,15 +84,15 @@ export async function openViewer(torrentId, file, { partial = false } = {}) {
         return;
     }
     try {
-        await show(url, mine, partial);
+        await show(url, mine, partial, { torrentId, file });
     } catch (err) {
         if (mine === session) stage.replaceChildren(failure(t('viewer.unreadable', { error: errorMessage(err?.message ?? err) })));
     }
 }
 
 const RENDERERS = {
-    video: (url, _mine, partial) => playable('video', url, partial),
-    audio: (url, _mine, partial) => playable('audio', url, partial),
+    video: (url, mine, partial, ctx) => playable('video', url, partial, ctx, mine),
+    audio: (url, mine, partial, ctx) => playable('audio', url, partial, ctx, mine),
     image: (url) => new Promise((resolve, reject) => {
         const img = el('img', { class: 'viewer__image', alt: '', src: url });
         img.addEventListener('load', resolve, { once: true });
@@ -101,13 +103,24 @@ const RENDERERS = {
     pdf: showPdf,
 };
 
-function playable(tag, url, partial) {
+async function playable(tag, url, partial, { torrentId, file }, mine) {
     const media = el(tag, { class: `viewer__${tag}`, controls: true, autoplay: true, preload: 'metadata', src: url, dataset: partial ? { partial: '1' } : {} });
+    const player = el('div', { class: 'viewer__player' }, media);
     media.addEventListener('error', () => {
         if (!media.getAttribute('src')) return; // fermeture
-        media.replaceWith(failure(t(media.dataset.partial ? 'viewer.badCodecPartial' : 'viewer.badCodec')));
+        player.replaceWith(failure(t(media.dataset.partial ? 'viewer.badCodecPartial' : 'viewer.badCodec')));
     }, { once: true });
-    stage.append(media);
+    stage.append(player);
+    trackPlayback(media, player, torrentId, file.index);
+    if (tag !== 'video') return;
+    // Sous-titres : ceux du torrent sont cherchés à côté de la vidéo.
+    let files = [];
+    try {
+        const list = await api.torrentFiles(torrentId);
+        files = Array.isArray(list) ? list : [];
+    } catch { /* sans liste, il reste le fichier local et OpenSubtitles */ }
+    if (mine !== session) return;
+    player.append(subtitleBar(media, { torrentId, name: file.path, files }));
 }
 
 async function showText(url, mine) {

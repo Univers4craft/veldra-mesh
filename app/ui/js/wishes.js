@@ -197,7 +197,12 @@ export function initWishes() {
     function render() {
         const shown = entries.filter((e) => (tab === 'miennes' ? e.mine : tab === 'disponibles' ? e.available : true));
         list.replaceChildren(...shown.map(card));
-        view.querySelector('[data-wish-empty]').hidden = shown.length > 0;
+        // Onglet « Alertes » : son panneau prend la place de la grille.
+        const alerts = tab === 'alertes';
+        list.hidden = alerts;
+        view.querySelector('[data-alerts]').hidden = !alerts;
+        if (alerts) document.dispatchEvent(new CustomEvent('alerts:show'));
+        view.querySelector('[data-wish-empty]').hidden = alerts || shown.length > 0;
         const ready = entries.filter((e) => e.mine && e.available).length;
         const badge = document.querySelector('[data-wish-badge]');
         badge.textContent = String(ready);

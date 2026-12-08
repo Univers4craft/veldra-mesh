@@ -3,15 +3,19 @@
 //! partage, doublons et demandes. Un seul fil fait le tour toutes les
 //! minutes ; les routes de l'API locale sont dans `api`.
 
+pub mod alerts;
 pub mod api;
+pub mod channels;
 pub mod duplicates;
 pub mod episodes;
 pub mod follows;
 pub mod goals;
+pub mod library;
 pub mod notify;
 pub mod public;
 pub mod seasons;
 pub mod show;
+pub mod stats;
 mod tmdb_extra;
 pub mod wishes;
 
@@ -25,6 +29,7 @@ use veldra_core::Identity;
 
 use crate::catalogue::Readers;
 use crate::shares::Shares;
+use crate::torrent::info::TorrentInfo;
 use crate::torrent::Engine;
 use duplicates::Owned;
 
@@ -34,6 +39,10 @@ const FIRST_AFTER: Duration = Duration::from_secs(20);
 pub struct Home {
     pub notices: Arc<notify::Notices>,
     pub follows: follows::Follows,
+    pub channels: channels::Channels,
+    pub alerts: alerts::Alerts,
+    pub stats: stats::Stats,
+    pub library: library::Library,
     pub goals: goals::Goals,
     pub wishes: wishes::Wishes,
     engine: Engine,
@@ -57,6 +66,13 @@ impl Home {
         let home = Arc::new(Self {
             notices: notify::Notices::open(dir.join("notifications.json")),
             follows: follows::Follows::open(dir.join("suivis.json")),
+            channels: channels::Channels::open(dir.join("chaines.json")),
+            alerts: alerts::Alerts::open(dir.join("alertes.json")),
+            stats: stats::Stats::open(dir.join("statistiques.json")),
+            library: library::Library::open(
+                dir.join("rangement.json"),
+                dir.join("rangement-faits.json"),
+            ),
             goals: goals::Goals::open(dir.join("objectifs.json")),
             wishes: wishes::Wishes::open(key, dir.join("demandes.json")),
             engine,
@@ -84,18 +100,24 @@ impl Home {
     /// Le tour de chaque minute.
     fn tick(&self, finished: &mut Option<HashSet<String>>) {
         let items = self.engine.list();
+        self.stats.tick(&items, crate::import::text::now());
         // Téléchargements finis depuis le dernier tour (pas au démarrage).
         let done: HashSet<String> = items
             .iter()
-            .filter(|i| i.state == "termine")
+            .filter(|i| matches!(i.state, "termine" | "partage_fini"))
             .map(|i| i.id.clone())
             .collect();
         if let Some(before) = finished.as_ref() {
+            let mut organized = false;
             for i in items
                 .iter()
                 .filter(|i| done.contains(&i.id) && !before.contains(&i.id))
             {
                 notify::push("fini", &[("name", &i.name)], Some("#telechargements"));
+                organized |= self.organize(i).is_some_and(|o| o.linked > 0);
+            }
+            if organized {
+                self.refresh_media_server();
             }
         }
         *finished = Some(done);
@@ -111,10 +133,29 @@ impl Home {
             notify::push(kind, &[("name", &name)], Some("app:goals"));
         }
 
-        let (found, fulfilled) = {
+        let (found, fulfilled, published, alerted) = {
             let cat = self.readers.heavy();
-            (self.follows.check(&cat), self.wishes.fulfilled(&cat))
+            let now = crate::import::text::now();
+            (
+                self.follows.check(&cat),
+                self.wishes.fulfilled(&cat),
+                self.channels.check(&cat, now),
+                self.alerts.check(&cat, now),
+            )
         };
+        for (words, n, fiche) in alerted {
+            let kind = if n == 1 { "alerte" } else { "alerte_n" };
+            notify::push(
+                kind,
+                &[("words", &words), ("n", &n.to_string())],
+                Some(&format!("fiche:{fiche}")),
+            );
+        }
+        for (name, n, fiche) in published {
+            let link = fiche.map_or_else(|| "#chaines".to_owned(), |f| format!("fiche:{f}"));
+            let kind = if n == 1 { "chaine" } else { "chaine_n" };
+            notify::push(kind, &[("name", &name), ("n", &n.to_string())], Some(&link));
+        }
         for (title, episode, fiche) in &found.notices {
             notify::push(
                 "episode",
@@ -174,6 +215,78 @@ impl Home {
     }
 
     /// Image de fond d'une série suivie, si on l'a.
+    /// Range un téléchargement fini (Réglages › Téléchargements), si le
+    /// rangement est activé et qu'il ne l'a pas déjà été.
+    pub fn organize(&self, item: &TorrentInfo) -> Option<library::Outcome> {
+        if !self.library.config().enabled || self.library.is_done(&item.id) {
+            return None;
+        }
+        let files: Vec<(String, u64)> = self
+            .engine
+            .files(&item.id)
+            .ok()?
+            .into_iter()
+            .map(|f| (f.path, f.size))
+            .collect();
+        let meta = self.library_meta(&item.id, &item.name);
+        let download_dir = self.settings.read().map(|s| s.download_dir.clone()).ok()?;
+        let out = self.library.organize(
+            &item.id,
+            Path::new(&item.folder),
+            &files,
+            &meta,
+            &download_dir,
+            crate::import::text::now(),
+        );
+        if !out.failed.is_empty() {
+            eprintln!("rangement incomplet de {} : {:?}", item.name, out.failed);
+            notify::push(
+                "rangement_echec",
+                &[("name", &item.name)],
+                Some("#reglages"),
+            );
+        }
+        Some(out)
+    }
+
+    /// Titre, année, saison… d'un téléchargement : sa fiche au catalogue,
+    /// sinon son nom de torrent.
+    pub fn library_meta(&self, hash: &str, name: &str) -> library::Meta {
+        let from_name = library::Meta::from_name(name);
+        let cat = self.readers.get();
+        let Some(body) = cat
+            .by_hash(hash)
+            .ok()
+            .flatten()
+            .and_then(|id| cat.get(&id).ok().flatten())
+            .map(|d| d.fiche.body)
+        else {
+            return from_name;
+        };
+        let torrent = body.details.get("torrent").map_or(name, String::as_str);
+        let r = crate::release_name::parse(torrent);
+        library::Meta {
+            category: body.category.as_str().to_owned(),
+            title: body.title.clone(),
+            year: body.year.or(r.year),
+            season: r.season,
+            episode: r.episode,
+            artist: body.details.get("artiste").cloned(),
+            album: Some(body.title.clone()),
+            author: body.details.get("auteur").cloned(),
+        }
+    }
+
+    /// Prévient Jellyfin ou Plex, si c'est demandé (sans attendre).
+    pub fn refresh_media_server(&self) {
+        if !self.library.config().server.enabled {
+            return;
+        }
+        if let Err(e) = self.rt.block_on(self.library.refresh_server()) {
+            eprintln!("serveur multimédia non prévenu : {e}");
+        }
+    }
+
     pub fn backdrop(&self, work: &str) -> Option<Vec<u8>> {
         std::fs::read(show::backdrop_file(&self.dir, work)?).ok()
     }

@@ -1,0 +1,26 @@
+/* Réglages › Téléchargements › rangement façon Plex / Jellyfin (library.js). */
+.library { display: grid; gap: var(--space-3); }
+.library__body { display: grid; gap: var(--space-3); }
+.library__body[hidden] { display: none; }
+.library__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.library__label { font-weight: 600; }
+.library__models { display: inline-flex; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-surface); }
+.library__model { padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: inherit; font-size: 0.88rem; cursor: pointer; }
+.library__model[aria-selected="true"] { color: var(--color-on-solid); background-color: var(--color-primary); }
+.library__root { margin-left: auto; max-width: 28rem; overflow: hidden; font-size: 0.85rem; white-space: nowrap; text-overflow: ellipsis; }
+.library__rows { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.library__row { display: grid; grid-template-columns: auto 9rem minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.library__row.is-shown { border-color: color-mix(in srgb, var(--color-primary) 60%, transparent); }
+.library__group { font-weight: 600; }
+.library__code { overflow: hidden; color: var(--color-accent); font-family: var(--font-mono); font-size: 0.85rem; white-space: nowrap; text-overflow: ellipsis; }
+.library__template { font-family: var(--font-mono); }
+.library__example { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-surface); }
+.library__example p { margin: 0 0 var(--space-2); font-size: 0.85rem; }
+.library__tree { margin: 0; overflow-x: auto; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.6; white-space: pre; }
+.library__server { display: grid; gap: var(--space-2); }
+.library__server-form { display: grid; grid-template-columns: 10rem minmax(12rem, 1fr) minmax(10rem, 1fr) auto; gap: var(--space-2); }
+@media (max-width: 1000px) {
+    .library__server-form { grid-template-columns: 1fr 1fr; }
+    .library__row { grid-template-columns: auto 1fr auto auto; }
+    .library__row .library__code, .library__row .library__template { grid-column: 1 / -1; grid-row: 2; }
+}

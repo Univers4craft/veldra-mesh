@@ -120,6 +120,8 @@ fn kind(method: &Method, url: &str) -> Kind {
         | ["v1", "maj", "verifier" | "source" | "installer"]
         | ["v1", "pseudo", "verifier"]
         | ["v1", "demandes", "recherche"]
+        | ["v1", "sous-titres", ..]
+        | ["v1", "rangement", "ranger-tout" | "serveur"]
         | ["v1", "outils", "torrent"]
         | ["v1", "scan"] => Kind::Waiting,
         ["v1", "ffmpeg" | "demandes"] if *method == Method::Post => Kind::Waiting,
@@ -530,6 +532,12 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 "health": reader.health_of(id),
                 "hidden": reader.is_hidden(id).map_err(internal)?,
             }))
+        }
+        // Même fichier publié plusieurs fois : toutes ses copies.
+        (Method::Get, ["v1", "catalogue", "fiche", id, "copies"]) => {
+            let id = &s.readers.get().current_id(id).map_err(internal)?;
+            hidden_adult(s, id)?;
+            to_json(s.readers.get().copies_of(id).map_err(internal)?)
         }
         // Salon de discussion de la fiche (voir `messaging::fiches`).
         (method @ (Method::Get | Method::Post), ["v1", "catalogue", "fiche", id, "salon"]) => {
@@ -973,6 +981,49 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         (Method::Post, ["v1", "torrents", id, "trackers", "verifier"]) => {
             check_hash(id)?;
             to_json(s.engine.check_trackers(id).map_err(bad)?)
+        }
+        // Durée de partage d'un téléchargement : `{"days": 7}`,
+        // `{"until": …}` ou `{}` pour sans fin.
+        (Method::Post, ["v1", "torrents", id, "duree"]) => {
+            check_hash(id)?;
+            #[derive(Deserialize)]
+            struct Seed {
+                days: Option<u32>,
+                until: Option<i64>,
+            }
+            let seed: Seed = body(request)?;
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs() as i64);
+            let limit =
+                crate::torrent::duree::parse(seed.days, seed.until, now).map_err(|e| (400, e))?;
+            s.engine.set_seed_time(id, limit).map_err(bad)?;
+            Ok(json!({}))
+        }
+        // Sous-titres OpenSubtitles (clé de l'utilisateur) : recherche par
+        // titre et langue, puis téléchargement d'un fichier choisi.
+        (Method::Post, ["v1", "sous-titres", "recherche"]) => {
+            #[derive(Deserialize)]
+            struct Search {
+                query: String,
+                lang: String,
+            }
+            let q: Search = body(request)?;
+            to_json(
+                s.rt.block_on(crate::subtitles::search(&q.query, &q.lang))
+                    .map_err(bad)?,
+            )
+        }
+        (Method::Post, ["v1", "sous-titres", "telecharger"]) => {
+            #[derive(Deserialize)]
+            struct Download {
+                file_id: u64,
+            }
+            let d: Download = body(request)?;
+            to_json(
+                s.rt.block_on(crate::subtitles::download(d.file_id))
+                    .map_err(bad)?,
+            )
         }
         (Method::Post, ["v1", "torrents", id, action]) => {
             match *action {

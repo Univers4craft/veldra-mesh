@@ -50,6 +50,22 @@ pub async fn google_books(client: &reqwest::Client, value: &str) -> CommandResul
     Ok(status.is_success())
 }
 
+/// Vrai si OpenSubtitles.com accepte cette clé (une clé refusée donne 401
+/// ou 403). La clé part dans l'en-tête prévu, jamais dans l'adresse.
+pub async fn opensubtitles(client: &reqwest::Client, value: &str) -> CommandResult<bool> {
+    let status = client
+        .get("https://api.opensubtitles.com/api/v1/infos/formats")
+        .header("Api-Key", value)
+        .send()
+        .await
+        .map_err(offline)?
+        .status();
+    if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        return Err("OpenSubtitles est saturé pour l'instant : réessayez plus tard.".into());
+    }
+    Ok(status.is_success())
+}
+
 /// Vrai si AcoustID accepte cette clé d'application.
 pub async fn acoustid(client: &reqwest::Client, value: &str) -> CommandResult<bool> {
     // Clé dans le corps d'un POST, jamais dans l'adresse.

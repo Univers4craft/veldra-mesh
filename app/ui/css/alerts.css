@@ -1,0 +1,21 @@
+/* Demandes › Alertes (alerts.js). */
+.alerts { display: grid; gap: var(--space-4); }
+.alerts__new { display: grid; gap: var(--space-2); padding: var(--space-5); }
+.alerts__title { margin: 0; font-size: 1rem; }
+.alerts__new .muted { margin: 0 0 var(--space-2); }
+.alerts__form { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(9rem, 1fr)) auto; gap: var(--space-2); align-items: center; }
+.alerts__list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.alerts__item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.alerts__item--edit { display: grid; }
+.alerts__bell { flex: none; color: var(--color-text-muted); }
+.alerts__words { min-width: 10rem; }
+.alerts__fresh { color: var(--color-accent); background-color: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+.alerts__when { font-size: 0.85rem; }
+.alerts__actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.alerts__empty { margin: 0; text-align: center; }
+.chip .icon--sm { width: 14px; height: 14px; }
+.chip__count--fresh { color: var(--color-accent); }
+@media (max-width: 1100px) {
+    .alerts__form { grid-template-columns: 1fr 1fr; }
+    .alerts__form input { grid-column: 1 / -1; }
+}

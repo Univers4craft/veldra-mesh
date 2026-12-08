@@ -1,0 +1,15 @@
+/* Chaînes suivies (channels.js) et bouton « Suivre » de la fiche. */
+.channels { display: grid; gap: var(--space-5); }
+.channels__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.channel { display: grid; gap: var(--space-3); padding: var(--space-4); min-width: 0; }
+.channel--selected { border-color: var(--color-primary); }
+.channel__who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.channel__avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-full); font-weight: 700; color: var(--color-on-solid); background: linear-gradient(135deg, var(--accent-violet), var(--accent-bleu)); }
+.channel__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel__stats { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: 0.85rem; }
+.channel__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.channel__actions .btn { white-space: nowrap; }
+.channel__bell--on { color: var(--color-primary); border-color: color-mix(in srgb, var(--color-primary) 50%, transparent); }
+.channels__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.channels__title { font-size: 1.05rem; }
+.channel-follow__group { display: grid; gap: var(--space-2); }

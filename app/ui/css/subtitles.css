@@ -1,0 +1,50 @@
+/* Visionneuse : sous-titres (subtitles.js) et reprise de la lecture (resume.js). */
+.viewer__player { position: relative; display: grid; gap: var(--space-2); width: 100%; justify-items: center; }
+.viewer__player .viewer__audio { width: min(640px, 100%); }
+
+/* Taille des sous-titres, posés par la piste de la vidéo. */
+.subs-size--s::cue { font-size: 0.8em; }
+.subs-size--m::cue { font-size: 1em; }
+.subs-size--l::cue { font-size: 1.3em; }
+.subs-size--xl::cue { font-size: 1.65em; }
+video::cue { background-color: rgb(0 0 0 / 0.72); color: white; }
+
+.subs { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); width: 100%; }
+.subs__status { flex: 1; margin: 0; font-size: 0.82rem; }
+.subs__button[aria-expanded="true"] { border-color: var(--color-primary); color: var(--color-primary); }
+.subs__panel { position: absolute; right: 0; bottom: calc(100% + var(--space-2)); z-index: 5; display: grid; gap: 2px; width: min(420px, 92vw); max-height: min(70vh, 560px); overflow: auto; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-surface-raised); box-shadow: 0 12px 32px rgb(0 0 0 / 0.45); }
+.subs__panel[hidden] { display: none; }
+.subs__heading { margin: 0 0 var(--space-1); padding: 0 var(--space-2); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
+.subs__choice, .subs__action { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-2); border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.subs__choice:hover, .subs__action:hover { background-color: var(--color-surface); }
+.subs__choice.is-selected { background-color: color-mix(in srgb, var(--color-primary) 18%, transparent); }
+.subs__radio { flex: none; width: 14px; height: 14px; border: 2px solid var(--color-text-muted); border-radius: 50%; }
+.subs__choice.is-selected .subs__radio { border-color: var(--color-primary); background: radial-gradient(circle, var(--color-primary) 45%, transparent 50%); }
+.subs__label { font-weight: 500; }
+.subs__detail { min-width: 0; margin-left: auto; overflow: hidden; font-size: 0.78rem; color: var(--color-text-muted); white-space: nowrap; text-overflow: ellipsis; }
+.subs__sep { width: 100%; margin: var(--space-2) 0; border: 0; border-top: 1px solid var(--color-border); }
+.subs__search { display: grid; gap: var(--space-2); padding: var(--space-1) var(--space-2); }
+.subs__search .subs__label { margin: 0; }
+.subs__search-row { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); }
+.subs__search-row .input { min-width: 0; }
+.subs__search-row input { grid-column: 1 / -1; }
+.subs__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-2); }
+.subs__stepper { display: flex; align-items: center; gap: var(--space-2); }
+.subs__step { min-width: 2.4rem; justify-content: center; }
+.subs__value { min-width: 3.6rem; text-align: center; font-variant-numeric: tabular-nums; }
+.subs__note { margin: var(--space-2) 0 0; padding: 0 var(--space-2); font-size: 0.78rem; }
+
+/* « Reprendre la lecture ? » par-dessus la vidéo. */
+.resume { position: absolute; top: 50%; left: 50%; z-index: 4; display: grid; gap: var(--space-3); width: min(460px, 90%); padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-surface-raised); box-shadow: 0 16px 40px rgb(0 0 0 / 0.5); transform: translate(-50%, -50%); }
+.resume__title { margin: 0; font-size: 1.1rem; }
+.resume__text { margin: 0; color: var(--color-text-muted); }
+.resume__bar { height: 6px; border-radius: var(--radius-full); background-color: var(--color-surface); overflow: hidden; }
+.resume__fill { display: block; height: 100%; background-color: var(--color-primary); }
+.resume__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Téléchargements : « Arrêté à… » et « Vu ». */
+.playback { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.playback__pill { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-3); border: 0; border-radius: var(--radius-full); font: inherit; font-size: 0.8rem; font-weight: 600; }
+.playback__pill--at { color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 16%, transparent); cursor: pointer; }
+.playback__pill--at:hover { background-color: color-mix(in srgb, var(--color-primary) 26%, transparent); }
+.playback__pill--seen { color: var(--color-success); background-color: color-mix(in srgb, var(--color-success) 16%, transparent); }

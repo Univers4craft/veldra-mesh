@@ -30,7 +30,7 @@ Veldra Mesh est une application de bureau pour partager et trouver des fichiers 
 - **Mes partages** : choisissez un dossier, il devient un torrent public avec sa fiche, visible par les autres.
 - **Identité sans serveur** : votre compte est une paire de clés créée sur votre PC et protégée par votre mot de passe. Personne d'autre ne la détient.
 - **Chat et messages privés** : un salon par langue, et des messages privés chiffrés de bout en bout.
-- **Multilingue** : français et anglais complets, d'autres langues à venir.
+- **Multilingue** : français, anglais, espagnol, allemand, italien et portugais (brésilien).
 - **Sources libres par défaut** : le catalogue démarre avec les collections du domaine public et sous licence libre d'Archive.org.
 
 Chaque utilisateur est responsable de ce qu'il partage.
@@ -129,6 +129,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 Déjà fait :
 
+- Dix nouveautés (prochaine version) : durée de partage choisie par torrent (1, 2, 7 ou 30 jours) ; suivre un partageur (Découvrir › Chaînes suivies, avec notification à chaque nouvelle fiche) ; sous-titres dans la visionneuse (fichiers du torrent, .srt ajoutés à la main, recherche OpenSubtitles avec votre propre clé) ; reprise de lecture et marque « vu » ; liste « À voir plus tard » ; alertes par mot-clé (onglet dans Demandes) ; appli « Statistiques » sur l'Accueil ; même fichier publié plusieurs fois regroupé en une seule carte ; rangement façon Plex / Jellyfin par liens physiques, sans arrêter le partage ; interface en espagnol, allemand, italien et portugais
 - [Choisir où télécharger](https://github.com/Veldra-opensource/veldra-mesh/issues/157) (prochaine version) : dans Réglages › Téléchargements, le bouton Télécharger d'une fiche envoie le torrent dans Veldra Mesh, dans votre logiciel torrent (qBittorrent, Deluge ou Transmission par leur interface web, µTorrent, BitTorrent ou un autre en ouvrant le lien magnet), sur votre seedbox, ou demande à chaque fois ; une flèche à côté du bouton permet de choisir un autre endroit pour un seul torrent
 - [Publier depuis la seedbox](https://github.com/Veldra-opensource/veldra-mesh/issues/146) (prochaine version) : dans Mes partages › Seedbox, « Publier dans le catalogue » (ou « Tout publier ») crée la fiche signée d'un torrent terminé de votre seedbox (qBittorrent, Transmission, Deluge, rTorrent) ; c'est la seedbox qui partage, rien n'est téléchargé sur le PC, et les torrents privés sont refusés
 - [Port ouvert par le VPN suivi automatiquement](https://github.com/Veldra-opensource/veldra-mesh/issues/147) (prochaine version) : avec Proton VPN (« Redirection de port ») ou un autre VPN qui parle NAT-PMP, Veldra Mesh demande le port, le renouvelle toutes les 45 secondes et, quand il change à une reconnexion, le moteur torrent l'écoute et l'annonce aussitôt ; port, adresse publique et état dans Réglages › VPN
@@ -198,7 +199,7 @@ Veldra Mesh est **en développement actif**. Il fonctionne au quotidien, mais at
   - aucun secret, aucune adresse IP, aucun compte personnel dans le code ni dans l'historique ;
   - pas de CSS ni de JavaScript en ligne dans l'interface (la CSP de la fenêtre l'interdit) ;
   - `cargo test --workspace` doit passer.
-- **Traduire** : l'interface existe en français et en anglais (`app/ui/js/locales/`). Les autres langues sont bienvenues.
+- **Traduire** : l'interface existe en français, anglais, espagnol, allemand, italien et portugais (`app/ui/js/locales/`). Les corrections et les autres langues sont bienvenues.
 
 ### Compiler depuis les sources
 

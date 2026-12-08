@@ -183,6 +183,154 @@ pub async fn catalogue_unmask(publisher: String) -> CommandResult<Value> {
     service("DELETE", format!("/v1/catalogue/masques/{key}"), None).await
 }
 
+/// Chaînes suivies : partageurs suivis par leur clé.
+#[tauri::command]
+pub async fn channels_list() -> CommandResult<Value> {
+    service("GET", "/v1/chaines".into(), None).await
+}
+
+#[tauri::command]
+pub async fn channel_follow(publisher: String, name: String) -> CommandResult<Value> {
+    if !is_hex(&publisher, 64) {
+        return Err("Partageur inconnu.".into());
+    }
+    let body = json!({ "publisher": publisher.to_ascii_lowercase(), "name": name });
+    service("POST", "/v1/chaines".into(), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn channel_unfollow(publisher: String) -> CommandResult<Value> {
+    if !is_hex(&publisher, 64) {
+        return Err("Partageur inconnu.".into());
+    }
+    let key = publisher.to_ascii_lowercase();
+    service("DELETE", format!("/v1/chaines/{key}"), None).await
+}
+
+#[tauri::command]
+pub async fn channel_notify(publisher: String, on: bool) -> CommandResult<Value> {
+    if !is_hex(&publisher, 64) {
+        return Err("Partageur inconnu.".into());
+    }
+    let key = publisher.to_ascii_lowercase();
+    service(
+        "POST",
+        format!("/v1/chaines/{key}/prevenir"),
+        Some(json!({ "on": on })),
+    )
+    .await
+}
+
+/// Chaînes vues : plus de nouveautés à compter (une seule, ou toutes).
+#[tauri::command]
+pub async fn channels_seen(publisher: Option<String>) -> CommandResult<Value> {
+    if publisher.as_deref().is_some_and(|p| !is_hex(p, 64)) {
+        return Err("Partageur inconnu.".into());
+    }
+    let body = json!({ "publisher": publisher.map(|p| p.to_ascii_lowercase()) });
+    service("POST", "/v1/chaines/vues".into(), Some(body)).await
+}
+
+/// Même fichier publié plusieurs fois : les copies d'une fiche.
+#[tauri::command]
+pub async fn catalogue_copies(id: String) -> CommandResult<Value> {
+    if !is_hex(&id, 32) {
+        return Err("Fiche introuvable.".into());
+    }
+    service("GET", format!("/v1/catalogue/fiche/{id}/copies"), None).await
+}
+
+/// Rangement façon Plex / Jellyfin (Réglages › Téléchargements).
+#[tauri::command]
+pub async fn library_get() -> CommandResult<Value> {
+    service("GET", "/v1/rangement".into(), None).await
+}
+
+#[tauri::command]
+pub async fn library_set(config: Value) -> CommandResult<Value> {
+    service("PUT", "/v1/rangement".into(), Some(config)).await
+}
+
+#[tauri::command]
+pub async fn library_preview(config: Value) -> CommandResult<Value> {
+    service("POST", "/v1/rangement/apercu".into(), Some(config)).await
+}
+
+#[tauri::command]
+pub async fn library_organize_all() -> CommandResult<Value> {
+    service_timeout(
+        "POST",
+        "/v1/rangement/ranger-tout".into(),
+        None,
+        std::time::Duration::from_secs(120),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn library_test_server() -> CommandResult<Value> {
+    service("POST", "/v1/rangement/serveur".into(), None).await
+}
+
+/// Statistiques personnelles sur `days` jours (0 : tout).
+#[tauri::command]
+pub async fn stats(days: u32) -> CommandResult<Value> {
+    service(
+        "GET",
+        format!("/v1/statistiques?jours={}", days.min(400)),
+        None,
+    )
+    .await
+}
+
+/// Alertes par mot-clé (onglet « Alertes » de Demandes).
+#[tauri::command]
+pub async fn alerts_list() -> CommandResult<Value> {
+    service("GET", "/v1/alertes".into(), None).await
+}
+
+fn alert_body(
+    words: String,
+    category: Option<String>,
+    quality: Option<String>,
+    publishers: String,
+) -> Value {
+    json!({ "words": words, "category": category, "quality": quality, "publishers": publishers })
+}
+
+#[tauri::command]
+pub async fn alert_add(
+    words: String,
+    category: Option<String>,
+    quality: Option<String>,
+    publishers: String,
+) -> CommandResult<Value> {
+    let body = alert_body(words, category, quality, publishers);
+    service("POST", "/v1/alertes".into(), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn alert_update(
+    id: u32,
+    words: String,
+    category: Option<String>,
+    quality: Option<String>,
+    publishers: String,
+) -> CommandResult<Value> {
+    let body = alert_body(words, category, quality, publishers);
+    service("PUT", format!("/v1/alertes/{id}"), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn alert_remove(id: u32) -> CommandResult<Value> {
+    service("DELETE", format!("/v1/alertes/{id}"), None).await
+}
+
+#[tauri::command]
+pub async fn alerts_seen(id: Option<u32>) -> CommandResult<Value> {
+    service("POST", "/v1/alertes/vues".into(), Some(json!({ "id": id }))).await
+}
+
 /// Sources proposées par les autres utilisateurs.
 #[tauri::command]
 pub async fn catalogue_proposals() -> CommandResult<Value> {
@@ -290,6 +438,25 @@ pub async fn torrent_contents(magnet: String) -> CommandResult<Value> {
         "POST",
         "/v1/torrents/contenu".into(),
         Some(json!({ "magnet": magnet })),
+    )
+    .await
+}
+
+/// Durée de partage d'un téléchargement : `days` jours après la fin, ou
+/// jusqu'à `until` (secondes Unix). Ni l'un ni l'autre : sans fin.
+#[tauri::command]
+pub async fn torrent_seed_time(
+    id: String,
+    days: Option<u32>,
+    until: Option<i64>,
+) -> CommandResult<Value> {
+    if !is_hex(&id, 40) {
+        return Err("Action impossible.".into());
+    }
+    service(
+        "POST",
+        format!("/v1/torrents/{id}/duree"),
+        Some(json!({ "days": days, "until": until })),
     )
     .await
 }
@@ -522,6 +689,31 @@ pub async fn maker_start(path: String, trackers: Vec<String>) -> CommandResult<V
         "POST",
         "/v1/outils/torrent".into(),
         Some(json!({ "path": path, "trackers": trackers })),
+    )
+    .await
+}
+
+/// Sous-titres OpenSubtitles : recherche par titre et langue.
+#[tauri::command]
+pub async fn subtitles_search(query: String, lang: String) -> CommandResult<Value> {
+    if query.len() > 400 || lang.len() > 8 {
+        return Err("Recherche trop longue.".into());
+    }
+    service(
+        "POST",
+        "/v1/sous-titres/recherche".into(),
+        Some(json!({ "query": query, "lang": lang })),
+    )
+    .await
+}
+
+/// Sous-titres OpenSubtitles : texte du fichier choisi.
+#[tauri::command]
+pub async fn subtitles_download(file_id: u64) -> CommandResult<Value> {
+    service(
+        "POST",
+        "/v1/sous-titres/telecharger".into(),
+        Some(json!({ "file_id": file_id })),
     )
     .await
 }

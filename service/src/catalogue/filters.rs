@@ -29,6 +29,11 @@ pub struct Advanced {
     pub added_days: Option<u32>,
     /// Une partie du pseudo de l'éditeur.
     pub publisher: String,
+    /// Clés exactes de partageurs (Chaînes suivies), 200 au plus.
+    pub publisher_keys: Vec<String>,
+    /// Fiches précises (« À voir plus tard »), 500 au plus. Une fiche
+    /// remplacée depuis par une nouvelle version est suivie jusqu'à elle.
+    pub ids: Vec<String>,
     /// Mots à exclure du titre, séparés par des espaces.
     pub exclude: String,
     pub quality: Vec<String>,
@@ -147,6 +152,47 @@ pub fn push(a: &Advanced, now: u64, filters: &mut Vec<String>, args: &mut Vec<Va
         filters.push("f.publisher_name LIKE ? ESCAPE '\\'".into());
         args.push(format!("%{}%", escape_like(publisher)).into());
     }
+    let keys: Vec<&String> = a
+        .publisher_keys
+        .iter()
+        .filter(|k| super::masked::is_key(k))
+        .take(200)
+        .collect();
+    if !a.publisher_keys.is_empty() {
+        if keys.is_empty() {
+            filters.push("0".into());
+        } else {
+            filters.push(format!(
+                "f.publisher IN ({})",
+                vec!["?"; keys.len()].join(", ")
+            ));
+            args.extend(keys.into_iter().map(|k| Value::from(k.clone())));
+        }
+    }
+    let ids: Vec<&String> = a
+        .ids
+        .iter()
+        .filter(|id| {
+            (1..=128).contains(&id.len())
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+        .take(500)
+        .collect();
+    if !a.ids.is_empty() {
+        if ids.is_empty() {
+            filters.push("0".into());
+        } else {
+            let marks = vec!["?"; ids.len()].join(", ");
+            filters.push(format!(
+                "(f.id IN ({marks}) OR f.id IN (SELECT new_id FROM fiche_moves WHERE old_id IN ({marks})))"
+            ));
+            for _ in 0..2 {
+                args.extend(ids.iter().map(|id| Value::from((*id).clone())));
+            }
+        }
+    }
     for word in a.exclude.split_whitespace().take(10) {
         filters.push("f.title NOT LIKE ? ESCAPE '\\'".into());
         args.push(format!("%{}%", escape_like(word)).into());
@@ -232,5 +278,25 @@ mod tests {
         assert_eq!(cond(Some("autres")), ["f.origin != 'moi'"]);
         assert!(cond(None).is_empty());
         assert!(cond(Some("x' OR 1=1")).is_empty());
+    }
+
+    #[test]
+    fn fiches_precises() {
+        let a = Advanced {
+            ids: vec!["abc123".into(), "x' OR 1=1".into()],
+            ..Advanced::default()
+        };
+        let (mut f, mut args) = (Vec::new(), Vec::new());
+        push(&a, 0, &mut f, &mut args);
+        assert_eq!(f.len(), 1);
+        assert!(f[0].contains("fiche_moves"));
+        assert_eq!(args.len(), 2);
+        let none = Advanced {
+            ids: vec!["x' OR 1=1".into()],
+            ..Advanced::default()
+        };
+        let (mut f, mut args) = (Vec::new(), Vec::new());
+        push(&none, 0, &mut f, &mut args);
+        assert_eq!(f, ["0"]);
     }
 }

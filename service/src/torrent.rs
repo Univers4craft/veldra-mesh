@@ -22,6 +22,7 @@ use veldra_core::settings::Settings;
 pub mod detail;
 pub mod diagnose;
 pub mod disk;
+pub mod duree;
 #[cfg(test)]
 mod endurance;
 pub mod executables;
@@ -73,6 +74,8 @@ pub struct Engine {
     exports: Arc<Mutex<export::Exports>>,
     /// Exécutables repérés dans les téléchargements (voir `executables`).
     exe_guard: Arc<Mutex<executables::Guard>>,
+    /// Durées de partage choisies (voir `duree`).
+    seed_times: Arc<Mutex<duree::SeedTimes>>,
 }
 
 struct Pending {
@@ -190,6 +193,9 @@ impl Engine {
             exe_guard: Arc::new(Mutex::new(executables::Guard::load(
                 executables::guard_file(&torrents_dir),
             ))),
+            seed_times: Arc::new(Mutex::new(duree::SeedTimes::load(duree::file(
+                &torrents_dir,
+            )))),
             torrents_dir,
             exports: Arc::default(),
         };
@@ -233,6 +239,15 @@ impl Engine {
                 t.executables = guard.alert(&t.id);
             }
         }
+        {
+            let seeds = self.seed_times();
+            for t in &mut items {
+                t.seed = seeds.info(&t.id);
+                if t.seed.as_ref().is_some_and(|s| s.ended) {
+                    t.state = "partage_fini";
+                }
+            }
+        }
         let pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
         for (hash, p) in pending.iter() {
             if items.iter().any(|t| &t.id == hash) {
@@ -246,6 +261,37 @@ impl Engine {
             ));
         }
         items
+    }
+
+    fn seed_times(&self) -> MutexGuard<'_, duree::SeedTimes> {
+        self.seed_times.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Durée de partage choisie pour un téléchargement (`None` : sans fin).
+    pub fn set_seed_time(&self, id: &str, limit: Option<duree::Limit>) -> anyhow::Result<()> {
+        let h = self.handle(id)?;
+        let restart = self.seed_times().set(id, limit, now_unix());
+        if restart {
+            self.rt.block_on(self.session.unpause(&h))?;
+        }
+        Ok(())
+    }
+
+    /// Relevé du superviseur : note la fin des téléchargements et met en
+    /// pause ceux dont la durée de partage est écoulée.
+    pub(crate) fn seed_tick(&self) {
+        let finished: Vec<String> = self
+            .downloads()
+            .into_iter()
+            .filter(|(_, h)| h.stats().finished)
+            .map(|(hash, _)| hash)
+            .collect();
+        let stop = self.seed_times().tick(&finished, now_unix());
+        for hash in stop {
+            if let Err(e) = self.pause(&hash) {
+                eprintln!("fin du partage impossible : {e:#}");
+            }
+        }
     }
 
     fn watch(&self) -> MutexGuard<'_, Watch> {
@@ -328,6 +374,8 @@ impl Engine {
     /// attente tant qu'elle manque.
     pub fn resume(&self, id: &str) -> anyhow::Result<()> {
         let h = self.handle(id)?;
+        // « Repartager » après une durée de partage écoulée.
+        self.seed_times().reshare(id, now_unix());
         {
             let mut w = self.watch();
             anyhow::ensure!(
@@ -383,6 +431,7 @@ impl Engine {
             recovery::forget_aside(&self.torrents_dir, id);
         }
         self.watch().forget(id);
+        self.seed_times().forget(id);
         self.exe_guard
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -406,6 +455,12 @@ impl Engine {
             .get(TorrentIdOrHash::Hash(parse_hash(id)?))
             .ok_or_else(|| anyhow::anyhow!("Téléchargement introuvable."))
     }
+}
+
+fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
 }
 
 fn options(

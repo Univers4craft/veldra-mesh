@@ -113,6 +113,7 @@ export function card(item, onOpen, images) {
             el('span', { class: 'poster-card__tags' },
                 episodeBadge(item.episode),
                 item.variant && el('span', { class: 'variant-badge', text: item.variant, title: item.variant }),
+                item.copies > 1 && el('span', { class: 'copies-badge', text: `×${item.copies}`, title: t('copies.badge', { n: item.copies }) }),
                 ratingBadge(item.rating),
                 rankBadge(item.publisher_rank)),
             el('span', { class: 'poster-card__meta', text: meta }),
