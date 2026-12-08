@@ -54,15 +54,28 @@ pub struct Catalogue {
     db: Connection,
     /// Compteurs déjà calculés, valables tant que la base n'a pas changé.
     counts: std::cell::RefCell<CountCache>,
+    /// Mes clés de partageur (voir `own_keys`), relues de temps en temps.
+    own: std::cell::RefCell<Option<(std::time::Instant, Vec<String>)>>,
 }
 
-/// Résultats de comptage par requête, avec le nombre de modifications de
-/// la base au moment du calcul : une seule écriture les rend tous caducs.
+/// Résultats de comptage par requête. Une écriture de cette connexion les
+/// rend caducs aussitôt ; celles des autres, au bout de `COUNTS_STALE_OK`.
 #[derive(Default)]
 struct CountCache {
-    changes: u64,
+    /// Écritures de cette connexion au dernier vidage.
+    own: u64,
+    /// `data_version` (écritures des autres connexions) au dernier vidage.
+    other: u64,
+    /// Dernier vidage.
+    since: Option<std::time::Instant>,
     entries: std::collections::HashMap<String, Vec<(String, u32)>>,
 }
+
+/// Les écritures des autres connexions (import, sources d'infos, pairs,
+/// santé des torrents) arrivent presque sans arrêt : sans ce délai, chaque
+/// clic recalculait tous les compteurs (4 s sur 130 000 fiches). Ils peuvent
+/// donc retarder d'au plus ce délai ; l'interface les relit toutes les 30 s.
+const COUNTS_STALE_OK: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Requête de recherche envoyée par le client.
 #[derive(Debug, Default, Deserialize)]
@@ -241,6 +254,7 @@ impl Catalogue {
         Ok(Self {
             db,
             counts: Default::default(),
+            own: Default::default(),
         })
     }
 
@@ -354,6 +368,7 @@ impl Catalogue {
         let catalogue = Self {
             db,
             counts: Default::default(),
+            own: Default::default(),
         };
         catalogue.init_complements()?;
         catalogue.init_reviews()?;
@@ -793,11 +808,15 @@ impl Catalogue {
             .db
             .query_row("PRAGMA data_version", [], |r| r.get(0))
             .unwrap_or(0);
-        let changes = self.db.total_changes() ^ (other << 32);
+        let own = self.db.total_changes();
         {
             let mut cache = self.counts.borrow_mut();
-            if cache.changes != changes || cache.entries.len() > 256 {
-                cache.changes = changes;
+            let expired =
+                cache.other != other && cache.since.is_none_or(|t| t.elapsed() >= COUNTS_STALE_OK);
+            if cache.own != own || expired || cache.entries.len() > 256 {
+                cache.own = own;
+                cache.other = other;
+                cache.since = Some(std::time::Instant::now());
                 cache.entries.clear();
             }
             if let Some(hit) = cache.entries.get(&key) {
@@ -812,6 +831,23 @@ impl Catalogue {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         self.counts.borrow_mut().entries.insert(key, rows.clone());
         Ok(rows)
+    }
+
+    /// Clés des partageurs de ce PC : celles des fiches publiées ici. Relues
+    /// au plus toutes les 5 minutes (une nouvelle clé est rare).
+    fn own_keys(&self) -> rusqlite::Result<Vec<String>> {
+        if let Some((at, keys)) = &*self.own.borrow() {
+            if at.elapsed() < std::time::Duration::from_secs(300) {
+                return Ok(keys.clone());
+            }
+        }
+        let keys = self
+            .db
+            .prepare_cached("SELECT DISTINCT publisher FROM fiches WHERE origin = 'moi'")?
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        *self.own.borrow_mut() = Some((std::time::Instant::now(), keys.clone()));
+        Ok(keys)
     }
 
     pub fn search(&self, q: &SearchQuery) -> rusqlite::Result<SearchResult> {
@@ -854,6 +890,10 @@ impl Catalogue {
             &mut filters,
             &mut args,
         );
+        if q.advanced.owner.is_some() {
+            let own = self.own_keys()?;
+            filters::push_owner(&q.advanced, &own, &mut filters, &mut args);
+        }
         let base_where = where_clause(&filters);
 
         // Compteurs par catégorie : calculés avant le filtre de catégorie,
@@ -1470,6 +1510,38 @@ mod tests {
             search(&c, |q| q.query = "vingt mille LIEUES".into()).total,
             1
         );
+    }
+
+    /// « Les autres » : mes fiches revenues par les pairs (même clé, origine
+    /// « pair ») n'y sont pas ; « Mes fiches » les montre.
+    #[test]
+    fn les_autres_sans_mes_fiches_revenues_des_pairs() {
+        let c = Catalogue::in_memory().unwrap();
+        let (_, sample) = filled().since(0, 1).unwrap().remove(0);
+        let moi = veldra_core::Identity::generate();
+        let autre = veldra_core::Identity::generate();
+        let add = |id: &veldra_core::Identity, title: &str, origin: &str| {
+            let mut body = sample.body.clone();
+            body.publisher = id.public_key_hex();
+            body.title = title.into();
+            body.external_ids =
+                std::collections::BTreeMap::from([("archive_org".to_owned(), title.to_owned())]);
+            c.insert(&body.sign(id).unwrap(), origin).unwrap();
+        };
+        add(&moi, "Publiee ici", "moi");
+        add(&moi, "Revenue des pairs", "pair");
+        add(&autre, "Fiche d'un autre", "pair");
+        let titles = |owner: &str| {
+            let mut t: Vec<String> = search(&c, |q| q.advanced.owner = Some(owner.into()))
+                .items
+                .into_iter()
+                .map(|i| i.title)
+                .collect();
+            t.sort();
+            t
+        };
+        assert_eq!(titles("autres"), ["Fiche d'un autre"]);
+        assert_eq!(titles("moi"), ["Publiee ici", "Revenue des pairs"]);
     }
 
     /// « One Piece » : la fiche qui a ces mots dans son titre passe avant

@@ -128,11 +128,6 @@ pub fn push(a: &Advanced, now: u64, filters: &mut Vec<String>, args: &mut Vec<Va
     if !origins.is_empty() {
         filters.push(format!("({})", origins.join(" OR ")));
     }
-    match a.owner.as_deref() {
-        Some("moi") => filters.push("f.origin = 'moi'".into()),
-        Some("autres") => filters.push("f.origin != 'moi'".into()),
-        _ => {}
-    }
     if a.with_image {
         filters.push(
             "(f.has_image OR EXISTS (SELECT 1 FROM complements c WHERE c.fiche_id = f.id
@@ -244,6 +239,24 @@ fn escape_like(text: &str) -> String {
         .replace('_', "\\_")
 }
 
+/// « Afficher › Mes fiches / Les autres ». Une fiche est à moi si elle est
+/// publiée sur ce PC (`origin = 'moi'`) ou signée d'une de mes clés `own` :
+/// mes fiches revenues par les pairs (autre PC, ancienne installation,
+/// seedbox) ont `origin = 'pair'` et passaient avant dans « Les autres ».
+pub fn push_owner(a: &Advanced, own: &[String], filters: &mut Vec<String>, args: &mut Vec<Value>) {
+    let keys = vec!["?"; own.len()].join(", ");
+    match a.owner.as_deref() {
+        Some("moi") if own.is_empty() => filters.push("f.origin = 'moi'".into()),
+        Some("moi") => filters.push(format!("(f.origin = 'moi' OR f.publisher IN ({keys}))")),
+        Some("autres") if own.is_empty() => filters.push("f.origin != 'moi'".into()),
+        Some("autres") => {
+            filters.push(format!("f.origin != 'moi' AND f.publisher NOT IN ({keys})"))
+        }
+        _ => return,
+    }
+    args.extend(own.iter().map(|k| Value::from(k.clone())));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,6 +284,8 @@ mod tests {
             };
             let (mut f, mut args) = (Vec::new(), Vec::new());
             push(&a, 0, &mut f, &mut args);
+            assert!(f.is_empty() && args.is_empty());
+            push_owner(&a, &[], &mut f, &mut args);
             assert!(args.is_empty());
             f
         };
@@ -278,6 +293,15 @@ mod tests {
         assert_eq!(cond(Some("autres")), ["f.origin != 'moi'"]);
         assert!(cond(None).is_empty());
         assert!(cond(Some("x' OR 1=1")).is_empty());
+        // Avec mes clés : mes fiches revenues des pairs comptent comme miennes.
+        let a = Advanced {
+            owner: Some("autres".into()),
+            ..Advanced::default()
+        };
+        let (mut f, mut args) = (Vec::new(), Vec::new());
+        push_owner(&a, &["k1".into(), "k2".into()], &mut f, &mut args);
+        assert_eq!(f, ["f.origin != 'moi' AND f.publisher NOT IN (?, ?)"]);
+        assert_eq!(args.len(), 2);
     }
 
     #[test]
