@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::{
-    bad_login, net_error, ratio, session, set_session, Answer, Ask, Login, Status, Torrent,
+    bad_login, net_error, ratio, session, set_session, Answer, Ask, Details, Login, Status, Torrent,
 };
 
 const FIELDS: [&str; 9] = [
@@ -22,6 +22,46 @@ const FIELDS: [&str; 9] = [
     "total_uploaded",
     "all_time_download",
 ];
+
+const DETAIL_FIELDS: [&str; 6] = [
+    "name",
+    "total_size",
+    "progress",
+    "private",
+    "files",
+    "trackers",
+];
+
+/// Contenu d'un torrent, pour le publier.
+#[derive(Deserialize, Default)]
+struct Full {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    total_size: i64,
+    #[serde(default)]
+    progress: f64,
+    #[serde(default)]
+    private: Option<bool>,
+    #[serde(default)]
+    files: Vec<FullFile>,
+    #[serde(default)]
+    trackers: Vec<FullTracker>,
+}
+
+#[derive(Deserialize, Default)]
+struct FullFile {
+    #[serde(default)]
+    path: String,
+    #[serde(default)]
+    size: i64,
+}
+
+#[derive(Deserialize, Default)]
+struct FullTracker {
+    #[serde(default)]
+    url: String,
+}
 
 #[derive(Deserialize, Default)]
 struct Ui {
@@ -82,6 +122,22 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
             )
             .await?;
             Ok(Answer::Added)
+        }
+        Ask::Details(hash) => {
+            let raw = call(
+                login,
+                &cookie,
+                "core.get_torrent_status",
+                json!([hash, DETAIL_FIELDS]),
+            )
+            .await?;
+            // Empreinte inconnue : Deluge répond un objet vide.
+            let full: Full = serde_json::from_value(raw)
+                .map_err(|_| "Réponse inattendue de Deluge.".to_owned())?;
+            if full.name.is_empty() {
+                return Err("Ce torrent n'est plus sur la seedbox.".into());
+            }
+            Ok(Answer::Details(details(hash, full)))
         }
         Ask::Status => {
             let raw = call(login, &cookie, "web.update_ui", json!([FIELDS, {}])).await?;
@@ -186,6 +242,7 @@ fn status(ui: Ui) -> Status {
                 down_bps: t.download_payload_rate.max(0.0) as u64,
                 up_bps: t.upload_payload_rate.max(0.0) as u64,
                 ratio: t.ratio.max(0.0),
+                published: false,
                 state: state(&t.state),
             }
         })
@@ -199,6 +256,22 @@ fn status(ui: Ui) -> Status {
         downloaded: down,
         ratio: ratio(up, down),
         torrents,
+    }
+}
+
+fn details(hash: &str, t: Full) -> Details {
+    Details {
+        hash: hash.to_owned(),
+        name: t.name,
+        size: t.total_size.max(0) as u64,
+        progress: (t.progress / 100.0).clamp(0.0, 1.0),
+        private: t.private,
+        trackers: t.trackers.into_iter().map(|t| t.url).collect(),
+        files: t
+            .files
+            .into_iter()
+            .map(|f| (f.path, f.size.max(0) as u64))
+            .collect(),
     }
 }
 
@@ -216,6 +289,17 @@ fn state(raw: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn details_are_read() {
+        let raw = r#"{"name":"Livre","total_size":12,"progress":100.0,"private":true,
+            "files":[{"index":0,"path":"Livre/livre.epub","size":12,"offset":0}],
+            "trackers":[{"url":"https://t.example/abc/announce","tier":0}]}"#;
+        let d = details("ab", serde_json::from_str(raw).unwrap());
+        assert_eq!(d.private, Some(true));
+        assert_eq!(d.progress, 1.0);
+        assert_eq!(d.files, [("Livre/livre.epub".to_owned(), 12)]);
+    }
 
     #[test]
     fn update_ui_is_read() {

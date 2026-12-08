@@ -127,6 +127,7 @@ Each piece of work is an issue labelled [`feuille de route`](https://github.com/
 
 Already done:
 
+- [Publish from the seedbox](https://github.com/Veldra-opensource/veldra-mesh/issues/146) (next version): in My shares › Seedbox, “Publish to the catalogue” (or “Publish all”) creates the signed listing of a finished torrent on your seedbox (qBittorrent, Transmission, Deluge, rTorrent); the seedbox does the sharing, nothing is downloaded to the PC, and private torrents are refused
 - [Sharer reputation](https://github.com/Veldra-opensource/veldra-mesh/issues/29) (next release): each sharer gets a score computed on your PC from signed reviews (yours and those of trusted sharers weigh more); a "Doubtful" or "Trap reported" badge on cards, full reputation on the listing, badly rated sharers' listings sorted last, and Settings › Catalogue to hide those reported as traps (default) or doubtful ones too
 - [Integrations through plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (next release): "catalogue changed" and "download finished" events, read-only "Shares" permission, a [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) guide and three example plugins in [docs/exemples-plugins](docs/exemples-plugins)
 - ["Service busy" when opening a listing](https://github.com/Veldra-opensource/veldra-mesh/issues/123): fixed in 0.3.8, counting listings no longer blocks opening them

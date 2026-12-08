@@ -127,6 +127,7 @@ Chaque chantier est une issue avec l'étiquette [`feuille de route`](https://git
 
 Déjà fait :
 
+- [Publier depuis la seedbox](https://github.com/Veldra-opensource/veldra-mesh/issues/146) (prochaine version) : dans Mes partages › Seedbox, « Publier dans le catalogue » (ou « Tout publier ») crée la fiche signée d'un torrent terminé de votre seedbox (qBittorrent, Transmission, Deluge, rTorrent) ; c'est la seedbox qui partage, rien n'est téléchargé sur le PC, et les torrents privés sont refusés
 - [Réputation des partageurs](https://github.com/Veldra-opensource/veldra-mesh/issues/29) (prochaine version) : chaque partageur reçoit une note calculée sur votre PC à partir des avis signés (les vôtres et ceux des partageurs de confiance comptent plus) ; badge « Douteux » ou « Piège signalé » sur les cartes, réputation détaillée sur la fiche, fiches des partageurs mal notés rangées en bas, et Réglages › Catalogue pour cacher ceux signalés comme pièges (par défaut) ou aussi les douteux
 - [Intégrations par les plugins](https://github.com/Veldra-opensource/veldra-mesh/issues/63) (prochaine version) : événements « catalogue modifié » et « téléchargement terminé », permission « Partages » en lecture, guide [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) et trois plugins d'exemple dans [docs/exemples-plugins](docs/exemples-plugins)
 - [« Service occupé » à l'ouverture d'une fiche](https://github.com/Veldra-opensource/veldra-mesh/issues/123) : corrigé dans la 0.3.8, le comptage des fiches ne bloque plus leur ouverture
