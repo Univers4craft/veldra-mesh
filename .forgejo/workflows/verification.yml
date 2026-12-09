@@ -18,6 +18,14 @@ jobs:
   windows:
     runs-on: windows
     timeout-minutes: 180
+    env:
+      # Cache de compilation partagé avec les tests (pas de rust-lld ici : on
+      # vérifie des exécutables liés comme ceux qu'on publie).
+      RUSTC_WRAPPER: C:\ci\outils\sccache\sccache.exe
+      SCCACHE_DIR: C:\ci\cache\sccache
+      SCCACHE_CACHE_SIZE: 20G
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "4"
     steps:
       - name: Récupérer le code
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"

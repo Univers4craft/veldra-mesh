@@ -4,6 +4,12 @@
 # Les deux doivent être verts avant de publier dev sur GitHub
 # (outils/circuit/publier-dev.sh). Voir docs/ORGANISATION.md.
 #
+# Pour aller vite (la machine de test n'a que 8 Go) :
+# - outils/circuit/a-tester.sh saute les tests si ce commit est déjà vert
+#   (passage d'une branche à dev) ou si le push ne touche pas le Rust testé ;
+# - dossier target gardé entre les jobs ; sous Windows, cache de compilation
+#   sccache (partagé avec les autres builds de la machine) et linker rust-lld.
+#
 # GitHub ignore le dossier .forgejo : ce fichier n'y lance rien.
 name: Tests
 on:
@@ -26,12 +32,28 @@ jobs:
             "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
           git checkout -q --force FETCH_HEAD
           echo "Commit testé : $(git rev-parse HEAD)"
+      - name: Faut-il tester ?
+        id: tri
+        env:
+          JETON: ${{ forgejo.token }}
+          DEPOT_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+          AVANT: ${{ forgejo.event.before }}
+          CONTEXTE: Tests / linux
+        run: echo "tester=$(sh outils/circuit/a-tester.sh)" >> "$GITHUB_OUTPUT"
       - name: cargo test (veldra-core + veldrad)
+        if: steps.tri.outputs.tester != 'non'
         run: cargo test --locked -p veldra-core -p veldrad --no-fail-fast
 
   windows:
     runs-on: windows
     timeout-minutes: 120
+    env:
+      RUSTC_WRAPPER: C:\ci\outils\sccache\sccache.exe
+      SCCACHE_DIR: C:\ci\cache\sccache
+      SCCACHE_CACHE_SIZE: 20G
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "4"
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
       - name: Récupérer le code
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
@@ -48,9 +70,25 @@ jobs:
           git checkout -q --force FETCH_HEAD
           git clean -fdq -e target
           "Commit testé : $(git rev-parse HEAD)"
+      - name: Faut-il tester ?
+        id: tri
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+          DEPOT_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+          AVANT: ${{ forgejo.event.before }}
+          CONTEXTE: Tests / windows
+        run: |
+          Set-Location C:\ci\veldra-mesh
+          $r = & 'C:\Program Files\Git\bin\bash.exe' outils/circuit/a-tester.sh
+          "tester=$r" | Add-Content -Encoding ascii $env:GITHUB_OUTPUT
+          exit 0
       - name: cargo test (veldra-core + veldrad)
+        if: steps.tri.outputs.tester != 'non'
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
           Set-Location C:\ci\veldra-mesh
           cargo test --locked -p veldra-core -p veldrad --no-fail-fast 2>&1 | ForEach-Object { "$_" }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $code = $LASTEXITCODE
+          & $env:RUSTC_WRAPPER --show-stats 2>&1 | Select-String 'Cache (hits|misses)' | ForEach-Object { "sccache : $_" }
+          exit $code
