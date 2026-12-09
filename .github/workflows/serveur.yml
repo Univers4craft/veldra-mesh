@@ -184,4 +184,4 @@ jobs:
 
             Nouvelle installation : `docker compose pull && docker compose up -d` (image `ghcr.io/veldra-opensource/veldra-mesh`), ou Réglages › Serveur dans l'application.
 
-            `maj-serveur-signee.json` est la fiche de version signée (empreinte SHA-256 de chaque binaire) ; les binaires sont recompilables à l'identique (voir docs/MISES-A-JOUR.md).
+            `maj-serveur-signee.json` est la fiche de version signée (empreinte SHA-256 de chaque binaire) ; les binaires sont recompilables à l'identique (voir docs/UPDATES.md).

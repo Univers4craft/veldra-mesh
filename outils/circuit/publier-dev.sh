@@ -7,7 +7,7 @@
 #   outils/circuit/publier-dev.sh --controle # check only
 #
 # Publishes NO release: damien merges the PR, and a release (v* tag) is only
-# made with his approval. See docs/ORGANISATION.md.
+# made with his approval. See docs/HOW-WE-WORK.md.
 #
 # Settings (~/.config/veldra-circuit/env file, or environment variables):
 #   FORGEJO_URL        work Forgejo URL
@@ -101,7 +101,7 @@ git push -q -f "$REMOTE_FORGEJO" "refs/tags/publie/$JOUR"
 
 CORPS=$(mktemp)
 {
-  echo "Lot de la semaine, testé sur le Forgejo de travail avant GitHub (docs/ORGANISATION.md) :"
+  echo "Lot de la semaine, testé sur le Forgejo de travail avant GitHub (docs/HOW-WE-WORK.md) :"
   echo "tests Linux et Windows verts, vérifications sur la machine de test Windows vertes pour \`$COURT\`."
   echo
   echo "## Contenu"
@@ -114,7 +114,7 @@ CORPS=$(mktemp)
   fi
   echo
   echo "## Avant de publier une version"
-  echo "Partie manuelle de la liste « à vérifier avant de publier » (docs/ORGANISATION.md) faite sur la machine de test Windows."
+  echo "Partie manuelle de la liste « à vérifier avant de publier » (docs/HOW-WE-WORK.md) faite sur la machine de test Windows."
   echo "Aucune version n'est publiée sans l'accord de damien."
 } > "$CORPS"
 

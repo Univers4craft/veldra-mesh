@@ -2,7 +2,7 @@
 # veldra-core and veldrad, on Linux ("linux" runner, Rust container) and on
 # Windows ("windows" runner, the test machine). Both must be green before dev
 # is published to GitHub (outils/circuit/publier-dev.sh). See
-# docs/ORGANISATION.md.
+# docs/HOW-WE-WORK.md.
 #
 # Kept fast (the test machine only has 8 GB):
 # - outils/circuit/a-tester.sh skips the tests when this commit is already

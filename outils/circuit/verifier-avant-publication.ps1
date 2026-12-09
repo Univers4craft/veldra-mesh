@@ -3,7 +3,7 @@
 # repository:
 #   powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 'outils\circuit\verifier-avant-publication.ps1')))"
 #
-# What is checked (details and manual part: docs/ORGANISATION.md):
+# What is checked (details and manual part: docs/HOW-WE-WORK.md):
 #   1. the candidate version (veldrad + app) builds on Windows;
 #   2. the latest published version (portable, from GitHub) starts;
 #   3. update: the candidate replaces the previous one on the same data
@@ -222,5 +222,5 @@ if ($script:echecs.Count) {
     "Vérifications : $($script:echecs.Count) échec(s). Ne pas publier."
     exit 1
 }
-'Vérifications automatiques : tout est bon. Reste la partie manuelle de docs/ORGANISATION.md.'
+'Vérifications automatiques : tout est bon. Reste la partie manuelle de docs/HOW-WE-WORK.md.'
 exit 0

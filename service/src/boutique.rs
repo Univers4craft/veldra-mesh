@@ -1,5 +1,5 @@
 //! Boutique : fonds d'écran (et vitrines de logiciels) publiés par les
-//! utilisateurs, voir docs/BOUTIQUE.md.
+//! utilisateurs, voir docs/SHOP.md.
 //!
 //! Les articles signés circulent par le serveur public des pairs (`public`)
 //! et sont relevés avec les fiches (`fetch::pull_peer`). Un paquet n'est

@@ -179,7 +179,7 @@ The app is not notarized by Apple yet. On first launch, go to **System Settings 
 Veldra Mesh needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu, `webkit2gtk4.1` on Fedora), already present on most desktops.
 </details>
 
-**Updates.** Windows, macOS, the Linux `installer.sh` archive and the portable builds find new versions on their own. Each version is built reproducibly on GitHub, signed after manual approval, then checked by your Veldra before it waits for your click on **Install**. The `.deb`, `.rpm` and AppImage packages update by installing the new Release. Details: [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md) (in French).
+**Updates.** Windows, macOS, the Linux `installer.sh` archive and the portable builds find new versions on their own. Each version is built reproducibly on GitHub, signed after manual approval, then checked by your Veldra before it waits for your click on **Install**. The `.deb`, `.rpm` and AppImage packages update by installing the new Release. Details: [docs/UPDATES.md](docs/UPDATES.md).
 
 ## How it works
 
@@ -194,7 +194,7 @@ flowchart LR
 3. **Listings travel from peer to peer**, signed by their author (Ed25519) and checked on arrival. Each PC builds its own catalogue.
 4. **Files move over BitTorrent**, compatible with every existing client.
 
-The detailed design is in [docs/FONCTIONNEMENT.md](docs/FONCTIONNEMENT.md) (in French).
+The detailed design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Security and privacy
 
@@ -247,7 +247,7 @@ Veldra Mesh is **in active development**: it works day to day, but expect bugs a
 - **Test**: tell us what works and what doesn't in an [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new/choose) (system, version, what you were doing). **Issues in English are very welcome.**
 - **Give feedback**: comment on the [roadmap](https://github.com/users/Veldra-opensource/projects/1) issues.
 - **Translate**: the interface lives in `app/ui/js/locales/`. Fixes and new languages are welcome.
-- **How we work**: tests on our own Windows and Linux machines before GitHub, one issue per task, a release every Saturday: [**how we work**](docs/ORGANISATION.en.md), the [**release calendar**](docs/ORGANISATION.en.md#release-calendar) and the [**changelog**](CHANGELOG.md).
+- **How we work**: tests on our own Windows and Linux machines before GitHub, one issue per task, a release every Saturday: [**how we work**](docs/HOW-WE-WORK.md), the [**release calendar**](docs/HOW-WE-WORK.md#release-calendar) and the [**changelog**](CHANGELOG.md).
 - **Write code**: pull requests are welcome. For a big change, open an issue first. No secrets, IPs or personal accounts in the code; no inline CSS or JavaScript in the interface; `cargo test --workspace` must pass.
 
 <details>
@@ -274,7 +274,7 @@ The interface also opens in a browser, with a fake in-memory service: `cd app/ui
 | `app/src-tauri` | Tauri 2 app. |
 | `app/ui` | HTML/CSS/JS interface, no framework. |
 | `outils/docker` | Docker image launcher (NAS), see the `Dockerfile` at the root. |
-| `docs` | [How it works](docs/FONCTIONNEMENT.md), [updates](docs/MISES-A-JOUR.md), [server relay](docs/RELAIS.md), [NAS Docker](docs/DOCKER.md), [Shop](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md) (in French). |
+| `docs` | [Architecture](docs/ARCHITECTURE.md), [updates](docs/UPDATES.md), [server relay](docs/RELAY.md), [NAS Docker](docs/DOCKER.md), [Shop](docs/SHOP.md), [plugins](docs/PLUGINS.md). |
 </details>
 
 ## Contributors

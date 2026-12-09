@@ -177,7 +177,7 @@ L'application n'est pas encore notarisée par Apple. Au premier lancement, allez
 Veldra Mesh demande WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` sous Debian/Ubuntu, `webkit2gtk4.1` sous Fedora), déjà présent sur la plupart des bureaux.
 </details>
 
-**Mises à jour.** Windows, macOS, l'archive Linux `installer.sh` et les versions portables trouvent les nouvelles versions tout seuls. Chaque version est compilée sur GitHub de façon reproductible, signée après validation manuelle, puis vérifiée par votre Veldra avant d'attendre votre clic sur **Installer**. Les paquets `.deb`, `.rpm` et AppImage se mettent à jour en installant la nouvelle Release. Détails : [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md).
+**Mises à jour.** Windows, macOS, l'archive Linux `installer.sh` et les versions portables trouvent les nouvelles versions tout seuls. Chaque version est compilée sur GitHub de façon reproductible, signée après validation manuelle, puis vérifiée par votre Veldra avant d'attendre votre clic sur **Installer**. Les paquets `.deb`, `.rpm` et AppImage se mettent à jour en installant la nouvelle Release. Détails : [docs/UPDATES.md](docs/UPDATES.md).
 
 ## Comment ça marche
 
@@ -192,7 +192,7 @@ flowchart LR
 3. **Les fiches circulent de pair en pair**, signées par leur auteur (Ed25519) et vérifiées à l'arrivée. Chaque PC construit son propre catalogue.
 4. **Les fichiers passent en BitTorrent**, compatibles avec tous les clients existants.
 
-Le fonctionnement détaillé est dans [docs/FONCTIONNEMENT.md](docs/FONCTIONNEMENT.md).
+Le fonctionnement détaillé est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (en anglais).
 
 ## Sécurité et vie privée
 
@@ -224,7 +224,7 @@ Vous avez trouvé une faille ? Merci de ne pas la publier dans une issue : utili
 
 ## Feuille de route
 
-👉 **[Voir la feuille de route en temps réel](https://github.com/users/Veldra-opensource/projects/1)** · [Tout ce qui a déjà été fait](docs/FEUILLE-DE-ROUTE.md)
+👉 **[Voir la feuille de route en temps réel](https://github.com/users/Veldra-opensource/projects/1)** · [Tout ce qui a déjà été fait, en anglais](docs/ROADMAP.md)
 
 **Priorité actuelle : la solidité.** En cours :
 
@@ -245,7 +245,7 @@ Veldra Mesh est **en développement actif** : il fonctionne au quotidien, mais a
 - **Tester** : racontez-nous ce qui marche ou non dans une [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new/choose) (système, version, ce que vous faisiez).
 - **Donner votre avis** : commentez les issues de la [feuille de route](https://github.com/users/Veldra-opensource/projects/1).
 - **Traduire** : l'interface est dans `app/ui/js/locales/`. Corrections et nouvelles langues bienvenues.
-- **Comment on travaille** : tests sur nos machines Windows et Linux avant GitHub, une issue par chantier, une version chaque samedi : [**notre organisation**](docs/ORGANISATION.md), le [**calendrier des versions**](docs/ORGANISATION.md#calendrier-des-versions) et le [**journal des modifications**](CHANGELOG.md).
+- **Comment on travaille** : tests sur nos machines Windows et Linux avant GitHub, une issue par chantier, une version chaque samedi : [**notre organisation**](docs/HOW-WE-WORK.md), le [**calendrier des versions**](docs/HOW-WE-WORK.md#release-calendar) et le [**journal des modifications**](CHANGELOG.md).
 - **Écrire du code** : les pull requests sont bienvenues. Pour un gros changement, ouvrez d'abord une issue. Aucun secret, aucune IP, aucun compte personnel dans le code ; pas de CSS ni de JavaScript en ligne dans l'interface ; `cargo test --workspace` doit passer.
 
 <details>
@@ -272,7 +272,7 @@ L'interface s'ouvre aussi dans un navigateur, avec un faux service en mémoire :
 | `app/src-tauri` | Application Tauri 2. |
 | `app/ui` | Interface HTML/CSS/JS, sans framework. |
 | `outils/docker` | Lanceur de l'image Docker (NAS), voir le `Dockerfile` à la racine. |
-| `docs` | [Fonctionnement](docs/FONCTIONNEMENT.md), [mises à jour](docs/MISES-A-JOUR.md), [relais serveur](docs/RELAIS.md), [NAS Docker](docs/DOCKER.md), [Boutique](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
+| `docs` | [Architecture](docs/ARCHITECTURE.md), [mises à jour](docs/UPDATES.md), [relais serveur](docs/RELAY.md), [NAS Docker](docs/DOCKER.md), [Boutique](docs/SHOP.md), [plugins](docs/PLUGINS.md) (en anglais). |
 </details>
 
 ## Contributeurs

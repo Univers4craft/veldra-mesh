@@ -14,7 +14,7 @@
 # la Release est publiée (et son étiquette créée) ; sans, c'est un brouillon.
 # Une PR qui touche à la fabrication des paquets compile tout, sans publier.
 #
-# Mises à jour (voir docs/MISES-A-JOUR.md) :
+# Mises à jour (voir docs/UPDATES.md) :
 # - les binaires sont compilés ici, jamais sur un PC, de façon reproductible
 #   (chemins neutres, compilateur fixé, Cargo.lock imposé) ; le job
 #   « reproductible » recompile le service Linux ailleurs et exige les mêmes
@@ -27,7 +27,7 @@
 #   la validation manuelle du créateur, et lui seul voit le secret
 #   CLE_SIGNATURE_MAJ.
 #
-# Signature Authenticode des .exe Windows (voir docs/SIGNATURE-WINDOWS.md) :
+# Signature Authenticode des .exe Windows (voir docs/WINDOWS-SIGNING.md) :
 # activée par la variable SIGNATURE_WINDOWS du dépôt (« signpath » ou
 # « azure »). Vide, rien n'est signé et tout est publié comme avant. Les exe
 # sont signés avant d'être mis dans l'installateur, la version portable et
@@ -149,7 +149,7 @@ jobs:
           AZURE_SIGNATURE_PROFIL: ${{ vars.AZURE_SIGNATURE_PROFIL }}
         run: |
           sans_signature() {
-            echo "::notice title=Signature Windows sautée::$1 Les .exe sont publiés sans signature Authenticode (avertissement SmartScreen). Voir docs/SIGNATURE-WINDOWS.md."
+            echo "::notice title=Signature Windows sautée::$1 Les .exe sont publiés sans signature Authenticode (avertissement SmartScreen). Voir docs/WINDOWS-SIGNING.md."
             echo "Signature Windows sautée : $1" >> "$GITHUB_STEP_SUMMARY"
             echo "mode=aucune" >> "$GITHUB_OUTPUT"
             echo "actif=non" >> "$GITHUB_OUTPUT"
@@ -176,7 +176,7 @@ jobs:
               ;;
           esac
           if [ -n "$manque" ]; then
-            echo "::error::Signature Windows « $MODE » demandée mais incomplète, il manque :${manque%,}. Voir docs/SIGNATURE-WINDOWS.md (ou videz SIGNATURE_WINDOWS pour publier sans signature)."
+            echo "::error::Signature Windows « $MODE » demandée mais incomplète, il manque :${manque%,}. Voir docs/WINDOWS-SIGNING.md (ou videz SIGNATURE_WINDOWS pour publier sans signature)."
             exit 1
           fi
           echo "Signature Windows : $MODE" >> "$GITHUB_STEP_SUMMARY"
@@ -589,7 +589,7 @@ jobs:
             L'application n'est pas notarisée par Apple : au premier lancement, macOS refuse de l'ouvrir. Ouvrez Réglages Système › Confidentialité et sécurité, puis « Ouvrir quand même » en bas de la page (sur macOS 14 et avant : clic droit sur l'application › Ouvrir). Ensuite, elle se met à jour toute seule.
 
             Les paquets .deb, .rpm et AppImage se mettent à jour en téléchargeant la nouvelle version ici.
-            Les fichiers `maj-…` servent aux mises à jour : `maj-signee.json` est la fiche de version signée (empreinte SHA-256 de chaque binaire) ; ces binaires sont recompilables à l'identique (voir docs/MISES-A-JOUR.md). Inutile de les télécharger.
+            Les fichiers `maj-…` servent aux mises à jour : `maj-signee.json` est la fiche de version signée (empreinte SHA-256 de chaque binaire) ; ces binaires sont recompilables à l'identique (voir docs/UPDATES.md). Inutile de les télécharger.
 
             ---
 
@@ -616,4 +616,4 @@ jobs:
             The app is not notarized by Apple: on first launch, macOS refuses to open it. Open System Settings › Privacy & Security, then "Open Anyway" at the bottom (macOS 14 and earlier: right-click the app › Open). After that it updates itself.
 
             The .deb, .rpm and AppImage packages update by downloading the new version here.
-            The `maj-…` files are used for updates: `maj-signee.json` is the signed release manifest (SHA-256 of each binary); these binaries can be rebuilt identically (see docs/MISES-A-JOUR.md). No need to download them.
+            The `maj-…` files are used for updates: `maj-signee.json` is the signed release manifest (SHA-256 of each binary); these binaries can be rebuilt identically (see docs/UPDATES.md). No need to download them.

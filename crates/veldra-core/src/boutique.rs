@@ -1,5 +1,5 @@
 //! Boutique : fonds d'écran et vitrines de logiciels publiés par les
-//! utilisateurs de Veldra Mesh (voir docs/BOUTIQUE.md).
+//! utilisateurs de Veldra Mesh (voir docs/SHOP.md).
 //!
 //! Un article est signé par la clé de partage de son auteur, comme une
 //! fiche. Son contenu, le paquet, voyage à part et se vérifie par son

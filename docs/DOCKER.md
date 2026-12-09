@@ -9,7 +9,7 @@
 L'image Docker fait tourner le service `veldrad` seul, sans fenêtre, sur un NAS
 (Synology, QNAP…) ou n'importe quelle machine avec Docker. Il reste allumé
 24 h/24 : il partage les dossiers du NAS que vous choisissez, garde et ressert
-les fiches du réseau (comme un [relais](RELAIS.md)) et relaie les autres Veldra
+les fiches du réseau (comme un [relais](RELAY.md)) et relaie les autres Veldra
 quand vos PC sont éteints.
 
 Il se pilote depuis l'application de bureau (et, si vous l'allumez, depuis sa page web, avec le même compte). L'application s'y connecte dans
@@ -310,7 +310,7 @@ remplace pas tout seul, et « Démarrer », « Arrêter », « Mettre à jour »
 The Docker image runs the `veldrad` service on its own, without a window, on a
 NAS (Synology, QNAP…) or any machine with Docker, so that you can share
 around the clock without a PC switched on. It shares the NAS folders you
-pick, keeps and serves the network's listings (like a [relay](RELAIS.md)) and
+pick, keeps and serves the network's listings (like a [relay](RELAY.md)) and
 relays other Veldra peers while your PCs are off.
 
 - Image: `ghcr.io/veldra-opensource/veldra-mesh` (`latest`, `X.Y.Z`, `X.Y`),

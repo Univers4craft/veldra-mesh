@@ -14,8 +14,8 @@ On release, that block becomes the version heading.
 ### Projet · Project
 - 🇫🇷 Copie de secours publique hors de GitHub : https://git.veldra.cc (code, dernières versions, issues ; mise à jour toutes les heures) (#185).
 - 🇬🇧 Public backup copy outside GitHub: https://git.veldra.cc (code, latest builds, issues; updated every hour) (#185).
-- 🇫🇷 Nouveau circuit de travail : tout est testé sur le Forgejo de travail et le PC Windows de tests avant GitHub, une seule PR par lot, environ une version par semaine ([docs/ORGANISATION.md](docs/ORGANISATION.md)).
-- 🇬🇧 New workflow: everything is tested on the work Forgejo and the Windows test PC before GitHub, one PR per batch, about one release a week ([docs/ORGANISATION.md](docs/ORGANISATION.md)).
+- 🇫🇷 Nouveau circuit de travail : tout est testé sur le Forgejo de travail et le PC Windows de tests avant GitHub, une seule PR par lot, environ une version par semaine ([docs/HOW-WE-WORK.md](docs/HOW-WE-WORK.md)).
+- 🇬🇧 New workflow: everything is tested on the work Forgejo and the Windows test PC before GitHub, one PR per batch, about one release a week ([docs/HOW-WE-WORK.md](docs/HOW-WE-WORK.md)).
 - 🇫🇷 Modèle d'issue « Retour utilisateur » (version, système, journal) et étiquettes de priorité (urgent, important, plus tard).
 - 🇬🇧 "User feedback" issue template (version, system, log) and priority labels (urgent, important, later).
 - 🇫🇷 Tests plus rapides sur nos machines : un commit déjà vert ou un push sans Rust ne relance pas les tests, cache de compilation partagé, tests Linux (Debian, Ubuntu) et analyses longues la nuit, deux travaux lourds au plus sur le PC de tests (#189).
