@@ -245,7 +245,7 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
     let wanted = |c: &Collected| plan.work.is_some() || c.has_title(plan.text);
     if first.ids.len() >= FEW && wanted(&first) {
         let exact = first.exact;
-        return Ok((first.promote(plan.text), exact));
+        return Ok((first.promote(&[plan.text.to_owned()]), exact));
     }
     let mut extra = Collected::default();
     let mut tried: Vec<String> = Vec::new();
@@ -270,14 +270,18 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
         }
         Ok(())
     };
+    // 1. Le titre sans l'œuvre, et en chiffres romains ↔ arabes.
     let mut texts: Vec<String> = Vec::new();
     if !plan.text.is_empty() {
         if plan.work.is_some() {
             texts.push(plan.text.to_owned());
         }
-        texts.extend(titles::variants(plan.text));
+        texts.extend(titles::numeral_variant(plan.text));
     }
     add(&mut extra, texts)?;
+    // 2. Les titres de l'œuvre sur TMDB (français, anglais, original…), tant
+    //    qu'aucune fiche ne porte le titre demandé.
+    let mut good: Vec<String> = vec![plan.text.to_owned()];
     let found_title = |c: &Collected| c.has_title(plan.text) || plan.text.is_empty();
     let enough = first.ids.len() + extra.ids.len() >= FEW;
     if !(enough && (found_title(&first) || found_title(&extra))) {
@@ -289,17 +293,26 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
                 text: plan.text,
                 year: plan.year,
             };
+            let names = titles::tmdb_titles(&look);
             let mut more: Vec<String> = Vec::new();
-            for t in titles::tmdb_titles(&look) {
+            for t in &names {
                 more.push(t.clone());
-                more.extend(titles::variants(&t));
+                more.extend(titles::numeral_variant(t));
             }
             add(&mut extra, more)?;
+            good.extend(names);
         }
+    }
+    // 3. En dernier, les écritures lâches (sans articles ni ponctuation),
+    //    qui ramènent aussi des fiches voisines.
+    let found_good = |c: &Collected| good.iter().any(|g| c.has_title(g));
+    if !(first.ids.len() + extra.ids.len() >= FEW && (found_good(&first) || found_good(&extra))) {
+        let loose: Vec<String> = good.iter().flat_map(|g| titles::variants(g)).collect();
+        add(&mut extra, loose)?;
     }
     if extra.ids.is_empty() {
         let exact = first.exact;
-        return Ok((first.promote(plan.text), exact));
+        return Ok((first.promote(&good), exact));
     }
     // Le bon titre d'abord : ce que la question trouvait telle quelle passe
     // après les autres écritures si elle ne le trouvait pas.
@@ -310,7 +323,7 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
     };
     let mut all = head;
     all.merge(tail);
-    Ok((all.promote(plan.text), None))
+    Ok((all.promote(&good), None))
 }
 
 /// Fiches trouvées par `collect` et leurs titres.
@@ -329,13 +342,13 @@ impl Collected {
         self.titles.iter().any(|t| titles::same_title(t, title))
     }
 
-    /// Les fiches qui portent le titre demandé d'abord, dans leur ordre.
-    fn promote(self, title: &str) -> Vec<String> {
+    /// Les fiches qui portent un des bons titres d'abord, dans leur ordre.
+    fn promote(self, good: &[String]) -> Vec<String> {
         let (mut good, rest): (Vec<_>, Vec<_>) = self
             .ids
             .into_iter()
             .zip(self.titles)
-            .partition(|(_, t)| titles::same_title(t, title));
+            .partition(|(_, t)| good.iter().any(|g| titles::same_title(t, g)));
         good.extend(rest);
         good.into_iter().map(|(id, _)| id).collect()
     }
