@@ -51,14 +51,41 @@ A problem while using Veldra Mesh? The
 template asks for the version, the system and the log (`journal-veldra.txt`),
 so it gets fixed faster. Issues in English are very welcome.
 
-## About one release a week
+## One release a week
 
-Rather than several releases on the same day, **about one release a week**,
+Rather than several releases on the same day, **one release a week, on
+Saturday** ([calendar](#release-calendar)),
 built from the `dev` batch. Every change is written down, in French and in
 English, in the [**CHANGELOG**](../CHANGELOG.md).
 
 A release only ships after the checklist below, and with the maintainer's
 approval.
+
+## Release calendar
+
+**A release ships every Saturday**, when something is ready and checked. It
+arrives on its own through the app's automatic update.
+
+### Next release: v0.3.15, Saturday 12 December 2026
+
+- Shares: a file deleted from a shared folder is no longer recreated on the
+  next start ([#184](https://github.com/Veldra-opensource/veldra-mesh/issues/184)).
+- Windows installer: the service is stopped before updating.
+- New workflow: tests on our machines before GitHub, "User feedback" issue
+  template.
+
+Work in progress: [roadmap](https://github.com/users/Veldra-opensource/projects/1)
+and [`important` issues](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aopen+label%3Aimportant).
+
+### Latest releases
+
+| Version | Date | Summary |
+|---|---|---|
+| [v0.3.14](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.14) | 9 December 2026 | Torznab: a film is found whatever its title |
+| [v0.3.13](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.13) | 9 December 2026 | Settings › Server as tabs, firewall |
+| [v0.3.12](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.12) | 9 December 2026 | Server web page switched on from the app; Torznab reachable from Docker or a NAS |
+
+Details of every release: [CHANGELOG](../CHANGELOG.md).
 
 ## Pre-release checklist
 

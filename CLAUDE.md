@@ -27,7 +27,7 @@
    Forgejo. Le seul passage vers GitHub est `outils/circuit/publier-dev.sh` :
    une seule PR « Semaine du … » qui regroupe le lot de `dev`.
 5. Après la fusion sur GitHub : `outils/circuit/synchro-main.sh`.
-6. Environ **une version par semaine**. **Jamais de version publiée (tag
+6. **Une version par semaine, le samedi**. **Jamais de version publiée (tag
    `v*`, release, serveur) sans l'accord écrit de damien**, et seulement
    après la partie manuelle de « À vérifier avant de publier »
    (docs/ORGANISATION.md).
@@ -44,6 +44,9 @@
 - **Chaque PR ajoute sa ligne dans `CHANGELOG.md`**, sous « Non publié », en
   français puis en anglais. À la sortie d'une version, ce bloc prend le numéro
   de la version.
+- **Calendrier des versions** (docs/ORGANISATION.md et .en.md) : à chaque
+  version, la déplacer dans « Dernières sorties » et annoncer la suivante
+  (date du samedi, contenu prévu).
 
 ## Avant de commencer un chantier
 

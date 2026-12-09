@@ -243,7 +243,7 @@ Veldra Mesh est **en développement actif** : il fonctionne au quotidien, mais a
 - **Tester** : racontez-nous ce qui marche ou non dans une [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new/choose) (système, version, ce que vous faisiez).
 - **Donner votre avis** : commentez les issues de la [feuille de route](https://github.com/users/Veldra-opensource/projects/1).
 - **Traduire** : l'interface est dans `app/ui/js/locales/`. Corrections et nouvelles langues bienvenues.
-- **Comment on travaille** : tests sur nos machines Windows et Linux avant GitHub, une issue par chantier, une version par semaine environ : [**notre organisation**](docs/ORGANISATION.md) et le [**journal des modifications**](CHANGELOG.md).
+- **Comment on travaille** : tests sur nos machines Windows et Linux avant GitHub, une issue par chantier, une version par semaine environ : [**notre organisation**](docs/ORGANISATION.md), le [**calendrier des versions**](docs/ORGANISATION.md#calendrier-des-versions) (une par semaine, le samedi) et le [**journal des modifications**](CHANGELOG.md).
 - **Écrire du code** : les pull requests sont bienvenues. Pour un gros changement, ouvrez d'abord une issue. Aucun secret, aucune IP, aucun compte personnel dans le code ; pas de CSS ni de JavaScript en ligne dans l'interface ; `cargo test --workspace` doit passer.
 
 <details>

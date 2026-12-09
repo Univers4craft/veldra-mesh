@@ -53,14 +53,40 @@ Un problème en utilisant Veldra Mesh ? Le modèle
 demande la version, le système et le journal (`journal-veldra.txt`), pour
 corriger plus vite.
 
-## Une version par semaine environ
+## Une version par semaine
 
-Plutôt que plusieurs versions le même jour, **environ une version par
-semaine**, qui regroupe le lot de `dev`. Chaque changement est noté, en
+Plutôt que plusieurs versions le même jour, **une version par semaine, le
+samedi** ([calendrier](#calendrier-des-versions)), qui regroupe le lot de `dev`. Chaque changement est noté, en
 français et en anglais, dans le [**CHANGELOG**](../CHANGELOG.md).
 
 Une version n'est publiée qu'après la liste ci-dessous, et avec l'accord du
 mainteneur.
+
+## Calendrier des versions
+
+**Une version sort chaque samedi**, s'il y a quelque chose de prêt et vérifié.
+Elle arrive toute seule par la mise à jour automatique de l'application.
+
+### Prochaine version : v0.3.15, samedi 12 décembre 2026
+
+- Partages : un fichier supprimé du dossier partagé n'est plus recréé au
+  démarrage suivant ([#184](https://github.com/Veldra-opensource/veldra-mesh/issues/184)).
+- Installateur Windows : le service est arrêté avant la mise à jour.
+- Nouvelle organisation : tests sur nos machines avant GitHub, modèle d'issue
+  « Retour utilisateur ».
+
+Ce qui est en cours : [feuille de route](https://github.com/users/Veldra-opensource/projects/1)
+et [issues `important`](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aopen+label%3Aimportant).
+
+### Dernières sorties
+
+| Version | Date | Résumé |
+|---|---|---|
+| [v0.3.14](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.14) | 9 décembre 2026 | Torznab : un film est retrouvé quel que soit son titre |
+| [v0.3.13](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.13) | 9 décembre 2026 | Réglages › Serveur en onglets, pare-feu |
+| [v0.3.12](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.12) | 9 décembre 2026 | Page web du serveur allumée depuis l'application ; Torznab joignable depuis Docker ou un NAS |
+
+Le détail de chaque version : [CHANGELOG](../CHANGELOG.md).
 
 ## À vérifier avant de publier
 
