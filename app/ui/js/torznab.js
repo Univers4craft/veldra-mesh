@@ -36,6 +36,13 @@ export function initTorznab() {
     // Réseau local fermé : 127.0.0.1 ne marche pas pour un Prowlarr dans
     // Docker ou sur un autre appareil (c'est le conteneur lui-même).
     const lanClosed = el('p', { class: 'alert alert--info', hidden: true });
+    // Pare-feu actif sur ce PC (ufw, firewalld, Windows) : il jette les
+    // connexions vers 47811 tant qu'on ne l'autorise pas, et Prowlarr
+    // attend alors sans fin. Même bouton que Réglages › Réseau.
+    let firewallKind = null;
+    const firewallText = el('span');
+    const firewallAllow = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('set.firewallAllow') });
+    const firewall = el('div', { class: 'alert alert--warning', hidden: true }, firewallText, ' ', firewallAllow);
 
     section.replaceChildren(
         el('div', { class: 'section__head' },
@@ -53,7 +60,8 @@ export function initTorznab() {
                 el('span', { class: 'setting__label', text: t('tz.lan') }),
                 el('span', { class: 'setting__help', text: t('tz.lanHelp') }),
                 lan),
-            lanError),
+            lanError,
+            firewall),
         el('div', { class: 'section__group' },
             el('h3', { class: 'section__group-title', text: t('tz.howTitle') }),
             el('ol', { class: 'steps' },
@@ -79,7 +87,35 @@ export function initTorznab() {
         lanClosed.textContent = urls.length ? t('tz.lanClosed', { url: urls[0] }) : '';
         lanError.hidden = !state.lan_error;
         lanError.textContent = state.lan_error ?? '';
+        drawFirewall();
     }
+
+    function drawFirewall() {
+        const active = ['ufw', 'firewalld', 'windows'].includes(firewallKind);
+        firewall.hidden = !(active && state?.lan_open);
+        firewallText.textContent = active ? t(`tz.firewall.${firewallKind}`) : '';
+    }
+
+    async function loadFirewall() {
+        try {
+            firewallKind = (await api.firewallState())?.kind ?? null;
+        } catch {
+            firewallKind = null;
+        }
+        drawFirewall();
+    }
+
+    firewallAllow.addEventListener('click', async () => {
+        setLoading(firewallAllow, true);
+        try {
+            await api.firewallAllow();
+            toast(t('set.firewallDone'));
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        } finally {
+            setLoading(firewallAllow, false);
+        }
+    });
 
     async function load() {
         try {
@@ -110,4 +146,5 @@ export function initTorznab() {
         }
     });
     load();
+    loadFirewall();
 }
