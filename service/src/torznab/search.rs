@@ -234,14 +234,42 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
 /// ses variantes, puis des titres TMDB de l'œuvre et de leurs variantes.
 fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), String> {
     // Sans titre ni œuvre (IMDb seul), le catalogue entier répondrait.
-    let (mut ids, mut exact) = if plan.text.is_empty() && plan.work.is_none() {
-        (Vec::new(), None)
+    let first = if plan.text.is_empty() && plan.work.is_none() {
+        Collected::default()
     } else {
         collect(ctx, plan)?
     };
-    if ids.len() >= FEW {
-        return Ok((ids, exact));
+    // Assez de fiches, et l'une porte bien le titre demandé (ou l'œuvre
+    // demandée) : rien à élargir. Beaucoup de fiches sans le bon titre
+    // (« La Reine des Neiges 2 » trouve « The Snow Queen ») ne suffit pas.
+    let wanted = |c: &Collected| plan.work.is_some() || c.has_title(plan.text);
+    if first.ids.len() >= FEW && wanted(&first) {
+        let exact = first.exact;
+        return Ok((first.promote(plan.text), exact));
     }
+    let mut extra = Collected::default();
+    let mut tried: Vec<String> = Vec::new();
+    let mut add = |extra: &mut Collected, texts: Vec<String>| -> Result<(), String> {
+        for t in texts {
+            if extra.ids.len() >= plan.need
+                || tried.iter().any(|d| d.eq_ignore_ascii_case(&t))
+                || (t.eq_ignore_ascii_case(plan.text) && plan.work.is_none())
+            {
+                continue;
+            }
+            let more = collect(
+                ctx,
+                &Plan {
+                    text: &t,
+                    work: None,
+                    ..*plan
+                },
+            )?;
+            tried.push(t);
+            extra.merge(more);
+        }
+        Ok(())
+    };
     let mut texts: Vec<String> = Vec::new();
     if !plan.text.is_empty() {
         if plan.work.is_some() {
@@ -249,29 +277,10 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
         }
         texts.extend(titles::variants(plan.text));
     }
-    let add = |ids: &mut Vec<String>, texts: &[String]| -> Result<(), String> {
-        for t in texts {
-            if ids.len() >= plan.need {
-                break;
-            }
-            let (more, _) = collect(
-                ctx,
-                &Plan {
-                    text: t,
-                    work: None,
-                    ..*plan
-                },
-            )?;
-            let mut seen: HashSet<String> = ids.iter().cloned().collect();
-            ids.extend(more.into_iter().filter(|id| seen.insert(id.clone())));
-        }
-        Ok(())
-    };
-    if !texts.is_empty() {
-        add(&mut ids, &texts)?;
-        exact = None;
-    }
-    if ids.len() < FEW {
+    add(&mut extra, texts)?;
+    let found_title = |c: &Collected| c.has_title(plan.text) || plan.text.is_empty();
+    let enough = first.ids.len() + extra.ids.len() >= FEW;
+    if !(enough && (found_title(&first) || found_title(&extra))) {
         if let Some(media) = plan.media {
             let look = titles::Lookup {
                 media,
@@ -282,27 +291,64 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
             };
             let mut more: Vec<String> = Vec::new();
             for t in titles::tmdb_titles(&look) {
-                if !more.iter().any(|m| m.eq_ignore_ascii_case(&t)) {
-                    more.push(t.clone());
-                }
-                for v in titles::variants(&t) {
-                    if !texts
-                        .iter()
-                        .chain(more.iter())
-                        .any(|m| m.eq_ignore_ascii_case(&v))
-                    {
-                        more.push(v);
-                    }
-                }
+                more.push(t.clone());
+                more.extend(titles::variants(&t));
             }
-            more.retain(|m| !texts.iter().any(|t| t.eq_ignore_ascii_case(m)));
-            if !more.is_empty() {
-                add(&mut ids, &more)?;
-                exact = None;
+            add(&mut extra, more)?;
+        }
+    }
+    if extra.ids.is_empty() {
+        let exact = first.exact;
+        return Ok((first.promote(plan.text), exact));
+    }
+    // Le bon titre d'abord : ce que la question trouvait telle quelle passe
+    // après les autres écritures si elle ne le trouvait pas.
+    let (head, tail) = if wanted(&first) {
+        (first, extra)
+    } else {
+        (extra, first)
+    };
+    let mut all = head;
+    all.merge(tail);
+    Ok((all.promote(plan.text), None))
+}
+
+/// Fiches trouvées par `collect` et leurs titres.
+#[derive(Default)]
+struct Collected {
+    ids: Vec<String>,
+    titles: Vec<String>,
+    /// Nombre exact, quand aucun filtre ne s'applique après la recherche.
+    exact: Option<u32>,
+}
+
+impl Collected {
+    /// Vrai si une fiche porte ce titre (accents, ponctuation, petits mots
+    /// et chiffres romains mis à part).
+    fn has_title(&self, title: &str) -> bool {
+        self.titles.iter().any(|t| titles::same_title(t, title))
+    }
+
+    /// Les fiches qui portent le titre demandé d'abord, dans leur ordre.
+    fn promote(self, title: &str) -> Vec<String> {
+        let (mut good, rest): (Vec<_>, Vec<_>) = self
+            .ids
+            .into_iter()
+            .zip(self.titles)
+            .partition(|(_, t)| titles::same_title(t, title));
+        good.extend(rest);
+        good.into_iter().map(|(id, _)| id).collect()
+    }
+
+    fn merge(&mut self, other: Collected) {
+        let mut seen: HashSet<String> = self.ids.iter().cloned().collect();
+        for (id, title) in other.ids.into_iter().zip(other.titles) {
+            if seen.insert(id.clone()) {
+                self.ids.push(id);
+                self.titles.push(title);
             }
         }
     }
-    Ok((ids, exact))
 }
 
 #[derive(Clone, Copy)]
@@ -322,7 +368,7 @@ struct Plan<'a> {
 
 /// Fiches qui répondent à la question, des plus récentes aux plus anciennes,
 /// et leur nombre exact quand aucun filtre ne s'applique après la recherche.
-fn collect(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), String> {
+fn collect(ctx: &Context, plan: &Plan) -> Result<Collected, String> {
     let filtered = plan.wanted.len() > 1 || plan.season.is_some() || plan.ep.is_some();
     let mut exact = None;
     let hide_adult = ctx.settings.read().map(|s| s.hide_adult).unwrap_or(true);
@@ -333,6 +379,7 @@ fn collect(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Str
         .and_then(|s| crate::catalogue::reputation::hide_threshold(&s.hide_publishers));
     let single = (plan.wanted.len() == 1).then(|| plan.wanted[0].as_str().to_owned());
     let mut ids = Vec::new();
+    let mut names = Vec::new();
     let mut seen = HashSet::new();
     for page in 0..MAX_PAGES {
         let q = SearchQuery {
@@ -361,13 +408,18 @@ fn collect(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Str
                 && seen.insert(item.id.clone())
             {
                 ids.push(item.id);
+                names.push(item.title);
             }
         }
         if ids.len() >= plan.need || count < PAGE_MAX as usize {
             break;
         }
     }
-    Ok((ids, exact))
+    Ok(Collected {
+        ids,
+        titles: names,
+        exact,
+    })
 }
 
 /// Saison et épisode demandés par Sonarr. Une saison seule accepte aussi
@@ -495,6 +547,28 @@ mod tests {
         );
         assert_eq!(names("t=movie&q=Frozen II"), vec!["Frozen 2"]);
         assert_eq!(names("t=search&q=rocky 4"), vec!["Rocky IV"]);
+        // Beaucoup de fiches, mais aucune avec le titre demandé : les autres
+        // écritures passent quand même, et en tête.
+        let noise = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"];
+        for (i, (h, word)) in ['1', '2', '3', '4', '5', '6']
+            .into_iter()
+            .zip(noise)
+            .enumerate()
+        {
+            add_for_tests(
+                &ctx.catalogue.lock().unwrap(),
+                Some(Category::Film),
+                &format!("Rocky Ivanhoe {word}"),
+                None,
+                h,
+                now - 100 - i as u64,
+            );
+        }
+        let found = names("t=movie&q=Rocky IV");
+        assert_eq!(found[0], "Rocky IV");
+        assert_eq!(found.len(), 7);
+        let found = names("t=movie&q=Rocky 4");
+        assert_eq!(found[0], "Rocky IV");
         // Petits mots et ponctuation : « The Zorglub: » trouve « Zorglub ».
         assert_eq!(names("t=movie&q=The Zorglub:"), vec!["Zorglub"]);
         // IMDb seul, sans TMDB pour le traduire : rien plutôt que tout.
