@@ -167,7 +167,11 @@ mod tests {
     #[test]
     fn cree_et_range_le_torrent() {
         let dir = tempfile::tempdir().unwrap();
-        let data = dir.path().join("Mon film: libre");
+        let data = dir.path().join(if cfg!(windows) {
+            "Mon film_ libre"
+        } else {
+            "Mon film: libre"
+        });
         std::fs::create_dir_all(&data).unwrap();
         std::fs::write(data.join("a.txt"), b"bonjour").unwrap();
         let out = dir.path().join("sortie");

@@ -140,12 +140,19 @@ mod tests {
 
     #[test]
     fn une_reservation_se_retrouve_par_le_pseudo() {
-        let testnet = mainline::Testnet::new(10).unwrap();
+        let testnet = mainline::Testnet::builder(10).build().unwrap();
         let dht = || {
-            Dht::builder()
+            // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
+            // Windows un nœud tout neuf rate sinon parfois son premier dépôt.
+            let dht = Dht::builder()
                 .bootstrap(&testnet.bootstrap)
+                .bind_address(std::net::Ipv4Addr::LOCALHOST)
                 .build()
-                .unwrap()
+                .unwrap();
+            #[allow(deprecated)]
+            let amorce = dht.bootstrapped();
+            assert!(amorce, "amorçage sur le testnet");
+            dht
         };
         let dir = tempfile::tempdir().unwrap();
         let a = Pseudos::start(dht(), dir.path().join("a.json"));

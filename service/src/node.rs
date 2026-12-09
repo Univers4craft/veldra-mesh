@@ -180,12 +180,19 @@ mod tests {
 
     #[test]
     fn deux_veldra_se_trouvent_au_rendez_vous() {
-        let testnet = Testnet::new(10).unwrap();
+        let testnet = Testnet::builder(10).build().unwrap();
         let node = |_: u8| {
-            Dht::builder()
+            // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
+            // Windows un nœud tout neuf rate sinon parfois son premier dépôt.
+            let dht = Dht::builder()
                 .bootstrap(&testnet.bootstrap)
+                .bind_address(std::net::Ipv4Addr::LOCALHOST)
                 .build()
-                .unwrap()
+                .unwrap();
+            #[allow(deprecated)]
+            let amorce = dht.bootstrapped();
+            assert!(amorce, "amorçage sur le testnet");
+            dht
         };
         let (a, b) = (node(0), node(1));
         meet_others_on(&a, 1001, "");
@@ -197,12 +204,19 @@ mod tests {
     /// ne sont plus au même rendez-vous.
     #[test]
     fn mots_de_reseau_differents_ne_se_trouvent_pas() {
-        let testnet = Testnet::new(10).unwrap();
+        let testnet = Testnet::builder(10).build().unwrap();
         let node = |_: u8| {
-            Dht::builder()
+            // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
+            // Windows un nœud tout neuf rate sinon parfois son premier dépôt.
+            let dht = Dht::builder()
                 .bootstrap(&testnet.bootstrap)
+                .bind_address(std::net::Ipv4Addr::LOCALHOST)
                 .build()
-                .unwrap()
+                .unwrap();
+            #[allow(deprecated)]
+            let amorce = dht.bootstrapped();
+            assert!(amorce, "amorçage sur le testnet");
+            dht
         };
         let (a, b) = (node(0), node(1));
         meet_others_on(&a, 1001, "mot-a");
