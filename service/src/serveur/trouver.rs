@@ -103,6 +103,10 @@ async fn knock_all(subnets: &[[u8; 3]]) -> Vec<Ipv4Addr> {
 
 fn config_for(host: &str) -> Config {
     Config {
+        id: String::new(),
+        name: String::new(),
+        kind_choice: super::Type::Docker,
+        last_ok: None,
         kind: Kind::Direct,
         host: host.to_owned(),
         port: DEFAULT_PORT,
@@ -160,8 +164,20 @@ pub fn adopt(host: &str) -> Result<Config, String> {
         return Err("Adresse hors du réseau local.".into());
     }
     let token = prepared_token()?;
-    let config = config_for(&ip.to_string());
+    let mut config = config_for(&ip.to_string());
     super::direct::call_with_token(super::ssh::runtime(), &config, &token, "GET", "etat", None)?;
+    // Déjà enregistré (même adresse, même port) : on met à jour cette connexion.
+    if let Some(known) = super::list()
+        .connections
+        .into_iter()
+        .find(|c| c.kind == Kind::Direct && c.host == config.host && c.port == config.port)
+    {
+        config.id = known.id;
+        config.name = known.name;
+        config.kind_choice = known.kind_choice;
+    } else {
+        config.name = super::clean_name("", &config.host);
+    }
     let saved = super::save(
         config,
         NewSecrets {
@@ -172,6 +188,8 @@ pub fn adopt(host: &str) -> Result<Config, String> {
         },
     )?;
     let _ = Keychain.delete(SECRET_PREPARED);
+    super::set_active(Some(&saved.id))?;
+    super::mark_ok(&saved.id);
     Ok(saved)
 }
 

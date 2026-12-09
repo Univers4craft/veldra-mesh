@@ -192,6 +192,10 @@ mod tests {
         let target = std::env::var("VELDRA_TEST_SSH").expect("VELDRA_TEST_SSH");
         let mut parts = target.split(':');
         let config = Config {
+            id: "c1".into(),
+            name: String::new(),
+            kind_choice: Default::default(),
+            last_ok: None,
             kind: super::super::Kind::Ssh,
             host: parts.next().unwrap().into(),
             port: parts.next().unwrap().parse().unwrap(),

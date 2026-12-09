@@ -170,6 +170,119 @@ pub fn journal() -> Result<String, String> {
     Ok(out.stdout)
 }
 
+/// Ports à ouvrir dans le pare-feu du serveur : pour tous (`tcp`, `udp`)
+/// ou pour les réseaux locaux et Tailscale seulement (`tcp_local`).
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct FirewallPorts {
+    #[serde(default)]
+    pub tcp: Vec<u16>,
+    #[serde(default)]
+    pub udp: Vec<u16>,
+    #[serde(default)]
+    pub tcp_local: Vec<u16>,
+}
+
+/// Script qui ouvre les ports dans ufw ou firewalld, en root, ou avec sudo
+/// (sans mot de passe, ou avec celui de la connexion, lu sur l'entrée
+/// standard). Seuls des nombres entrent dans le script.
+fn firewall_script(ports: &FirewallPorts) -> String {
+    let list = |v: &[u16]| v.iter().map(u16::to_string).collect::<Vec<_>>().join(" ");
+    format!(
+        r#"TCP="{tcp}"; UDP="{udp}"; LOCAL="{local}"
+IFS= read -r MDP || MDP=""
+root() {{
+    if [ "$(id -u)" = 0 ]; then "$@"
+    elif sudo -n true 2> /dev/null; then sudo -n "$@"
+    elif [ -n "$MDP" ]; then printf '%s
+' "$MDP" | sudo -S -p '' "$@"
+    else return 77; fi
+}}
+root true > /dev/null 2>&1; [ $? = 77 ] && {{ echo DROITS; exit 0; }}
+if command -v ufw > /dev/null 2>&1; then
+    etat=$(root ufw status 2> /dev/null)
+    if printf '%s' "$etat" | grep -q "Status: active"; then
+        for p in $TCP; do root ufw allow "$p/tcp" > /dev/null && echo "OUVERT $p/tcp"; done
+        for p in $UDP; do root ufw allow "$p/udp" > /dev/null && echo "OUVERT $p/udp"; done
+        for p in $LOCAL; do
+            for n in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10; do
+                root ufw allow from "$n" to any port "$p" proto tcp > /dev/null
+            done
+            echo "LOCAL $p/tcp"
+        done
+        echo "OUTIL ufw"; exit 0
+    fi
+fi
+if command -v firewall-cmd > /dev/null 2>&1 && firewall-cmd --state > /dev/null 2>&1; then
+    for p in $TCP; do root firewall-cmd -q --permanent --add-port="$p/tcp" && echo "OUVERT $p/tcp"; done
+    for p in $UDP; do root firewall-cmd -q --permanent --add-port="$p/udp" && echo "OUVERT $p/udp"; done
+    for p in $LOCAL; do
+        for n in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10; do
+            root firewall-cmd -q --permanent --add-rich-rule="rule family=ipv4 source address=$n port port=$p protocol=tcp accept"
+        done
+        echo "LOCAL $p/tcp"
+    done
+    root firewall-cmd -q --reload
+    echo "OUTIL firewalld"; exit 0
+fi
+echo AUCUN
+"#,
+        tcp = list(&ports.tcp),
+        udp = list(&ports.udp),
+        local = list(&ports.tcp_local),
+    )
+}
+
+/// Ouvre les ports du relais dans le pare-feu du serveur (SSH seulement :
+/// un NAS ou un conteneur se règle depuis le NAS). Réponse : l'outil trouvé
+/// (`ufw`, `firewalld`), `aucun`, ou `droits` s'il faut être administrateur.
+pub fn open_firewall(ports: &FirewallPorts) -> Result<Value, String> {
+    if container().is_some() {
+        return Err(
+            "Le pare-feu d'un NAS ou d'une machine Docker se règle sur cette machine.".into(),
+        );
+    }
+    let all = ports.tcp.len() + ports.udp.len() + ports.tcp_local.len();
+    if all == 0
+        || all > 16
+        || ports
+            .tcp
+            .iter()
+            .chain(&ports.udp)
+            .chain(&ports.tcp_local)
+            .any(|p| *p == 0)
+    {
+        return Err("Ports invalides.".into());
+    }
+    let config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
+    let mut input = if config.auth == Auth::Password {
+        secrets_for(&config)?.password.clone().into_bytes()
+    } else {
+        Vec::new()
+    };
+    input.push(b'\n');
+    let (_, out) = once(&firewall_script(ports), Some(&input))?;
+    use zeroize::Zeroize;
+    input.zeroize();
+    let lines: Vec<&str> = out.stdout.lines().map(str::trim).collect();
+    let tool = if lines.contains(&"DROITS") {
+        "droits"
+    } else if lines.contains(&"AUCUN") {
+        "aucun"
+    } else if let Some(t) = lines.iter().find_map(|l| l.strip_prefix("OUTIL ")) {
+        t
+    } else {
+        return Err(out.error());
+    };
+    let opened: Vec<&str> = lines
+        .iter()
+        .filter_map(|l| {
+            l.strip_prefix("OUVERT ")
+                .or_else(|| l.strip_prefix("LOCAL "))
+        })
+        .collect();
+    Ok(serde_json::json!({ "tool": tool, "opened": opened }))
+}
+
 pub fn action(action: &str) -> Result<(), String> {
     if let Some(config) = container() {
         let body = serde_json::to_vec(&serde_json::json!({ "action": action }))
@@ -196,7 +309,7 @@ pub fn action(action: &str) -> Result<(), String> {
 pub fn export_keys() -> Result<veldra_core::cle_serveur::ServerKeys, String> {
     let mut keys: veldra_core::cle_serveur::ServerKeys = if let Some(config) = container() {
         let value = super::direct::call(ssh::runtime(), &config, "GET", "cle", None)?;
-        veldra_core::cle_serveur::open_from_transport(&value, &super::token()?)
+        veldra_core::cle_serveur::open_from_transport(&value, &super::token(&config)?)
             .map_err(|e| e.to_string())?
     } else {
         let (_, out) = once(&relay("cle-export"), None)?;
@@ -211,7 +324,7 @@ pub fn export_keys() -> Result<veldra_core::cle_serveur::ServerKeys, String> {
 /// Remet une sauvegarde de la clé sur le serveur, qui redémarre.
 pub fn import_keys(keys: &veldra_core::cle_serveur::ServerKeys) -> Result<(), String> {
     if let Some(config) = container() {
-        let value = veldra_core::cle_serveur::seal_for_transport(keys, &super::token()?)
+        let value = veldra_core::cle_serveur::seal_for_transport(keys, &super::token(&config)?)
             .map_err(|e| e.to_string())?;
         let body = serde_json::to_vec(&value).map_err(|e| e.to_string())?;
         return super::direct::call(ssh::runtime(), &config, "PUT", "cle", Some(&body)).map(|_| ());
@@ -226,8 +339,9 @@ pub fn import_keys(keys: &veldra_core::cle_serveur::ServerKeys) -> Result<(), St
 pub fn push_account(account: &veldra_core::compte_web::WebAccount) -> Result<(), String> {
     let json = serde_json::to_vec(account).map_err(|e| e.to_string())?;
     if let Some(config) = container() {
-        let value = veldra_core::cle_serveur::seal_bytes_for_transport(&json, &super::token()?)
-            .map_err(|e| e.to_string())?;
+        let value =
+            veldra_core::cle_serveur::seal_bytes_for_transport(&json, &super::token(&config)?)
+                .map_err(|e| e.to_string())?;
         let body = serde_json::to_vec(&value).map_err(|e| e.to_string())?;
         return super::direct::call(ssh::runtime(), &config, "PUT", "compte", Some(&body))
             .map(|_| ());
@@ -519,6 +633,18 @@ mod tests {
     }
 
     #[test]
+    fn firewall_script_has_only_numbers() {
+        let ports = FirewallPorts {
+            tcp: vec![47812, 47813],
+            udp: vec![47814],
+            tcp_local: vec![47811],
+        };
+        let script = firewall_script(&ports);
+        assert!(script.starts_with("TCP=\"47812 47813\"; UDP=\"47814\"; LOCAL=\"47811\"\n"));
+        assert!(script.contains("echo AUCUN"));
+    }
+
+    #[test]
     fn platforms_are_read() {
         assert_eq!(platform_of("Linux x86_64").unwrap(), "linux-x86_64");
         assert_eq!(platform_of("Linux aarch64").unwrap(), "linux-aarch64");
@@ -544,6 +670,10 @@ mod tests {
         let target = std::env::var("VELDRA_TEST_SSH").expect("VELDRA_TEST_SSH");
         let mut parts = target.split(':');
         let config = Config {
+            id: "c1".into(),
+            name: String::new(),
+            kind_choice: Default::default(),
+            last_ok: None,
             kind: super::super::Kind::Ssh,
             host: parts.next().unwrap().into(),
             port: parts.next().unwrap().parse().unwrap(),

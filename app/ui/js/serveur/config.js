@@ -1,7 +1,9 @@
 /**
  * Réglages › Serveur : réglages du relais (place des fiches, débit, contenu
- * X, sources, ports, et dossiers partagés pour un conteneur Docker).
- * « Appliquer » les envoie au serveur, qui redémarre le relais.
+ * X, sources, ports, ressources, veille, mises à jour, et dossiers partagés
+ * pour un conteneur Docker). Ils sont rangés dans plusieurs onglets
+ * (`parts`), mais partent ensemble : la barre « N réglages modifiés ·
+ * Appliquer au serveur » les envoie, et le serveur redémarre le relais.
  */
 import { api } from '../api.js';
 import { fillCategories } from '../catalogue.js';
@@ -13,7 +15,7 @@ import { PORT_INPUT_ATTRS, PORT_MAX, PORT_MIN, parsePort } from '../port-field.j
 
 const GB = 1024;
 
-export function relayConfigForm({ onApplied }) {
+export function relayConfigForm({ onApplied, onDirty }) {
     const cache = el('input', { class: 'input', type: 'number', min: '1', step: '1', inputmode: 'numeric' });
     const cacheHelp = el('span', { class: 'field__help' });
     const upload = el('input', { class: 'input', type: 'number', min: '0', step: '1', inputmode: 'numeric' });
@@ -61,10 +63,11 @@ export function relayConfigForm({ onApplied }) {
     majAuto.addEventListener('change', () => { majWhen.disabled = !majAuto.checked; });
     // Ressources : profil, ou valeurs choisies à la main (« perso »).
     const PROFILES = ['petit', 'normal', 'libre', 'perso'];
-    const profile = el('div', { class: 'segmented srv-res__profiles', role: 'radiogroup', 'aria-label': t('srv.res.title') },
-        ...PROFILES.map((p) => el('label', {},
+    const profile = el('div', { class: 'srv-options srv-options--4', role: 'radiogroup', 'aria-label': t('srv.res.title') },
+        ...PROFILES.map((p) => el('label', { class: 'srv-option' },
             el('input', { type: 'radio', name: 'srv-res-profil', value: p }),
-            el('span', { text: t(`srv.res.${p}`) }))));
+            el('span', { class: 'srv-option__title', text: t(`srv.res.${p}`) }),
+            el('span', { class: 'srv-option__help', text: t(`srv.res.${p}Help`) }))));
     const numInput = (min, max) => el('input', { class: 'input', type: 'number', min: String(min), max: String(max), step: '1', inputmode: 'numeric' });
     const resMemory = numInput(0, 65536);
     const resCores = numInput(0, 64);
@@ -83,43 +86,44 @@ export function relayConfigForm({ onApplied }) {
         });
     }
     profile.addEventListener('change', showProfile);
-    const apply = el('button', { class: 'btn btn--primary btn--sm', type: 'submit', text: t('srv.apply') });
     const switchRow = (label, input, help) => el('label', { class: 'setting switch' },
         el('span', { class: 'setting__label', text: label }),
         help && el('span', { class: 'setting__help', text: help }),
         el('span', { class: 'setting__control' }, input));
 
-    const form = el('form', { class: 'section__group form', novalidate: true },
-        el('h3', { class: 'section__group-title', text: t('srv.settings') }),
-        el('div', { class: 'form form--inline' },
-            el('label', { class: 'field' }, el('span', { class: 'field__label', text: `${t('srv.cache')} (${t('srv.gb')})` }), cache, cacheHelp),
-            field(t('srv.upload'), upload)),
-        switchRow(t('srv.adult'), adult, t('srv.adultHelp')),
-        el('h4', { class: 'srv-subtitle', text: t('srv.sources') }),
-        switchRow(t('srv.archive'), archive),
-        switchRow(t('srv.peersSource'), peers, t('srv.peersHelp')),
-        el('div', { class: 'form form--inline' }, field(t('srv.refreshEvery'), refresh)),
-        el('p', { class: 'field__label', text: t('srv.custom') }),
-        customList, customEmpty,
-        el('div', { class: 'form form--inline srv-new-source' }, newKind, newName, newValue, newCategory, add),
-        sharesBox,
-        veille.root,
-        el('h4', { class: 'srv-subtitle', text: t('srv.res.title') }),
-        el('p', { class: 'field__help', text: t('srv.res.help') }),
-        profile,
-        el('div', { class: 'form form--inline' },
-            field(t('srv.res.memory'), resMemory), field(t('srv.res.cores'), resCores),
-            field(t('srv.res.torrents'), resTorrents), field(t('srv.res.peers'), resPeers)),
-        resUsage,
-        el('h4', { class: 'srv-subtitle', text: t('srv.maj.title') }),
-        switchRow(t('srv.maj.auto'), majAuto, t('srv.maj.autoHelp')),
-        el('div', { class: 'form form--inline' }, field(t('srv.maj.when'), majWhen)),
-        el('h4', { class: 'srv-subtitle', text: t('srv.ports') }),
-        switchRow(t('srv.upnp'), upnp, t('srv.upnpHelp')),
-        el('div', { class: 'form form--inline' },
-            field(t('srv.portFiche'), fichePort), field(t('srv.portTorrent'), torrentPort), field(t('srv.portDht'), dhtPort)),
-        portsList,
-        el('div', { class: 'row' }, apply));
+    // Les réglages sont rangés dans plusieurs onglets ; ils partent ensemble
+    // au serveur (« Appliquer », dans la barre des modifications).
+    const parts = {
+        garde: el('div', { class: 'srv-part' },
+            el('div', { class: 'form form--inline' },
+                el('label', { class: 'field' }, el('span', { class: 'field__label', text: `${t('srv.cache')} (${t('srv.gb')})` }), cache, cacheHelp),
+                field(t('srv.upload'), upload)),
+            switchRow(t('srv.peersSource'), peers, t('srv.peersHelp')),
+            switchRow(t('srv.adult'), adult, t('srv.adultHelp'))),
+        sources: el('div', { class: 'srv-part' },
+            switchRow(t('srv.archive'), archive),
+            el('div', { class: 'form form--inline' }, field(t('srv.refreshEvery'), refresh)),
+            el('p', { class: 'field__label', text: t('srv.custom') }),
+            customList, customEmpty,
+            el('div', { class: 'form form--inline srv-new-source' }, newKind, newName, newValue, newCategory, add)),
+        dossiers: sharesBox,
+        ports: el('div', { class: 'srv-part' },
+            switchRow(t('srv.upnp'), upnp, t('srv.upnpHelp')),
+            el('div', { class: 'form form--inline' },
+                field(t('srv.portFiche'), fichePort), field(t('srv.portTorrent'), torrentPort), field(t('srv.portDht'), dhtPort)),
+            portsList),
+        ressources: el('div', { class: 'srv-part' },
+            el('p', { class: 'field__help', text: t('srv.res.help') }),
+            profile,
+            el('div', { class: 'form form--inline srv-res__values' },
+                field(t('srv.res.memory'), resMemory), field(t('srv.res.cores'), resCores),
+                field(t('srv.res.torrents'), resTorrents), field(t('srv.res.peers'), resPeers)),
+            resUsage),
+        veille: veille.root,
+        maj: el('div', { class: 'srv-part' },
+            switchRow(t('srv.maj.auto'), majAuto, t('srv.maj.autoHelp')),
+            el('div', { class: 'form form--inline' }, field(t('srv.maj.when'), majWhen))),
+    };
 
     let custom = [];
     /** Dossiers du conteneur : `{ folder, share, checkbox, category }`, ou null hors Docker. */
@@ -181,8 +185,8 @@ export function relayConfigForm({ onApplied }) {
     };
     [fichePort, torrentPort, dhtPort].forEach((p) => p.addEventListener('input', showPorts));
 
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
+    /** Réglages tels qu'à l'écran, ou null si un port est invalide. */
+    function collect(strict) {
         const num = (input, def) => Number.parseInt(input.value, 10) || def;
         const ports = [fichePort, torrentPort, dhtPort].map((input) => {
             const p = parsePort(input.value);
@@ -191,45 +195,73 @@ export function relayConfigForm({ onApplied }) {
             return p;
         });
         if (ports.includes(null)) {
-            toast(t('set.portInvalid', { min: PORT_MIN, max: PORT_MAX }), 'error');
-            return;
+            if (strict) toast(t('set.portInvalid', { min: PORT_MIN, max: PORT_MAX }), 'error');
+            return null;
         }
         const [fiche, torrent, dht] = ports;
-        setLoading(apply, true);
+        return {
+            cache_limit_mb: Math.max(1, num(cache, 1)) * GB,
+            upload_limit_kib: Math.max(0, num(upload, 0)),
+            keep_adult: adult.checked,
+            archive_org: archive.checked,
+            peers: peers.checked,
+            refresh: refresh.value,
+            custom: custom.map((c) => ({ ...c })),
+            upnp: upnp.checked,
+            fiche_port: fiche,
+            torrent_port: torrent,
+            dht_port: dht,
+            veille: veille.value(),
+            maj: { auto: majAuto.checked, nuit: majWhen.value === 'nuit' },
+            ressources: {
+                profil: chosenProfile(),
+                memoire_mo: Math.max(0, num(resMemory, 0)),
+                coeurs: Math.max(0, num(resCores, 0)),
+                torrents: Math.max(1, num(resTorrents, 3)),
+                connexions: Math.max(20, num(resPeers, 60)),
+            },
+            ...(folders ? { shares: chosenShares() } : {}),
+        };
+    }
+
+    /** Nombre de réglages changés depuis le dernier remplissage. */
+    function changes() {
+        if (!saved) return 0;
+        const now = collect(false);
+        if (!now) return 1;
+        return Object.keys(now).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(saved[k])).length;
+    }
+
+    let saved = null;
+    const notify = () => onDirty?.(changes());
+    for (const part of Object.values(parts)) {
+        part.addEventListener('input', notify);
+        part.addEventListener('change', notify);
+        part.addEventListener('click', (e) => { if (e.target.closest('button')) setTimeout(notify); });
+    }
+
+    async function apply(button) {
+        const config = collect(true);
+        if (!config) return false;
+        setLoading(button, true);
         try {
-            await api.serveurConfig({
-                cache_limit_mb: Math.max(1, num(cache, 1)) * GB,
-                upload_limit_kib: Math.max(0, num(upload, 0)),
-                keep_adult: adult.checked,
-                archive_org: archive.checked,
-                peers: peers.checked,
-                refresh: refresh.value,
-                custom,
-                upnp: upnp.checked,
-                fiche_port: fiche,
-                torrent_port: torrent,
-                dht_port: dht,
-                veille: veille.value(),
-                maj: { auto: majAuto.checked, nuit: majWhen.value === 'nuit' },
-                ressources: {
-                    profil: chosenProfile(),
-                    memoire_mo: Math.max(0, num(resMemory, 0)),
-                    coeurs: Math.max(0, num(resCores, 0)),
-                    torrents: Math.max(1, num(resTorrents, 3)),
-                    connexions: Math.max(20, num(resPeers, 60)),
-                },
-                ...(folders ? { shares: chosenShares() } : {}),
-            });
+            await api.serveurConfig(config);
+            saved = config;
             toast(t('srv.applied'));
+            notify();
             onApplied();
+            return true;
         } catch (err) {
             toast(errorMessage(err), 'error');
+            return false;
         } finally {
-            setLoading(apply, false);
+            setLoading(button, false);
         }
-    });
+    }
 
-    function fill(state) {
+    /** `force` : remplace aussi les modifications pas encore appliquées. */
+    function fill(state, force = false) {
+        if (!force && changes() > 0) return;
         const c = state.config;
         cache.value = String(Math.max(1, Math.round(c.cache_limit_mb / GB)));
         cache.max = String(Math.max(1, Math.floor(state.cache_ceiling_mb / GB)));
@@ -267,7 +299,16 @@ export function relayConfigForm({ onApplied }) {
             });
         }
         showPorts();
+        saved = collect(false);
+        notify();
     }
 
-    return { form, fill };
+    let last = null;
+    return {
+        parts,
+        apply,
+        changes,
+        fill: (state, force) => { last = state; fill(state, force); },
+        reset: () => { if (last) fill(last, true); },
+    };
 }

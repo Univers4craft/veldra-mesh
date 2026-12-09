@@ -2,17 +2,25 @@
  * Faux service de l'aperçu : Réglages › Serveur (relais en mémoire).
  */
 const GB = 1024 ** 3;
-// `?serveur=docker` : aperçu ouvert sur un conteneur déjà relié et installé ;
-// `?serveur=ssh` : sur un VPS joint par SSH, relais installé.
-const scenario = new URLSearchParams(location.search).get('serveur');
-let server = scenario === 'docker'
-    ? { configured: true, kind: 'direct', host: '192.168.1.20', port: 47820, username: '', auth: 'password', fingerprint: '' }
-    : scenario === 'ssh'
-        ? { configured: true, kind: 'ssh', host: '51.38.120.7', port: 22, username: 'damien', auth: 'password', fingerprint: 'SHA256:3pW8m0bVq0dS6g9Jx1n4oX2kq3m7Yt9b0uFQ0sJ8r2c', has_secret: true }
-        : { configured: false, job: null };
-let installed = scenario === 'docker' || scenario === 'ssh';
+const NOW = Math.floor(Date.now() / 1000);
+const params = new URLSearchParams(location.search);
+// `?serveur=vide` : aucune connexion ; `?serveur=docker` : le NAS est piloté ;
+// `?serveur=nouveau` : le VPS est joint mais le relais n'y est pas installé.
+const scenario = params.get('serveur');
+/** Connexions enregistrées de l'aperçu : un VPS, un NAS, un Raspberry. */
+let connections = scenario === 'vide' ? [] : [
+    { id: 'c1', name: 'VPS OVH', type: 'linux', kind: 'ssh', host: '51.38.120.7', port: 22, username: 'damien', auth: 'password', has_secret: true, last_ok: NOW - 2 * 3600, installed: scenario !== 'nouveau', fingerprint: 'SHA256:3pW8m0bVq0dS6g9Jx1n4oX2kq3m7Yt9b0uFQ0sJ8r2c' },
+    { id: 'c2', name: 'NAS du salon', type: 'nas', kind: 'direct', host: '192.168.1.20', port: 47820, username: '', auth: 'password', has_secret: true, last_ok: NOW - 3 * 86400, installed: true },
+    { id: 'c3', name: 'Raspberry', type: 'linux', kind: 'ssh', host: '192.168.1.42', port: 22, username: 'pi', auth: 'key', has_secret: true, last_ok: null, installed: false },
+];
+let activeId = scenario === 'vide' ? null : scenario === 'docker' ? 'c2' : 'c1';
+let nextId = 4;
+const activeConn = () => connections.find((c) => c.id === activeId) ?? null;
+let server = activeConn();
+const listJson = () => ({ connections: connections.map((c) => ({ ...c })), active: activeId, job });
+let installed = Boolean(server?.installed);
 // `?pageweb=public|reseau|tunnel` : page web déjà allumée avec cet accès.
-const webScenario = new URLSearchParams(location.search).get('pageweb');
+const webScenario = params.get('pageweb');
 let web = webScenario ? { active: true, acces: webScenario } : null;
 let active = true;
 let job = null;
@@ -26,13 +34,14 @@ let torznab = {
     lan: false, lan_open: false, lan_port: 47811, lan_urls: [], lan_error: null,
 };
 const tzUrls = () => ['http://100.87.41.12:47811/torznab', 'http://172.17.0.1:47811/torznab'];
-const docker = () => server.kind === 'direct';
+const docker = () => server?.kind === 'direct';
 const test = () => (docker()
     ? { system: 'Docker', machine: 'linux-aarch64', user: '', fingerprint: '', installed: true }
     : {
         system: 'Debian GNU/Linux 12 (bookworm)', machine: 'Linux x86_64', user: server.username,
         fingerprint: 'SHA256:3pW8m0bVq0dS6g9Jx1n4oX2kq3m7Yt9b0uFQ0sJ8r2c', installed,
     });
+
 
 function runJob(kind, steps, done) {
     job = { kind, running: true, ok: false, steps: [], sent: 0, total: 0, error: null };
@@ -58,25 +67,38 @@ function runJob(kind, steps, done) {
 }
 
 export const serveurCommands = {
-    serveur_get: () => ({ ...server, installed, has_secret: server.configured, job }),
+    serveur_get: () => listJson(),
     serveur_save: ({ config }) => {
         if (!config.host) throw 'Adresse du serveur invalide.';
-        server = { configured: true, kind: config.kind || 'ssh', host: config.host, port: config.port, username: config.username ?? '', auth: config.auth ?? 'password', fingerprint: '' };
-        if (docker()) {
-            installed = true;
-            active = true;
-            relayConfig = { ...relayConfig, shares: relayConfig.shares ?? [] };
-        }
-        return { ...server, installed, has_secret: true, job };
+        const fields = {
+            name: config.name || config.host, type: config.type, kind: config.kind || 'ssh', host: config.host, port: config.port,
+            username: config.username ?? '', auth: config.auth ?? 'password', has_secret: true,
+        };
+        const old = connections.find((c) => c.id === config.id);
+        if (old) Object.assign(old, fields);
+        else connections.push({ id: `c${nextId++}`, last_ok: null, installed: fields.kind === 'direct', ...fields });
+        return listJson();
     },
-    serveur_forget: () => { server = { configured: false }; return { configured: false, job }; },
-    serveur_test: () => { server.fingerprint = test().fingerprint; return test(); },
+    serveur_delete: ({ id }) => {
+        connections = connections.filter((c) => c.id !== id);
+        if (activeId === id) activeId = null;
+        server = activeConn();
+        return listJson();
+    },
+    serveur_connect: ({ id }) => {
+        activeId = id;
+        server = activeConn();
+        installed = Boolean(server?.installed);
+        server.last_ok = Math.floor(Date.now() / 1000);
+        return test();
+    },
+    serveur_disconnect: () => { activeId = null; server = null; return listJson(); },
     serveur_trust: () => test(),
     serveur_install: () => runJob('installation', [
         'Serveur linux-x86_64 joint.', 'Envoi du service Veldra Mesh…', 'Installation en mode utilisateur',
         'Version 3614893a1b2c vérifiée sur ce serveur', 'Fichiers installés dans ~/.local/share/veldra-relais',
         'Service veldra-relais démarré', 'Relais installé et démarré.',
-    ], () => { installed = true; active = true; }),
+    ], () => { installed = true; active = true; if (server) server.installed = true; }),
     serveur_uninstall: () => runJob('desinstallation', ['Relais désinstallé'], () => { installed = false; }),
     serveur_job: () => ({ job }),
     serveur_state: () => {
@@ -110,7 +132,7 @@ export const serveurCommands = {
         };
     },
     serveur_config: ({ config }) => { relayConfig = config; return { saved: true }; },
-    serveur_journal: () => ({ text: 'veldrad : nœud DHT prêt sur le port 47814\nrendez-vous : 9 Veldra trouvés\npairs : 1 240 fiches reçues de 5 pairs\n' }),
+    serveur_journal: () => ({ text: 'veldrad : nœud DHT prêt sur le port 47814\nmise à jour : serveur 1.4.0 vérifié (Ed25519) et installé\nrendez-vous : 9 Veldra trouvés\nArchive.org : 312 fiches mises à jour\npairs : 1 240 fiches reçues de 5 pairs\nséance de veille : 3 min, 214 nouvelles fiches\n' }),
     serveur_torznab: ({ action }) => {
         if (action === 'cle') torznab = { ...torznab, key: Math.random().toString(16).slice(2).padEnd(32, '7').slice(0, 32) };
         if (action === 'lan-oui' || action === 'lan-non') {
@@ -122,11 +144,14 @@ export const serveurCommands = {
     serveur_prepared_token: () => ({ token: '9f2c41d8b7e05a63c1f4e8d29a7b5c3e0d6f1a84b2c97e5d3f0a1b6c8e4d2f7a' }),
     serveur_find: () => ({ found: [{ host: '192.168.1.20', port: 47820, ready: true, platform: 'linux-aarch64', version: '1.4.0' }] }),
     serveur_adopt: ({ host }) => {
-        server = { configured: true, kind: 'direct', host, port: 47820, username: '', auth: 'password', fingerprint: '' };
+        const conn = { id: `c${nextId++}`, name: host, type: 'nas', kind: 'direct', host, port: 47820, username: '', auth: 'password', has_secret: true, last_ok: Math.floor(Date.now() / 1000), installed: true };
+        connections.push(conn);
+        activeId = conn.id;
+        server = conn;
         installed = true;
-        active = true;
         return { configured: true, host, port: 47820 };
     },
+    serveur_firewall: ({ ports }) => ({ tool: 'ufw', opened: [...ports.tcp.map((p) => `${p}/tcp`), ...ports.udp.map((p) => `${p}/udp`), ...ports.tcp_local.map((p) => `${p}/tcp`)] }),
     serveur_save_text: ({ name }) => `C:\\Users\\moi\\Documents\\${name}`,
     serveur_web_account: () => ({ saved: true }),
     serveur_web_page: ({ active: on, acces }) => { web = { active: on, acces }; return { saved: true }; },

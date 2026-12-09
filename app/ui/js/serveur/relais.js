@@ -1,47 +1,83 @@
 /**
- * Réglages › Serveur : état du relais, installation et mise à jour (avec
- * avancement), démarrage, arrêt, désinstallation et journal.
+ * Réglages › Serveur : bandeau du serveur piloté. Son nom, son état (en
+ * marche, arrêté, injoignable, relais pas installé), sa version, et les
+ * actions de tous les jours (ouvrir la page web, redémarrer, arrêter).
+ * L'installation et la désinstallation passent aussi par ici, avec leur
+ * avancement ; le bouton « Désinstaller » est rangé dans l'onglet Sécurité
+ * (`uninstall`), à part.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { el, errorMessage, formatBytes, formatCount, formatDuration, icon, setLoading, toast } from '../ui.js';
+import { el, errorMessage, formatBytes, formatDuration, icon, setLoading, toast } from '../ui.js';
 
 const JOB_POLL_MS = 1500;
+export const TYPE_ICON = { linux: 'server', docker: 'package', nas: 'layers' };
 
-export function relayPanel({ onChanged }) {
-    const info = el('dl', { class: 'kv' });
-    const notice = el('p', { class: 'section__text' });
-    const progress = el('progress', { class: 'progress', max: '1', value: '0', hidden: true });
-    const progressText = el('p', { class: 'field__help', hidden: true });
-    const steps = el('ol', { class: 'srv-steps', hidden: true });
+export function relayHero({ onChanged, onEdit }) {
+    const typeIcon = el('span', { class: 'srv-hero__icon' });
+    const name = el('h3', { class: 'srv-hero__name' });
+    const badges = el('span', { class: 'srv-hero__badges' });
+    const sub = el('p', { class: 'srv-hero__sub' });
     const button = (key, iconName, kind = 'ghost') => el('button', { class: `btn btn--${kind} btn--sm`, type: 'button' },
         iconName && icon(iconName, 'icon--sm'), el('span', { text: t(key) }));
-    const install = button('srv.install', 'download', 'primary');
-    const update = button('srv.update', 'refresh', 'primary');
-    const refresh = button('srv.refresh', 'refresh');
+    const openWeb = button('srv.web.open', 'globe', 'primary');
+    const update = button('srv.update', 'download');
     const start = button('srv.start', 'play');
     const stop = button('srv.stop', 'pause');
     const restart = button('srv.restart', 'refresh');
-    const uninstall = button('srv.uninstall', 'trash');
+    const refresh = el('button', { class: 'btn btn--ghost btn--sm btn--icon', type: 'button', title: t('srv.refresh'), 'aria-label': t('srv.refresh') }, icon('refresh', 'icon--sm'));
+    const edit = button('srv.edit', 'edit');
+    const actions = el('div', { class: 'srv-hero__actions' }, openWeb, update, restart, start, stop, edit, refresh);
+
+    const notice = el('p', { class: 'srv-hero__notice', hidden: true });
+    const install = button('srv.install', 'download', 'primary');
+    const installBox = el('div', { class: 'srv-hero__install', hidden: true },
+        el('p', { class: 'field__help', text: t('srv.installHelp') }), el('div', { class: 'row' }, install));
+    const progress = el('progress', { class: 'progress', max: '1', value: '0', hidden: true });
+    const progressText = el('p', { class: 'field__help', hidden: true });
+    const steps = el('ol', { class: 'srv-steps', hidden: true });
+    const jobBox = el('div', { class: 'srv-hero__job', hidden: true }, progress, progressText, steps);
+
+    const root = el('div', { class: 'srv-hero', hidden: true },
+        el('div', { class: 'srv-hero__main' },
+            typeIcon,
+            el('div', { class: 'srv-hero__text' }, el('div', { class: 'srv-hero__title' }, name, badges), sub),
+            actions),
+        notice, installBox, jobBox);
+
+    // Désinstallation, montrée dans l'onglet Sécurité.
+    const uninstallButton = button('srv.uninstall', 'trash');
+    uninstallButton.classList.add('btn--danger-ghost');
     const confirmBox = el('div', { class: 'alert alert--info srv-confirm', hidden: true },
         el('p', { text: t('srv.uninstallAsk') }),
         el('div', { class: 'row' },
             el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('srv.uninstallKeep'), onclick: () => runUninstall(false) }),
             el('button', { class: 'btn btn--danger btn--sm', type: 'button', text: t('srv.uninstallAll'), onclick: () => runUninstall(true) }),
             el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('srv.cancel'), onclick: () => { confirmBox.hidden = true; } })));
-    const actions = el('div', { class: 'row' }, install, update, refresh, start, stop, restart, uninstall);
-    const autoUpdate = el('p', { class: 'field__help', text: t('srv.autoUpdate'), hidden: true });
-    const dockerUpdate = el('p', { class: 'field__help', text: t('srv.dockerUpdate'), hidden: true });
-    const root = el('div', { class: 'section__group' },
-        el('h3', { class: 'section__group-title', text: t('srv.relay') }),
-        notice, info, autoUpdate, dockerUpdate, actions, confirmBox, progress, progressText, steps);
+    const uninstall = el('div', { class: 'srv-danger__item' },
+        el('div', { class: 'srv-danger__text' },
+            el('strong', { text: t('srv.uninstallTitle') }),
+            el('span', { text: t('srv.uninstallHelp') })),
+        uninstallButton, confirmBox);
 
     let polling = null;
+    let conn = null;
 
     install.addEventListener('click', () => startJob(install));
     update.addEventListener('click', () => startJob(update));
     refresh.addEventListener('click', () => onChanged());
-    uninstall.addEventListener('click', () => { confirmBox.hidden = false; });
+    edit.addEventListener('click', () => onEdit?.(conn));
+    uninstallButton.addEventListener('click', () => { confirmBox.hidden = false; });
+    openWeb.addEventListener('click', async () => {
+        setLoading(openWeb, true);
+        try {
+            await api.serveurWebOpen();
+        } catch (err) {
+            toast(errorMessage(err), 'error');
+        } finally {
+            setLoading(openWeb, false);
+        }
+    });
     for (const [b, action] of [[start, 'demarrer'], [stop, 'arreter'], [restart, 'redemarrer']]) {
         b.addEventListener('click', async () => {
             setLoading(b, true);
@@ -74,6 +110,7 @@ export function relayPanel({ onChanged }) {
         try {
             showJob((await api.serveurUninstall(withData)).job);
             watchJob();
+            root.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) {
             toast(errorMessage(err), 'error');
         }
@@ -102,7 +139,8 @@ export function relayPanel({ onChanged }) {
 
     function showJob(job) {
         const busy = Boolean(job?.running);
-        [install, update, start, stop, restart, uninstall].forEach((b) => { b.disabled = busy; });
+        [install, update, start, stop, restart, uninstallButton].forEach((b) => { b.disabled = busy; });
+        jobBox.hidden = !job || (!busy && job.ok);
         steps.hidden = !job;
         if (!job) {
             progress.hidden = true;
@@ -121,61 +159,67 @@ export function relayPanel({ onChanged }) {
         steps.replaceChildren(...lines);
     }
 
-    /** Affiche l'état ; `state` vaut null quand le serveur n'a pas répondu. */
-    function show(state, error) {
+    const badge = (kind, text, dot = false) => el('span', { class: `badge badge--${kind}` },
+        dot && el('span', { class: 'srv-dot' }), el('span', { text }));
+
+    function where(c) {
+        const host = c.host.includes(':') ? `[${c.host}]` : c.host;
+        return c.kind === 'ssh'
+            ? t('srv.whereSsh', { user: c.username, host, port: c.port })
+            : t('srv.whereDirect', { host, port: c.port });
+    }
+
+    /**
+     * `c` : connexion pilotée (ou null) ; `state` : état du relais, null
+     * quand le serveur n'a pas répondu (`error`).
+     */
+    function show(c, state, error) {
+        conn = c;
+        root.hidden = !c;
+        if (!c) return;
+        root.dataset.type = c.type ?? 'linux';
+        typeIcon.replaceChildren(icon(TYPE_ICON[c.type] ?? 'server'));
+        name.textContent = c.name;
         const installed = Boolean(state?.installed);
-        // Conteneur Docker : il se met à jour et s'arrête depuis le NAS.
-        const docker = state?.mode === 'docker';
-        install.hidden = !state || installed;
-        for (const b of [update, start, stop, restart, uninstall]) b.hidden = !installed || (docker && b !== restart);
-        // Un serveur récent se met à jour tout seul : le bloc « Mises à jour
-        // du serveur » le dit ; ces deux lignes restent pour les anciens.
-        const selfUpdating = Boolean(state?.maj?.relais);
-        autoUpdate.hidden = !installed || docker || selfUpdating;
-        dockerUpdate.hidden = !docker || selfUpdating;
-        refresh.hidden = false;
-        if (error) {
-            notice.textContent = t('srv.unreachable', { error });
-            info.replaceChildren();
-            return;
+        const docker = state?.mode === 'docker' || c.kind === 'direct';
+        const active = state?.service === 'active';
+        const st = state?.status;
+        const parts = [];
+        if (state?.platform) parts.push(state.platform);
+        if (installed) {
+            parts.push(docker ? t('srv.modeDocker') : state.mode === 'systeme' ? t('srv.modeSystem') : t('srv.modeUser', { user: state.user ?? c.username ?? '' }));
         }
-        if (!installed) {
-            notice.textContent = `${t('srv.notInstalled')} ${t('srv.installHelp')}`;
-            info.replaceChildren();
-            return;
+        parts.push(where(c));
+        if (st) parts.push(st.firewalled ? t('srv.reachNo') : t('srv.reachYes'));
+        sub.textContent = parts.join(' · ');
+
+        const list = [];
+        if (error) list.push(badge('warning', t('srv.stateUnreachable')));
+        else if (!state) list.push(badge('muted', t('srv.reading')));
+        else if (!installed) list.push(badge('muted', t('srv.notInstalledShort')));
+        else if (active) list.push(badge('success', st ? t('srv.runningFor', { time: formatDuration(st.uptime_secs) }) : t('srv.active'), true));
+        else list.push(badge(state.service === 'failed' ? 'danger' : 'muted', t(state.service === 'failed' ? 'srv.failed' : 'srv.inactive')));
+        const m = state?.maj;
+        if (installed && (m?.serveur_version || state.commit)) {
+            const version = m?.serveur_version ? t('srv.maj.server', { v: m.serveur_version }) : state.commit;
+            const ready = m?.pending || (m?.serveur && m.serveur.build > m.build);
+            list.push(badge(ready ? 'warning' : 'muted', `${version} · ${t(ready ? 'srv.maj.readyShort' : 'srv.upToDate')}`));
         }
-        notice.textContent = '';
-        const active = state.service === 'active';
-        start.hidden = active || docker;
-        stop.hidden = !active || docker;
-        const st = state.status;
-        const serverVersion = state.maj?.serveur_version;
-        // Le serveur a ses propres versions : une appli plus récente n'est
-        // plus une raison de le mettre à jour à la main (il se met à jour seul).
-        const newer = !state.maj?.relais && state.local_build > state.build;
-        const rss = st?.memory_bytes;
-        const memLimit = state.config?.ressources?.memoire_mo;
-        const rows = [
-            [t('srv.state'), t(active ? 'srv.active' : state.service === 'failed' ? 'srv.failed' : 'srv.inactive')],
-            [t('srv.version'), `${serverVersion ? t('srv.maj.server', { v: serverVersion }) : state.commit} · ${newer ? t(docker ? 'srv.dockerNewer' : 'srv.updateAvailable') : t('srv.upToDate')}`],
-            [t('srv.mode'), docker ? t('srv.modeDocker') : state.mode === 'systeme' ? t('srv.modeSystem') : t('srv.modeUser', { user: state.user ?? '' })],
-            st && [t('srv.uptime'), formatDuration(st.uptime_secs)],
-            st && [t('srv.peers'), formatCount(st.peers)],
-            st && [t('srv.nodes'), formatCount(st.dht_nodes)],
-            st && [t('srv.reachable'), st.firewalled ? t('srv.no') : t('srv.yes')],
-            [t('srv.fiches'), t('srv.fichesValue', { n: formatCount(state.fiches), peers: formatCount(state.fiches_pairs) })],
-            rss > 0 && [t('srv.res.memoryRow'), memLimit
-                ? t('srv.res.memoryOf', { used: formatBytes(rss), max: formatBytes(memLimit * 1024 * 1024) })
-                : formatBytes(rss)],
-            [t('srv.disk'), t('srv.diskValue', { used: formatBytes(state.data_bytes), free: formatBytes(state.disk_free ?? 0) })],
-        ].filter(Boolean);
-        info.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
-        if (docker && state.folders) {
-            const shared = state.config.shares?.length ?? 0;
-            info.append(el('dt', { text: t('srv.shares') }), el('dd', { text: t('srv.sharesValue', { n: formatCount(shared), total: formatCount(state.folders.length) }) }));
-        }
-        update.classList.toggle('btn--primary', newer);
-        update.classList.toggle('btn--ghost', !newer);
+        badges.replaceChildren(...list);
+
+        notice.hidden = !error;
+        notice.textContent = error ? t('srv.unreachable', { error }) : '';
+        installBox.hidden = Boolean(error) || !state || installed;
+        // Un serveur récent se met à jour tout seul (onglet Mises à jour) ;
+        // « Mettre à jour » reste pour les anciens relais installés par SSH.
+        const newer = !m?.relais && state?.local_build > state?.build;
+        update.hidden = !installed || docker || Boolean(m?.relais) || !newer;
+        openWeb.hidden = !installed || !state?.page_web;
+        restart.hidden = !installed;
+        start.hidden = !installed || active || docker;
+        stop.hidden = !installed || !active || docker;
+        edit.hidden = !error;
+        uninstall.hidden = !installed || docker;
     }
 
     function hide() {
@@ -192,5 +236,5 @@ export function relayPanel({ onChanged }) {
         }
     }
 
-    return { root, show, hide, resumeJob };
+    return { root, uninstall, show, hide, resumeJob };
 }

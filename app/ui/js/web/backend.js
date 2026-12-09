@@ -175,9 +175,9 @@ const commands = {
     chat_messages: () => [],
     direct_messages: () => [],
     plugins_list: () => [],
-    firewall_state: () => ({ supported: false }),
+    firewall_state: () => ({ supported: false, kind: 'aucun' }),
     torznab_get: () => get('/v1/torznab'),
-    serveur_get: () => ({ configured: false, web: true }),
+    serveur_get: () => ({ connections: [], active: null, web: true }),
     serveur_job: () => ({ job: null }),
 };
 

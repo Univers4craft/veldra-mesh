@@ -86,9 +86,10 @@ export function bindPorts(form, save, settings) {
     const showFirewall = async () => {
         try {
             const state = await api.firewallState();
-            firewallKind = state.kind;
-            firewall.hidden = state.kind === 'aucun';
-            form.querySelector('[data-firewall-text]').textContent = t(`set.firewallKind.${state.kind}`);
+            // Page web du serveur : pas de pare-feu de « ce PC » à régler.
+            firewallKind = state.kind ?? null;
+            firewall.hidden = !state.kind || state.kind === 'aucun';
+            if (state.kind) form.querySelector('[data-firewall-text]').textContent = t(`set.firewallKind.${state.kind}`);
         } catch {
             firewallKind = null;
             firewall.hidden = true;

@@ -30,13 +30,28 @@ pub async fn serveur_save(config: Value) -> CommandResult<Value> {
 }
 
 #[tauri::command]
-pub async fn serveur_forget() -> CommandResult<Value> {
-    service("DELETE", "/v1/serveur".into(), None).await
+pub async fn serveur_delete(id: String) -> CommandResult<Value> {
+    // Identifiant interne (« c1 »…) : rien d'autre ne passe dans le chemin.
+    if id.is_empty() || id.len() > 16 || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err("Connexion inconnue.".into());
+    }
+    service("DELETE", format!("/v1/serveur/connexions/{id}"), None).await
 }
 
 #[tauri::command]
-pub async fn serveur_test() -> CommandResult<Value> {
-    remote("POST", "tester", None).await
+pub async fn serveur_connect(id: String) -> CommandResult<Value> {
+    remote("POST", "connecter", Some(json!({ "id": id }))).await
+}
+
+#[tauri::command]
+pub async fn serveur_disconnect() -> CommandResult<Value> {
+    service("POST", "/v1/serveur/deconnecter".into(), None).await
+}
+
+/// Ouvre les ports du relais dans le pare-feu du serveur (ufw, firewalld).
+#[tauri::command]
+pub async fn serveur_firewall(ports: Value) -> CommandResult<Value> {
+    remote("POST", "pare-feu", Some(ports)).await
 }
 
 #[tauri::command]
