@@ -1,0 +1,51 @@
+# Tests Linux supplémentaires, sur de vraies distributions (Debian 13 et
+# Ubuntu 24.04 dans WSL2 sur la machine de test Windows) : tests du cœur et du
+# service sous Debian, compilation de l'application de bureau Linux sous Ubuntu.
+# À chaque push sur dev seulement (la machine de test a peu de mémoire), ou à
+# la main. Voir docs/ORGANISATION.md.
+name: Linux (WSL)
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+jobs:
+  debian:
+    runs-on: wsl-debian
+    timeout-minutes: 120
+    env:
+      CARGO_TARGET_DIR: /home/ci/target-veldra
+      CARGO_BUILD_JOBS: "4"
+    steps:
+      - name: Récupérer le code
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          rm -rf code && git init -q code && cd code
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
+            "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          git checkout -q --force FETCH_HEAD
+          echo "Commit testé : $(git rev-parse HEAD) ($(. /etc/os-release; echo "$PRETTY_NAME"))"
+      - name: cargo test (veldra-core + veldrad)
+        run: cd code && cargo test --locked -p veldra-core -p veldrad --no-fail-fast
+
+  ubuntu:
+    runs-on: wsl-ubuntu
+    timeout-minutes: 120
+    env:
+      CARGO_TARGET_DIR: /home/ci/target-veldra
+      CARGO_BUILD_JOBS: "4"
+    steps:
+      - name: Récupérer le code
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          rm -rf code && git init -q code && cd code
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
+            "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          git checkout -q --force FETCH_HEAD
+          echo "Commit testé : $(git rev-parse HEAD) ($(. /etc/os-release; echo "$PRETTY_NAME"))"
+      - name: Application de bureau Linux (veldra + veldrad)
+        run: cd code && cargo build --locked -p veldra -p veldrad
