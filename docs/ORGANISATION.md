@@ -17,12 +17,11 @@ compilé et testé sur nos propres machines de test, sous Windows et sous Linux.
 
 ```mermaid
 flowchart LR
-    A["1 · Chantier<br/>une issue + une branche"] --> B["2 · Tests sur nos machines<br/>Linux + Windows, via Forgejo"]
-    B -->|tout est vert| C["Branche dev<br/>le lot de la semaine"]
-    C --> D["Vérifications avant publication<br/>sur la machine de test Windows"]
-    D -->|tout est vert| E["3 · Une seule PR sur GitHub<br/>« Semaine du … »"]
-    E -->|fusion| F["main"]
-    F -->|accord du mainteneur| G["Version publiée"]
+    A["1 · Chantier<br/>issue + branche"] --> B["2 · Tests<br/>Linux + Windows"]
+    B -->|vert| C["dev<br/>lot de la semaine"]
+    C --> D["Vérifications<br/>avant publication"]
+    D -->|vert| E["3 · Une PR<br/>sur GitHub"]
+    E --> F["Version<br/>du samedi"]
 ```
 
 1. **On code sur une branche**, une par chantier, chacune liée à une issue.
