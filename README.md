@@ -1,8 +1,8 @@
 <div align="center">
 
-<a href="README.md"><img src="docs/images/vitrine/langue-fr-actif.svg" alt="Français (page actuelle)" height="64"></a>&nbsp;&nbsp;&nbsp;<a href="README.en.md"><img src="docs/images/vitrine/langue-en.svg" alt="Read this page in English" height="64"></a>
+<a href="README.fr.md"><img src="docs/images/vitrine/langue-fr.svg" alt="Lire cette page en français" height="64"></a>&nbsp;&nbsp;&nbsp;<a href="README.md"><img src="docs/images/vitrine/langue-en-actif.svg" alt="English (current page)" height="64"></a>
 
-### 🇬🇧 English speaker? **[The whole page is in English here → README.en.md](README.en.md)**
+### 🇫🇷 Vous parlez français ? **[Toute la page en français ici → README.fr.md](README.fr.md)**
 
 <br>
 
@@ -10,101 +10,79 @@
 
 # Veldra Mesh
 
-**Le partage de fichiers de pair à pair, sans serveur.**<br>
-Un catalogue partagé, un moteur torrent intégré, un chat et des messages privés,<br>
-sans compte chez personne et sans rien qu'on puisse éteindre.
+**Peer-to-peer file sharing, with no server.**<br>
+A shared catalogue, a built-in torrent engine, chat and private messages,<br>
+with no account anywhere and nothing anyone can switch off.
 
-[![Dernière version](https://img.shields.io/github/v/release/Veldra-opensource/veldra-mesh?label=version&color=2ea44f)](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)
-[![Licence GPL-3.0](https://img.shields.io/github/license/Veldra-opensource/veldra-mesh?label=licence)](LICENSE)
-[![Windows · Linux · macOS](https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-4f7cff)](#installer)
-[![Feuille de route](https://img.shields.io/badge/feuille%20de%20route-en%20direct-5319e7)](https://github.com/users/Veldra-opensource/projects/1)
-[![Testeurs recherchés](https://img.shields.io/badge/testeurs-recherch%C3%A9s-orange)](#tester-et-contribuer)
+[![Latest release](https://img.shields.io/github/v/release/Veldra-opensource/veldra-mesh?label=release&color=2ea44f)](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)
+[![License GPL-3.0](https://img.shields.io/github/license/Veldra-opensource/veldra-mesh)](LICENSE)
+[![Windows · Linux · macOS](https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-4f7cff)](#install)
+[![Roadmap](https://img.shields.io/badge/roadmap-live-5319e7)](https://github.com/users/Veldra-opensource/projects/1)
+[![Testers wanted](https://img.shields.io/badge/testers-wanted-orange)](#testing-and-contributing)
 
-<a href="https://github.com/Veldra-opensource/veldra-mesh/releases/latest"><img src="docs/images/vitrine/telecharger-windows-fr.svg" alt="Télécharger pour Windows" height="56"></a>
-<a href="https://github.com/Veldra-opensource/veldra-mesh/releases/latest"><img src="docs/images/vitrine/telecharger-linux-fr.svg" alt="Télécharger pour Linux" height="56"></a>
-<a href="https://github.com/Veldra-opensource/veldra-mesh/releases/latest"><img src="docs/images/vitrine/telecharger-macos-fr.svg" alt="Télécharger pour macOS" height="56"></a>
-<a href="docs/DOCKER.md"><img src="docs/images/vitrine/telecharger-docker-fr.svg" alt="Installer sur un NAS avec Docker" height="56"></a>
+<a href="https://github.com/Veldra-opensource/veldra-mesh/releases/latest"><img src="docs/images/vitrine/telecharger-windows-en.svg" alt="Download for Windows" height="56"></a>
+<a href="https://github.com/Veldra-opensource/veldra-mesh/releases/latest"><img src="docs/images/vitrine/telecharger-linux-en.svg" alt="Download for Linux" height="56"></a>
+<a href="https://github.com/Veldra-opensource/veldra-mesh/releases/latest"><img src="docs/images/vitrine/telecharger-macos-en.svg" alt="Download for macOS" height="56"></a>
+<a href="docs/DOCKER.md#english"><img src="docs/images/vitrine/telecharger-docker-en.svg" alt="Install on a NAS with Docker" height="56"></a>
 
 <br><br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/catalogue-fr-sombre.webp">
-  <img src="docs/images/captures/catalogue-fr-clair.webp" alt="Le catalogue de Veldra Mesh : films, séries, musique, livres et logiciels partagés par les autres utilisateurs" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/catalogue-en-sombre.webp">
+  <img src="docs/images/captures/catalogue-en-clair.webp" alt="The Veldra Mesh catalogue: films, series, music, books and software shared by other users" width="100%">
 </picture>
 
 </div>
 
-## En deux mots
+## In a nutshell
 
-Veldra Mesh est une application de bureau pour **trouver, télécharger et partager des fichiers directement entre utilisateurs**. Il n'y a **aucun serveur central** : pas de site à faire tourner, pas de base de données à pirater, rien qu'on puisse couper. Chaque Veldra est un pair parmi les autres, et le réseau existe tant que des utilisateurs sont en ligne.
+Veldra Mesh is a desktop app to **find, download and share files directly between users**. There is **no central server**: no website to run, no database to breach, nothing anyone can shut down. Every Veldra is one peer among others, and the network exists as long as users are online.
 
 <table>
 <tr>
 <td width="33%" valign="top">
 
-### 🌐 Sans serveur
-Les Veldra se trouvent entre eux par le réseau DHT de BitTorrent et par [Iroh](https://iroh.computer), même derrière une box 4G/5G. Personne ne détient le réseau.
+### 🌐 Serverless
+Veldras find each other through the BitTorrent DHT and [Iroh](https://iroh.computer), even behind a 4G/5G router. Nobody owns the network.
 
 </td>
 <td width="33%" valign="top">
 
-### 🔑 Votre compte reste chez vous
-Pas d'e-mail, pas d'inscription en ligne : votre compte est une paire de clés créée sur votre PC et protégée par votre mot de passe.
+### 🔑 Your account stays with you
+No email, no online sign-up: your account is a key pair created on your PC and protected by your password.
 
 </td>
 <td width="33%" valign="top">
 
-### 📦 Tout en un
-Catalogue, moteur torrent, lecteur, chat et messages privés dans une seule application. Rien d'autre à installer.
+### 📦 All in one
+Catalogue, torrent engine, player, chat and private messages in a single app. Nothing else to install.
 
 </td>
 </tr>
 </table>
 
-## Ce que vous pouvez faire
+## What you can do
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/fiche-fr-sombre.webp">
-  <img src="docs/images/captures/fiche-fr-clair.webp" alt="Une fiche du catalogue : copies disponibles, avis, partageur et détails">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/fiche-en-sombre.webp">
+  <img src="docs/images/captures/fiche-en-clair.webp" alt="A catalogue listing: available copies, reviews, sharer and details">
 </picture>
 
-**Parcourir un catalogue partagé.** Films, séries, musique, livres, jeux, logiciels… Chaque partage a sa fiche, signée par son auteur, avec affiche et résumé (TMDB, MusicBrainz, IGDB avec vos propres clés), notes et avis, et une petite discussion.
+**Browse a shared catalogue.** Films, series, music, books, games, software… Each share has its own listing, signed by its author, with poster and summary (TMDB, MusicBrainz, IGDB with your own keys), ratings and reviews, and a small discussion.
 
 </td>
 <td width="50%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/telechargements-fr-sombre.webp">
-  <img src="docs/images/captures/telechargements-fr-clair.webp" alt="La page Téléchargements avec la progression de chaque torrent">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/telechargements-en-sombre.webp">
+  <img src="docs/images/captures/telechargements-en-clair.webp" alt="The Downloads page with each torrent's progress">
 </picture>
 
-**Télécharger sans rien installer d'autre.** Le moteur torrent est intégré et continue fenêtre fermée. Vous pouvez aussi envoyer un torrent vers votre qBittorrent, Deluge, Transmission ou votre seedbox.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/partages-fr-sombre.webp">
-  <img src="docs/images/captures/partages-fr-clair.webp" alt="Mes partages : les dossiers partagés depuis ce PC">
-</picture>
-
-**Partager un dossier en un clic.** Il devient un torrent public avec sa fiche, visible des autres. Durée de partage au choix, partage depuis une seedbox, ou 24 h/24 depuis un NAS.
-
-</td>
-<td width="50%" valign="top">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/chat-fr-sombre.webp">
-  <img src="docs/images/captures/chat-fr-clair.webp" alt="Le salon de discussion">
-</picture>
-
-**Discuter.** Un salon par langue, des messages privés chiffrés de bout en bout, des demandes (« quelqu'un a… ? ») et des chaînes de partageurs à suivre.
+**Download without installing anything else.** The torrent engine is built in and keeps going with the window closed. You can also send a torrent to your qBittorrent, Deluge, Transmission or seedbox.
 
 </td>
 </tr>
@@ -112,146 +90,170 @@ Catalogue, moteur torrent, lecteur, chat et messages privés dans une seule appl
 <td width="50%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/accueil-fr-sombre.webp">
-  <img src="docs/images/captures/accueil-fr-clair.webp" alt="L'accueil, avec ses applis et ses fenêtres">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/partages-en-sombre.webp">
+  <img src="docs/images/captures/partages-en-clair.webp" alt="My shares: folders shared from this PC">
 </picture>
 
-**Un accueil à votre goût.** Nouveautés du catalogue, suivi de séries, statistiques, objectifs de partage, doublons… en petites fenêtres que vous rangez comme vous voulez.
+**Share a folder in one click.** It becomes a public torrent with its listing, visible to others. Choose how long to seed, share from a seedbox, or around the clock from a NAS.
 
 </td>
 <td width="50%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/maillage-fr-sombre.webp">
-  <img src="docs/images/captures/maillage-fr-clair.webp" alt="Le Maillage : les Veldra connectés en ce moment">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/chat-en-sombre.webp">
+  <img src="docs/images/captures/chat-en-clair.webp" alt="The chat room">
 </picture>
 
-**Voir le réseau vivre.** Le Maillage montre les Veldra connectés en ce moment, sans pseudo ni adresse, et comment vous êtes relié (direct ou par relais).
+**Talk.** One room per language, end-to-end encrypted private messages, requests ("does anyone have…?") and sharer channels to follow.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/accueil-en-sombre.webp">
+  <img src="docs/images/captures/accueil-en-clair.webp" alt="The Home screen, with its apps and windows">
+</picture>
+
+**A Home screen your way.** What's new in the catalogue, series tracker, statistics, sharing goals, duplicates… in small windows you arrange as you like.
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/captures/maillage-en-sombre.webp">
+  <img src="docs/images/captures/maillage-en-clair.webp" alt="The Mesh: Veldras connected right now">
+</picture>
+
+**Watch the network live.** The Mesh shows the Veldras connected right now, with no nickname or address, and how you are linked (direct or through a relay).
 
 </td>
 </tr>
 </table>
 
-### Et aussi
+### And also
 
-- 🛡️ **Protection contre les pièges** : réputation des partageurs, alerte rouge quand un « film » contient un programme, partageurs masquables.
-- 🔒 **VPN respecté** : Veldra Mesh ne passe que par la carte de votre VPN et coupe tout s'il se déconnecte. Port Proton VPN suivi automatiquement.
-- 🗂️ **Rangement façon Plex / Jellyfin**, sous-titres, reprise de lecture, liste « À voir plus tard », alertes par mot-clé.
-- 🔌 **Plugins et Torznab** : Prowlarr, Sonarr et Radarr cherchent dans votre catalogue comme dans un indexeur.
-- 🖥️ **Serveur maison** : le service tourne aussi sur un NAS ou un serveur Linux, piloté depuis l'application.
-- 🌍 **Six langues** : français, anglais, espagnol, allemand, italien, portugais (brésilien).
-- 🔄 **Mises à jour signées** : vérifiées avant installation, depuis GitHub ou depuis les autres Veldra.
+- 🛡️ **Protection against traps**: sharer reputation, a red alert when a "film" contains a program, sharers you can hide.
+- 🔒 **Your VPN is respected**: Veldra Mesh only uses your VPN's network adapter and cuts everything if it disconnects. Proton VPN port forwarding followed automatically.
+- 🗂️ **Plex / Jellyfin-style library**, subtitles, resume playback, "Watch later" list, keyword alerts.
+- 🔌 **Plugins and Torznab**: Prowlarr, Sonarr and Radarr search your catalogue like an indexer.
+- 🖥️ **Home server**: the service also runs on a NAS or a Linux server, managed from the app.
+- 🌍 **Six languages**: English, French, Spanish, German, Italian, (Brazilian) Portuguese.
+- 🔄 **Signed updates**: checked before install, from GitHub or from other Veldras.
 
-## Installer
+## Install
 
-Toutes les versions sont dans la **[dernière Release](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)**, compilées par GitHub à partir de ce dépôt. La page [site.veldra.cc/mesh](https://site.veldra.cc/mesh/) propose aussi la bonne version pour votre système.
+Every build is in the **[latest Release](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)**, compiled by GitHub from this repository. The page [site.veldra.cc/mesh](https://site.veldra.cc/mesh/) also offers the right build for your system.
 
-**Copie de secours :** <https://git.veldra.cc/veldra-opensource/veldra-mesh>. Si GitHub n'est plus joignable, le code, les dernières versions téléchargeables et les issues y restent disponibles (copie publique en lecture seule, mise à jour toutes les heures).
+**Backup copy:** <https://git.veldra.cc/veldra-opensource/veldra-mesh>. If GitHub is ever unreachable, the code, the latest downloadable builds and the issues remain available there (public read-only copy, updated every hour).
 
-| Système | Fichier à prendre |
+File names are in French: *installateur* = installer, *32bits* = 32-bit.
+
+| System | File to download |
 | --- | --- |
-| **Windows 10 / 11** (la plupart des PC) | `Veldra-Mesh-…-Windows-installateur.exe` |
-| Windows 32 bits · ARM64 (Snapdragon, Surface Pro X) | `…-Windows-32bits-installateur.exe` · `…-Windows-ARM64-installateur.exe` |
-| Windows sans installation | `…-Windows-portable.zip` |
+| **Windows 10 / 11** (most PCs) | `Veldra-Mesh-…-Windows-installateur.exe` |
+| Windows 32-bit · ARM64 (Snapdragon, Surface Pro X) | `…-Windows-32bits-installateur.exe` · `…-Windows-ARM64-installateur.exe` |
+| Windows, no install | `…-Windows-portable.zip` |
 | **Debian, Ubuntu, Mint** | `sudo apt install ./veldra-mesh_…_amd64.deb` |
 | **Fedora, openSUSE, RHEL** | `sudo dnf install ./veldra-mesh-….x86_64.rpm` |
-| Toute distribution Linux | `…-x86_64.AppImage`, ou `…-linux-x86_64.tar.gz` puis `./installer.sh` (mises à jour automatiques) |
+| Any Linux distribution | `…-x86_64.AppImage`, or `…-linux-x86_64.tar.gz` then `./installer.sh` (automatic updates) |
 | **macOS 11+**, Apple Silicon (M1…M4) · Intel | `…-macOS-AppleSilicon.dmg` · `…-macOS-Intel.dmg` |
-| **NAS / serveur** (Synology, QNAP, Unraid…) | Image Docker `ghcr.io/veldra-opensource/veldra-mesh`, voir [docs/DOCKER.md](docs/DOCKER.md) |
+| **NAS / server** (Synology, QNAP, Unraid…) | Docker image `ghcr.io/veldra-opensource/veldra-mesh`, see [docs/DOCKER.md](docs/DOCKER.md#english) |
 
 <details>
-<summary><b>Windows affiche « Windows a protégé votre ordinateur »</b></summary>
+<summary><b>Windows says "Windows protected your PC"</b></summary>
 
-Les installateurs ne sont pas encore signés (signature en préparation, [#19](https://github.com/Veldra-opensource/veldra-mesh/issues/19)). Cliquez sur **Informations complémentaires** puis **Exécuter quand même**. L'installateur ne demande pas de droits administrateur, ajoute Veldra Mesh au menu Démarrer et vérifie que vous avez pris la bonne version pour votre processeur.
+The installers are not signed yet (signing in progress, [#19](https://github.com/Veldra-opensource/veldra-mesh/issues/19)). Click **More info**, then **Run anyway**. The installer needs no administrator rights, adds Veldra Mesh to the Start menu and checks that you picked the right build for your processor.
 </details>
 
 <details>
-<summary><b>macOS refuse d'ouvrir l'application</b></summary>
+<summary><b>macOS refuses to open the app</b></summary>
 
-L'application n'est pas encore notarisée par Apple. Au premier lancement, allez dans **Réglages Système › Confidentialité et sécurité** et cliquez sur **Ouvrir quand même** (macOS 14 et avant : clic droit sur l'application › **Ouvrir**). Il n'y a plus à le refaire ensuite.
+The app is not notarized by Apple yet. On first launch, go to **System Settings › Privacy & Security** and click **Open Anyway** (macOS 14 and earlier: right-click the app › **Open**). You only need to do this once.
 </details>
 
 <details>
-<summary><b>Linux : dépendances</b></summary>
+<summary><b>Linux: dependencies</b></summary>
 
-Veldra Mesh demande WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` sous Debian/Ubuntu, `webkit2gtk4.1` sous Fedora), déjà présent sur la plupart des bureaux.
+Veldra Mesh needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu, `webkit2gtk4.1` on Fedora), already present on most desktops.
 </details>
 
-**Mises à jour.** Windows, macOS, l'archive Linux `installer.sh` et les versions portables trouvent les nouvelles versions tout seuls. Chaque version est compilée sur GitHub de façon reproductible, signée après validation manuelle, puis vérifiée par votre Veldra avant d'attendre votre clic sur **Installer**. Les paquets `.deb`, `.rpm` et AppImage se mettent à jour en installant la nouvelle Release. Détails : [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md).
+**Updates.** Windows, macOS, the Linux `installer.sh` archive and the portable builds find new versions on their own. Each version is built reproducibly on GitHub, signed after manual approval, then checked by your Veldra before it waits for your click on **Install**. The `.deb`, `.rpm` and AppImage packages update by installing the new Release. Details: [docs/MISES-A-JOUR.md](docs/MISES-A-JOUR.md) (in French).
 
-## Comment ça marche
+## How it works
 
 ```mermaid
 flowchart LR
-    A["💻 Votre Veldra<br/>application + service"] <-->|"DHT + Iroh<br/>fiches signées, chat, messages"| B["🌐 Autres Veldra"]
-    A <-->|"BitTorrent<br/>les fichiers"| C["📦 Pairs BitTorrent"]
+    A["💻 Your Veldra<br/>app + service"] <-->|"DHT + Iroh<br/>signed listings, chat, messages"| B["🌐 Other Veldras"]
+    A <-->|"BitTorrent<br/>the files"| C["📦 BitTorrent peers"]
 ```
 
-1. **Un service tourne en arrière-plan** (`veldrad`) : nœud DHT, moteur torrent, catalogue, messagerie. Il continue quand la fenêtre est fermée.
-2. **Les Veldra se trouvent sans serveur** : chacun s'annonce chaque jour à une adresse convenue du DHT BitTorrent, puis ils se parlent par Iroh (QUIC chiffré), même derrière un CGNAT.
-3. **Les fiches circulent de pair en pair**, signées par leur auteur (Ed25519) et vérifiées à l'arrivée. Chaque PC construit son propre catalogue.
-4. **Les fichiers passent en BitTorrent**, compatibles avec tous les clients existants.
+1. **A service runs in the background** (`veldrad`): DHT node, torrent engine, catalogue, messaging. It keeps going when the window is closed.
+2. **Veldras find each other without a server**: each one announces itself daily at an agreed address in the BitTorrent DHT, then they talk over Iroh (encrypted QUIC), even behind a CGNAT.
+3. **Listings travel from peer to peer**, signed by their author (Ed25519) and checked on arrival. Each PC builds its own catalogue.
+4. **Files move over BitTorrent**, compatible with every existing client.
 
-Le fonctionnement détaillé est dans [docs/FONCTIONNEMENT.md](docs/FONCTIONNEMENT.md).
+The detailed design is in [docs/FONCTIONNEMENT.md](docs/FONCTIONNEMENT.md) (in French).
 
-## Sécurité et vie privée
+## Security and privacy
 
-| Échange | Chiffré ? |
+| Exchange | Encrypted? |
 | --- | --- |
-| Messages privés | ✅ De bout en bout (X25519 + XChaCha20-Poly1305) |
-| Chat, fiches du catalogue | ✅ En transit (Iroh, QUIC). Un salon reste public : tout Veldra peut le lire. |
-| Votre compte | ✅ Clé privée chiffrée par votre mot de passe (Argon2id) |
-| Mises à jour | ✅ Signées (Ed25519) et vérifiées, empreinte SHA-256 de chaque fichier |
-| Téléchargements et DHT BitTorrent | ❌ Non, comme dans la plupart des clients BitTorrent |
+| Private messages | ✅ End to end (X25519 + XChaCha20-Poly1305) |
+| Chat, catalogue listings | ✅ In transit (Iroh, QUIC). A room is still public: any Veldra can read it. |
+| Your account | ✅ Private key encrypted with your password (Argon2id) |
+| Updates | ✅ Signed (Ed25519) and checked, SHA-256 checksum of each file |
+| BitTorrent downloads and DHT | ❌ No, like most BitTorrent clients |
 
 > [!IMPORTANT]
-> Comme dans tout client BitTorrent, **votre adresse IP est visible des pairs avec qui vous échangez**, et n'importe qui peut savoir que vous utilisez Veldra Mesh. Un **VPN est recommandé** : dans **Réglages › VPN**, Veldra Mesh se lie à sa carte réseau et coupe tout si le VPN tombe.
+> As with any BitTorrent client, **your IP address is visible to the peers you exchange with**, and anyone can find out that you use Veldra Mesh. A **VPN is recommended**: in **Settings › VPN**, Veldra Mesh binds to its network adapter and cuts everything if the VPN drops.
 
 <details>
-<summary><b>Ce qu'un observateur peut voir, et les autres protections</b></summary>
+<summary><b>What an observer can see, and other protections</b></summary>
 
-- **Que vous utilisez Veldra Mesh.** Pour se trouver sans serveur central, chaque Veldra s'annonce chaque jour à une adresse du DHT BitTorrent public, calculable depuis le code source. N'importe qui peut l'interroger et obtenir l'IP et le port des Veldra en ligne ce jour-là. Un [mot de réseau facultatif](https://github.com/Veldra-opensource/veldra-mesh/issues/33) permet un rendez-vous que seuls ceux qui le connaissent peuvent calculer.
-- **Ce que vous partagez.** Chaque torrent que vous téléchargez ou partagez annonce votre IP sur le DHT public pour ce torrent.
-- **Les torrents privés ne sont jamais partagés** : un `.torrent` marqué « privé » (BEP 27) est refusé.
-- **Les ports ne s'ouvrent pas tout seuls** : l'UPnP est désactivé par défaut.
-- Les pairs annoncés avec une adresse locale ou privée sont ignorés, pour qu'un pair malveillant ne puisse pas viser votre réseau local.
-- Les fiches reçues sont vérifiées (signature) et bornées champ par champ, avec un quota par clé.
-- Les clés d'API (TMDB, IGDB…) sont rangées dans le trousseau du système, jamais dans un fichier.
-- Le code ne contient aucune clé, aucun compte, aucune adresse IP.
+- **That you use Veldra Mesh.** To find each other without a central server, every Veldra announces itself each day at an address in the public BitTorrent DHT, computable from the source code. Anyone can query it and get the IP and port of the Veldras online that day. An [optional network word](https://github.com/Veldra-opensource/veldra-mesh/issues/33) gives a meeting point only those who know it can compute.
+- **What you share.** Every torrent you download or share announces your IP on the public DHT for that torrent.
+- **Private torrents are never shared**: a `.torrent` marked "private" (BEP 27) is refused.
+- **Ports don't open on their own**: UPnP is off by default.
+- Peers announced with a local or private address are ignored, so a malicious peer cannot target your local network.
+- Incoming listings are checked (signature) and bounded field by field, with a quota per key.
+- API keys (TMDB, IGDB…) are stored in the system keyring, never in a file.
+- The code contains no key, no account, no IP address.
 </details>
 
-Vous avez trouvé une faille ? Merci de ne pas la publier dans une issue : utilisez **[Signaler une vulnérabilité](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/new)**.
+Found a vulnerability? Please don't post it in an issue: use **[Report a vulnerability](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/new)**.
 
-## Feuille de route
+## Roadmap
 
-👉 **[Voir la feuille de route en temps réel](https://github.com/users/Veldra-opensource/projects/1)** · [Tout ce qui a déjà été fait](docs/FEUILLE-DE-ROUTE.md)
+👉 **[See the live roadmap](https://github.com/users/Veldra-opensource/projects/1)** · [Everything already done](docs/ROADMAP.md)
 
-**Priorité actuelle : la solidité.** En cours :
+**Current priority: robustness.** In progress:
 
-- [Signature des installateurs Windows](https://github.com/Veldra-opensource/veldra-mesh/issues/19) : moins d'alertes SmartScreen ; le workflow est prêt, en attente du certificat.
+- [Signed Windows installers](https://github.com/Veldra-opensource/veldra-mesh/issues/19): fewer SmartScreen warnings; the workflow is ready and waits for the certificate.
 
-Dernières nouveautés :
+Latest additions:
 
-- Nouvelle page **Réglages › Serveur** en onglets, plusieurs serveurs (Linux, Docker, NAS), page web du serveur et mises à jour indépendantes.
-- [Demander aux Veldra connectés](https://github.com/Veldra-opensource/veldra-mesh/issues/173) qui partage un fichier quand personne n'est trouvé.
-- [Notifications du système](https://github.com/Veldra-opensource/veldra-mesh/issues/164) fenêtre fermée, sous Windows et Linux.
-- Dix nouveautés : durée de partage par torrent, chaînes suivies, sous-titres, reprise de lecture, « À voir plus tard », alertes par mot-clé, statistiques, rangement Plex / Jellyfin, quatre nouvelles langues.
-- [Choisir où télécharger](https://github.com/Veldra-opensource/veldra-mesh/issues/157) : Veldra Mesh, votre logiciel torrent ou votre seedbox.
+- New **Settings › Server** page with tabs, several servers (Linux, Docker, NAS), the server's web page and independent updates.
+- [Ask connected Veldras](https://github.com/Veldra-opensource/veldra-mesh/issues/173) who is sharing a file when nobody is found.
+- [System notifications](https://github.com/Veldra-opensource/veldra-mesh/issues/164) with the window closed, on Windows and Linux.
+- Ten new features: seeding time per torrent, followed channels, subtitles, resume playback, "Watch later", keyword alerts, statistics, Plex / Jellyfin-style library, four new languages.
+- [Choose where to download](https://github.com/Veldra-opensource/veldra-mesh/issues/157): Veldra Mesh, your torrent client or your seedbox.
 
-## Tester et contribuer
+## Testing and contributing
 
-Veldra Mesh est **en développement actif** : il fonctionne au quotidien, mais attendez-vous à des bugs et à des changements entre deux versions. **Nous cherchons des testeurs**, en particulier derrière une box 4G/5G ou un CGNAT, sur Windows 32 bits ou ARM64, et sur des distributions Linux variées.
+Veldra Mesh is **in active development**: it works day to day, but expect bugs and changes between versions. **We are looking for testers**, especially behind a 4G/5G router or a CGNAT, on 32-bit or ARM64 Windows, and on various Linux distributions.
 
-- **Tester** : racontez-nous ce qui marche ou non dans une [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new/choose) (système, version, ce que vous faisiez).
-- **Donner votre avis** : commentez les issues de la [feuille de route](https://github.com/users/Veldra-opensource/projects/1).
-- **Traduire** : l'interface est dans `app/ui/js/locales/`. Corrections et nouvelles langues bienvenues.
-- **Comment on travaille** : tests sur nos machines Windows et Linux avant GitHub, une issue par chantier, une version chaque samedi : [**notre organisation**](docs/ORGANISATION.md), le [**calendrier des versions**](docs/ORGANISATION.md#calendrier-des-versions) et le [**journal des modifications**](CHANGELOG.md).
-- **Écrire du code** : les pull requests sont bienvenues. Pour un gros changement, ouvrez d'abord une issue. Aucun secret, aucune IP, aucun compte personnel dans le code ; pas de CSS ni de JavaScript en ligne dans l'interface ; `cargo test --workspace` doit passer.
+- **Test**: tell us what works and what doesn't in an [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new/choose) (system, version, what you were doing). **Issues in English are very welcome.**
+- **Give feedback**: comment on the [roadmap](https://github.com/users/Veldra-opensource/projects/1) issues.
+- **Translate**: the interface lives in `app/ui/js/locales/`. Fixes and new languages are welcome.
+- **How we work**: tests on our own Windows and Linux machines before GitHub, one issue per task, a release every Saturday: [**how we work**](docs/ORGANISATION.en.md), the [**release calendar**](docs/ORGANISATION.en.md#release-calendar) and the [**changelog**](CHANGELOG.md).
+- **Write code**: pull requests are welcome. For a big change, open an issue first. No secrets, IPs or personal accounts in the code; no inline CSS or JavaScript in the interface; `cargo test --workspace` must pass.
 
 <details>
-<summary><b>Compiler depuis les sources</b></summary>
+<summary><b>Building from source</b></summary>
 
-Prérequis : Rust stable (1.80 ou plus). Sous Windows, WebView2 et les outils de build C++ de Visual Studio. Sous Debian/Ubuntu :
+Requirements: stable Rust (1.80 or later). On Windows, WebView2 and the Visual Studio C++ build tools. On Debian/Ubuntu:
 
 ```sh
 sudo apt install libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev build-essential
@@ -259,34 +261,34 @@ sudo apt install libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev build-essential
 
 ```sh
 cargo test --workspace      # tests
-cargo build --workspace     # construit l'application (veldra) et le service (veldrad)
-./target/debug/veldra       # lance l'application, qui démarre le service
+cargo build --workspace     # builds the app (veldra) and the service (veldrad)
+./target/debug/veldra       # starts the app, which starts the service
 ```
 
-L'interface s'ouvre aussi dans un navigateur, avec un faux service en mémoire : `cd app/ui && python3 -m http.server 8765`, puis `http://localhost:8765`. Les captures de cette page viennent de cet aperçu.
+The interface also opens in a browser, with a fake in-memory service: `cd app/ui && python3 -m http.server 8765`, then `http://localhost:8765/?langue=en-GB`. The screenshots on this page come from that preview.
 
-| Dossier | Rôle |
+| Folder | Role |
 | --- | --- |
-| `crates/veldra-core` | Cœur sans interface : identité, chiffrement, fiches, règles. |
-| `service` | Service d'arrière-plan `veldrad` : DHT, moteur torrent, catalogue, messagerie, API locale. |
-| `app/src-tauri` | Application Tauri 2. |
-| `app/ui` | Interface HTML/CSS/JS, sans framework. |
-| `outils/docker` | Lanceur de l'image Docker (NAS), voir le `Dockerfile` à la racine. |
-| `docs` | [Fonctionnement](docs/FONCTIONNEMENT.md), [mises à jour](docs/MISES-A-JOUR.md), [relais serveur](docs/RELAIS.md), [NAS Docker](docs/DOCKER.md), [Boutique](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md). |
+| `crates/veldra-core` | Core without UI: identity, encryption, listings, rules. |
+| `service` | Background service `veldrad`: DHT, torrent engine, catalogue, messaging, local API. |
+| `app/src-tauri` | Tauri 2 app. |
+| `app/ui` | HTML/CSS/JS interface, no framework. |
+| `outils/docker` | Docker image launcher (NAS), see the `Dockerfile` at the root. |
+| `docs` | [How it works](docs/FONCTIONNEMENT.md), [updates](docs/MISES-A-JOUR.md), [server relay](docs/RELAIS.md), [NAS Docker](docs/DOCKER.md), [Shop](docs/BOUTIQUE.md), [plugins](docs/PLUGINS.md) (in French). |
 </details>
 
-## Contributeurs
+## Contributors
 
-Merci à celles et ceux qui ont participé au code :
+Thanks to everyone who contributed code:
 
-- **Geoffrey Vogel** ([@GeoffreyVogel1](https://github.com/GeoffreyVogel1)) : mot de réseau facultatif pour le rendez-vous DHT (#33).
-- **aritmp** ([@aritmp](https://github.com/aritmp)) : messages privés des anciennes versions qui ne se perdent plus (#70), fiches datées dans le futur refusées (#36), actions GitHub épinglées par empreinte (#35), cinq failles signalées et corrigées dans la 0.3.4 (VPN, messages privés, liens magnet, API locale, réseau local).
+- **Geoffrey Vogel** ([@GeoffreyVogel1](https://github.com/GeoffreyVogel1)): optional network word for the DHT meeting point (#33).
+- **aritmp** ([@aritmp](https://github.com/aritmp)): private messages from older versions no longer lost (#70), listings dated in the future refused (#36), GitHub actions pinned by hash (#35), five vulnerabilities reported and fixed in 0.3.4 (VPN, private messages, magnet links, local API, local network).
 
-## Licence
+## License
 
-Veldra Mesh est un logiciel libre sous licence **GNU GPL version 3**. Voir [LICENSE](LICENSE). Chaque utilisateur est responsable de ce qu'il partage.
+Veldra Mesh is free software under the **GNU GPL version 3**. See [LICENSE](LICENSE). Each user is responsible for what they share.
 
 <div align="center">
 <br>
-<a href="README.md"><img src="docs/images/vitrine/langue-fr-actif.svg" alt="Français" height="48"></a>&nbsp;&nbsp;<a href="README.en.md"><img src="docs/images/vitrine/langue-en.svg" alt="English" height="48"></a>
+<a href="README.fr.md"><img src="docs/images/vitrine/langue-fr.svg" alt="Français" height="48"></a>&nbsp;&nbsp;<a href="README.md"><img src="docs/images/vitrine/langue-en-actif.svg" alt="English" height="48"></a>
 </div>
