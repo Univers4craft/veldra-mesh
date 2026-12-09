@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn une_reservation_se_retrouve_par_le_pseudo() {
-        let testnet = mainline::Testnet::new(10).unwrap();
+        let testnet = mainline::Testnet::builder(10).build().unwrap();
         let dht = || {
             Dht::builder()
                 .bootstrap(&testnet.bootstrap)

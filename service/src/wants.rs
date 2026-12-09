@@ -63,7 +63,7 @@ mod tests {
 
     #[test]
     fn le_partageur_voit_la_demande() {
-        let testnet = Testnet::new(10).unwrap();
+        let testnet = Testnet::builder(10).build().unwrap();
         let node = || {
             Dht::builder()
                 .bootstrap(&testnet.bootstrap)

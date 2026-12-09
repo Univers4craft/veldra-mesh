@@ -290,6 +290,13 @@ mod tests {
         assert_eq!(ids, ["src1", "src2"]);
     }
 
+    /// Chemin absolu sur chaque système (Windows exige une lettre de lecteur).
+    const ABS_FILMS: &str = if cfg!(windows) {
+        "C:/home/a/Films"
+    } else {
+        "/home/a/Films"
+    };
+
     #[test]
     fn partages_absolus_et_uniques() {
         let f = |p: &str| SharedFolder {
@@ -303,7 +310,7 @@ mod tests {
             tmdb: String::new(),
             items: Vec::new(),
         };
-        let out = sanitize_shares(vec![f("/home/a/Films"), f("relatif"), f("/home/a/Films")]);
+        let out = sanitize_shares(vec![f(ABS_FILMS), f("relatif"), f(ABS_FILMS)]);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].category, "autre");
     }
@@ -311,7 +318,7 @@ mod tests {
     #[test]
     fn une_bibliotheque_n_a_ni_titre_ni_torrent() {
         let raw = serde_json::json!({
-            "path": "/home/a/Films", "category": "film", "title": "Mes films",
+            "path": ABS_FILMS, "category": "film", "title": "Mes films",
             "torrent": "/home/a/Films.torrent", "library": true,
         });
         let out = sanitize_shares(vec![serde_json::from_value(raw).unwrap()]);
@@ -333,7 +340,7 @@ mod tests {
         assert_eq!(parse_tmdb_work("person:12"), None);
         assert_eq!(parse_tmdb_work(""), None);
         let share: SharedFolder = serde_json::from_value(serde_json::json!({
-            "path": "/home/a/Films/Matrix", "category": "film", "tmdb": "film:603"
+            "path": format!("{ABS_FILMS}/Matrix"), "category": "film", "tmdb": "film:603"
         }))
         .unwrap();
         assert!(sanitize_shares(vec![share])[0].tmdb.is_empty());

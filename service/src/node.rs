@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn deux_veldra_se_trouvent_au_rendez_vous() {
-        let testnet = Testnet::new(10).unwrap();
+        let testnet = Testnet::builder(10).build().unwrap();
         let node = |_: u8| {
             Dht::builder()
                 .bootstrap(&testnet.bootstrap)
@@ -197,7 +197,7 @@ mod tests {
     /// ne sont plus au même rendez-vous.
     #[test]
     fn mots_de_reseau_differents_ne_se_trouvent_pas() {
-        let testnet = Testnet::new(10).unwrap();
+        let testnet = Testnet::builder(10).build().unwrap();
         let node = |_: u8| {
             Dht::builder()
                 .bootstrap(&testnet.bootstrap)
