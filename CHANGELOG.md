@@ -12,6 +12,8 @@ On release, that block becomes the version heading.
 - 🇬🇧 Shares: a file deleted from a shared folder (e.g. `createNFO.bat`) is no longer recreated, filled with zeros, on the next start; the Windows installer also stops the service before updating (#184).
 
 ### Projet · Project
+- 🇫🇷 Copie de secours publique hors de GitHub : https://git.veldra.cc (code, dernières versions, issues ; mise à jour toutes les heures) (#185).
+- 🇬🇧 Public backup copy outside GitHub: https://git.veldra.cc (code, latest builds, issues; updated every hour) (#185).
 - 🇫🇷 Nouveau circuit de travail : tout est testé sur le Forgejo de travail et le PC Windows de tests avant GitHub, une seule PR par lot, environ une version par semaine ([docs/ORGANISATION.md](docs/ORGANISATION.md)).
 - 🇬🇧 New workflow: everything is tested on the work Forgejo and the Windows test PC before GitHub, one PR per batch, about one release a week ([docs/ORGANISATION.md](docs/ORGANISATION.md)).
 - 🇫🇷 Modèle d'issue « Retour utilisateur » (version, système, journal) et étiquettes de priorité (urgent, important, plus tard).

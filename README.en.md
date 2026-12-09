@@ -144,6 +144,8 @@ Catalogue, torrent engine, player, chat and private messages in a single app. No
 
 Every build is in the **[latest Release](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)**, compiled by GitHub from this repository. The page [site.veldra.cc/mesh](https://site.veldra.cc/mesh/) also offers the right build for your system.
 
+**Backup copy:** <https://git.veldra.cc/veldra-opensource/veldra-mesh>. If GitHub is ever unreachable, the code, the latest downloadable builds and the issues remain available there (public read-only copy, updated every hour).
+
 File names are in French: *installateur* = installer, *32bits* = 32-bit.
 
 | System | File to download |

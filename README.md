@@ -146,6 +146,8 @@ Catalogue, moteur torrent, lecteur, chat et messages privés dans une seule appl
 
 Toutes les versions sont dans la **[dernière Release](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)**, compilées par GitHub à partir de ce dépôt. La page [site.veldra.cc/mesh](https://site.veldra.cc/mesh/) propose aussi la bonne version pour votre système.
 
+**Copie de secours :** <https://git.veldra.cc/veldra-opensource/veldra-mesh>. Si GitHub n'est plus joignable, le code, les dernières versions téléchargeables et les issues y restent disponibles (copie publique en lecture seule, mise à jour toutes les heures).
+
 | Système | Fichier à prendre |
 | --- | --- |
 | **Windows 10 / 11** (la plupart des PC) | `Veldra-Mesh-…-Windows-installateur.exe` |
