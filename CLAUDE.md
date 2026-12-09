@@ -1,72 +1,91 @@
-# Veldra Mesh : règles pour Claude (et tout contributeur)
+# Veldra Mesh: rules for Claude (and every contributor)
 
-À lire avant tout travail sur ce dépôt. L'organisation complète est décrite dans
-[docs/ORGANISATION.md](docs/ORGANISATION.md) (en anglais :
-[docs/ORGANISATION.en.md](docs/ORGANISATION.en.md)).
+Read before any work on this repository. Contributor rules are in
+[CONTRIBUTING.md](CONTRIBUTING.md), the design in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the release process in
+[docs/HOW-WE-WORK.md](docs/HOW-WE-WORK.md).
 
-## Langue
+## Language
 
-- On écrit en **français** : messages à damien, commits, PR, issues, code,
-  commentaires et documentation.
-- Documentation publique : le français d'abord, avec sa version anglaise à
-  côté (`README.md` / `README.en.md`), à tenir à jour ensemble.
+- **Everything in the repository is in English**: code (names, comments,
+  internal logs, tests), commit messages, PRs, issues opened by Claude and
+  technical docs.
+- **Messages to damien are in French.**
+- The interface is translated through `app/ui/js/locales` (`en.js` is the
+  reference). User-facing text never goes straight into code.
+- `README.md` (English) and `README.fr.md` (French) are kept in sync. Other docs
+  are English only, except the user guide `docs/DOCKER.md` (bilingual).
+- French names survive only where they are stored or sent over the network;
+  see the glossary in docs/ARCHITECTURE.md.
 
-## Circuit : Forgejo et la machine de test avant GitHub
+## Never break installed versions
 
-1. Tout se teste d'abord sur le **Forgejo de travail** (remote git `forgejo`)
-   et sur la **machine de test Windows** (runner Forgejo `windows`). Leurs
-   adresses ne sont pas dans ce dépôt public : voir la mémoire du projet et
-   `~/.config/veldra-circuit/env` sur le PC du mainteneur.
-2. Un chantier = **une issue GitHub** + **une branche sur Forgejo** partie de
-   `dev` (`claude/<sujet>`). Chaque push lance les tests Linux et Windows
-   (`.forgejo/workflows/tests.yml`).
-3. Chantier vert : il rejoint **`dev`**. Avant publication, les vérifications
-   sur la machine de test (`.forgejo/workflows/verification.yml`) doivent être vertes
-   (`publier-dev.sh` les lance si elles manquent).
-4. **Aucune branche d'essai sur GitHub.** Rien n'y part sans être vert sur
-   Forgejo. Le seul passage vers GitHub est `outils/circuit/publier-dev.sh` :
-   une seule PR « Semaine du … » qui regroupe le lot de `dev`.
-5. Après la fusion sur GitHub : `outils/circuit/synchro-main.sh`.
-6. **Une version par semaine, le samedi**. **Jamais de version publiée (tag
-   `v*`, release, serveur) sans l'accord écrit de damien**, et seulement
-   après la partie manuelle de « À vérifier avant de publier »
-   (docs/ORGANISATION.md).
+Wire and storage names never change: signed listings, JSON fields, DHT keys,
+`/v1/…` routes, mail, Iroh, Torznab, CLI subcommands, SQLite tables/columns
+(only through a migration), data files, keychain entries, `localStorage` keys.
+A renamed serialized Rust field keeps its old name with
+`#[serde(rename = "…")]`. Before a release, test an upgrade from the previous
+version with real data, and check old peers still talk to the new one.
 
-## Issues, étiquettes et journal des modifications
+## Commits
 
-- **Une issue par chantier**, même petit, pour que la feuille de route reste à
-  jour : le commit ou la PR la ferme (`Closes #123`).
-- **Priorité** de chaque issue par une étiquette : `urgent` (tout de suite),
-  `important` (prochaine version), `plus tard`.
-- Les retours des utilisateurs arrivent par le modèle d'issue « Retour
-  utilisateur » (version, système, `journal-veldra.txt` et `shares.json`),
-  étiquette `retour utilisateur`.
-- **Chaque PR ajoute sa ligne dans `CHANGELOG.md`**, sous « Non publié », en
-  français puis en anglais. À la sortie d'une version, ce bloc prend le numéro
-  de la version.
-- **Calendrier des versions** (docs/ORGANISATION.md et .en.md) : à chaque
-  version, la déplacer dans « Dernières sorties » et annoncer la suivante
-  (date du samedi, contenu prévu).
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in
+English: `fix(shares): …`, `feat(torznab): …`, `refactor: …`, `docs: …`,
+`ci: …`. Checked by `tools/ci/check-commits.sh` in CI.
 
-## Avant de commencer un chantier
+## Workflow: work Forgejo and the test machine before GitHub
 
-- `git fetch forgejo origin` : un autre fil travaille peut-être déjà dessus.
-- Partir de `forgejo/dev`, pas de `origin/main`.
-- Les tests locaux : `cargo test -p veldra-core -p veldrad`.
+1. Everything is tested first on the **work Forgejo** (git remote `forgejo`)
+   and on the **Windows test machine** (Forgejo runner `windows`). Their
+   addresses are not in this public repository: see the project memory and
+   `~/.config/veldra-circuit/env` on the maintainer's PC.
+2. One task = **one GitHub issue** + **one branch on Forgejo** from `dev`
+   (`claude/<topic>`). Every push runs the Linux and Windows tests and the
+   coverage check (`.forgejo/workflows/tests.yml`).
+3. A green task joins **`dev`**. Before publishing, the checks on the test
+   machine (`.forgejo/workflows/verification.yml`) must be green
+   (`publier-dev.sh` starts them if missing).
+4. **No trial branch on GitHub.** Nothing goes there before it is green on
+   Forgejo. The only way to GitHub is `outils/circuit/publier-dev.sh`: a
+   single "Week of …" PR with the `dev` batch.
+5. After the merge on GitHub: `outils/circuit/synchro-main.sh`.
+6. **One release a week, on Saturday.** **Never publish a release (tag `v*`,
+   GitHub release, server) without damien's written approval**, and only after
+   the manual part of the pre-release checklist (docs/HOW-WE-WORK.md).
 
-## Machine de test : deux travaux lourds au plus
+## Test machine: at most two heavy jobs
 
-La machine de test Windows a 8 Go de mémoire. **Jamais plus de deux travaux
-lourds en même temps** (compilation, tests, clippy, CodeQL, fuzzing, WSL),
-runners compris : runner Windows et runners WSL à un job chacun, WSL limité à
-2,5 Go. Avant de lancer un travail lourd à la main, regarder ce qui tourne déjà
-(Forgejo › Actions et les processus `cargo`, `codeql`, `vmmemWSL`) et attendre
-si deux travaux sont en cours.
+The Windows test machine has 8 GB of memory. **Never more than two heavy jobs
+at the same time** (build, tests, clippy, CodeQL, fuzzing, WSL), runners
+included: the Windows runner and the WSL runners take one job each, WSL is
+limited to 2.5 GB. Before starting a heavy job by hand, check what is already
+running (Forgejo › Actions and the `cargo`, `codeql`, `vmmemWSL` processes)
+and wait if two jobs are in progress.
 
-## Ce qu'on ne fait pas
+## Issues, labels and changelog
 
-- Pousser une branche d'essai, ou ouvrir une PR de chantier, sur GitHub.
-- Publier une version, signer une mise à jour ou toucher au relais sans
-  l'accord de damien.
-- Écrire un mot de passe, un jeton, une clé, une adresse IP privée ou le nom
-  d'une machine dans le dépôt (il est public) ou dans un message.
+- **One issue per task**, even a small one, so the roadmap stays current; the
+  commit or PR closes it (`Closes #123`).
+- **Priority** label on every issue: `urgent` (now), `important` (next
+  release), `plus tard` (later).
+- User reports arrive through the "User feedback" issue template (version,
+  system, `journal-veldra.txt` and `shares.json`), label `retour utilisateur`.
+- **Every PR adds its line to `CHANGELOG.md`** under "Unreleased" (French then
+  English, the changelog stays bilingual for users). On release, that block
+  takes the version number.
+- **Release calendar** (docs/HOW-WE-WORK.md): on each release, move it to
+  "Latest releases" and announce the next one (Saturday date, planned content).
+
+## Before starting a task
+
+- `git fetch forgejo origin`: another thread may already be on it.
+- Start from `forgejo/dev`, not `origin/main`.
+- Local tests: `cargo test -p veldra-core -p veldrad`.
+
+## What we don't do
+
+- Push a trial branch, or open a task PR, on GitHub.
+- Publish a release, sign an update or touch the relay without damien's
+  approval.
+- Write a password, token, key, private IP address or machine name in the
+  repository (it is public) or in a message.
