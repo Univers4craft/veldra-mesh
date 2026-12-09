@@ -1027,6 +1027,7 @@ export const fr = {
     'set.firewallKind.firewalld': 'Pare-feu firewalld actif : il doit laisser entrer les ports ci-dessus et les réponses de la box. Votre mot de passe sera demandé.',
     'set.firewallKind.windows': 'Le pare-feu Windows doit laisser entrer les connexions vers Veldra Mesh. Windows demandera votre accord.',
     'set.firewallKind.aucun': '',
+    'set.firewallAllow': 'Autoriser dans le pare-feu',
     'set.firewallDone': 'Pare-feu réglé : Veldra Mesh peut recevoir les connexions.',
 
     'chat.quoteMissing': 'Message plus disponible',
