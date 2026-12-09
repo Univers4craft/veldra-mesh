@@ -249,7 +249,17 @@ jobs:
             # (étapes suivantes).
             npx --yes @tauri-apps/cli@2.13.0 build --no-bundle --config paquets.json $CIBLE
           else
-            npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} --config paquets.json $CIBLE
+            # macOS : hdiutil échoue parfois (« couldn't eject disk2 - Resource
+            # busy », XProtect garde l'image ouverte). On l'arrête et on refait
+            # jusqu'à 3 fois ; la compilation est déjà faite au 2e essai.
+            for essai in 1 2 3; do
+              if [ "$RUNNER_OS" = macOS ]; then sudo pkill -9 XProtect >/dev/null 2>&1 || true; fi
+              if npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} --config paquets.json $CIBLE; then break; fi
+              if [ "$RUNNER_OS" != macOS ] || [ $essai = 3 ]; then exit 1; fi
+              echo "::warning::Paquet macOS : essai $essai raté, nouvel essai."
+              hdiutil info | awk '/^\/dev\/disk[0-9]+[[:space:]]/{print $1}' | xargs -n1 hdiutil detach -force >/dev/null 2>&1 || true
+              sleep 10
+            done
           fi
 
       # --- Signature des exécutables (Windows, si activée) ----------------
