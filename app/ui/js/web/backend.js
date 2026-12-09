@@ -175,7 +175,8 @@ const commands = {
     chat_messages: () => [],
     direct_messages: () => [],
     plugins_list: () => [],
-    firewall_state: () => ({ supported: false }),
+    // Page web : le pare-feu est celui du serveur, réglé par son script.
+    firewall_state: () => ({ kind: 'aucun', active: false }),
     torznab_get: () => get('/v1/torznab'),
     serveur_get: () => ({ configured: false, web: true }),
     serveur_job: () => ({ job: null }),

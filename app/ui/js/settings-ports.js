@@ -86,9 +86,11 @@ export function bindPorts(form, save, settings) {
     const showFirewall = async () => {
         try {
             const state = await api.firewallState();
-            firewallKind = state.kind;
-            firewall.hidden = state.kind === 'aucun';
-            form.querySelector('[data-firewall-text]').textContent = t(`set.firewallKind.${state.kind}`);
+            // Type inconnu (page web du serveur, vieux service) : rien à proposer.
+            const known = ['ufw', 'firewalld', 'windows'].includes(state?.kind);
+            firewallKind = known ? state.kind : 'aucun';
+            firewall.hidden = !known;
+            form.querySelector('[data-firewall-text]').textContent = known ? t(`set.firewallKind.${state.kind}`) : '';
         } catch {
             firewallKind = null;
             firewall.hidden = true;
