@@ -54,6 +54,15 @@
 - Partir de `forgejo/dev`, pas de `origin/main`.
 - Les tests locaux : `cargo test -p veldra-core -p veldrad`.
 
+## Machine de test : deux travaux lourds au plus
+
+La machine de test Windows a 8 Go de mémoire. **Jamais plus de deux travaux
+lourds en même temps** (compilation, tests, clippy, CodeQL, fuzzing, WSL),
+runners compris : runner Windows et runners WSL à un job chacun, WSL limité à
+2,5 Go. Avant de lancer un travail lourd à la main, regarder ce qui tourne déjà
+(Forgejo › Actions et les processus `cargo`, `codeql`, `vmmemWSL`) et attendre
+si deux travaux sont en cours.
+
 ## Ce qu'on ne fait pas
 
 - Pousser une branche d'essai, ou ouvrir une PR de chantier, sur GitHub.
