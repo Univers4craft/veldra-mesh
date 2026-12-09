@@ -1,0 +1,39 @@
+# Journal des modifications · Changelog
+
+Chaque PR ajoute sa ligne sous « Non publié », en français puis en anglais.
+À la sortie d'une version, ce bloc devient le titre de la version.
+Each PR adds its line under "Unreleased", in French then English.
+On release, that block becomes the version heading.
+
+## Non publié · Unreleased
+
+### Corrections · Fixes
+- 🇫🇷 Partages : un fichier supprimé du dossier partagé (ex. `createNFO.bat`) n'est plus recréé, rempli de zéros, au démarrage suivant ; l'installateur Windows arrête aussi le service avant la mise à jour (#184).
+- 🇬🇧 Shares: a file deleted from a shared folder (e.g. `createNFO.bat`) is no longer recreated, filled with zeros, on the next start; the Windows installer also stops the service before updating (#184).
+
+### Projet · Project
+- 🇫🇷 Nouveau circuit de travail : tout est testé sur le Forgejo de travail et le PC Windows de tests avant GitHub, une seule PR par lot, environ une version par semaine ([docs/ORGANISATION.md](docs/ORGANISATION.md)).
+- 🇬🇧 New workflow: everything is tested on the work Forgejo and the Windows test PC before GitHub, one PR per batch, about one release a week ([docs/ORGANISATION.md](docs/ORGANISATION.md)).
+- 🇫🇷 Modèle d'issue « Retour utilisateur » (version, système, journal) et étiquettes de priorité (urgent, important, plus tard).
+- 🇬🇧 "User feedback" issue template (version, system, log) and priority labels (urgent, important, later).
+
+## v0.3.14 · 2026-12-09
+
+- 🇫🇷 Torznab (Prowlarr, Radarr) : un film est retrouvé quel que soit son titre (chiffres romains ou arabes, français ou anglais via TMDB, IMDb), le bon film en tête (#178, #180, #181).
+- 🇬🇧 Torznab (Prowlarr, Radarr): a film is found whatever its title (Roman or Arabic numerals, French or English through TMDB, IMDb), the right film first (#178, #180, #181).
+- 🇫🇷 Tests : plus de découverte locale (LSD) dans le moteur torrent pendant les tests (#179).
+- 🇬🇧 Tests: no local discovery (LSD) in the torrent engine during tests (#179).
+
+## v0.3.13 · 2026-12-09
+
+- 🇫🇷 Réglages › Serveur refait en onglets, avec le pare-feu du serveur (#176).
+- 🇬🇧 Settings › Server redone as tabs, with the server firewall (#176).
+- 🇫🇷 Torznab : bouton « Autoriser dans le pare-feu » quand le réseau local est ouvert (#174).
+- 🇬🇧 Torznab: "Allow in firewall" button when the local network is open (#174).
+- 🇫🇷 Téléchargements : les Veldra connectés sont interrogés quand personne n'est trouvé.
+- 🇬🇧 Downloads: connected Veldra users are asked when nobody is found.
+- 🇫🇷 Page web du serveur : « En ligne » et « Maillage » montrent les personnes vues par le serveur (#172).
+- 🇬🇧 Server web page: "Online" and "Mesh" show the people the server sees (#172).
+
+Versions précédentes : notes des [releases GitHub](https://github.com/Veldra-opensource/veldra-mesh/releases).
+Earlier versions: see the [GitHub releases](https://github.com/Veldra-opensource/veldra-mesh/releases).
