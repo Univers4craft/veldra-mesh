@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use veldra_core::fiche::Category;
 
-use super::Context;
+use super::{titles, Context};
 use crate::catalogue::{SearchQuery, TorznabRow, PAGE_MAX};
 
 /// Résultats par défaut et au plus dans une réponse.
@@ -33,6 +33,8 @@ pub struct Ask {
     /// Identifiants que les fiches ne portent pas (IMDb, TVDB…) : sans
     /// autre critère, la recherche ne trouve rien plutôt que n'importe quoi.
     pub other_id: bool,
+    /// Identifiant IMDb (« tt0133093 ») : TMDB le traduit en titres.
+    pub imdbid: Option<String>,
     pub offset: u32,
     pub limit: u32,
 }
@@ -60,7 +62,14 @@ impl Ask {
                 "season" => ask.season = v.trim_start_matches(['S', 's']).parse().ok(),
                 "ep" => ask.ep = v.trim_start_matches(['E', 'e']).parse().ok(),
                 "tmdbid" => ask.tmdbid = v.parse().ok().filter(|id| *id > 0),
-                "imdbid" | "tvdbid" | "tvmazeid" | "rid" | "traktid" | "doubanid" => {
+                "imdbid" => {
+                    ask.other_id |= !v.is_empty();
+                    let id = v.trim_start_matches("tt");
+                    if !id.is_empty() && id.len() <= 12 && id.bytes().all(|b| b.is_ascii_digit()) {
+                        ask.imdbid = Some(format!("tt{id}"));
+                    }
+                }
+                "tvdbid" | "tvmazeid" | "rid" | "traktid" | "doubanid" => {
                     ask.other_id |= !v.is_empty();
                 }
                 "offset" => ask.offset = v.parse().unwrap_or(0),
@@ -171,7 +180,7 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
     });
     let (text, year) = split_year(&ask.q, kind);
     // Seulement un identifiant que les fiches ne connaissent pas.
-    if ask.other_id && text.is_empty() && work.is_none() {
+    if ask.other_id && text.is_empty() && work.is_none() && ask.imdbid.is_none() {
         return Ok(Found {
             rows: Vec::new(),
             total: 0,
@@ -185,6 +194,14 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
         season: ask.season,
         ep: ask.ep,
         need: (ask.offset + ask.limit) as usize,
+        tmdb: ask.tmdbid,
+        imdb: ask.imdbid.as_deref(),
+        media: match kind {
+            Kind::Movie => Some(titles::Media::Movie),
+            Kind::Tv => Some(titles::Media::Tv),
+            Kind::Search => Some(titles::Media::Any),
+            _ => None,
+        },
     };
     let (mut ids, mut exact) = gather(ctx, &plan)?;
     // Peu de résultats ici : on demande aux autres Veldra, puis on relit.
@@ -211,62 +228,81 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
 }
 
 /// `collect`, élargi quand il trouve peu : Radarr envoie l'identifiant TMDB
-/// avec le titre, mais beaucoup de fiches n'en ont pas (ou un faux) ; et le
-/// titre peut s'écrire « Frozen II » comme « Frozen 2 ». Les fiches de
-/// l'œuvre passent d'abord, puis celles du titre, puis celles de la variante.
+/// avec le titre, mais beaucoup de fiches n'en ont pas (ou un faux) ; un
+/// titre s'écrit de plusieurs façons (« Frozen II », « Frozen 2 », « La
+/// Reine des Neiges 2 »). Ordre : fiches de l'œuvre, du titre demandé, de
+/// ses variantes, puis des titres TMDB de l'œuvre et de leurs variantes.
 fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), String> {
-    let (mut ids, mut exact) = collect(ctx, plan)?;
-    if ids.len() >= FEW || plan.text.is_empty() {
+    // Sans titre ni œuvre (IMDb seul), le catalogue entier répondrait.
+    let (mut ids, mut exact) = if plan.text.is_empty() && plan.work.is_none() {
+        (Vec::new(), None)
+    } else {
+        collect(ctx, plan)?
+    };
+    if ids.len() >= FEW {
         return Ok((ids, exact));
     }
-    let variant = numeral_variant(plan.text);
-    let mut wider: Vec<Plan> = Vec::new();
-    if plan.work.is_some() {
-        wider.push(Plan {
-            work: None,
-            ..*plan
-        });
-    }
-    if let Some(v) = variant.as_deref() {
-        wider.push(Plan {
-            text: v,
-            work: None,
-            ..*plan
-        });
-    }
-    for p in &wider {
-        if ids.len() >= plan.need {
-            break;
+    let mut texts: Vec<String> = Vec::new();
+    if !plan.text.is_empty() {
+        if plan.work.is_some() {
+            texts.push(plan.text.to_owned());
         }
-        let (more, _) = collect(ctx, p)?;
-        let mut seen: HashSet<String> = ids.iter().cloned().collect();
-        ids.extend(more.into_iter().filter(|id| seen.insert(id.clone())));
+        texts.extend(titles::variants(plan.text));
+    }
+    let add = |ids: &mut Vec<String>, texts: &[String]| -> Result<(), String> {
+        for t in texts {
+            if ids.len() >= plan.need {
+                break;
+            }
+            let (more, _) = collect(
+                ctx,
+                &Plan {
+                    text: t,
+                    work: None,
+                    ..*plan
+                },
+            )?;
+            let mut seen: HashSet<String> = ids.iter().cloned().collect();
+            ids.extend(more.into_iter().filter(|id| seen.insert(id.clone())));
+        }
+        Ok(())
+    };
+    if !texts.is_empty() {
+        add(&mut ids, &texts)?;
         exact = None;
     }
-    Ok((ids, exact))
-}
-
-/// Chiffres romains et arabes échangés (« Frozen II » ↔ « Frozen 2 ») ;
-/// rien s'il n'y a aucun nombre de 2 à 10 dans la question.
-fn numeral_variant(text: &str) -> Option<String> {
-    const ROMAN: [&str; 9] = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-    let mut changed = false;
-    let words: Vec<String> = text
-        .split_whitespace()
-        .map(|w| {
-            let up = w.to_ascii_uppercase();
-            if let Some(i) = ROMAN.iter().position(|r| *r == up) {
-                changed = true;
-                (i + 2).to_string()
-            } else if let Some(r) = w.parse::<usize>().ok().filter(|n| (2..=10).contains(n)) {
-                changed = true;
-                ROMAN[r - 2].to_owned()
-            } else {
-                w.to_owned()
+    if ids.len() < FEW {
+        if let Some(media) = plan.media {
+            let look = titles::Lookup {
+                media,
+                tmdb: plan.tmdb,
+                imdb: plan.imdb,
+                text: plan.text,
+                year: plan.year,
+            };
+            let mut more: Vec<String> = Vec::new();
+            for t in titles::tmdb_titles(&look) {
+                if !more.iter().any(|m| m.eq_ignore_ascii_case(&t)) {
+                    more.push(t.clone());
+                }
+                for v in titles::variants(&t) {
+                    if !texts
+                        .iter()
+                        .chain(more.iter())
+                        .any(|m| m.eq_ignore_ascii_case(&v))
+                    {
+                        more.push(v);
+                    }
+                }
             }
-        })
-        .collect();
-    changed.then(|| words.join(" "))
+            more.retain(|m| !texts.iter().any(|t| t.eq_ignore_ascii_case(m)));
+            if !more.is_empty() {
+                add(&mut ids, &more)?;
+                exact = None;
+            }
+        }
+    }
+    Ok((ids, exact))
 }
 
 #[derive(Clone, Copy)]
@@ -278,6 +314,10 @@ struct Plan<'a> {
     season: Option<u16>,
     ep: Option<u16>,
     need: usize,
+    tmdb: Option<u64>,
+    imdb: Option<&'a str>,
+    /// Films et séries seulement : les titres TMDB n'ont pas de sens ailleurs.
+    media: Option<titles::Media>,
 }
 
 /// Fiches qui répondent à la question, des plus récentes aux plus anciennes,
@@ -455,16 +495,10 @@ mod tests {
         );
         assert_eq!(names("t=movie&q=Frozen II"), vec!["Frozen 2"]);
         assert_eq!(names("t=search&q=rocky 4"), vec!["Rocky IV"]);
-    }
-
-    #[test]
-    fn chiffres_romains() {
-        assert_eq!(numeral_variant("Frozen II").as_deref(), Some("Frozen 2"));
-        assert_eq!(numeral_variant("frozen 2").as_deref(), Some("frozen II"));
-        assert_eq!(numeral_variant("Rocky iv").as_deref(), Some("Rocky 4"));
-        assert_eq!(numeral_variant("Dune"), None);
-        assert_eq!(numeral_variant("Apollo 13"), None);
-        assert_eq!(numeral_variant("I am Legend"), None);
+        // Petits mots et ponctuation : « The Zorglub: » trouve « Zorglub ».
+        assert_eq!(names("t=movie&q=The Zorglub:"), vec!["Zorglub"]);
+        // IMDb seul, sans TMDB pour le traduire : rien plutôt que tout.
+        assert!(names("t=movie&imdbid=tt4520988").is_empty());
     }
 
     #[test]
@@ -484,6 +518,9 @@ mod tests {
         assert_eq!(ask.q, "Dune 2021");
         assert_eq!(ask.tmdbid, Some(438_631));
         assert_eq!(ask.limit, DEFAULT_LIMIT);
+        let ask = Ask::parse("t=movie&imdbid=tt4520988");
+        assert_eq!(ask.imdbid.as_deref(), Some("tt4520988"));
+        assert!(Ask::parse("t=movie&imdbid=tt12'x").imdbid.is_none());
     }
 
     #[test]
