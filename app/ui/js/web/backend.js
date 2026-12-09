@@ -168,7 +168,10 @@ const commands = {
     wishes_list: () => get('/v1/demandes'),
     // Ce que la page web ne fait pas, sans message d'erreur.
     messaging_heartbeat: () => null,
-    messaging_people: () => [],
+    // Annuaire et relais vus par le serveur (lecture seule : la page web
+    // n'annonce personne, faute de la clé de l'application).
+    messaging_people: () => get('/v1/messagerie/annuaire'),
+    mesh_relays: () => get('/v1/maillage/relais'),
     chat_messages: () => [],
     direct_messages: () => [],
     plugins_list: () => [],
