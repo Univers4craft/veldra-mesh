@@ -50,32 +50,37 @@ fi
 NB=$(git rev-list --count "$REMOTE_GITHUB/main..$SHA")
 [ "$NB" -gt 0 ] || { echo "Rien à publier : dev = main de GitHub."; exit 0; }
 
-# 2. Tout est vert sur Forgejo pour ce commit.
-api "commits/$SHA/status" | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-attendus = {"Tests / linux": "tests Linux", "Tests / windows": "tests Windows",
-            "Vérification / windows": "vérification Windows"}
-vus = {}
-# Contexte Forgejo : « <workflow> / <job> (<événement>) », le plus récent en premier.
-for s in d.get("statuses") or []:
-    nom = s["context"].rsplit(" (", 1)[0]
-    if nom in attendus:
-        vus.setdefault(nom, s["status"])
+# 2. Tout est vert sur Forgejo pour ce commit : tests (statuts du commit) et
+# vérification (lancée à la demande, elle ne pose pas de statut : on lit ses
+# exécutions). En cours = pas encore publiable, sans relancer.
+{ api "commits/$SHA/status"; echo; api "actions/runs?limit=50"; } | SHA="$SHA" python3 -c '
+import json, os, sys
+statut, runs = [json.loads(l) for l in sys.stdin.read().split("\n") if l.strip()][:2]
+sha = os.environ["SHA"]
+etats = {}
+# Contexte Forgejo : « <workflow> / <job> (<événement>) », le plus récent par contexte.
+for s in statut.get("statuses") or []:
+    etats.setdefault(s["context"].rsplit(" (", 1)[0], s["status"])
+verif = [r["status"] for r in runs.get("workflow_runs") or []
+         if r.get("workflow_id") == "verification.yml" and r.get("commit_sha") == sha]
+etats["Vérification"] = ("success" if "success" in verif else
+                         "running" if any(v in ("running", "waiting", "blocked") for v in verif) else
+                         verif[0] if verif else "absent")
 ok = True
-for cle, nom in attendus.items():
-    etat = vus.get(cle, "absent")
+for cle, nom in [("Tests / linux", "tests Linux"), ("Tests / windows", "tests Windows"),
+                 ("Vérification", "vérification Windows")]:
+    etat = etats.get(cle, "absent")
     print(f"  {nom:32} {etat}")
     ok = ok and etat == "success"
 sys.exit(0 if ok else 1)
 ' > /tmp/veldra-circuit-etat.$$ || {
   cat /tmp/veldra-circuit-etat.$$
-  if grep -q "vérification Windows *absent" /tmp/veldra-circuit-etat.$$; then
-    # La vérification ne se lance pas seule (elle arrête le Veldra Mesh permanent
-    # de la machine de test Windows quelques minutes) : on la lance ici.
+  if grep -qE "vérification Windows +(absent|failure|cancelled)" /tmp/veldra-circuit-etat.$$; then
+    # La vérification ne se lance pas seule (elle arrête quelques minutes le
+    # Veldra Mesh permanent de la machine de test Windows) : on la lance ici.
     curl -fsS -X POST -H "Authorization: token $FORGEJO_JETON" -H 'Content-Type: application/json' \
       -d '{"ref":"dev"}' "$FORGEJO_URL/api/v1/repos/$FORGEJO_DEPOT/actions/workflows/verification.yml/dispatches" >/dev/null \
-      && echo "Vérification sur la machine de test Windows lancée pour $COURT : relancer ce script quand elle est finie (~20 min)."
+      && echo "Vérification lancée pour $COURT : relancer ce script quand elle est finie (~20 min)."
   fi
   rm -f /tmp/veldra-circuit-etat.$$
   echo "Pas encore publiable : tout n'est pas vert sur Forgejo pour $COURT ($FORGEJO_URL/$FORGEJO_DEPOT/actions)." >&2
