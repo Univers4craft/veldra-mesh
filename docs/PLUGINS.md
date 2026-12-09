@@ -1,138 +1,138 @@
-# Plugins de la Boutique
+# Shop plugins
 
-Décision de Damien du 05/12/2026 : la Boutique accepte des **plugins**
-qui peuvent ajouter une page au menu, une appli à l'Accueil et changer
-l'apparence, toujours après un avertissement à l'utilisateur. Cela
-remplace la règle du 04/12 « rien ne s'exécute dans Veldra » : un plugin
-s'exécute, mais **isolé**. Les fonds d'écran et la vitrine Logiciels ne
-changent pas (voir BOUTIQUE.md).
+Decision by Damien on 2026-12-05: the Shop accepts **plugins**
+that can add a page to the menu, an app to Home and change
+the appearance, always after a warning to the user. This
+replaces the 12/04 rule "nothing runs in Veldra": a plugin
+runs, but **isolated**. Wallpapers and the Software showcase
+do not change (see SHOP.md).
 
-Le guide pour les créateurs (tout le format, l'API, l'exemple) est le
-texte de `app/ui/js/plugins/guide-fr.js` (et `guide-en.js`), affiché par
-le bouton « Comment créer mon plugin » à côté de « Publier » et
-téléchargeable en .txt. Ce document-ci est le contrat interne.
+The guide for creators (the whole format, the API, the example) is the
+text of `app/ui/js/plugins/guide-fr.js` (and `guide-en.js`), shown by the
+"How to create my plugin" button next to "Publish" and
+downloadable as .txt. This document is the internal contract.
 
 ## Format
 
-Une archive .zip (8 Mo au plus) avec `manifest.json` à la racine (ou dans
-un unique dossier de premier niveau) et au moins une page HTML.
+A .zip archive (8 MB at most) with `manifest.json` at the root (or in a
+single top-level folder) and at least one HTML page.
 
-- Lecteur maison `crates/veldra-core/src/boutique/zip.rs` : stocké ou
-  deflate (miniz_oxide), pas de zip64 ni de chiffrement, 300 fichiers,
-  10 Mo par fichier et 24 Mo en tout une fois décompressés (vérifié avant
-  de décompresser), CRC-32 vérifié, chemins `[A-Za-z0-9._-]` et `/`
-  seulement. `__MACOSX/`, `.DS_Store`, `Thumbs.db`, `desktop.ini` ignorés.
-- Manifeste `crates/veldra-core/src/boutique/plugin.rs` (`deny_unknown_fields`) :
+- Home-made reader `crates/veldra-core/src/boutique/zip.rs`: stored or
+  deflate (miniz_oxide), no zip64 or encryption, 300 files,
+  10 MB per file and 24 MB in total once uncompressed (checked before
+  decompressing), CRC-32 checked, paths `[A-Za-z0-9._-]` and `/`
+  only. `__MACOSX/`, `.DS_Store`, `Thumbs.db`, `desktop.ini` are ignored.
+- Manifest `crates/veldra-core/src/boutique/plugin.rs` (`deny_unknown_fields`):
   `format` (1), `name`, `version`, `description`, `entry`, `permissions`,
   `menu { title, section, page }`, `home { title, width, height, page }`,
-  `theme { variable: valeur }`.
-- Permissions : `menu`, `home`, `theme`, `notify`, `storage`,
-  `catalogue`, `downloads`, `internet`, `shares` (état des partages,
-  ajoutée pour les intégrations, #63).
-- Types de fichiers admis : liste `FILE_TYPES` (rien d'exécutable par le
-  système : pas d'exe, wasm, sh…).
+  `theme { variable: value }`.
+- Permissions: `menu`, `home`, `theme`, `notify`, `storage`,
+  `catalogue`, `downloads`, `internet`, `shares` (state of shares,
+  added for integrations, #63).
+- Allowed file types: `FILE_TYPES` list (nothing executable by the
+  system: no exe, wasm, sh...).
 
-## Article
+## Item
 
-`Form::Plugin` (serde `"plugin"`), `mime` = `application/zip`. L'article
-signé porte en plus `software_version` (= `version` du manifeste) et
-`permissions` (= celles du manifeste) : l'avertissement s'affiche avant de
-télécharger quoi que ce soit, et l'archive reçue doit correspondre
-(`ItemBody::matches_plugin`). Un pair d'une ancienne version ignore ces
-articles (forme inconnue).
+`Form::Plugin` (serde `"plugin"`), `mime` = `application/zip`. The signed
+item also carries `software_version` (= the manifest's `version`) and
+`permissions` (= those of the manifest): the warning is shown before
+downloading anything, and the received archive must match
+(`ItemBody::matches_plugin`). A peer on an older version ignores these
+items (unknown form).
 
 ## Service
 
-- Publication : `POST /v1/boutique/publier` avec `form: "plugin"`,
-  `package_b64` (l'archive), `preview_b64`. Version et permissions sont
-  lues dans le manifeste.
-- Installation, diffusion de pair à pair, masquage : comme les fonds.
-- **Mises à jour manuelles par défaut** (issue #37) : une nouvelle version
-  reste en `maj` et attend l'accord de l'utilisateur, qui voit d'abord ce
-  qui change (version, taille, permissions gagnées ou perdues). Une
-  notification `plugin_maj` la signale une fois par version. Les plugins
-  installés avant ce réglage repassent en manuel (`Installed.auto_choisi`).
-- Le mode automatique, s'il est choisi, n'installe que les versions qui ne
-  demandent **aucune permission de plus** (`Installed.permissions` garde
-  celles acceptées).
-- **Jamais automatique pour un plugin qui peut faire sortir des données**
-  (`internet` avec `catalogue`, `downloads` ou `shares`, voir `plugin::can_leak`) :
-  `POST /v1/boutique/<id>/auto` est refusé et le service l'ignore même si
-  le fichier dit le contraire.
-- `GET /v1/boutique/plugins` : plugins installés (et l'essai) avec leur
-  manifeste.
-- `GET /v1/boutique/<id>/plugin/<chemin>` : un fichier de l'archive
-  (route brute, type d'après l'extension).
-- Essai sans publier : `POST /v1/boutique/plugins/essai { package_b64 }`
-  (fichier `data_dir/boutique/essai.zip`, identifiant réservé
+- Publishing: `POST /v1/boutique/publier` with `form: "plugin"`,
+  `package_b64` (the archive), `preview_b64`. Version and permissions are
+  read from the manifest.
+- Installation, peer-to-peer distribution, hiding: like wallpapers.
+- **Manual updates by default** (issue #37): a new version
+  stays in `maj` and waits for the user's agreement, who first sees what
+  changes (version, size, permissions gained or lost). A
+  `plugin_maj` notification flags it once per version. Plugins
+  installed before this setting go back to manual (`Installed.auto_choisi`).
+- Automatic mode, if chosen, only installs versions that ask for
+  **no extra permission** (`Installed.permissions` keeps the ones
+  accepted).
+- **Never automatic for a plugin that can send data out**
+  (`internet` with `catalogue`, `downloads` or `shares`, see `plugin::can_leak`):
+  `POST /v1/boutique/<id>/auto` is refused and the service ignores it even if
+  the file says otherwise.
+- `GET /v1/boutique/plugins`: installed plugins (and the trial one) with their
+  manifest.
+- `GET /v1/boutique/<id>/plugin/<path>`: a file from the archive
+  (raw route, type from the extension).
+- Trial without publishing: `POST /v1/boutique/plugins/essai { package_b64 }`
+  (file `data_dir/boutique/essai.zip`, reserved id
   `000…0`), `DELETE /v1/boutique/plugins/essai`.
 
-## Retrait d'un plugin
+## Revoking a plugin
 
-Si un plugin (ou une de ses versions) s'avère malveillant, il peut être
-retiré de toutes les Veldra :
+If a plugin (or one of its versions) turns out to be malicious, it can be
+withdrawn from all Veldras:
 
-1. Ajouter une ligne dans `boutique/retraits.json` et augmenter `numero`
-   (il ne fait que monter ; une liste plus ancienne est refusée) :
+1. Add a line to `boutique/retraits.json` and raise `numero`
+   (it only goes up; an older list is refused):
 
        { "numero": 2, "plugins": [
-         { "id": "<32 caractères hex de l'article>", "versions": [3, 4],
-           "raison": "envoie le catalogue à un site tiers" } ] }
+         { "id": "<32 hex characters of the item>", "versions": [3, 4],
+           "raison": "sends the catalogue to a third-party site" } ] }
 
-   `versions` vide : toutes les versions. La raison (300 octets au plus)
-   est montrée à l'utilisateur.
-2. Pousser sur `main`, puis lancer le workflow **Retraits de plugins** et
-   valider (Review deployments › CLE_SIGNATURE_MAJ › Approve and deploy).
-   La liste est signée avec la clé des mises à jour (`signature-maj.pub`)
-   et déposée dans la Release `retraits` (pré-version, jamais prise pour
-   la dernière version du logiciel).
-3. Chaque Veldra la relève sur GitHub toutes les 6 heures et la passe à
-   ses pairs (`GET /v1/boutique/retraits`). Seule une liste signée par une
-   clé de publication du logiciel est acceptée.
+   Empty `versions`: all versions. The reason (300 bytes at most)
+   is shown to the user.
+2. Push to `main`, then run the **Retraits de plugins** workflow and
+   approve it (Review deployments › CLE_SIGNATURE_MAJ › Approve and deploy).
+   The list is signed with the update key (`signature-maj.pub`)
+   and put in the `retraits` Release (pre-release, never taken as
+   the software's latest version).
+3. Each Veldra fetches it from GitHub every 6 hours and passes it to
+   its peers (`GET /v1/boutique/retraits`). Only a list signed by a
+   publishing key of the software is accepted.
 
-Effet chez l'utilisateur : le plugin retiré ne s'ouvre plus (ni page, ni
-fichiers servis), ne s'installe plus, ne se met plus à jour ; une
-notification `plugin_retire` le prévient avec la raison, et la fiche lui
-propose de le désinstaller. Une version corrigée (non retirée) peut de
-nouveau s'installer.
+Effect on the user's side: the revoked plugin no longer opens (no page, no
+files served), no longer installs, no longer updates. A
+`plugin_retire` notification warns them with the reason, and the listing
+offers to uninstall it. A fixed version (not revoked) can be
+installed again.
 
-## Application Tauri (`app/src-tauri/src/plugins.rs`)
+## Tauri application (`app/src-tauri/src/plugins.rs`)
 
-- Schéma `plugin://localhost/<id>/<chemin>` (`http://plugin.localhost/…`
-  sous Windows). Chaque page HTML reçoit une CSP : scripts, styles,
-  images, polices du schéma seulement (styles en ligne permis), aucune
-  connexion (`connect-src 'none'`, ou `https:` avec `internet`), pas de
-  cadre, de worker, de formulaire, de `base`.
-- La CSP de la fenêtre principale autorise ce schéma en `frame-src`.
-- Les commandes Tauri restent réservées à la fenêtre principale
-  (capabilities/default.json) ; l'iframe a une origine opaque.
-- Commandes : `plugins_list`, `plugin_test_load(package_b64)`,
-  `plugin_test_remove`, `save_text_file(name, text)` (guide .txt).
+- Scheme `plugin://localhost/<id>/<path>` (`http://plugin.localhost/…`
+  on Windows). Each HTML page gets a CSP: scripts, styles,
+  images, fonts from the scheme only (inline styles allowed), no
+  connection (`connect-src 'none'`, or `https:` with `internet`), no
+  frame, worker, form or `base`.
+- The main window's CSP allows this scheme in `frame-src`.
+- Tauri commands stay reserved to the main window
+  (capabilities/default.json). The iframe has an opaque origin.
+- Commands: `plugins_list`, `plugin_test_load(package_b64)`,
+  `plugin_test_remove`, `save_text_file(name, text)` (.txt guide).
 
 ## Interface
 
-- `js/plugins/host.js` : iframe `sandbox="allow-scripts"` (sans
-  `allow-same-origin`), pont `postMessage` ; chaque méthode vérifie sa
-  permission ; 40 appels par seconde au plus. `downloads.add` demande
-  l'accord de l'utilisateur à chaque fois. `shares.list` ne donne que le
-  nom (jamais le chemin). Événements filtrés par permission :
+- `js/plugins/host.js`: iframe `sandbox="allow-scripts"` (without
+  `allow-same-origin`), `postMessage` bridge. Each method checks its
+  permission, 40 calls per second at most. `downloads.add` asks
+  the user's agreement every time. `shares.list` only gives the
+  name (never the path). Events filtered by permission:
   `catalogue.changed` (`catalogue`), `download.finished` (`downloads`,
-  relevé toutes les 5 s seulement tant qu'un tel plugin est affiché).
-- Intégrations avec d'autres logiciels : voir [INTEGRATIONS.md](INTEGRATIONS.md)
-  et les exemples de `docs/exemples-plugins/`.
-- `js/plugins/mount.js` : page du menu (`#plugin-<id>`, iframe créée à la
-  première ouverture), appli de l'Accueil (`plugin-<id>` dans `APPS`),
-  thème. Relu sur `plugins:reload`, émet `plugins:changed`.
-- `js/plugins/theme.js` : 12 variables CSS, valeurs vérifiées comme dans
-  le cœur ; tout s'en va à la désinstallation.
-- `js/desktop/boutique-plugins.js` : onglet Plugins, accord obligatoire
-  (case à cocher, permissions expliquées, avertissement de Damien) avant
-  installation et avant chaque mise à jour, avec « Ce qui change »
+  polled every 5 s only while such a plugin is displayed).
+- Integrations with other software: see [INTEGRATIONS.md](INTEGRATIONS.md)
+  and the examples in `docs/exemples-plugins/`.
+- `js/plugins/mount.js`: menu page (`#plugin-<id>`, iframe created on
+  first open), Home app (`plugin-<id>` in `APPS`),
+  theme. Re-read on `plugins:reload`, emits `plugins:changed`.
+- `js/plugins/theme.js`: 12 CSS variables, values checked as in
+  the core. Everything goes away on uninstall.
+- `js/desktop/boutique-plugins.js`: Plugins tab, mandatory agreement
+  (checkbox, explained permissions, Damien's warning) before
+  installation and before each update, with "What changes"
   (`changes()`).
-- `js/desktop/plugin-guide.js` : « Comment créer mon plugin ».
+- `js/desktop/plugin-guide.js`: "How to create my plugin".
 
-## Ce qu'un plugin n'a jamais
+## What a plugin never has
 
-Clés (partage, messagerie, créateur), mots de passe, trousseau, clés
-d'API, fichiers du PC, commandes Tauri, DOM ou `localStorage` de Veldra,
-autres plugins.
+Keys (share, messaging, creator), passwords, keychain, API
+keys, files on the PC, Tauri commands, Veldra's DOM or `localStorage`,
+other plugins.

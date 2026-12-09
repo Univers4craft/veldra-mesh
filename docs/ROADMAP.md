@@ -1,14 +1,12 @@
 # Veldra Mesh roadmap and history
 
-[🇫🇷 Version française](FEUILLE-DE-ROUTE.md)
-
 👉 **[See the live roadmap](https://github.com/users/Veldra-opensource/projects/1)**
 
 Each piece of work is an issue labelled [`feuille de route`](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aissue%20label%3A%22feuille%20de%20route%22) (roadmap) and sits on the board under **Idées** (ideas), **Prévu** (planned), **En cours** (in progress) or **Fait** (done). The board moves as development goes, and an issue closes itself (Done column) when the work ships.
 
 **Current priority: robustness.** New features are on hold while security and reliability are strengthened. In progress:
 
-- [Signed Windows installers](https://github.com/Veldra-opensource/veldra-mesh/issues/19): Authenticode signing on GitHub, key kept in an HSM, for fewer SmartScreen warnings; the workflow is ready and waits for the certificate ([docs/SIGNATURE-WINDOWS.md](SIGNATURE-WINDOWS.md), in French)
+- [Signed Windows installers](https://github.com/Veldra-opensource/veldra-mesh/issues/19): Authenticode signing on GitHub, key kept in an HSM, for fewer SmartScreen warnings; the workflow is ready and waits for the certificate ([docs/WINDOWS-SIGNING.md](WINDOWS-SIGNING.md))
 
 Already done:
 
