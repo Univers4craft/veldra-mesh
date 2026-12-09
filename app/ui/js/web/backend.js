@@ -175,8 +175,7 @@ const commands = {
     chat_messages: () => [],
     direct_messages: () => [],
     plugins_list: () => [],
-    // Page web : pare-feu du serveur inconnu ici (consigne générale seulement).
-    firewall_state: () => ({ kind: 'inconnu', active: false }),
+    firewall_state: () => ({ supported: false }),
     torznab_get: () => get('/v1/torznab'),
     serveur_get: () => ({ configured: false, web: true }),
     serveur_job: () => ({ job: null }),
