@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 
 use super::sources::Sources;
 use super::{games::Igdb, Client};
@@ -25,7 +25,7 @@ struct Count {
 
 #[test]
 #[ignore]
-fn diagnostic_en_ligne() {
+fn online_diagnostic() {
     let Ok(path) = std::env::var("VELDRA_DIAG_META") else {
         eprintln!("VELDRA_DIAG_META manquant");
         return;

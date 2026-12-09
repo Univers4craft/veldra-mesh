@@ -98,7 +98,7 @@ mod tests {
     }
 
     #[test]
-    fn demande_signee_et_verifiee() {
+    fn request_signed_and_verified() {
         let id = Identity::generate();
         let wish = body(&id).sign(&id).unwrap();
         assert!(wish.verify());

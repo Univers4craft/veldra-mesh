@@ -157,7 +157,7 @@ fn lit_les_sources_web() {
 }
 
 #[test]
-fn morceaux_a_cheval_sur_deux_fichiers() {
+fn pieces_spanning_two_files() {
     let (a, c) = (data(PIECE + 100, 1), data(PIECE, 2));
     let t = torrent("x", &[("a", &a), ("b", b""), ("c", &c)], b("http://h/"));
     let l = layout(&t).unwrap().unwrap();
@@ -187,7 +187,7 @@ fn morceaux_a_cheval_sur_deux_fichiers() {
 /// modifié sur le site : tout le reste arrive, vérifié, et rien de faux
 /// n'est écrit.
 #[test]
-fn complete_depuis_les_sources_web() {
+fn completes_from_web_sources() {
     let dir = temp("run");
     let (a, m, z) = (
         data(3 * PIECE + 500, 1),
@@ -250,7 +250,7 @@ fn complete_depuis_les_sources_web() {
 }
 
 #[test]
-fn annule_proprement() {
+fn cancels_cleanly() {
     let dir = temp("annule");
     let a = data(4 * PIECE, 5);
     let t = torrent("item", &[("a", &a)], b("http://exemple/"));
@@ -275,7 +275,7 @@ fn annule_proprement() {
 /// De bout en bout avec le moteur : personne ne partage, le superviseur
 /// passe aux sources web, puis le moteur revérifie et termine.
 #[test]
-fn le_superviseur_termine_un_torrent_sans_pairs() {
+fn supervisor_finishes_a_torrent_without_peers() {
     let root = temp("moteur");
     let (a, c) = (data(5 * PIECE + 123, 7), data(PIECE * 2, 8));
     let t = torrent(
@@ -369,7 +369,7 @@ fn le_superviseur_termine_un_torrent_sans_pairs() {
 /// Un arrêt du service pendant le rajout au moteur : le téléchargement est
 /// repris au démarrage suivant au lieu de disparaître.
 #[test]
-fn rajout_interrompu_repris_au_demarrage() {
+fn interrupted_add_resumed_at_startup() {
     let root = temp("reprise");
     let a = data(3 * PIECE, 9);
     let t = torrent("item", &[("film.mp4", &a)], b("http://exemple/"));
@@ -408,7 +408,7 @@ fn rajout_interrompu_repris_au_demarrage() {
 /// `VELDRA_WEB_ITEM=<identifiant> cargo test -p veldrad essai_reel -- --ignored --nocapture`
 #[test]
 #[ignore]
-fn essai_reel_archive_org() {
+fn real_trial_archive_org() {
     let item = std::env::var("VELDRA_WEB_ITEM").unwrap_or_else(|_| "Penal_Code_1932".into());
     let dir = temp("reel");
     let rt = tokio::runtime::Runtime::new().unwrap();

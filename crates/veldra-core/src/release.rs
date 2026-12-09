@@ -32,7 +32,7 @@ pub const VERSION: &str = env!("VELDRA_VERSION");
 /// qu'aucune version du serveur n'a été publiée. Le serveur (relais Docker,
 /// NAS ou Linux) a ses propres versions, publiées sans toucher à
 /// l'application ; il prend aussi les versions de l'application.
-pub const SERVEUR_VERSION: &str = env!("VELDRA_SERVEUR_VERSION");
+pub const SERVER_VERSION: &str = env!("VELDRA_SERVEUR_VERSION");
 /// Numéro de cette compilation (date du commit), 0 sans git.
 pub const BUILD: &str = env!("VELDRA_BUILD");
 pub const COMMIT: &str = env!("VELDRA_COMMIT");
@@ -109,7 +109,8 @@ pub struct Release {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeySignature {
     /// Clé publique, en hexadécimal.
-    pub cle: String,
+    #[serde(rename = "cle")]
+    pub key: String,
     pub sig: String,
 }
 
@@ -168,7 +169,7 @@ impl ReleaseBody {
             body: self,
             signature: String::new(),
             signatures: vec![KeySignature {
-                cle: key.public_key_hex(),
+                key: key.public_key_hex(),
                 sig,
             }],
         })
@@ -192,8 +193,8 @@ impl Release {
         self.signatures
             .iter()
             .any(|s| {
-                keys.iter().any(|k| k.eq_ignore_ascii_case(&s.cle))
-                    && verify_hex(&s.cle, &bytes, &s.sig)
+                keys.iter().any(|k| k.eq_ignore_ascii_case(&s.key))
+                    && verify_hex(&s.key, &bytes, &s.sig)
             })
             .then_some(())
             .ok_or(ReleaseError::Signature)
@@ -300,7 +301,7 @@ mod tests {
     }
 
     #[test]
-    fn signee_par_une_cle_de_publication_seulement() {
+    fn signed_by_a_publishing_key_only() {
         let signer = Identity::generate();
         let key = signer.public_key_hex();
         let release = body().sign(&signer).unwrap();
@@ -318,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn anciennes_versions_lisent_toujours_la_fiche() {
+    fn old_versions_still_read_the_listing() {
         // Format d'avant : { body, signature } sans `signatures`.
         #[derive(Deserialize)]
         struct Old {
@@ -340,12 +341,12 @@ mod tests {
     fn signature_du_script_github() {
         let raw = include_str!("../tests/maj-signee-test.json");
         let r: Release = serde_json::from_str(raw).unwrap();
-        let key = r.signatures[0].cle.clone();
+        let key = r.signatures[0].key.clone();
         assert!(r.verify_with(&[&key]).is_ok());
     }
 
     #[test]
-    fn cles_de_publication_lues_ligne_par_ligne() {
+    fn publishing_keys_read_line_by_line() {
         let a = "a".repeat(64);
         let text = format!("# commentaire\n{a}  # clé GitHub\n\ncourte\n");
         assert_eq!(parse_keys(&text), [a.as_str()]);
@@ -353,7 +354,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_les_noms_dangereux() {
+    fn refuses_dangerous_names() {
         let mut b = body();
         b.packages[0].files[0].name = "../../.bashrc".into();
         assert!(b.sign(&Identity::generate()).is_err());
@@ -362,7 +363,7 @@ mod tests {
     }
 
     #[test]
-    fn plus_recente_seulement() {
+    fn most_recent_only() {
         let r = body().sign(&Identity::generate()).unwrap();
         assert!(r.newer_than(1));
         assert!(!r.newer_than(r.body.build));

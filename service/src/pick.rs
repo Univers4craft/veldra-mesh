@@ -251,7 +251,7 @@ fn sketch(root: &Path, path: &Path) -> Item {
     Item {
         path: relative(root, path),
         category: classify::by_name(&name)
-            .unwrap_or(veldra_core::fiche::Category::Autre)
+            .unwrap_or(veldra_core::listing::Category::Other)
             .as_str(),
         dir: path.extension().is_none(),
         files: 0,
@@ -745,7 +745,7 @@ mod tests {
     }
 
     #[test]
-    fn analyse_les_dossiers_de_rangement_et_les_torrents_voisins() {
+    fn parses_filing_folders_and_neighboring_torrents() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("Téléchargements");
         let other = dir.path().join("ailleurs");
@@ -768,8 +768,8 @@ mod tests {
         std::fs::write(root.join("Films/Dune.2024.1080p.torrent"), &dune.torrent).unwrap();
         // .torrent du même nom que l'autre film, mais d'un autre contenu.
         write(&other.join("Oppenheimer.2023/Opp.mkv"), 6001);
-        let faux = create(&other.join("Oppenheimer.2023"), &Progress::default()).unwrap();
-        std::fs::write(root.join("Films/Oppenheimer.2023.torrent"), &faux.torrent).unwrap();
+        let fake = create(&other.join("Oppenheimer.2023"), &Progress::default()).unwrap();
+        std::fs::write(root.join("Films/Oppenheimer.2023.torrent"), &fake.torrent).unwrap();
         // Le torrent de la série, sous un autre nom, ajouté à la main.
         for e in 1..=4 {
             write(
@@ -777,9 +777,9 @@ mod tests {
                 1000 + e,
             );
         }
-        let serie = create(&other.join("Fallout S02 [Team]"), &Progress::default()).unwrap();
-        let serie_file = other.join("serie.torrent");
-        std::fs::write(&serie_file, &serie.torrent).unwrap();
+        let series = create(&other.join("Fallout S02 [Team]"), &Progress::default()).unwrap();
+        let series_file = other.join("serie.torrent");
+        std::fs::write(&series_file, &series.torrent).unwrap();
 
         let a = analyse(&root).unwrap();
         let paths: Vec<&str> = a.items.iter().map(|i| i.path.as_str()).collect();
@@ -803,14 +803,14 @@ mod tests {
         assert_eq!(opp.state, "different");
         assert!(by("Le Comte.mkv").torrent.is_none());
 
-        let m = associate(&root, &a.items, &[(serie_file.clone(), None)]);
+        let m = associate(&root, &a.items, &[(series_file.clone(), None)]);
         assert_eq!(m[0].item.as_deref(), Some("Séries/Fallout.S02.1080p"));
         assert_eq!((m[0].how, m[0].found, m[0].total), ("fichiers", 4, 4));
         // Associé à la main à la mauvaise œuvre : refusé, avec la raison.
         let m = associate(
             &root,
             &a.items,
-            &[(serie_file, Some("Sardou - Best Of".into()))],
+            &[(series_file, Some("Sardou - Best Of".into()))],
         );
         assert_eq!(m[0].how, "manuel");
         assert!(m[0].error.is_some());
@@ -820,7 +820,7 @@ mod tests {
     /// analyse_un_vrai_dossier -- --ignored --nocapture`.
     #[test]
     #[ignore]
-    fn analyse_un_vrai_dossier() {
+    fn parses_a_real_folder() {
         let dir = PathBuf::from(std::env::var("VELDRA_PICK_DIR").unwrap());
         let t = Instant::now();
         let paths = discover(&dir).unwrap();
@@ -863,7 +863,7 @@ mod tests {
     /// Comme l'interface : la liste d'abord, puis l'analyse en fond.
     #[test]
     #[ignore]
-    fn analyse_en_fond_un_vrai_dossier() {
+    fn parses_a_real_folder_in_background() {
         let dir = PathBuf::from(std::env::var("VELDRA_PICK_DIR").unwrap());
         let t = Instant::now();
         let mut a = analyse_live(&dir, true).unwrap();
@@ -889,7 +889,7 @@ mod tests {
     }
 
     #[test]
-    fn un_chemin_ne_sort_jamais_du_dossier() {
+    fn path_never_escapes_the_folder() {
         let root = Path::new("/d");
         assert_eq!(
             resolve(root, "Films/Dune"),

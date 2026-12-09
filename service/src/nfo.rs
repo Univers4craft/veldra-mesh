@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use veldra_core::fiche::{MAX_DETAILS, MAX_DETAIL_VALUE};
+use veldra_core::listing::{MAX_DETAILS, MAX_DETAIL_VALUE};
 
 /// Au-delà, le .nfo n'est pas lu (ce n'est sans doute pas un NFO).
 const MAX_FILE: u64 = 64 * 1024;
@@ -176,14 +176,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn un_nfo_dos_devient_lisible() {
+    fn dos_nfo_becomes_readable() {
         let text = decode(b"\r\n\xdb\xdb\xb2 RELEASE \xb2\xdb\xdb  \r\n  Vid\x82o : 1080p\r\n\r\n");
         assert_eq!(text, "██▓ RELEASE ▓██\n  Vidéo : 1080p");
         assert_eq!(decode("déjà en UTF-8 ✓".as_bytes()), "déjà en UTF-8 ✓");
     }
 
     #[test]
-    fn decoupe_et_recolle() {
+    fn splits_and_reassembles() {
         let long: String = "abcdefghij\n".repeat(700);
         let mut details = BTreeMap::from([("resolution".to_owned(), "1080p".to_owned())]);
         add_to(&mut details, &long);
@@ -206,7 +206,7 @@ mod tests {
     }
 
     #[test]
-    fn fit_retire_les_derniers_morceaux() {
+    fn fit_removes_the_last_pieces() {
         let mut details: BTreeMap<_, _> = (0..MAX_DETAILS - 2)
             .map(|i| (format!("k{i}"), "v".to_owned()))
             .collect();
@@ -217,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn trouve_le_nfo_d_un_dossier_ou_d_un_fichier() {
+    fn finds_the_nfo_of_a_folder_or_a_file() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("Film.mkv"), b"x").unwrap();
         assert!(find(dir.path()).is_none());

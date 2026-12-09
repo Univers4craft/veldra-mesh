@@ -313,7 +313,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn carte_du_moteur_seulement_quand_le_vpn_est_actif() {
+    fn engine_adapter_only_when_vpn_is_active() {
         let on = State::On {
             name: "wg0".into(),
             ip: Ipv4Addr::new(10, 2, 0, 2),
@@ -324,7 +324,7 @@ mod tests {
     }
 
     #[test]
-    fn reconnait_les_cartes_de_vpn() {
+    fn recognizes_vpn_adapters() {
         for name in [
             "wg0",
             "tun0",
@@ -350,7 +350,7 @@ mod tests {
     }
 
     #[test]
-    fn carte_absente_coupe() {
+    fn missing_adapter_cuts() {
         assert_eq!(resolve(""), State::Off);
         assert_eq!(
             resolve("carte-qui-n-existe-pas"),

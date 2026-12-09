@@ -85,7 +85,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn les_variantes_partagent_un_salon() {
+    fn variants_share_a_room() {
         assert_eq!(chat_room("fr-FR"), "fr");
         assert_eq!(chat_room("fr-CA"), "fr");
         assert_eq!(chat_room("en-GB"), chat_room("en-US"));
@@ -93,7 +93,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_les_valeurs_inconnues() {
+    fn refuses_unknown_values() {
         let prefs = InterfacePrefs {
             continent: Some("atlantide".into()),
             locale: Some("../../etc".into()),

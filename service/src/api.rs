@@ -46,7 +46,7 @@ pub struct Services {
     pub calendar: Arc<crate::calendar::Calendar>,
     pub maker: crate::torrent_maker::Maker,
     pub peers: crate::peers::PeerList,
-    pub boutique: Arc<crate::boutique::Boutique>,
+    pub shop: Arc<crate::shop::Shop>,
     /// Notifications, suivi de séries, objectifs, doublons et demandes.
     pub home: Arc<crate::home::Home>,
     /// API Torznab (Prowlarr, Sonarr, Radarr), avec sa propre clé.
@@ -318,7 +318,7 @@ fn challenge_reply(url: &str, token: &str) -> Option<String> {
         .strip_prefix("?n=")
         .filter(|n| local_api::is_nonce(n))?;
     serde_json::to_string(&local_api::ChallengeReply {
-        preuve: local_api::challenge_answer(token, nonce),
+        proof: local_api::challenge_answer(token, nonce),
     })
     .ok()
 }
@@ -351,7 +351,7 @@ fn answer(mut request: Request, expected: &str, services: &Services) {
         }
     }
     let raw = authorized
-        .then(|| crate::boutique::api::raw(&services.boutique, request.method(), request.url()))
+        .then(|| crate::shop::api::raw(&services.shop, request.method(), request.url()))
         .flatten();
     let reply = match raw {
         Some(Ok((mime, bytes))) => {
@@ -405,7 +405,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
     {
         let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
         let path: Vec<&str> = path.trim_start_matches('/').split('/').collect();
-        return crate::boutique::api::route(&s.boutique, request, &path, query);
+        return crate::shop::api::route(&s.shop, request, &path, query);
     }
 
     if let Some(rest) = url
@@ -435,12 +435,12 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         .filter(|r| r.is_empty() || r.starts_with('/'))
     {
         let path: Vec<&str> = rest.trim_start_matches('/').split('/').collect();
-        let cx = crate::serveur::api::Context {
+        let cx = crate::server::api::Context {
             rt: &s.rt,
             updater: &s.updater,
             peers: &s.peers,
         };
-        return crate::serveur::api::route(&cx, request, &path);
+        return crate::server::api::route(&cx, request, &path);
     }
 
     if let Some(reply) = crate::home::api::route(&s.home, request) {
@@ -449,7 +449,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
     if let Some(reply) = crate::rescan::route(s, request) {
         return reply;
     }
-    if let Some(reply) = crate::avis::route(s, request, &parts) {
+    if let Some(reply) = crate::reviews::route(s, request, &parts) {
         return reply;
     }
 
@@ -471,16 +471,16 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let ask: Ask = body(request)?;
             s.torznab.set_lan(ask.lan).map_err(|e| (500, e))
         }
-        (Method::Get, ["v1", "veille"]) => Ok(serde_json::json!(crate::veille::state())),
+        (Method::Get, ["v1", "veille"]) => Ok(serde_json::json!(crate::disk_sleep::state())),
         (Method::Post, ["v1", "veille", "seance"]) => {
-            if crate::veille::run_now() {
+            if crate::disk_sleep::run_now() {
                 Ok(serde_json::json!({ "done": true }))
             } else {
                 Err((409, "La veille des disques n'est pas activée.".into()))
             }
         }
         (Method::Get, ["v1", "maillage", "relais"]) => Ok(serde_json::json!({
-            "relais": crate::relais_vus::list(crate::import::text::now()),
+            "relais": crate::seen_relays::list(crate::import::text::now()),
         })),
         (Method::Post, ["v1", "catalogue", "search"]) => {
             let mut q: SearchQuery = body(request)?;
@@ -495,16 +495,16 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         }
         // Avancement d'une recherche en cours (« Charger plus ») : file rapide.
         (Method::Get, ["v1", "catalogue", "etape", id]) => {
-            if !crate::catalogue::etapes::valide(id) {
+            if !crate::catalogue::steps::valid(id) {
                 return Err((400, "Numéro de suivi invalide.".into()));
             }
-            let mut reply = match crate::catalogue::etapes::lire(id) {
+            let mut reply = match crate::catalogue::steps::lire(id) {
                 Some(a) => to_json(a)?,
                 None => serde_json::json!({ "etape": null }),
             };
             // Ménage en cours : souvent la cause d'une recherche lente.
-            if let Some((fait, total)) = crate::catalogue::etapes::menage() {
-                reply["menage"] = serde_json::json!({ "fait": fait, "total": total });
+            if let Some((done, total)) = crate::catalogue::steps::menage() {
+                reply["menage"] = serde_json::json!({ "fait": done, "total": total });
             }
             Ok(reply)
         }
@@ -520,9 +520,9 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let category = ask
                 .category
                 .as_deref()
-                .and_then(veldra_core::fiche::Category::parse);
+                .and_then(veldra_core::listing::Category::parse);
             let outcome =
-                crate::recherche::ask(&s.peers, &s.catalogue, &s.settings, &ask.query, category);
+                crate::peer_search::ask(&s.peers, &s.catalogue, &s.settings, &ask.query, category);
             to_json(outcome)
         }
         (Method::Get, ["v1", "catalogue", "fiche", id]) => {
@@ -561,7 +561,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                     "Cette fiche n'est pas vérifiée sur le réseau (fiche privée ou à vous).".into(),
                 ));
             }
-            let hashes = s.readers.get().fiche_torrents(id).map_err(internal)?;
+            let hashes = s.readers.get().listing_torrents(id).map_err(internal)?;
             if hashes.is_empty() {
                 return Err((404, "Cette fiche n'a pas de torrent à vérifier.".into()));
             }
@@ -631,10 +631,10 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                     return Err((400, "Message invalide.".into()));
                 }
                 s.messaging
-                    .post_fiche(post.message)
+                    .post_listing(post.message)
                     .map_err(|e| (400, e.to_owned()))?;
             }
-            let messages = s.messaging.fiche_messages(&room);
+            let messages = s.messaging.listing_messages(&room);
             Ok(json!({ "room": room, "messages": messages }))
         }
         (Method::Get, ["v1", "catalogue", "torrent", hash]) => {
@@ -652,15 +652,16 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             } else {
                 "fr"
             };
-            let fiche = {
+            let listing = {
                 let cat = s.readers.get();
                 cat.get(&cat.current_id(id).map_err(internal)?)
                     .map_err(internal)?
             };
-            let Some(detail) = fiche else {
+            let Some(detail) = listing else {
                 return Err((404, "Fiche introuvable.".into()));
             };
-            let url = s.rt.block_on(crate::trailer::url(&detail.fiche.body, lang));
+            let url =
+                s.rt.block_on(crate::trailer::url(&detail.listing.body, lang));
             Ok(json!({ "url": url }))
         }
         (Method::Get, ["v1", "catalogue", "image", id]) => {
@@ -948,10 +949,11 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         (Method::Put, ["v1", "maj", "createur"]) => {
             #[derive(Deserialize)]
             struct Key {
-                cle: String,
+                #[serde(rename = "cle")]
+                key: String,
             }
             let key: Key = body(request)?;
-            s.updater.set_creator(&key.cle).map_err(|e| (400, e))?;
+            s.updater.set_creator(&key.key).map_err(|e| (400, e))?;
             to_json(s.updater.status())
         }
         (Method::Delete, ["v1", "maj", "createur"]) => {
@@ -1074,8 +1076,8 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs() as i64);
-            let limit =
-                crate::torrent::duree::parse(seed.days, seed.until, now).map_err(|e| (400, e))?;
+            let limit = crate::torrent::duration::parse(seed.days, seed.until, now)
+                .map_err(|e| (400, e))?;
             s.engine.set_seed_time(id, limit).map_err(bad)?;
             Ok(json!({}))
         }
@@ -1147,7 +1149,7 @@ fn status(s: &Services) -> Reply {
     status.download_bps = down;
     status.upload_bps = up;
     status.online = s.messaging.online_others();
-    status.memory_bytes = crate::ressources::memory_bytes().unwrap_or(0);
+    status.memory_bytes = crate::resources::memory_bytes().unwrap_or(0);
     to_json(status)
 }
 
@@ -1294,7 +1296,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn les_demandes_longues_ont_leur_propre_file() {
+    fn long_requests_have_their_own_queue() {
         let get = |u| kind(&Method::Get, u);
         assert_eq!(get("/v1/catalogue/fiche/abc"), Kind::Quick);
         assert_eq!(get("/v1/catalogue/image/abc"), Kind::Images);
@@ -1319,11 +1321,11 @@ mod tests {
     }
 
     #[test]
-    fn le_service_releve_le_defi_sans_donner_son_jeton() {
+    fn service_picks_up_challenge_without_giving_its_token() {
         let nonce = "0123456789abcdef0123456789abcdef";
         let body = challenge_reply(&format!("/v1/defi?n={nonce}"), "jeton").unwrap();
         let reply: local_api::ChallengeReply = serde_json::from_str(&body).unwrap();
-        assert_eq!(reply.preuve, local_api::challenge_answer("jeton", nonce));
+        assert_eq!(reply.proof, local_api::challenge_answer("jeton", nonce));
         assert!(!body.contains("jeton"));
         assert!(challenge_reply("/v1/defi?n=abc", "jeton").is_none());
         assert!(challenge_reply("/v1/defi", "jeton").is_none());

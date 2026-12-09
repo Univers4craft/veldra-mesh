@@ -149,14 +149,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chiffres_lus_comme_des_lettres() {
+    fn digits_read_as_letters() {
         assert_eq!(plain("M3GAN 2.0"), "megan 2 0");
         assert_eq!(plain("Blade Runner 2049"), "blade runner 2049");
         assert_eq!(plain("Amélie"), "amelie");
     }
 
     #[test]
-    fn propose_le_titre_proche() {
+    fn suggests_the_close_title() {
         let titles = ["M3GAN 2.0", "Megalopolis", "Le Mans 66", "Amélie Poulain"];
         assert_eq!(
             best("Megane 2.0", titles.into_iter()).as_deref(),
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn mots_a_trait_d_union_d_un_bloc() {
+    fn hyphenated_words_in_one_block() {
         assert_eq!(joined("Spider-Man: No Way Home"), "spiderman");
         assert_eq!(
             joined("Spider-Man.Brand.New.Day.2026.WEB-DL.H265"),

@@ -134,7 +134,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn une_provenance_limitee_les_autres_passent() {
+    fn one_origin_limited_the_others_pass() {
         let mut q = Quota::default();
         let flood = Ipv4Addr::new(198, 51, 100, 9);
         let now = 1_000_000;
@@ -150,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn un_destinataire_limite() {
+    fn one_recipient_limited() {
         let mut q = Quota::default();
         let now = 5_000_000;
         let mut sent = 0;

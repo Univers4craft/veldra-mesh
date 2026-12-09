@@ -78,7 +78,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn place_libre_d_un_dossier_absent() {
+    fn free_space_of_a_missing_folder() {
         let missing = std::env::temp_dir().join("veldra-absent/a/b");
         assert!(available(&missing).is_some_and(|n| n > 0));
     }

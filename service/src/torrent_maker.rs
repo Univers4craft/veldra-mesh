@@ -190,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    fn trackers_valides_seulement() {
+    fn valid_trackers_only() {
         assert!(is_tracker("udp://tracker.opentrackr.org:1337/announce"));
         assert!(!is_tracker("javascript:alert(1)"));
         assert!(!is_tracker("http://a b"));

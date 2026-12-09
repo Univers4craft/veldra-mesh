@@ -150,7 +150,7 @@ mod tests {
     use crate::Identity;
 
     #[test]
-    fn seul_le_destinataire_ouvre() {
+    fn only_the_recipient_opens() {
         let bob = BoxKey::generate();
         let eve = BoxKey::generate();
         let sealed = seal(&bob.public(), b"bonjour").unwrap();
@@ -159,7 +159,7 @@ mod tests {
     }
 
     #[test]
-    fn une_enveloppe_abimee_est_refusee() {
+    fn damaged_envelope_is_refused() {
         let bob = BoxKey::generate();
         let mut sealed = seal(&bob.public(), b"bonjour").unwrap();
         let last = sealed.len() - 1;
@@ -169,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn deux_enveloppes_du_meme_texte_different() {
+    fn two_envelopes_of_same_text_differ() {
         let bob = BoxKey::generate();
         assert_ne!(
             seal(&bob.public(), b"x").unwrap(),
@@ -178,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn on_ecrit_a_une_identite_avec_sa_seule_cle_publique() {
+    fn write_to_an_identity_with_only_its_public_key() {
         let alice = Identity::generate();
         let public = box_public_of_identity(&alice.public_key_hex()).unwrap();
         assert_eq!(public, alice.box_key().public());
@@ -187,12 +187,12 @@ mod tests {
     }
 
     #[test]
-    fn cle_de_petit_ordre_refusee() {
+    fn small_order_key_refused() {
         assert!(seal(&[0u8; 32], b"x").is_none());
     }
 
     #[test]
-    fn preuve_calculable_par_les_deux_detenteurs_seulement() {
+    fn proof_computable_by_the_two_holders_only() {
         let (a, b, eve) = (BoxKey::generate(), BoxKey::generate(), BoxKey::generate());
         let proof = a.proof_for(&b.public(), "attente:1").unwrap();
         assert_eq!(b.proof_for(&a.public(), "attente:1").unwrap(), proof);

@@ -41,7 +41,7 @@ pub fn is_lan_peer(ip: Ipv4Addr) -> bool {
 
 /// Démarre la diffusion et l'écoute dans leur propre fil. Sans le port
 /// (déjà pris, réseau absent), le service continue sans découverte locale.
-pub fn start(found: PeerList, fiche_port: u16) {
+pub fn start(found: PeerList, listing_port: u16) {
     let socket = match UdpSocket::bind((Ipv4Addr::UNSPECIFIED, LAN_PORT)) {
         Ok(s) => s,
         Err(e) => {
@@ -59,11 +59,11 @@ pub fn start(found: PeerList, fiche_port: u16) {
     let me = instance_id();
     let _ = thread::Builder::new()
         .name("reseau-local".into())
-        .spawn(move || run(&socket, &found, &me, fiche_port));
+        .spawn(move || run(&socket, &found, &me, listing_port));
 }
 
-fn run(socket: &UdpSocket, found: &PeerList, me: &str, fiche_port: u16) {
-    let shout = format!("{PREFIX}{me}:{fiche_port}");
+fn run(socket: &UdpSocket, found: &PeerList, me: &str, listing_port: u16) {
+    let shout = format!("{PREFIX}{me}:{listing_port}");
     let mut heard: HashMap<SocketAddrV4, Instant> = HashMap::new();
     let mut next_shout = Instant::now();
     let mut buf = [0u8; 128];
@@ -134,7 +134,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lit_un_cri_du_reseau_local() {
+    fn reads_a_local_network_shout() {
         let ip = Ipv4Addr::new(192, 168, 1, 20);
         let peer = parse(b"veldra-lan:v1:abc:47812", ip, "moi");
         assert_eq!(peer, Some(SocketAddrV4::new(ip, 47812)));
@@ -149,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn un_appareil_du_reseau_ne_remplit_pas_la_liste() {
+    fn network_device_does_not_fill_the_list() {
         let mut heard = HashMap::new();
         let now = Instant::now();
         let ip = Ipv4Addr::new(192, 168, 1, 66);
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn garde_les_pairs_du_dht() {
+    fn keeps_the_dht_peers() {
         let found = PeerList::default();
         let public = SocketAddrV4::new(Ipv4Addr::new(8, 8, 8, 8), 47812);
         let local = SocketAddrV4::new(Ipv4Addr::new(192, 168, 1, 20), 47812);

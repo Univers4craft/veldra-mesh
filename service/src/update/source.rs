@@ -74,7 +74,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn github_et_validation_manuelle_par_defaut() {
+    fn github_and_manual_validation_by_default() {
         let dir = tempfile::tempdir().unwrap();
         let f = file(dir.path());
         assert_eq!(

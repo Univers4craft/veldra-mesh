@@ -109,7 +109,8 @@ pub fn is_nonce(nonce: &str) -> bool {
 
 #[derive(Serialize, Deserialize)]
 pub struct ChallengeReply {
-    pub preuve: String,
+    #[serde(rename = "preuve")]
+    pub proof: String,
 }
 
 /// Lit le jeton, ou le crée au premier lancement du service.
@@ -234,7 +235,7 @@ fn check_server(token: &str) -> Result<(), ClientError> {
     })?;
     let reply: ChallengeReply =
         serde_json::from_slice(&payload).map_err(|_| ClientError::Protocol)?;
-    if constant_time_eq(&reply.preuve, &challenge_answer(token, &nonce)) {
+    if constant_time_eq(&reply.proof, &challenge_answer(token, &nonce)) {
         Ok(())
     } else {
         Err(ClientError::Protocol)
@@ -314,7 +315,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_reponse_au_defi_depend_du_jeton_et_du_defi() {
+    fn challenge_response_depends_on_token_and_challenge() {
         let nonce = "0123456789abcdef0123456789abcdef";
         let answer = challenge_answer("jeton", nonce);
         assert_eq!(answer, challenge_answer("jeton", nonce));

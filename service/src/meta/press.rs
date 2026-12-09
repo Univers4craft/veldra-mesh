@@ -210,7 +210,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nom_du_journal() {
+    fn log_name() {
         let cases = [
             ("L’equipe du Dimanche 26 Avril 2026.pdf", "L'equipe"),
             (

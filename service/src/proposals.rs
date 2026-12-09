@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn une_source_proposee_arrive_chez_l_autre() {
+    fn proposed_source_arrives_at_the_other() {
         let alice = Proposals {
             key: Identity::generate(),
             received: Mutex::default(),

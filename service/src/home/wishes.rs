@@ -259,9 +259,9 @@ impl Wishes {
         let mut state = self.lock();
         let mut done = Vec::new();
         for m in state.mine.iter_mut().filter(|m| !m.notified) {
-            if let Ok(Some(fiche)) = cat.work_cover(&m.wish.body.work()) {
+            if let Ok(Some(listing)) = cat.work_cover(&m.wish.body.work()) {
                 m.notified = true;
-                done.push((m.wish.body.title.clone(), fiche));
+                done.push((m.wish.body.title.clone(), listing));
             }
         }
         if !done.is_empty() {
@@ -280,7 +280,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn demande_recue_regroupee_puis_disponible() {
+    fn request_received_grouped_then_available() {
         let alice = Wishes::in_memory(Identity::generate());
         let bob = Wishes::in_memory(Identity::generate());
         alice

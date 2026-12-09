@@ -116,7 +116,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compte_un_passage() {
+    fn counts_one_pass() {
         begin("essai", true);
         item("essai", "film", "Nosferatu");
         updated("essai", "film");

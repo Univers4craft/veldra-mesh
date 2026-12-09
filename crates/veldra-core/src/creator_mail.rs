@@ -165,7 +165,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preuve_de_travail_et_validite() {
+    fn proof_of_work_and_validity() {
         let letter = Letter::mine("00".repeat(seal::OVERHEAD + 4), 1_000);
         assert!(letter.is_valid(1_000));
         assert!(is_letter_id(&letter.id()));
@@ -177,7 +177,7 @@ mod tests {
     }
 
     #[test]
-    fn plus_de_travail_pour_une_lettre_lourde() {
+    fn more_work_for_a_heavy_letter() {
         assert_eq!(work_bits(100), WORK_BITS);
         assert_eq!(work_bits(WORK_FREE_BYTES), WORK_BITS);
         assert_eq!(work_bits(WORK_FREE_BYTES + 1), WORK_BITS + 1);
@@ -188,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn mot_vide_refuse() {
+    fn empty_word_refused() {
         let note = Note {
             text: "  ".into(),
             images: Vec::new(),
@@ -199,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn seul_le_createur_lit() {
+    fn only_the_creator_reads() {
         // Le créateur de test scelle pour lui-même, comme le fait `send`.
         let creator = Identity::generate();
         let note = Note {

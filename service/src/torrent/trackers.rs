@@ -281,7 +281,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses_acceptees() {
+    fn addresses_accepted() {
         assert_eq!(
             normalize(" udp://tracker.opentrackr.org:1337/announce ").as_deref(),
             Ok("udp://tracker.opentrackr.org:1337/announce")
@@ -295,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn decoupe_le_texte_colle() {
+    fn splits_the_pasted_text() {
         assert_eq!(
             split("udp://a:1/announce\n\nhttp://b/announce, https://c/announce "),
             vec![

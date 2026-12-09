@@ -241,7 +241,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses() {
+    fn addresses() {
         let h = "0123456789abcdef0123456789abcdef01234567";
         assert_eq!(target(&format!("/{h}/3")), Some((h.to_owned(), 3, None)));
         assert_eq!(
@@ -255,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn plages() {
+    fn ranges() {
         assert_eq!(range("bytes=0-"), Some((0, None)));
         assert_eq!(range("bytes=10-19"), Some((10, Some(19))));
         assert_eq!(range("bytes=-500"), None);

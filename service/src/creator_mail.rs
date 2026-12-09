@@ -235,7 +235,7 @@ pub fn start(rt: &tokio::runtime::Handle, mail: Arc<CreatorMail>, peers: PeerLis
             for peer in list.into_iter().take(50) {
                 let _ = pull(&mail, &client, peer).await;
             }
-            crate::veille::pause(PASS_EVERY).await;
+            crate::disk_sleep::pause(PASS_EVERY).await;
         }
     });
 }
@@ -283,7 +283,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lettre_invalide_refusee() {
+    fn invalid_letter_refused() {
         let mail = CreatorMail::in_memory();
         let letter = Letter {
             sealed: "00".repeat(100),
@@ -300,7 +300,7 @@ mod tests {
     /// La preuve de travail est vérifiée par `add` ; ici, seule la place
     /// gardée par provenance compte.
     #[test]
-    fn une_provenance_ne_prend_qu_un_quart() {
+    fn one_origin_takes_only_a_quarter() {
         let mail = CreatorMail::in_memory();
         let now = now();
         let put = |n: u64, via: &str| mail.store(&format!("{n:032x}"), now, "{}", via, now);
@@ -318,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn au_plafond_la_provenance_la_plus_chargee_part_d_abord() {
+    fn at_the_cap_the_busiest_origin_goes_first() {
         let db = Connection::open_in_memory().unwrap();
         let mail = CreatorMail::init(db).unwrap();
         let conn = mail.db.lock().unwrap();

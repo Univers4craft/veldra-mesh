@@ -169,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn avis_signe_et_verifie() {
+    fn review_signed_and_verified() {
         let id = Identity::generate();
         let review = body(&id, 4, "Belle image, sous-titres FR.")
             .sign(&id)
@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn texte_nettoye() {
+    fn cleaned_text() {
         assert_eq!(clean_text("  a\u{7}b \n\n\n\nc  "), "ab\n\nc");
         assert!(is_target(&"0".repeat(32)));
         assert!(!is_target(&"0".repeat(33)));

@@ -423,8 +423,8 @@ mod tests {
             match answer {
                 Ok(Answer::Details(d)) => {
                     println!("{d:?}");
-                    let fiche = publish::body(&d, None, "Testeur", &"a".repeat(64));
-                    println!("  → {:?}", fiche.map(|b| (b.category, b.title, b.magnet)));
+                    let listing = publish::body(&d, None, "Testeur", &"a".repeat(64));
+                    println!("  → {:?}", listing.map(|b| (b.category, b.title, b.magnet)));
                 }
                 Ok(_) => unreachable!(),
                 Err(e) => println!("{hash} : {e}"),

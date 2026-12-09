@@ -72,7 +72,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_l_album() {
+    fn picks_the_album() {
         let json: Value = serde_json::from_str(
             r#"{"results":[{"collectionId":5,"collectionName":"Civilisation (Édition Deluxe)",
                 "artistName":"Orelsan","releaseDate":"2021-11-19T08:00:00Z",

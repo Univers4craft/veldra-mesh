@@ -151,7 +151,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_l_album() {
+    fn picks_the_album() {
         let json: Value = serde_json::from_str(
             r#"{"release-groups":[
                 {"id":"x1","score":100,"title":"Polaris Tour","first-release-date":"2005",

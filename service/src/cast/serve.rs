@@ -254,7 +254,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plages() {
+    fn ranges() {
         assert_eq!(range("bytes=0-", 10), Some((0, 9)));
         assert_eq!(range("bytes=-3", 10), Some((7, 9)));
         assert_eq!(range("bytes=4-99", 10), Some((4, 9)));
@@ -262,7 +262,7 @@ mod tests {
     }
 
     #[test]
-    fn jetons_differents() {
+    fn different_tokens() {
         assert_ne!(grant("a", 0, None), grant("a", 0, None));
     }
 }

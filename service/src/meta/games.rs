@@ -165,7 +165,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_le_jeu() {
+    fn picks_the_game() {
         let json: Value = serde_json::from_str(
             r#"[{"id":1,"name":"Hades II","first_release_date":1715212800,
                  "summary":"Suite","genres":[{"name":"Role-playing (RPG)"}],
@@ -180,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    fn autres_noms_et_chiffres_romains() {
+    fn other_names_and_roman_numerals() {
         let json: Value = serde_json::from_str(
             r#"[{"id":2,"name":"Star Trek: Armada II"},
                 {"id":3,"name":"Naruto Shippuden: Ultimate Ninja Storm 4",

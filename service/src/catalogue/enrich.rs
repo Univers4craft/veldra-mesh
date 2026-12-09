@@ -2,7 +2,7 @@
 //! d'informations (affiche, résumé…), déjà cherchées, catégories peu fournies.
 
 use rusqlite::params;
-use veldra_core::fiche::Fiche;
+use veldra_core::listing::Listing;
 
 use super::Catalogue;
 
@@ -43,7 +43,7 @@ impl Catalogue {
         limit: u32,
         version: u32,
         retry_before: u64,
-    ) -> rusqlite::Result<Vec<(Fiche, String)>> {
+    ) -> rusqlite::Result<Vec<(Listing, String)>> {
         self.init_enrich()?;
         let which = match todo {
             Todo::Imports => "origin NOT IN ('pair', 'moi')",
@@ -77,12 +77,12 @@ impl Catalogue {
     /// Fiches de dossier de .torrent publiées par `publisher` et déjà
     /// complétées par TMDB avec une version plus ancienne de la recherche :
     /// leur correspondance mérite d'être vérifiée.
-    pub fn enriched_folder_fiches(
+    pub fn enriched_folder_listings(
         &self,
         publisher: &str,
         limit: u32,
         version: u32,
-    ) -> rusqlite::Result<Vec<(Fiche, String)>> {
+    ) -> rusqlite::Result<Vec<(Listing, String)>> {
         self.init_enrich()?;
         let mut stmt = self.db.prepare(
             "SELECT json, origin FROM fiches
@@ -137,14 +137,14 @@ impl Catalogue {
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use super::*;
     use crate::catalogue::source_key;
 
-    fn fiche(id: &Identity, title: &str, description: &str) -> Fiche {
-        FicheBody {
+    fn listing(id: &Identity, title: &str, description: &str) -> Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category: Category::Film,
             title: title.into(),
@@ -166,21 +166,21 @@ mod tests {
     }
 
     #[test]
-    fn fiches_a_completer() {
+    fn listings_to_complete() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
-        let vide = fiche(&id, "Vide", "");
-        c.insert(&vide, "archive").unwrap();
-        c.insert(&fiche(&id, "Résumé", "Un film."), "archive")
+        let empty = listing(&id, "Vide", "");
+        c.insert(&empty, "archive").unwrap();
+        c.insert(&listing(&id, "Résumé", "Un film."), "archive")
             .unwrap();
-        c.insert(&fiche(&id, "Pair", ""), "pair").unwrap();
+        c.insert(&listing(&id, "Pair", ""), "pair").unwrap();
         let todo = c.missing_info(Todo::Imports, 10, 2, 100).unwrap();
         let titles: Vec<_> = todo.iter().map(|(f, _)| f.body.title.as_str()).collect();
         assert_eq!(titles, ["Vide", "Résumé"]);
         let peers = c.missing_info(Todo::Peers, 10, 2, 100).unwrap();
         assert_eq!(peers.len(), 1);
         // Cherchée par cette version, récemment : plus reprise.
-        c.mark_tried(&source_key(&vide).unwrap(), 150, 2).unwrap();
+        c.mark_tried(&source_key(&empty).unwrap(), 150, 2).unwrap();
         assert_eq!(c.missing_info(Todo::Imports, 10, 2, 100).unwrap().len(), 1);
         // Nouvelle version de l'algorithme : reprise.
         assert_eq!(c.missing_info(Todo::Imports, 10, 3, 100).unwrap().len(), 2);

@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_FICHE_PORT: u16 = 47_812;
+pub const DEFAULT_LISTING_PORT: u16 = 47_812;
 pub const DEFAULT_TORRENT_PORT: u16 = 47_813;
 pub const DEFAULT_DHT_PORT: u16 = 47_814;
 /// Port TCP où les télés du réseau local lisent les vidéos envoyées (DLNA).
@@ -22,7 +22,8 @@ pub struct NetworkSettings {
     /// Torrents (TCP).
     pub torrent_port: u16,
     /// Échange de fiches avec les autres Veldra (TCP).
-    pub fiche_port: u16,
+    #[serde(rename = "fiche_port")]
+    pub listing_port: u16,
     /// Nœud DHT (UDP).
     pub dht_port: u16,
     /// Carte réseau du VPN par laquelle tout doit passer ; vide : aucune.
@@ -50,7 +51,7 @@ impl Default for NetworkSettings {
         Self {
             upnp: false,
             torrent_port: DEFAULT_TORRENT_PORT,
-            fiche_port: DEFAULT_FICHE_PORT,
+            listing_port: DEFAULT_LISTING_PORT,
             dht_port: DEFAULT_DHT_PORT,
             vpn_interface: String::new(),
             rendezvous_key: String::new(),
@@ -69,8 +70,8 @@ impl NetworkSettings {
         if !ok(self.torrent_port) {
             self.torrent_port = d.torrent_port;
         }
-        if !ok(self.fiche_port) {
-            self.fiche_port = d.fiche_port;
+        if !ok(self.listing_port) {
+            self.listing_port = d.listing_port;
         }
         if !ok(self.dht_port) {
             self.dht_port = d.dht_port;
@@ -97,17 +98,17 @@ impl NetworkSettings {
             _ => String::new(),
         };
         // Le DHT est en UDP : il peut partager un numéro avec un port TCP.
-        if self.torrent_port == self.fiche_port {
+        if self.torrent_port == self.listing_port {
             self.torrent_port = d.torrent_port;
-            self.fiche_port = d.fiche_port;
+            self.listing_port = d.listing_port;
         }
         self
     }
 
     /// Vrai si un port a changé : le service doit redémarrer pour l'appliquer.
     pub fn ports_differ(&self, other: &Self) -> bool {
-        (self.torrent_port, self.fiche_port, self.dht_port)
-            != (other.torrent_port, other.fiche_port, other.dht_port)
+        (self.torrent_port, self.listing_port, self.dht_port)
+            != (other.torrent_port, other.listing_port, other.dht_port)
             || self.vpn_interface != other.vpn_interface
             || self.rendezvous_key != other.rendezvous_key
             || self.vpn_port_forward != other.vpn_port_forward
@@ -147,7 +148,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lit_la_passerelle() {
+    fn reads_the_gateway() {
         let table = "Iface\tDestination\tGateway \tFlags\n\
                      enp3s0\t0001A8C0\t00000000\t0001\n\
                      enp3s0\t00000000\tFE01A8C0\t0003\n";
@@ -159,30 +160,30 @@ mod tests {
     }
 
     #[test]
-    fn ports_invalides_corriges() {
+    fn invalid_ports_corrected() {
         let n = NetworkSettings {
             torrent_port: 80,
-            fiche_port: 47_811,
+            listing_port: 47_811,
             dht_port: 50_000,
             upnp: false,
             ..Default::default()
         }
         .sanitized();
         assert_eq!(
-            (n.torrent_port, n.fiche_port, n.dht_port),
-            (DEFAULT_TORRENT_PORT, DEFAULT_FICHE_PORT, 50_000)
+            (n.torrent_port, n.listing_port, n.dht_port),
+            (DEFAULT_TORRENT_PORT, DEFAULT_LISTING_PORT, 50_000)
         );
         let n = NetworkSettings {
             torrent_port: 50_001,
-            fiche_port: 50_001,
+            listing_port: 50_001,
             ..Default::default()
         }
         .sanitized();
-        assert_ne!(n.torrent_port, n.fiche_port);
+        assert_ne!(n.torrent_port, n.listing_port);
     }
 
     #[test]
-    fn passerelle_du_vpn_privee_seulement() {
+    fn vpn_gateway_private_only() {
         let gw = |g: &str| {
             NetworkSettings {
                 vpn_gateway: g.into(),
@@ -249,7 +250,7 @@ mod public_ip_tests {
     use super::*;
 
     #[test]
-    fn adresses_refusees() {
+    fn addresses_refused() {
         for ip in [
             "127.0.0.1",
             "10.1.2.3",
@@ -280,7 +281,7 @@ mod public_ip_tests {
     }
 
     #[test]
-    fn adresses_publiques() {
+    fn public_addresses() {
         for ip in [
             "1.1.1.1",
             "8.8.8.8",

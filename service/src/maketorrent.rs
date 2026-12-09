@@ -198,7 +198,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn morceaux_plus_gros_pour_un_tres_gros_contenu() {
+    fn bigger_pieces_for_very_large_content() {
         const GO: u64 = 1024 * 1024 * 1024;
         // Jusqu'à 16 Go : mêmes empreintes qu'avant.
         assert_eq!(piece_length(7 * GO), PIECE_LENGTH);

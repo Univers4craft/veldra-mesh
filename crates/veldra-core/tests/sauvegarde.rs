@@ -14,7 +14,7 @@ fn store(dir: &tempfile::TempDir) -> ProfileStore {
 }
 
 #[test]
-fn le_compte_passe_sur_un_autre_pc() {
+fn account_moves_to_another_pc() {
     let (old_pc, new_pc) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let session = store(&old_pc)
         .register("Alice", "motdepasse-solide", &OfflineRegistry)
@@ -46,7 +46,7 @@ fn le_compte_passe_sur_un_autre_pc() {
 }
 
 #[test]
-fn un_autre_compte_du_meme_pseudo_bloque() {
+fn another_account_with_same_pseudo_blocked() {
     let (old_pc, new_pc) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let session = store(&old_pc)
         .register("Alice", "motdepasse-solide", &OfflineRegistry)

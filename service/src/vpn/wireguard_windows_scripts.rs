@@ -207,7 +207,7 @@ mod tests {
     const CONF: &str = "[Interface]\nPrivateKey = aGVsbG8=\nAddress = 10.2.0.2/32\nDNS = 10.2.0.1\nPostUp = calc.exe\nTable = auto\n\n[Peer]\nPublicKey = d29ybGQ=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 185.159.157.1:51820\n";
 
     #[test]
-    fn assainit_le_fichier() {
+    fn sanitizes_the_file() {
         let clean = sanitize(CONF);
         assert!(clean.contains("Table = off\n"));
         assert!(!clean.contains("Table = auto"));

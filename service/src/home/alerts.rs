@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use veldra_core::fiche::Category;
 use veldra_core::fsutil;
+use veldra_core::listing::Category;
 
 use crate::catalogue::alerts::AlertHit;
 use crate::catalogue::Catalogue;
@@ -275,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_les_valeurs_inconnues() {
+    fn refuses_unknown_values() {
         let alerts = Alerts::in_memory();
         assert!(alerts.add(input("a"), 0).is_err());
         let mut bad = input("dune");
@@ -291,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn previent_une_fois_par_arrivee() {
+    fn notifies_once_per_arrival() {
         let cat = Catalogue::in_memory().unwrap();
         let alerts = Alerts::in_memory();
         let a = alerts.add(input("dune"), 100).unwrap();

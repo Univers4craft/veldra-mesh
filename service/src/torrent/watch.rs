@@ -23,7 +23,8 @@ pub enum Hold {
     /// Trop de téléchargements en même temps : il attend son tour.
     File,
     /// Pas assez de place sur le disque de destination.
-    Disque,
+    #[serde(rename = "disque")]
+    Disk,
     /// Mis de côté dans le moteur pendant qu'il se télécharge depuis ses
     /// sources web (voir `webseed`). Après un redémarrage, il est relancé.
     Web,
@@ -33,7 +34,7 @@ impl Hold {
     pub fn state(self) -> &'static str {
         match self {
             Hold::File => "file",
-            Hold::Disque => "disque",
+            Hold::Disk => "disque",
             Hold::Web => "actif",
         }
     }
@@ -158,22 +159,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn les_mises_en_attente_survivent_au_redemarrage() {
+    fn queued_items_survive_the_restart() {
         let dir = std::env::temp_dir().join(format!("veldra-watch-{}", std::process::id()));
         let file = holds_file(&dir);
         let mut w = Watch::load(file.clone());
-        assert!(w.hold("aa", Hold::Disque));
-        assert!(!w.hold("aa", Hold::Disque));
+        assert!(w.hold("aa", Hold::Disk));
+        assert!(!w.hold("aa", Hold::Disk));
         w.hold("bb", Hold::File);
         w.release("bb");
         let again = Watch::load(file);
-        assert_eq!(again.holds.get("aa"), Some(&Hold::Disque));
+        assert_eq!(again.holds.get("aa"), Some(&Hold::Disk));
         assert!(!again.holds.contains_key("bb"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
-    fn fichier_illisible_ignore() {
+    fn unreadable_file_ignored() {
         let dir = std::env::temp_dir().join(format!("veldra-watch2-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = holds_file(&dir);

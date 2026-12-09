@@ -77,7 +77,7 @@ mod tests {
     use super::safe_name;
 
     #[test]
-    fn nom_de_fichier_sur() {
+    fn safe_file_name() {
         assert_eq!(safe_name("Film: Le/Retour?"), "Film_ Le_Retour_");
         assert_eq!(safe_name(" .. "), "veldra");
     }

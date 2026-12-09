@@ -80,13 +80,13 @@ pub(super) fn record(db: &Connection, source: Option<&str>, new_id: &str) -> rus
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use super::Catalogue;
 
-    fn body(key: &Identity, category: Category) -> FicheBody {
-        FicheBody {
+    fn body(key: &Identity, category: Category) -> ListingBody {
+        ListingBody {
             version: FORMAT_VERSION,
             category,
             title: "Super Cube".into(),
@@ -106,15 +106,15 @@ mod tests {
     }
 
     #[test]
-    fn une_fiche_refaite_reste_trouvable_par_ses_anciens_identifiants() {
+    fn remade_listing_stays_findable_by_old_identifiers() {
         let key = Identity::generate();
         let c = Catalogue::in_memory().unwrap();
-        let first = body(&key, Category::Autre).sign(&key).unwrap();
+        let first = body(&key, Category::Other).sign(&key).unwrap();
         c.insert(&first, "moi").unwrap();
         // Rangée en série, puis complétée par TMDB : deux nouvelles signatures.
-        let second = body(&key, Category::Serie).sign(&key).unwrap();
+        let second = body(&key, Category::Series).sign(&key).unwrap();
         c.insert(&second, "moi").unwrap();
-        let mut third = body(&key, Category::Serie);
+        let mut third = body(&key, Category::Series);
         third.description = "Lors d'un accident…".into();
         let third = third.sign(&key).unwrap();
         c.insert(&third, "moi").unwrap();

@@ -26,7 +26,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tokio::sync::Semaphore;
-use veldra_core::fiche::{Category, FicheBody};
+use veldra_core::listing::{Category, ListingBody};
 use veldra_core::sources::CatalogueSources;
 use veldra_core::Identity;
 
@@ -146,14 +146,14 @@ impl Importer {
     /// Signe avec la clé de partage et range au catalogue une publication de
     /// l'utilisateur (origine « moi », transmise aux pairs), puis réveille la
     /// recherche d'infos. Renvoie l'identifiant de la fiche.
-    pub fn publish_own(&self, body: FicheBody) -> Result<String, String> {
-        let fiche = body.sign(&self.share_key).map_err(|e| e.to_string())?;
-        let id = fiche.id();
+    pub fn publish_own(&self, body: ListingBody) -> Result<String, String> {
+        let listing = body.sign(&self.share_key).map_err(|e| e.to_string())?;
+        let id = listing.id();
         self.catalogue
             .lock()
             .map_err(|_| "Catalogue indisponible.".to_owned())?
-            .insert(&fiche, crate::shares::ORIGIN)?;
-        crate::arrivals::new_fiche();
+            .insert(&listing, crate::shares::ORIGIN)?;
+        crate::arrivals::new_listing();
         self.wake.notify_one();
         Ok(id)
     }
@@ -254,9 +254,9 @@ impl Importer {
             return 0;
         };
         let mut moved = 0;
-        for (fiche, origin) in old {
-            let id = fiche.id();
-            let mut body = publication(fiche.body, &pseudo);
+        for (listing, origin) in old {
+            let id = listing.id();
+            let mut body = publication(listing.body, &pseudo);
             body.publisher = share.clone();
             if let Ok(signed) = body.sign(&self.share_key) {
                 if cat.insert(&signed, &origin).is_ok() {
@@ -349,7 +349,7 @@ impl Importer {
                     })
             });
             if folder_changed {
-                let _ = cat.remove_folder_fiches(&self.share_key.public_key_hex());
+                let _ = cat.remove_folder_listings(&self.share_key.public_key_hex());
             }
             for gone in before.iter().filter(|o| !after.contains(o)) {
                 let _ = cat.remove_origin(gone);
@@ -421,7 +421,7 @@ impl Importer {
                 adult,
             } => {
                 let docs = archive::search(client, &collection).await?;
-                let bodies: Vec<FicheBody> = docs
+                let bodies: Vec<ListingBody> = docs
                     .iter()
                     .filter_map(|d| archive::body_from(d, &collection, &publisher))
                     .collect();
@@ -461,7 +461,7 @@ impl Importer {
                     .await
             }
         };
-        let bodies: Vec<FicheBody> = bodies
+        let bodies: Vec<ListingBody> = bodies
             .into_iter()
             .map(|b| marked(publication(b, &pseudo), adult))
             .collect();
@@ -621,7 +621,7 @@ impl Importer {
     }
 
     /// Vrai si cette œuvre est déjà au catalogue (même source, même clé).
-    fn known(&self, body: &FicheBody) -> bool {
+    fn known(&self, body: &ListingBody) -> bool {
         let Some((name, id)) = body.external_ids.iter().next() else {
             return false;
         };
@@ -633,25 +633,25 @@ impl Importer {
     }
 
     #[cfg(test)]
-    fn insert(&self, body: FicheBody, origin: &str) -> bool {
+    fn insert(&self, body: ListingBody, origin: &str) -> bool {
         self.insert_with_key(body, origin, &self.key)
     }
 
-    fn insert_with_key(&self, body: FicheBody, origin: &str, key: &Identity) -> bool {
+    fn insert_with_key(&self, body: ListingBody, origin: &str, key: &Identity) -> bool {
         if self.cancelled() {
             return false;
         }
-        let Ok(fiche) = body.sign(key) else {
+        let Ok(listing) = body.sign(key) else {
             return false;
         };
-        debug_assert!(source_key(&fiche).is_some());
+        debug_assert!(source_key(&listing).is_some());
         let added = self
             .catalogue
             .lock()
-            .map(|c| c.insert(&fiche, origin).is_ok())
+            .map(|c| c.insert(&listing, origin).is_ok())
             .unwrap_or(false);
         if added {
-            crate::arrivals::new_fiche();
+            crate::arrivals::new_listing();
         }
         added
     }
@@ -724,7 +724,7 @@ fn jobs(sources: &CatalogueSources) -> Vec<Job> {
         }
     }
     for c in sources.custom.iter().filter(|c| c.enabled) {
-        let category = Category::parse(&c.category).unwrap_or(Category::Autre);
+        let category = Category::parse(&c.category).unwrap_or(Category::Other);
         let pseudo = if c.pseudo.trim().is_empty() {
             default_pseudo.clone()
         } else {
@@ -782,9 +782,9 @@ pub const PRIVATE_TAG: &str = "prive";
 /// avec la fiche signée, et chaque Veldra qui masque le X la cache.
 pub const ADULT_TAG: &str = "adulte";
 
-fn marked(mut body: FicheBody, adult: bool) -> FicheBody {
+fn marked(mut body: ListingBody, adult: bool) -> ListingBody {
     if adult && !body.tags.iter().any(|t| t == ADULT_TAG) {
-        if body.tags.len() >= veldra_core::fiche::MAX_TAGS {
+        if body.tags.len() >= veldra_core::listing::MAX_TAGS {
             if let Some(i) = body.tags.iter().position(|t| t != PRIVATE_TAG) {
                 body.tags.remove(i);
             }
@@ -794,12 +794,12 @@ fn marked(mut body: FicheBody, adult: bool) -> FicheBody {
     body
 }
 
-fn publication(mut body: FicheBody, pseudo: &str) -> FicheBody {
+fn publication(mut body: ListingBody, pseudo: &str) -> ListingBody {
     body.publisher_name = text::clip(pseudo, 60);
     if let Some(m) = body.magnet.take() {
         let (clean, had_secret) = public_magnet(&m);
         if had_secret && !body.tags.iter().any(|t| t == PRIVATE_TAG) {
-            body.tags.truncate(veldra_core::fiche::MAX_TAGS - 1);
+            body.tags.truncate(veldra_core::listing::MAX_TAGS - 1);
             body.tags.push(PRIVATE_TAG.into());
         }
         body.magnet = Some(clean);
@@ -921,9 +921,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn source_x_marquee_et_coupee_si_masque() {
-        let mut body = FicheBody {
-            version: veldra_core::fiche::FORMAT_VERSION,
+    fn source_x_marked_and_cut_if_hidden() {
+        let mut body = ListingBody {
+            version: veldra_core::listing::FORMAT_VERSION,
             category: Category::Film,
             title: "Film".into(),
             year: None,
@@ -984,7 +984,7 @@ mod tests {
     }
 
     #[test]
-    fn une_tache_par_source_active() {
+    fn one_task_per_active_source() {
         let mut s = CatalogueSources::default();
         let n = jobs(&s).len();
         assert!(n > 3);
@@ -1005,7 +1005,7 @@ mod tests {
     }
 
     #[test]
-    fn couper_une_source_retire_ses_fiches() {
+    fn cutting_a_source_removes_its_listings() {
         let (imp, _rt) = importer();
         let body = archive::tests::sample(&imp.key.public_key_hex());
         assert!(imp.insert(body.clone(), ARCHIVE));
@@ -1023,7 +1023,7 @@ mod tests {
     }
 
     #[test]
-    fn dossier_publie_puis_retire_sans_toucher_aux_partages() {
+    fn folder_published_then_removed_without_touching_shares() {
         let (imp, _rt) = importer();
         let share = imp.share_key.public_key_hex();
         let mut torrent = archive::tests::sample(&share);
@@ -1064,7 +1064,7 @@ mod tests {
     }
 
     #[test]
-    fn une_fiche_signee_par_une_autre_cle_est_refusee() {
+    fn listing_signed_by_another_key_is_refused() {
         // Éditeur = clé de partage mais signature par la clé d'import :
         // la fiche serait invalide (erreur corrigée dans `run_job`).
         let (imp, _rt) = importer();
@@ -1073,7 +1073,7 @@ mod tests {
     }
 
     #[test]
-    fn liens_magnet_sans_cle_personnelle() {
+    fn magnet_links_without_personal_key() {
         let m = format!(
             "magnet:?xt=urn:btih:{h}&dn=Film&tr={a}&tr={b}&tr={c}&xs={d}&xs={e}",
             h = "a".repeat(40),
@@ -1118,7 +1118,7 @@ mod tests {
     }
 
     #[test]
-    fn torrent_prive_jamais_transmis() {
+    fn private_torrent_never_transmitted() {
         let (imp, _rt) = importer();
         let share = imp.share_key.public_key_hex();
         let mut body = archive::tests::sample(&share);
@@ -1138,7 +1138,7 @@ mod tests {
     }
 
     #[test]
-    fn import_rss_publie_valide_avec_le_pseudo() {
+    fn rss_import_publishes_valid_with_the_pseudo() {
         let (imp, _rt) = importer();
         let share = imp.share_key.public_key_hex();
         let mut body = archive::tests::sample(&share);
@@ -1150,14 +1150,14 @@ mod tests {
         let cat = imp.catalogue.lock().unwrap();
         let sent = cat.since(0, 10).unwrap();
         assert_eq!(sent.len(), 1, "les imports sont transmis aux pairs");
-        let (_, fiche) = &sent[0];
-        assert_eq!(fiche.verify(), Ok(()));
-        assert_eq!(fiche.body.publisher, share);
-        assert_eq!(fiche.body.publisher_name, "damien");
+        let (_, listing) = &sent[0];
+        assert_eq!(listing.verify(), Ok(()));
+        assert_eq!(listing.body.publisher, share);
+        assert_eq!(listing.body.publisher_name, "damien");
     }
 
     #[test]
-    fn republication_sans_doublon() {
+    fn republication_without_duplicate() {
         let (imp, _rt) = importer();
         let old = archive::tests::sample(&imp.key.public_key_hex());
         assert!(imp.insert(old.clone(), "src1"));
@@ -1181,10 +1181,10 @@ mod tests {
         let cat = imp.catalogue.lock().unwrap();
         let all = cat.since(0, 10).unwrap();
         assert_eq!(all.len(), 1);
-        let fiche = &all[0].1;
-        assert_eq!(fiche.verify(), Ok(()));
-        assert_eq!(fiche.body.publisher, imp.share_key.public_key_hex());
-        assert_eq!(fiche.body.publisher_name, "damien");
-        assert_eq!(fiche.body.title, old.title);
+        let listing = &all[0].1;
+        assert_eq!(listing.verify(), Ok(()));
+        assert_eq!(listing.body.publisher, imp.share_key.public_key_hex());
+        assert_eq!(listing.body.publisher_name, "damien");
+        assert_eq!(listing.body.title, old.title);
     }
 }

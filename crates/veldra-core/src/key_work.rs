@@ -71,14 +71,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tampon_trouve_et_verifie() {
+    fn stamp_found_and_verified() {
         let key = crate::Identity::generate().public_key_hex();
         let nonce = mine(&key, 12).unwrap();
         assert!(bits(&key, nonce) >= 12);
     }
 
     #[test]
-    fn tampon_propre_a_une_cle() {
+    fn stamp_specific_to_a_key() {
         let a = crate::Identity::generate().public_key_hex();
         let b = crate::Identity::generate().public_key_hex();
         let nonce = mine(&a, 16).unwrap();
@@ -87,7 +87,7 @@ mod tests {
     }
 
     #[test]
-    fn cle_mal_formee() {
+    fn malformed_key() {
         assert_eq!(bits("zz", 0), 0);
         assert_eq!(mine("abcd", 4), None);
     }

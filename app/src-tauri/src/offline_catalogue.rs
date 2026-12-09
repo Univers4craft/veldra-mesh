@@ -9,9 +9,9 @@ use rusqlite::types::Value as SqlValue;
 use rusqlite::{params_from_iter, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 use veldra_core::catalogue_sql;
-use veldra_core::fiche::{Category, Fiche};
 use veldra_core::genres;
 use veldra_core::identity::fingerprint_of;
+use veldra_core::listing::{Category, Listing};
 use veldra_core::settings::Settings;
 
 const PAGE_MAX: u32 = 96;
@@ -164,7 +164,7 @@ pub fn image(id: &str) -> Result<Value, String> {
         .optional()
         .map_err(|e| e.to_string())?;
     let hex = json
-        .and_then(|j| serde_json::from_str::<Fiche>(&j).ok())
+        .and_then(|j| serde_json::from_str::<Listing>(&j).ok())
         .and_then(|f| f.body.image_hex);
     Ok(json!({ "image_hex": hex }))
 }

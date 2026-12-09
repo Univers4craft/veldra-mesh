@@ -75,7 +75,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trouve_les_fiches_qui_ont_tous_les_mots() {
+    fn finds_listings_with_all_words() {
         let cat = Catalogue::in_memory().unwrap();
         cat.insert_bare_for_test("a", "Dune Part Two 2160p", "k1", "x", 100);
         cat.insert_bare_for_test("b", "Dune 1984", "k1", "x", 200);

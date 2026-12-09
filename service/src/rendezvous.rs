@@ -66,14 +66,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dates_connues() {
+    fn known_dates() {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(20_790), (2026, 12, 3));
         assert_eq!(civil_from_days(11_016), (2000, 2, 29));
     }
 
     #[test]
-    fn une_adresse_par_jour() {
+    fn one_address_per_day() {
         assert_ne!(
             info_hash_for("2026-12-03", ""),
             info_hash_for("2026-12-04", "")
@@ -87,7 +87,7 @@ mod tests {
     /// Sans mot de réseau, le comportement (et donc le réseau public
     /// existant) ne change pas.
     #[test]
-    fn mot_vide_inchange() {
+    fn empty_word_unchanged() {
         assert_eq!(
             info_hash_for("2026-12-03", ""),
             sha1_smol::Sha1::from("veldra:rendez-vous:v1:2026-12-03")
@@ -99,12 +99,12 @@ mod tests {
     /// Un mot de réseau déplace le rendez-vous, et un mot différent donne
     /// une autre adresse : il ne suffit pas de connaître le format.
     #[test]
-    fn mot_de_reseau_deplace_le_rendez_vous() {
-        let sans_mot = info_hash_for("2026-12-03", "");
-        let mot_a = info_hash_for("2026-12-03", "famille-dupont");
-        let mot_b = info_hash_for("2026-12-03", "autre-mot");
-        assert_ne!(sans_mot, mot_a);
-        assert_ne!(mot_a, mot_b);
-        assert_eq!(mot_a, info_hash_for("2026-12-03", "famille-dupont"));
+    fn network_word_moves_the_rendezvous() {
+        let no_word = info_hash_for("2026-12-03", "");
+        let word_a = info_hash_for("2026-12-03", "famille-dupont");
+        let word_b = info_hash_for("2026-12-03", "autre-mot");
+        assert_ne!(no_word, word_a);
+        assert_ne!(word_a, word_b);
+        assert_eq!(word_a, info_hash_for("2026-12-03", "famille-dupont"));
     }
 }

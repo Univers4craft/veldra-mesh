@@ -279,7 +279,7 @@ mod magnet_tests {
     use super::is_magnet;
 
     #[test]
-    fn seuls_les_vrais_liens_magnet_sont_ouverts() {
+    fn only_real_magnet_links_are_opened() {
         assert!(is_magnet(
             "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Film"
         ));

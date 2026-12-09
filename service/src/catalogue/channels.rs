@@ -9,7 +9,8 @@ use super::Catalogue;
 /// Résumé d'un partageur dans le catalogue de ce PC.
 #[derive(Debug, Default, Serialize, PartialEq, Eq)]
 pub struct PublisherSummary {
-    pub fiches: u32,
+    #[serde(rename = "fiches")]
+    pub listings: u32,
     /// Arrivée sur ce PC de sa dernière fiche (secondes).
     pub last_added: Option<u64>,
     /// Pseudo de sa fiche la plus récente.
@@ -26,7 +27,7 @@ pub struct Arrived {
 
 impl Catalogue {
     pub fn publisher_summary(&self, publisher: &str) -> rusqlite::Result<PublisherSummary> {
-        let (fiches, last): (u32, Option<i64>) = self.db.query_row(
+        let (listings, last): (u32, Option<i64>) = self.db.query_row(
             "SELECT COUNT(*), MAX(added_at) FROM fiches WHERE publisher = ?1",
             [publisher],
             |r| Ok((r.get(0)?, r.get(1)?)),
@@ -41,7 +42,7 @@ impl Catalogue {
             )
             .optional()?;
         Ok(PublisherSummary {
-            fiches,
+            listings,
             last_added: last.map(|t| t.max(0) as u64),
             name,
         })

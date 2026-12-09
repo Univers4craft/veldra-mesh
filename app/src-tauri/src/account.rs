@@ -79,7 +79,7 @@ pub async fn change_password(
     })
     .await?;
     if let Some((pseudo, fingerprint)) = who {
-        crate::serveur::sync_web_account(pseudo, fingerprint, typed);
+        crate::server::sync_web_account(pseudo, fingerprint, typed);
     }
     Ok(())
 }

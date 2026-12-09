@@ -15,7 +15,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use mainline::{Dht, Id};
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
 
 use super::text::{clip, encode, now};
 
@@ -166,7 +166,7 @@ pub fn body(
     category: Option<Category>,
     source: &str,
     publisher: &str,
-) -> FicheBody {
+) -> ListingBody {
     let (title, year) = crate::tmdb::guess(&found.name);
     let mut details: BTreeMap<String, String> = crate::mediainfo::from_release(&found.release);
     for (k, v) in crate::mediainfo::from_release(&found.name) {
@@ -194,7 +194,7 @@ pub fn body(
             today()
         ),
     );
-    FicheBody {
+    ListingBody {
         version: FORMAT_VERSION,
         category: category.unwrap_or_else(|| super::classify::guess(&found.name, &found.contents)),
         title: clip(
@@ -255,7 +255,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ignore_les_torrents_prives() {
+    fn ignores_private_torrents() {
         let root = std::env::temp_dir().join(format!("veldra-dossier-{}", std::process::id()));
         let data = root.join("Film.2002.MULTi.1080p.BluRay.x265");
         std::fs::create_dir_all(&data).unwrap();

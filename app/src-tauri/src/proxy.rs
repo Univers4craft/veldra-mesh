@@ -114,7 +114,7 @@ pub async fn catalogue_search(query: Value) -> CommandResult<Value> {
 /// Avancement de la recherche en cours (voir `etapes` côté service) :
 /// lu pendant « Charger plus » pour dire l'étape en cours.
 #[tauri::command]
-pub async fn catalogue_etape(id: String) -> CommandResult<Value> {
+pub async fn catalogue_step(id: String) -> CommandResult<Value> {
     if id.is_empty() || id.len() > 32 || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return Err("Numéro de suivi invalide.".into());
     }
@@ -144,7 +144,7 @@ pub async fn catalogue_torrent(hash: String) -> CommandResult<Value> {
 }
 
 #[tauri::command]
-pub async fn catalogue_fiche(id: String) -> CommandResult<Value> {
+pub async fn catalogue_listing(id: String) -> CommandResult<Value> {
     if !is_hex(&id, 32) {
         return Err("Fiche introuvable.".into());
     }
@@ -154,7 +154,7 @@ pub async fn catalogue_fiche(id: String) -> CommandResult<Value> {
 /// « Vérifier » sur une fiche : relevé DHT immédiat de son torrent (quelques
 /// secondes à une demi-minute).
 #[tauri::command]
-pub async fn catalogue_fiche_recheck(id: String, auto: Option<bool>) -> CommandResult<Value> {
+pub async fn catalogue_listing_recheck(id: String, auto: Option<bool>) -> CommandResult<Value> {
     if !is_hex(&id, 32) {
         return Err("Fiche introuvable.".into());
     }
@@ -597,20 +597,20 @@ pub async fn service_restart() -> CommandResult<Value> {
 
 /// État des mises à jour, avec le numéro de version de cette fenêtre.
 #[tauri::command]
-pub async fn maj_status() -> CommandResult<Value> {
+pub async fn update_status() -> CommandResult<Value> {
     let mut status = service("GET", "/v1/maj".into(), None).await?;
     status["app_build"] = json!(veldra_core::release::current_build());
     Ok(status)
 }
 
 #[tauri::command]
-pub async fn maj_check() -> CommandResult<Value> {
+pub async fn update_check() -> CommandResult<Value> {
     service("POST", "/v1/maj/verifier".into(), None).await
 }
 
 /// Réglages › Mises à jour : « github », « pair » ou « aucune ».
 #[tauri::command]
-pub async fn maj_set_source(source: String) -> CommandResult<Value> {
+pub async fn update_set_source(source: String) -> CommandResult<Value> {
     service(
         "PUT",
         "/v1/maj/source".into(),
@@ -621,7 +621,7 @@ pub async fn maj_set_source(source: String) -> CommandResult<Value> {
 
 /// Installer les mises à jour sans demander (faux par défaut).
 #[tauri::command]
-pub async fn maj_set_auto(auto: bool) -> CommandResult<Value> {
+pub async fn update_set_auto(auto: bool) -> CommandResult<Value> {
     service(
         "PUT",
         "/v1/maj/source".into(),
@@ -632,13 +632,13 @@ pub async fn maj_set_auto(auto: bool) -> CommandResult<Value> {
 
 /// « Installer » : la version téléchargée et vérifiée remplace l'actuelle.
 #[tauri::command]
-pub async fn maj_install() -> CommandResult<Value> {
+pub async fn update_install() -> CommandResult<Value> {
     service("POST", "/v1/maj/installer".into(), None).await
 }
 
 /// Clé du créateur (lettres « Un mot au créateur »).
 #[tauri::command]
-pub async fn maj_set_creator(key: String) -> CommandResult<Value> {
+pub async fn update_set_creator(key: String) -> CommandResult<Value> {
     service(
         "PUT",
         "/v1/maj/createur".into(),
@@ -648,14 +648,14 @@ pub async fn maj_set_creator(key: String) -> CommandResult<Value> {
 }
 
 #[tauri::command]
-pub async fn maj_forget_creator() -> CommandResult<Value> {
+pub async fn update_forget_creator() -> CommandResult<Value> {
     service("DELETE", "/v1/maj/createur".into(), None).await
 }
 
 /// Transition : contre-signe la dernière version validée sur GitHub avec
 /// l'ancienne clé, pour les versions d'avant.
 #[tauri::command]
-pub async fn maj_countersign() -> CommandResult<Value> {
+pub async fn update_countersign() -> CommandResult<Value> {
     service("POST", "/v1/maj/contresigner".into(), None).await
 }
 

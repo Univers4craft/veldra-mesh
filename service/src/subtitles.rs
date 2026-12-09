@@ -214,7 +214,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nettoie_un_nom_de_fichier() {
+    fn cleans_a_file_name() {
         assert_eq!(
             clean_query("Films/Sintel.2010.1080p_x264.mkv"),
             "Sintel 2010 1080p x264"
@@ -223,14 +223,14 @@ mod tests {
     }
 
     #[test]
-    fn langues_acceptees() {
+    fn accepted_languages() {
         assert_eq!(clean_lang("FR").as_deref(), Some("fr"));
         assert_eq!(clean_lang("pt-br").as_deref(), Some("pt-br"));
         assert!(clean_lang("fr&x=1").is_none());
     }
 
     #[test]
-    fn lit_les_resultats() {
+    fn reads_the_results() {
         let json = serde_json::json!({ "data": [
             { "attributes": { "language": "fr", "download_count": 12, "hearing_impaired": true,
               "release": "Sintel.2010", "files": [ { "file_id": 42, "file_name": "sintel.fr.srt" } ] } },

@@ -254,7 +254,7 @@ function previewStep(id) {
 }
 
 const commands = {
-    catalogue_etape: ({ id }) => previewStep(id),
+    catalogue_step: ({ id }) => previewStep(id),
     ...boutiqueCommands,
     ...seedboxCommands,
     ...torznabCommands,
@@ -323,7 +323,7 @@ const commands = {
     // `?recherche=lente` : ce PC met 0,9 s, les autres Veldra 6 s.
     catalogue_remote_search: () => new Promise((done) => setTimeout(() => done({ asked: 3, answered: 3, added: 0 }), slowSearch ? 6000 : 600)),
     catalogue_search: async ({ query: q }) => {
-        // « Charger plus » suivi : étapes simulées (voir `catalogue_etape`).
+        // « Charger plus » suivi : étapes simulées (voir `catalogue_step`).
         if (q.suivi) {
             previewSteps.set(q.suivi, Date.now());
             if (slowSearch) await new Promise((done) => setTimeout(done, PREVIEW_STEPS.at(-1)));
@@ -359,7 +359,7 @@ const commands = {
             { id: others[1]?.id ?? id, publisher_name: 'CinéPhil', publisher_fingerprint: 'A07C', origin: 'pair', size_bytes: f.size_bytes, peers: 7, rank: 'neutre', chosen: false },
         ];
     },
-    catalogue_fiche: ({ id }) => {
+    catalogue_listing: ({ id }) => {
         const f = FICHES.find((x) => x.id === id);
         const keys = { film: ['realisation', 'duree'], serie: ['saison', 'episodes'], musique: ['artiste', 'pistes'], livre: ['auteur', 'format'], document: ['format'], logiciel: ['version', 'systemes'], jeu: ['studio'], image: ['nombre'] };
         // Nosferatu : torrent piégé (un .exe), pour l'alerte des exécutables.
@@ -367,16 +367,16 @@ const commands = {
         return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...ficheExtra(f) };
     },
     // Notes et avis : une fiche déjà notée par deux personnes.
-    fiche_reviews: () => previewReviews(),
-    fiche_review_write: ({ rating, text, pseudo }) => {
+    listing_reviews: () => previewReviews(),
+    listing_review_write: ({ rating, text, pseudo }) => {
         myReview = { author: 'a'.repeat(64), author_name: pseudo || 'Anonyme', author_fingerprint: '4F2A', rating, text, written_at: Math.floor(Date.now() / 1000), mine: true };
         return previewReviews();
     },
-    fiche_review_withdraw: () => {
+    listing_review_withdraw: () => {
         myReview = null;
         return previewReviews();
     },
-    catalogue_fiche_recheck: async ({ id }) => {
+    catalogue_listing_recheck: async ({ id }) => {
         await new Promise((resolve) => { setTimeout(resolve, 1500); });
         const now = Math.floor(Date.now() / 1000);
         if (id.startsWith('d1') || id.startsWith('d2')) return { health: { peers: 14, checked_at: now, alive_at: now }, hidden: false };
@@ -641,18 +641,18 @@ const commands = {
             ],
         };
     },
-    maj_status: () => ({ ...maj, app_build: 1764868800 }),
-    maj_check: () => majCheck(),
-    maj_set_source: ({ source }) => Object.assign(maj, {
+    update_status: () => ({ ...maj, app_build: 1764868800 }),
+    update_check: () => majCheck(),
+    update_set_source: ({ source }) => Object.assign(maj, {
         source,
         state: source === 'aucune' ? 'desactivees' : 'a_jour',
         github: source === 'github' ? maj.latest : null,
     }),
-    maj_set_auto: ({ auto }) => Object.assign(maj, { auto }),
-    maj_install: () => Object.assign(maj, { pending: null, state: 'installee', message: 'Version 7c43686 installée, redémarrage…' }),
-    maj_set_creator: () => Object.assign(maj, { creator: true }),
-    maj_forget_creator: () => Object.assign(maj, { creator: false }),
-    maj_countersign: () => Object.assign(maj, { latest: { ...maj.latest, legacy: true } }),
+    update_set_auto: ({ auto }) => Object.assign(maj, { auto }),
+    update_install: () => Object.assign(maj, { pending: null, state: 'installee', message: 'Version 7c43686 installée, redémarrage…' }),
+    update_set_creator: () => Object.assign(maj, { creator: true }),
+    update_forget_creator: () => Object.assign(maj, { creator: false }),
+    update_countersign: () => Object.assign(maj, { latest: { ...maj.latest, legacy: true } }),
     app_restart: () => null,
     interface_set: ({ prefs }) => { interfacePrefs = prefs; return prefs; },
     api_keys: () => ['tmdb', 'acoustid', 'igdb_client_id', 'igdb_client_secret', 'google_books', 'opensubtitles'].map((id) => ({ id, hint: keys[id]?.slice(-4) ?? null })),
@@ -673,8 +673,8 @@ const commands = {
         return m;
     },
     // Salon d'une fiche : deux messages déjà là, une personne masquable.
-    fiche_chat: () => ({ room: 'ab'.repeat(20), me: ME, messages: ficheChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) }),
-    fiche_chat_send: ({ text, replyTo }) => {
+    listing_chat: () => ({ room: 'ab'.repeat(20), me: ME, messages: ficheChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) }),
+    listing_chat_send: ({ text, replyTo }) => {
         const sent = { ...message(ME, session?.pseudo ?? 'moi', text, replyTo), room: 'ab'.repeat(20) };
         ficheChatMessages.push(sent);
         return { room: sent.room, sent, messages: ficheChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) };

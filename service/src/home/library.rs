@@ -602,7 +602,7 @@ mod tests {
     }
 
     #[test]
-    fn range_un_film_et_ses_sous_titres() {
+    fn files_a_movie_and_its_subtitles() {
         let m = Meta {
             category: "film".into(),
             title: "Dune: Part Two".into(),
@@ -625,7 +625,7 @@ mod tests {
     }
 
     #[test]
-    fn range_une_saison() {
+    fn files_a_season() {
         let m = Meta::from_name("Pioneer.One.S01.720p.WEB.x264-GRP");
         assert_eq!(m.category, "serie");
         let f = files(&[
@@ -644,7 +644,7 @@ mod tests {
     }
 
     #[test]
-    fn aucun_chemin_ne_sort_de_la_racine() {
+    fn no_path_escapes_the_root() {
         let mut c = Config::default();
         c.model = "perso".into();
         c.templates
@@ -669,7 +669,7 @@ mod tests {
     }
 
     #[test]
-    fn cree_des_liens_physiques() {
+    fn creates_hard_links() {
         let dir = std::env::temp_dir().join(format!("veldra-rangement-{}", std::process::id()));
         let dl = dir.join("dl");
         std::fs::create_dir_all(dl.join("Film")).unwrap();

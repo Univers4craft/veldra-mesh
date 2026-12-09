@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
 
 use super::Details;
 use crate::import::classify::{self, Contents};
@@ -51,7 +51,7 @@ pub fn body(
     category: Option<Category>,
     pseudo: &str,
     publisher: &str,
-) -> Result<FicheBody, String> {
+) -> Result<ListingBody, String> {
     if d.private == Some(true) {
         return Err(PRIVATE.into());
     }
@@ -105,7 +105,7 @@ pub fn body(
     details.insert("fichiers".into(), format!("{files} fichier{plural}"));
     details.insert("torrent".into(), clip(name, 200));
     let pseudo = pseudo.trim();
-    Ok(FicheBody {
+    Ok(ListingBody {
         version: FORMAT_VERSION,
         category: category.unwrap_or_else(|| classify::guess(name, &contents)),
         title: clip(if title.is_empty() { name } else { &title }, 200),
@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn fiche_d_un_film() {
+    fn movie_listing() {
         let b = body(&film(), None, " Damien ", &"a".repeat(64)).unwrap();
         assert_eq!(b.category, Category::Film);
         assert_eq!(b.title, "Big Buck Bunny");
@@ -163,7 +163,7 @@ mod tests {
     }
 
     #[test]
-    fn torrents_prives_ou_incomplets_refuses() {
+    fn private_or_incomplete_torrents_refused() {
         let publisher = "a".repeat(64);
         let private = Details {
             private: Some(true),
@@ -196,7 +196,7 @@ mod tests {
     }
 
     #[test]
-    fn categorie_choisie_et_pseudo_vide() {
+    fn chosen_category_and_empty_pseudo() {
         let b = body(&film(), Some(Category::Document), "", &"a".repeat(64)).unwrap();
         assert_eq!(b.category, Category::Document);
         assert_eq!(b.publisher_name, "Anonyme");

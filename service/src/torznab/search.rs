@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 
 use super::{titles, Context};
 use crate::catalogue::{SearchQuery, TorznabRow, PAGE_MAX};
@@ -109,10 +109,10 @@ impl Kind {
     fn categories(self) -> Vec<Category> {
         match self {
             Kind::Search => Vec::new(),
-            Kind::Tv => vec![Category::Serie],
+            Kind::Tv => vec![Category::Series],
             Kind::Movie => vec![Category::Film],
-            Kind::Music => vec![Category::Musique],
-            Kind::Book => vec![Category::Livre],
+            Kind::Music => vec![Category::Music],
+            Kind::Book => vec![Category::Book],
         }
     }
 }
@@ -121,12 +121,12 @@ impl Kind {
 pub fn torznab_category(category: &str) -> u32 {
     match Category::parse(category) {
         Some(Category::Film) => 2000,
-        Some(Category::Serie) => 5000,
-        Some(Category::Musique) => 3000,
-        Some(Category::Livre) => 7000,
-        Some(Category::Logiciel) => 4000,
-        Some(Category::Jeu) => 4050,
-        Some(Category::Document | Category::Image | Category::Autre) | None => 8000,
+        Some(Category::Series) => 5000,
+        Some(Category::Music) => 3000,
+        Some(Category::Book) => 7000,
+        Some(Category::Software) => 4000,
+        Some(Category::Game) => 4050,
+        Some(Category::Document | Category::Image | Category::Other) | None => 8000,
     }
 }
 
@@ -134,15 +134,15 @@ pub fn torznab_category(category: &str) -> u32 {
 /// X (6000) n'a pas de catégorie à lui : rien.
 fn categories_of(cat: u32) -> &'static [Category] {
     match cat {
-        1000..=1999 | 4050 => &[Category::Jeu],
+        1000..=1999 | 4050 => &[Category::Game],
         2000..=2999 => &[Category::Film],
-        3000..=3999 => &[Category::Musique],
-        4000..=4999 => &[Category::Logiciel],
-        5000..=5999 => &[Category::Serie],
-        7000 => &[Category::Livre, Category::Document],
+        3000..=3999 => &[Category::Music],
+        4000..=4999 => &[Category::Software],
+        5000..=5999 => &[Category::Series],
+        7000 => &[Category::Book, Category::Document],
         7010 => &[Category::Document],
-        7001..=7999 => &[Category::Livre],
-        8000..=8999 => &[Category::Document, Category::Image, Category::Autre],
+        7001..=7999 => &[Category::Book],
+        8000..=8999 => &[Category::Document, Category::Image, Category::Other],
         _ => &[],
     }
 }
@@ -208,7 +208,7 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
     if ids.len() < FEW && ask.offset == 0 && text.chars().count() >= 2 {
         let category = (wanted.len() == 1).then(|| wanted[0]);
         let outcome =
-            crate::recherche::ask(&ctx.peers, &ctx.catalogue, &ctx.settings, &text, category);
+            crate::peer_search::ask(&ctx.peers, &ctx.catalogue, &ctx.settings, &text, category);
         if outcome.added > 0 {
             (ids, exact) = gather(ctx, &plan)?;
         }
@@ -475,16 +475,16 @@ mod tests {
     use std::sync::{Arc, Mutex, RwLock};
 
     #[test]
-    fn cherche_dans_le_catalogue() {
+    fn searches_the_catalog() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite3");
         let c = Catalogue::open(&path).unwrap();
         crate::testdata::seed(&c).unwrap();
         let now = crate::import::text::now();
-        let serie = Some(Category::Serie);
+        let series = Some(Category::Series);
         add_for_tests(
             &c,
-            serie,
+            series,
             "Zorglub",
             Some("Zorglub.S01E02.1080p.WEB"),
             'a',
@@ -492,7 +492,7 @@ mod tests {
         );
         add_for_tests(
             &c,
-            serie,
+            series,
             "Zorglub",
             Some("Zorglub.S01.MULTI.1080p"),
             'b',
@@ -500,7 +500,7 @@ mod tests {
         );
         add_for_tests(
             &c,
-            serie,
+            series,
             "Zorglub",
             Some("Zorglub.S02E01.720p"),
             'c',
@@ -589,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn lit_les_parametres() {
+    fn reads_the_parameters() {
         let ask = Ask::parse(
             "t=tvsearch&apikey=abc&q=The%20Office&season=S02&ep=3&cat=5000,5040&limit=500&tvdbid=73244",
         );
@@ -611,7 +611,7 @@ mod tests {
     }
 
     #[test]
-    fn annee_d_un_film() {
+    fn year_of_a_movie() {
         assert_eq!(
             split_year("Dune 2021", Kind::Movie),
             ("Dune".into(), Some(2021))
@@ -630,9 +630,9 @@ mod tests {
     #[test]
     fn categories_torznab() {
         assert_eq!(categories_of(2040), &[Category::Film]);
-        assert_eq!(categories_of(5070), &[Category::Serie]);
-        assert_eq!(categories_of(4050), &[Category::Jeu]);
-        assert_eq!(categories_of(4010), &[Category::Logiciel]);
+        assert_eq!(categories_of(5070), &[Category::Series]);
+        assert_eq!(categories_of(4050), &[Category::Game]);
+        assert_eq!(categories_of(4010), &[Category::Software]);
         assert!(categories_of(6000).is_empty());
         assert_eq!(torznab_category("serie"), 5000);
         assert_eq!(torznab_category("jeu"), 4050);
@@ -640,7 +640,7 @@ mod tests {
     }
 
     #[test]
-    fn saison_et_episode() {
+    fn season_and_episode() {
         let e = |season, episode| Episode {
             season,
             episode,

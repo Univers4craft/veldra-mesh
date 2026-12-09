@@ -3,7 +3,7 @@
 //! n'a pas trouvés.
 
 use rusqlite::params;
-use veldra_core::fiche::Fiche;
+use veldra_core::listing::Listing;
 
 use super::Catalogue;
 
@@ -20,7 +20,7 @@ impl Catalogue {
         prefix: &str,
         version: u32,
         limit: u32,
-    ) -> rusqlite::Result<Vec<(Fiche, String)>> {
+    ) -> rusqlite::Result<Vec<(Listing, String)>> {
         self.init_enrich()?;
         let mut stmt = self.db.prepare(
             "SELECT json, origin FROM fiches
@@ -49,7 +49,7 @@ impl Catalogue {
         games_version: u32,
         retry_before: u64,
         with_games: bool,
-    ) -> rusqlite::Result<Vec<(Fiche, String)>> {
+    ) -> rusqlite::Result<Vec<(Listing, String)>> {
         self.init_enrich()?;
         let mut stmt = self.db.prepare(
             "SELECT json, origin FROM fiches
@@ -106,14 +106,14 @@ impl Catalogue {
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use super::*;
     use crate::catalogue::source_key;
 
-    fn fiche(id: &Identity, title: &str, category: Category) -> Fiche {
-        FicheBody {
+    fn listing(id: &Identity, title: &str, category: Category) -> Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category,
             title: title.into(),
@@ -135,17 +135,17 @@ mod tests {
     }
 
     #[test]
-    fn fiches_pour_les_autres_sources() {
+    fn listings_for_the_other_sources() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
-        let album = fiche(&id, "Polaris", Category::Musique);
-        let serie = fiche(&id, "Prison School", Category::Serie);
+        let album = listing(&id, "Polaris", Category::Music);
+        let series = listing(&id, "Prison School", Category::Series);
         c.insert(&album, "src1").unwrap();
-        c.insert(&serie, "moi").unwrap();
+        c.insert(&series, "moi").unwrap();
         // Les images n'ont pas de source d'infos.
-        c.insert(&fiche(&id, "Photo", Category::Image), "src1")
+        c.insert(&listing(&id, "Photo", Category::Image), "src1")
             .unwrap();
-        c.insert(&fiche(&id, "Pair", Category::Musique), "pair")
+        c.insert(&listing(&id, "Pair", Category::Music), "pair")
             .unwrap();
         let titles = |c: &Catalogue| -> Vec<String> {
             c.missing_meta(10, 1, 1, 100, true)
@@ -156,7 +156,7 @@ mod tests {
         };
         // La série attend d'abord TMDB.
         assert_eq!(titles(&c), ["Polaris"]);
-        c.mark_tried(&source_key(&serie).unwrap(), 150, 4).unwrap();
+        c.mark_tried(&source_key(&series).unwrap(), 150, 4).unwrap();
         assert_eq!(titles(&c).len(), 2);
         let key = format!("{TRIED_PREFIX}{}", source_key(&album).unwrap());
         c.mark_tried(&key, 150, 1).unwrap();
@@ -164,16 +164,16 @@ mod tests {
     }
 
     #[test]
-    fn jeux_sans_igdb_puis_relance() {
+    fn games_without_igdb_then_rerun() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
-        let jeu = fiche(&id, "Celeste", Category::Jeu);
-        c.insert(&jeu, "src1").unwrap();
+        let game = listing(&id, "Celeste", Category::Game);
+        c.insert(&game, "src1").unwrap();
         // Sans clés IGDB, le jeu n'est pas proposé (donc pas marqué essayé).
         assert!(c.missing_meta(10, 1, 1, 100, false).unwrap().is_empty());
         assert_eq!(c.missing_meta(10, 1, 1, 100, true).unwrap().len(), 1);
         // Essayé sans succès, puis relancé : il revient.
-        let key = format!("{TRIED_PREFIX}{}", source_key(&jeu).unwrap());
+        let key = format!("{TRIED_PREFIX}{}", source_key(&game).unwrap());
         c.mark_tried(&key, 150, 1).unwrap();
         assert!(c.missing_meta(10, 1, 1, 100, true).unwrap().is_empty());
         // Nouvelle recherche des jeux : retenté, sans toucher aux autres.

@@ -94,7 +94,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lit_les_marques_de_version() {
+    fn reads_version_marks() {
         assert_eq!(
             of("300.2006.MULTi.1080p.BluRay.x265-GROUPE").as_deref(),
             Some("1080p · MULTI · BluRay · x265")

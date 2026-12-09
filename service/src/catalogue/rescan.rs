@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use super::meta::TRIED_PREFIX as META_PREFIX;
 use super::Catalogue;
-use crate::meta::CLASSE_TRIED_PREFIX;
+use crate::meta::CLASS_TRIED_PREFIX;
 
 /// Avancement lu par l'interface.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -98,7 +98,7 @@ impl Catalogue {
                  JOIN enrich_tried t ON t.source = '{META_PREFIX}' || r.src WHERE r.meta
              UNION ALL
                  SELECT t.source, t.at, t.version FROM rescan_items r
-                 JOIN enrich_tried t ON t.source = '{CLASSE_TRIED_PREFIX}' || r.src WHERE r.classe;
+                 JOIN enrich_tried t ON t.source = '{CLASS_TRIED_PREFIX}' || r.src WHERE r.classe;
              DELETE FROM enrich_tried WHERE source IN (SELECT source FROM rescan_backup);"
         ))?;
         tx.execute(
@@ -156,10 +156,10 @@ impl Catalogue {
                  (r.tmdb = 0 OR {tmdb} OR NOT {INCOMPLETE} OR f.category NOT IN ('film', 'serie')
                   OR EXISTS (SELECT 1 FROM complements c WHERE c.fiche_id = f.id))
                  AND (r.meta = 0 OR {meta} OR NOT {INCOMPLETE})
-                 AND (r.classe = 0 OR {classe} OR f.category != 'autre'))",
+                 AND (r.classe = 0 OR {class} OR f.category != 'autre'))",
             tmdb = tried(""),
             meta = tried(META_PREFIX),
-            classe = tried(CLASSE_TRIED_PREFIX),
+            class = tried(CLASS_TRIED_PREFIX),
         );
         self.db
             .query_row(&sql, [started as i64], |r| r.get::<_, i64>(0))
@@ -208,19 +208,19 @@ impl Catalogue {
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use super::*;
     use crate::catalogue::source_key;
 
-    fn fiche(
+    fn listing(
         key: &Identity,
         category: Category,
         title: &str,
         image: bool,
-    ) -> veldra_core::fiche::Fiche {
-        FicheBody {
+    ) -> veldra_core::listing::Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category,
             title: title.into(),
@@ -246,21 +246,21 @@ mod tests {
     }
 
     #[test]
-    fn rescan_suivi_puis_annule() {
+    fn rescan_tracked_then_cancelled() {
         let c = Catalogue::in_memory().unwrap();
         let key = Identity::generate();
         let mine = key.public_key_hex();
-        let film = fiche(&key, Category::Film, "film", false);
-        let livre = fiche(&key, Category::Livre, "livre", false);
-        let complet = fiche(&key, Category::Musique, "complet", true);
-        let autre = fiche(&key, Category::Autre, "autre", false);
-        for f in [&film, &livre, &complet, &autre] {
+        let film = listing(&key, Category::Film, "film", false);
+        let book = listing(&key, Category::Book, "livre", false);
+        let complete = listing(&key, Category::Music, "complet", true);
+        let other = listing(&key, Category::Other, "autre", false);
+        for f in [&film, &book, &complete, &other] {
             c.insert(f, "archive").unwrap();
         }
         let (sf, sl, sa) = (
             source_key(&film).unwrap(),
-            source_key(&livre).unwrap(),
-            source_key(&autre).unwrap(),
+            source_key(&book).unwrap(),
+            source_key(&other).unwrap(),
         );
         c.mark_tried(&sf, 50, 5).unwrap();
         c.mark_tried(&format!("{META_PREFIX}{sl}"), 50, 3).unwrap();
@@ -278,7 +278,7 @@ mod tests {
 
         // Le livre est repris, la fiche « Autre » est rangée en logiciel.
         c.mark_tried(&format!("{META_PREFIX}{sl}"), 120, 3).unwrap();
-        c.mark_tried(&format!("{CLASSE_TRIED_PREFIX}{sa}"), 120, 2)
+        c.mark_tried(&format!("{CLASS_TRIED_PREFIX}{sa}"), 120, 2)
             .unwrap();
         assert_eq!(c.rescan_progress().unwrap().unwrap().done, 2);
         // Le film n'est repris que par TMDB : il manque les autres sources.
@@ -302,12 +302,12 @@ mod tests {
     }
 
     #[test]
-    fn annuler_remet_les_anciens_essais() {
+    fn cancel_restores_the_old_attempts() {
         let c = Catalogue::in_memory().unwrap();
         let key = Identity::generate();
-        let livre = fiche(&key, Category::Livre, "livre", false);
-        c.insert(&livre, "archive").unwrap();
-        let tried = format!("{META_PREFIX}{}", source_key(&livre).unwrap());
+        let book = listing(&key, Category::Book, "livre", false);
+        c.insert(&book, "archive").unwrap();
+        let tried = format!("{META_PREFIX}{}", source_key(&book).unwrap());
         c.mark_tried(&tried, 50, 3).unwrap();
         assert_eq!(
             c.rescan_begin(&key.public_key_hex(), false, 100).unwrap(),
@@ -320,14 +320,14 @@ mod tests {
     }
 
     #[test]
-    fn fin_garde_le_chiffre() {
+    fn end_keeps_the_figure() {
         let c = Catalogue::in_memory().unwrap();
         let key = Identity::generate();
-        let livre = fiche(&key, Category::Livre, "livre", false);
-        c.insert(&livre, "archive").unwrap();
+        let book = listing(&key, Category::Book, "livre", false);
+        c.insert(&book, "archive").unwrap();
         c.rescan_begin(&key.public_key_hex(), false, 100).unwrap();
         c.mark_tried(
-            &format!("{META_PREFIX}{}", source_key(&livre).unwrap()),
+            &format!("{META_PREFIX}{}", source_key(&book).unwrap()),
             105,
             3,
         )

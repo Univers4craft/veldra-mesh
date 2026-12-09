@@ -86,7 +86,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn coupe_apres_trois_echecs() {
+    fn cuts_off_after_three_failures() {
         let p = Pace::new(0);
         for _ in 0..3 {
             assert!(p.open());

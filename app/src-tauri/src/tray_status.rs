@@ -93,7 +93,7 @@ pub fn fetch_catalogue() -> Option<Catalogue> {
 
 /// Les quatre lignes d'information du menu.
 pub fn lines(live: &Live, cat: Option<&Catalogue>, lang: Lang) -> [String; 4] {
-    let fiches = match cat {
+    let listings = match cat {
         None => lang.pick("Catalogue : …", "Catalogue: …").to_owned(),
         Some(c) => {
             let n = number(c.total, lang);
@@ -126,7 +126,7 @@ pub fn lines(live: &Live, cat: Option<&Catalogue>, lang: Lang) -> [String; 4] {
         "coupe" => lang.pick("VPN : coupé, trafic bloqué", "VPN: down, traffic blocked"),
         _ => lang.pick("VPN : non utilisé", "VPN: not used"),
     };
-    [fiches, net, downloads, vpn.to_owned()]
+    [listings, net, downloads, vpn.to_owned()]
 }
 
 /// Bulle de l'icône (Windows ; ignorée par AppIndicator sous Linux).
@@ -173,7 +173,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nombres_et_debits() {
+    fn numbers_and_rates() {
         assert_eq!(number(12_345, Lang::Fr), "12\u{202f}345");
         assert_eq!(number(1_234_567, Lang::En), "1,234,567");
         assert_eq!(number(999, Lang::Fr), "999");
@@ -182,7 +182,7 @@ mod tests {
     }
 
     #[test]
-    fn lignes() {
+    fn status_lines() {
         let live = Live {
             net: NetStatus {
                 state: "connecte".into(),

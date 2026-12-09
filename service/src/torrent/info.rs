@@ -47,10 +47,11 @@ pub struct TorrentInfo {
     /// Site d'où les morceaux arrivent en ce moment (sources web).
     pub web_host: Option<String>,
     /// Durée de partage choisie (voir `duree`). Absente : sans fin.
-    pub seed: Option<super::duree::SeedInfo>,
+    pub seed: Option<super::duration::SeedInfo>,
     /// Demande aux Veldra connectés quand personne n'est trouvé (voir
     /// `partageurs`). Absente : pas encore demandé.
-    pub entraide: Option<crate::partageurs::Etat>,
+    #[serde(rename = "entraide")]
+    pub mutual_aid: Option<crate::sharers::State>,
 }
 
 const MIB: f64 = 1024.0 * 1024.0;
@@ -117,7 +118,7 @@ pub fn of(h: &ManagedTorrent, watch: &Watch, listening: bool, now: Instant) -> T
         executables: None,
         web_host: None,
         seed: None,
-        entraide: None,
+        mutual_aid: None,
         id,
     };
     // Morceaux reçus des sources web : le moteur, mis de côté, ne les voit
@@ -182,6 +183,6 @@ pub fn pending(
         executables: None,
         web_host: None,
         seed: None,
-        entraide: None,
+        mutual_aid: None,
     }
 }

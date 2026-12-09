@@ -123,7 +123,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_l_edition_complete() {
+    fn picks_the_complete_edition() {
         let json: Value = serde_json::from_str(
             r#"{"items":[
                 {"id":"a","volumeInfo":{"title":"Psychopompe","authors":["Amélie Nothomb"]}},

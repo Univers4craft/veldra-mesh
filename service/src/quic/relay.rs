@@ -226,7 +226,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses_de_relais_acceptees() {
+    fn relay_addresses_accepted() {
         assert!(parse_url("http://8.8.8.8:47812/", false).is_some());
         assert!(parse_url("http://8.8.8.8:47812", false).is_some());
         assert!(parse_url("https://8.8.8.8:47812/", false).is_none());
@@ -239,7 +239,7 @@ mod tests {
     }
 
     #[test]
-    fn un_rendez_vous_de_relais_par_jour() {
+    fn one_relay_rendezvous_per_day() {
         assert_ne!(
             info_hash_for("2026-12-05", ""),
             info_hash_for("2026-12-06", "")
@@ -251,7 +251,7 @@ mod tests {
     }
 
     #[test]
-    fn le_mot_de_reseau_deplace_aussi_le_rendez_vous_des_relais() {
+    fn network_word_also_moves_the_relay_rendezvous() {
         assert_eq!(
             info_hash_for("2026-12-05", ""),
             sha1_smol::Sha1::from("veldra:relais-iroh:v1:2026-12-05")
@@ -267,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn la_decouverte_d_adresse_est_au_port_plus_cinq() {
+    fn address_discovery_is_at_port_plus_five() {
         let url = url_for("8.8.8.8:47812".parse().unwrap()).unwrap();
         assert_eq!(config_for(url).quic.unwrap().port, 47817);
     }

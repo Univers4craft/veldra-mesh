@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 
 use crate::release_name;
 
@@ -141,10 +141,10 @@ pub fn guess(name: &str, files: &Contents) -> Category {
     let game = has(&GAME_WORDS) && !video_marks;
     if share(&VIDEO) >= SURE {
         if game {
-            return Category::Jeu;
+            return Category::Game;
         }
         return if release.series || files.videos >= EPISODES {
-            Category::Serie
+            Category::Series
         } else {
             Category::Film
         };
@@ -152,28 +152,28 @@ pub fn guess(name: &str, files: &Contents) -> Category {
     if share(&AUDIO) >= SURE {
         // Livre audio : de l'audio, mais un livre.
         return if has(&BOOK_WORDS) {
-            Category::Livre
+            Category::Book
         } else {
-            Category::Musique
+            Category::Music
         };
     }
     if share(&BOOK) >= SURE {
-        return Category::Livre;
+        return Category::Book;
     }
     if share(&GAME) >= SURE {
-        return Category::Jeu;
+        return Category::Game;
     }
     if share(&SOFTWARE) >= SURE || share(&PACKED) >= SURE {
         if game {
-            return Category::Jeu;
+            return Category::Game;
         }
         if has(&SOFTWARE_WORDS) || share(&SOFTWARE) >= SURE {
-            return Category::Logiciel;
+            return Category::Software;
         }
     }
     if share(&DOCUMENT) >= SURE {
         return if has(&BOOK_WORDS) {
-            Category::Livre
+            Category::Book
         } else {
             Category::Document
         };
@@ -183,13 +183,13 @@ pub fn guess(name: &str, files: &Contents) -> Category {
     }
     // Fichiers mélangés ou inconnus : le nom seul, s'il est clair.
     if game {
-        Category::Jeu
+        Category::Game
     } else if has(&MUSIC_WORDS) {
-        Category::Musique
+        Category::Music
     } else if release.series {
-        Category::Serie
+        Category::Series
     } else {
-        Category::Autre
+        Category::Other
     }
 }
 
@@ -226,19 +226,19 @@ pub fn by_name(name: &str) -> Option<Category> {
     let release = release_name::parse(name);
     let video = has(&VIDEO_WORDS) || ext(&VIDEO);
     if ext(&GAME) || (has(&GAME_WORDS) && !video && !release.series) {
-        return Some(Category::Jeu);
+        return Some(Category::Game);
     }
     if has(&SOFTWARE_WORDS) || ext(&SOFTWARE) || words.contains(&"préactivé") {
-        return Some(Category::Logiciel);
+        return Some(Category::Software);
     }
     if has(&BOOK_WORDS) || ext(&BOOK) {
-        return Some(Category::Livre);
+        return Some(Category::Book);
     }
     if has(&MUSIC_WORDS) || ext(&AUDIO) {
-        return Some(Category::Musique);
+        return Some(Category::Music);
     }
     if release.series {
-        return Some(Category::Serie);
+        return Some(Category::Series);
     }
     if video {
         return Some(Category::Film);
@@ -261,48 +261,51 @@ mod tests {
     const GB: u64 = 1024 * 1024 * 1024;
 
     #[test]
-    fn devine_la_categorie() {
+    fn guesses_the_category() {
         let film = files(&[("Dune.mkv", 4 * GB), ("Dune.nfo", 10)]);
         assert_eq!(guess("Dune.Part.Two.2024.1080p", &film), Category::Film);
-        let saison = files(&[
+        let season = files(&[
             ("e01.mkv", GB),
             ("e02.mkv", GB),
             ("e03.mkv", GB),
             ("e04.mkv", GB),
         ]);
-        assert_eq!(guess("Prison School 720p FRENCH", &saison), Category::Serie);
+        assert_eq!(
+            guess("Prison School 720p FRENCH", &season),
+            Category::Series
+        );
         let un_episode = files(&[("x.mkv", GB)]);
         assert_eq!(
             guess("Fallout.2024.S02E07.FRENCH", &un_episode),
-            Category::Serie
+            Category::Series
         );
         let album = files(&[("01.flac", 30_000_000), ("cover.jpg", 500_000)]);
-        assert_eq!(guess("Michel Sardou - Best Of", &album), Category::Musique);
-        let livre_audio = files(&[("01.mp3", 30_000_000)]);
-        assert_eq!(guess("Dumas LibriVox", &livre_audio), Category::Livre);
-        let jeu = files(&[("setup.exe", 10_000_000), ("data.bin", 4 * GB)]);
-        assert_eq!(guess("Hades II [FitGirl Repack]", &jeu), Category::Jeu);
-        let logiciel = files(&[("setup.exe", 400_000_000)]);
-        assert_eq!(guess("Filmora 14 x64", &logiciel), Category::Logiciel);
+        assert_eq!(guess("Michel Sardou - Best Of", &album), Category::Music);
+        let audiobook = files(&[("01.mp3", 30_000_000)]);
+        assert_eq!(guess("Dumas LibriVox", &audiobook), Category::Book);
+        let game = files(&[("setup.exe", 10_000_000), ("data.bin", 4 * GB)]);
+        assert_eq!(guess("Hades II [FitGirl Repack]", &game), Category::Game);
+        let software = files(&[("setup.exe", 400_000_000)]);
+        assert_eq!(guess("Filmora 14 x64", &software), Category::Software);
         let archive = files(&[("pack.zip", GB)]);
-        assert_eq!(guess("Pack effets", &archive), Category::Autre);
+        assert_eq!(guess("Pack effets", &archive), Category::Other);
         let revue = files(&[("n42.pdf", 20_000_000)]);
         assert_eq!(guess("Science et Vie 42", &revue), Category::Document);
         let bd = files(&[("t1.cbz", 90_000_000)]);
-        assert_eq!(guess("Asterix", &bd), Category::Livre);
-        assert_eq!(guess("Inconnu", &Contents::default()), Category::Autre);
+        assert_eq!(guess("Asterix", &bd), Category::Book);
+        assert_eq!(guess("Inconnu", &Contents::default()), Category::Other);
     }
 
     #[test]
-    fn devine_d_apres_le_nom() {
-        assert_eq!(by_name("Hades II [FitGirl Repack]"), Some(Category::Jeu));
+    fn guesses_from_the_name() {
+        assert_eq!(by_name("Hades II [FitGirl Repack]"), Some(Category::Game));
         assert_eq!(
             by_name("Deadpool.2016.REPACK.FRENCH.1080p.BluRay.x264"),
             Some(Category::Film)
         );
         assert_eq!(
             by_name("One.Piece.S01.REPACK.MULTi.1080p.WEB"),
-            Some(Category::Serie)
+            Some(Category::Series)
         );
         assert_eq!(
             by_name("The.Matrix.Reloaded.2003.1080p.BluRay"),
@@ -310,16 +313,16 @@ mod tests {
         );
         assert_eq!(
             by_name("[ Torrent911.io ] Nitro PDF Pro 14.13 Win Multi x64 Préactivé"),
-            Some(Category::Logiciel)
+            Some(Category::Software)
         );
         assert_eq!(
             by_name("Dune.Part.Two.2024.1080p.WEB-DL"),
             Some(Category::Film)
         );
-        assert_eq!(by_name("Fallout.S02E07.FRENCH"), Some(Category::Serie));
+        assert_eq!(by_name("Fallout.S02E07.FRENCH"), Some(Category::Series));
         assert_eq!(
             by_name("Michel Sardou - Discographie"),
-            Some(Category::Musique)
+            Some(Category::Music)
         );
         assert_eq!(by_name("Revo Uninstaller Pro 4.1.5"), None);
     }

@@ -4,16 +4,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod account;
-mod avis;
+mod app_log;
 mod backup;
-mod boutique;
 mod commands;
 mod creator;
 mod firewall;
 mod fullscreen;
 mod home;
 mod instance;
-mod journal;
 mod keycheck;
 mod keyhelper;
 mod media;
@@ -21,9 +19,11 @@ mod messaging;
 mod offline_catalogue;
 mod plugins;
 mod proxy;
+mod reviews;
 mod seedbox;
-mod serveur;
+mod server;
 mod service;
+mod shop;
 mod state;
 mod system;
 mod torrent_file;
@@ -53,7 +53,7 @@ fn open_main_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
-    journal::catch_panics();
+    app_log::catch_panics();
     #[cfg(target_os = "linux")]
     linux_rendering_workaround();
     if let Some(url) = trailer::requested() {
@@ -69,10 +69,10 @@ fn main() {
     // connexion.
     tray_notify::remember_launch();
     if instance::already_open() {
-        journal::write("fenêtre déjà ouverte : ramenée devant");
+        app_log::write("fenêtre déjà ouverte : ramenée devant");
         return;
     }
-    journal::write(&format!(
+    app_log::write(&format!(
         "démarrage de la fenêtre, version {}",
         veldra_core::release::VERSION
     ));
@@ -81,7 +81,7 @@ fn main() {
         .manage(state::AppState::new())
         // Fichiers des fonds de la Boutique, lus hors du fil de la fenêtre.
         .register_asynchronous_uri_scheme_protocol("boutique", |_ctx, request, responder| {
-            std::thread::spawn(move || responder.respond(boutique::respond(&request)));
+            std::thread::spawn(move || responder.respond(shop::respond(&request)));
         })
         // Fichiers des téléchargements : visionneuse close, lecture en cours de route.
         .register_asynchronous_uri_scheme_protocol("media", |_ctx, request, responder| {
@@ -145,13 +145,13 @@ fn main() {
             backup::backup_pick,
             backup::backup_restore,
             proxy::catalogue_search,
-            proxy::catalogue_etape,
+            proxy::catalogue_step,
             proxy::catalogue_remote_search,
             proxy::vpn_status,
             proxy::vpn_wireguard_import,
             proxy::vpn_wireguard_remove,
-            proxy::catalogue_fiche,
-            proxy::catalogue_fiche_recheck,
+            proxy::catalogue_listing,
+            proxy::catalogue_listing_recheck,
             proxy::trailer_open,
             proxy::catalogue_torrent,
             proxy::catalogue_image,
@@ -188,33 +188,33 @@ fn main() {
             torznab::torznab_get,
             torznab::torznab_renew_key,
             torznab::torznab_set_lan,
-            serveur::serveur_get,
-            serveur::serveur_save,
-            serveur::serveur_delete,
-            serveur::serveur_connect,
-            serveur::serveur_disconnect,
-            serveur::serveur_trust,
-            serveur::serveur_firewall,
-            serveur::serveur_install,
-            serveur::serveur_uninstall,
-            serveur::serveur_job,
-            serveur::serveur_state,
-            serveur::serveur_config,
-            serveur::serveur_journal,
-            serveur::serveur_action,
-            serveur::serveur_torznab,
-            serveur::serveur_prepared_token,
-            serveur::serveur_find,
-            serveur::serveur_adopt,
-            serveur::serveur_save_text,
-            serveur::serveur_web_account,
-            serveur::serveur_web_page,
-            serveur::serveur_web_open,
-            serveur::serveur_alerts,
-            serveur::serveur_alerts_save,
-            serveur::serveur_key_info,
-            serveur::serveur_key_save,
-            serveur::serveur_key_restore,
+            server::server_get,
+            server::server_save,
+            server::server_delete,
+            server::server_connect,
+            server::server_disconnect,
+            server::server_trust,
+            server::server_firewall,
+            server::server_install,
+            server::server_uninstall,
+            server::server_job,
+            server::server_state,
+            server::server_config,
+            server::server_log,
+            server::server_action,
+            server::server_torznab,
+            server::server_prepared_token,
+            server::server_find,
+            server::server_adopt,
+            server::server_save_text,
+            server::server_web_account,
+            server::server_web_page,
+            server::server_web_open,
+            server::server_alerts,
+            server::server_alerts_save,
+            server::server_key_info,
+            server::server_key_save,
+            server::server_key_restore,
             proxy::service_restart,
             firewall::firewall_state,
             firewall::firewall_allow,
@@ -266,14 +266,14 @@ fn main() {
             proxy::maker_status,
             proxy::maker_start,
             system::pick_file,
-            proxy::maj_status,
-            proxy::maj_check,
-            proxy::maj_set_source,
-            proxy::maj_set_auto,
-            proxy::maj_install,
-            proxy::maj_set_creator,
-            proxy::maj_forget_creator,
-            proxy::maj_countersign,
+            proxy::update_status,
+            proxy::update_check,
+            proxy::update_set_source,
+            proxy::update_set_auto,
+            proxy::update_install,
+            proxy::update_set_creator,
+            proxy::update_forget_creator,
+            proxy::update_countersign,
             proxy::app_restart,
             system::pick_folder,
             system::pick_torrent_file,
@@ -296,23 +296,23 @@ fn main() {
             messaging::direct_send,
             messaging::direct_forget,
             messaging::torrent_preview,
-            messaging::fiche_chat,
-            messaging::fiche_chat_send,
+            messaging::listing_chat,
+            messaging::listing_chat_send,
             messaging::chat_hidden,
             messaging::chat_hide,
             messaging::chat_unhide,
             creator::creator_write,
             creator::creator_inbox,
-            boutique::boutique_list,
-            boutique::boutique_preview,
-            boutique::boutique_install,
-            boutique::boutique_captures,
-            boutique::boutique_auto,
-            boutique::boutique_uninstall,
-            boutique::boutique_hide,
-            boutique::boutique_hide_author,
-            boutique::boutique_publish,
-            boutique::boutique_installed,
+            shop::shop_list,
+            shop::shop_preview,
+            shop::shop_install,
+            shop::shop_screenshots,
+            shop::shop_auto,
+            shop::shop_uninstall,
+            shop::shop_hide,
+            shop::shop_hide_author,
+            shop::shop_publish,
+            shop::shop_installed,
             home::notifications,
             home::notifications_read,
             home::notifications_remove,
@@ -333,9 +333,9 @@ fn main() {
             home::wishes_search,
             home::wish_add,
             home::wish_withdraw,
-            avis::fiche_reviews,
-            avis::fiche_review_write,
-            avis::fiche_review_withdraw,
+            reviews::listing_reviews,
+            reviews::listing_review_write,
+            reviews::listing_review_withdraw,
             plugins::plugins_list,
             plugins::plugin_test_load,
             plugins::plugin_test_remove,

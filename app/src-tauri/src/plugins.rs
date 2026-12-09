@@ -17,10 +17,10 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::http::{Request, Response, StatusCode};
 use tauri_plugin_dialog::DialogExt;
-use veldra_core::boutique::is_hex;
-use veldra_core::boutique::plugin::FILE_TYPES;
-use veldra_core::boutique::zip::path_ok;
 use veldra_core::local_api;
+use veldra_core::shop::is_hex;
+use veldra_core::shop::plugin::FILE_TYPES;
+use veldra_core::shop::zip::path_ok;
 
 use crate::commands::{blocking, CommandResult};
 use crate::proxy::{service, service_timeout};
@@ -186,7 +186,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chemins_du_schema() {
+    fn schema_paths() {
         let id = "0123456789abcdef0123456789abcdef";
         assert_eq!(split(&format!("/{id}/js/app.js")), Some((id, "js/app.js")));
         assert!(split(&format!("/{id}/../x")).is_none());
@@ -195,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn csp_stricte() {
+    fn strict_csp() {
         let closed = page_csp(false);
         assert!(closed.contains("connect-src 'none'"));
         assert!(!closed.contains("https:"));

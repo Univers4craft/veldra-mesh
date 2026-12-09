@@ -113,7 +113,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compte_par_categorie() {
+    fn count_by_category() {
         let c = Catalogue::in_memory().unwrap();
         crate::testdata::seed(&c).unwrap();
         let stats = c.scan_stats().unwrap();
@@ -124,7 +124,7 @@ mod tests {
     }
 
     #[test]
-    fn un_seul_calcul_a_la_fois_et_garde() {
+    fn single_computation_at_a_time_and_kept() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::Arc;
         let memo = Arc::new(StatsMemo::new());
@@ -171,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn calcul_coupe_rend_les_derniers_chiffres() {
+    fn cut_computation_returns_the_last_figures() {
         let memo = StatsMemo::new();
         let err = || rusqlite::Error::InvalidQuery;
         assert!(memo.get(|| Err(err())).is_err());

@@ -50,12 +50,15 @@ pub struct Card {
 
 /// Ce que donne `GET /v1/iroh`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Listing {
-    pub moi: Card,
+pub struct DirectoryPage {
+    #[serde(rename = "moi")]
+    pub me: Card,
     #[serde(default)]
-    pub pairs: Vec<Card>,
+    #[serde(rename = "pairs")]
+    pub peers: Vec<Card>,
     #[serde(default)]
-    pub relais: Vec<String>,
+    #[serde(rename = "relais")]
+    pub relays: Vec<String>,
 }
 
 impl Card {
@@ -224,24 +227,24 @@ impl Directory {
 
     /// Ce qu'on donne aux autres : sa carte, les pairs joints récemment et
     /// les relais connus.
-    pub fn listing(&self, me: Card, now: u64) -> Listing {
-        let mut pairs: Vec<&Entry> = self
+    pub fn listing(&self, me: Card, now: u64) -> DirectoryPage {
+        let mut peers: Vec<&Entry> = self
             .entries
             .values()
             .filter(|e| {
                 e.verified > 0 && now.saturating_sub(e.verified) < FRESH && e.card.id != me.id
             })
             .collect();
-        pairs.sort_by_key(|e| std::cmp::Reverse(e.verified));
-        Listing {
-            moi: me,
-            pairs: pairs
+        peers.sort_by_key(|e| std::cmp::Reverse(e.verified));
+        DirectoryPage {
+            me: me,
+            peers: peers
                 .into_iter()
                 .take(MAX_LISTED)
                 .map(|e| e.card.clone())
                 .filter(|c| c.relay.is_some() || !c.addrs.is_empty())
                 .collect(),
-            relais: self.relays(now),
+            relays: self.relays(now),
         }
     }
 
@@ -329,7 +332,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn un_pair_http_muet_est_reinterroge_vite() {
+    fn silent_http_peer_is_requeried_quickly() {
         let mut d = Directory::default();
         let p: SocketAddrV4 = "8.8.8.8:47812".parse().unwrap();
         let every = 15 * 60;
@@ -360,20 +363,20 @@ mod tests {
     }
 
     #[test]
-    fn une_carte_n_est_redonnee_qu_une_fois_verifiee() {
+    fn map_is_only_given_back_once_verified() {
         let mut d = Directory::default();
         let me = card(1, Some("http://8.8.8.8:47812/"));
         let other = card(2, Some("http://8.8.4.4:47812/"));
         d.learn(other.clone(), 100);
-        assert!(d.listing(me.clone(), 100).pairs.is_empty());
+        assert!(d.listing(me.clone(), 100).peers.is_empty());
         d.verified(&other.id, None, 110);
-        assert_eq!(d.listing(me.clone(), 120).pairs, vec![other.clone()]);
+        assert_eq!(d.listing(me.clone(), 120).peers, vec![other.clone()]);
         // Trop vieux : plus redonné.
-        assert!(d.listing(me, 110 + FRESH).pairs.is_empty());
+        assert!(d.listing(me, 110 + FRESH).peers.is_empty());
     }
 
     #[test]
-    fn les_echecs_espacent_les_essais() {
+    fn failures_space_out_attempts() {
         let mut d = Directory::default();
         let other = card(3, Some("http://8.8.4.4:47812/"));
         d.learn(other.clone(), 0);
@@ -395,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn cartes_nettoyees() {
+    fn cleaned_maps() {
         let mut c = card(4, Some("http://192.168.1.5:47812/"));
         c.addrs = vec![
             "192.168.1.5:47812".parse().unwrap(),
@@ -416,7 +419,7 @@ mod tests {
     }
 
     #[test]
-    fn carte_vers_adresse_iroh() {
+    fn map_to_iroh_address() {
         let c = card(5, Some("http://8.8.8.8:47812/"));
         let addr = c.to_addr().unwrap();
         assert_eq!(

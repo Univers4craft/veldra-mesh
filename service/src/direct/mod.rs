@@ -15,7 +15,7 @@
 //! Les routes (`/v1/direct/…`) sont celles du relais piloté par SSH : état,
 //! réglages, journal et redémarrage.
 
-pub mod ecoute;
+pub mod listen;
 
 use std::net::IpAddr;
 

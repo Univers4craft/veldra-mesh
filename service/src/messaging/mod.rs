@@ -22,7 +22,7 @@
 //! `local` (API de l'application).
 
 mod directory;
-pub mod fiches;
+pub mod listings;
 pub mod local;
 pub mod public;
 pub mod quota;
@@ -68,8 +68,9 @@ pub enum Letter {
     },
     /// Message du salon d'une fiche, avec sa preuve de travail. Envoyé
     /// seulement aux services qui l'ont annoncé (voir `public::Presences`).
-    FicheChat {
-        chat: Box<fiches::FicheChat>,
+    #[serde(rename = "fiche_chat")]
+    ListingChat {
+        chat: Box<listings::ListingChat>,
     },
 }
 
@@ -146,8 +147,8 @@ pub struct Messaging {
     /// Courrier privé reçu des autres services, par heure.
     quota: Mutex<quota::Quota>,
     /// Salons de fiche : venus d'ailleurs, à l'heure (voir `fiches::LIMITS`).
-    fiche_quota: Mutex<quota::Quota>,
-    fiches: Mutex<fiches::FicheState>,
+    listing_quota: Mutex<quota::Quota>,
+    listings: Mutex<listings::ListingState>,
     /// Réveille la boucle d'envoi dès qu'une lettre attend.
     wake: tokio::sync::Notify,
     /// Réveille la relève chez les pairs (salon de fiche ouvert).
@@ -178,8 +179,8 @@ impl Messaging {
             rooms: Mutex::default(),
             store: Mutex::new(store),
             quota: Mutex::default(),
-            fiche_quota: Mutex::new(quota::Quota::new(fiches::LIMITS)),
-            fiches: Mutex::default(),
+            listing_quota: Mutex::new(quota::Quota::new(listings::LIMITS)),
+            listings: Mutex::default(),
             wake: tokio::sync::Notify::new(),
             exchange_now: tokio::sync::Notify::new(),
             allow_local: false,
@@ -242,7 +243,7 @@ impl Messaging {
             // Un salon de fiche passe par `FicheChat`, avec sa preuve.
             Letter::Chat { message } if !is_room(&message.room) => false,
             Letter::Chat { message } => self.rooms.lock().is_ok_and(|mut r| r.add(*message, now())),
-            Letter::FicheChat { chat } => self.receive_fiche(*chat, from),
+            Letter::ListingChat { chat } => self.receive_listing(*chat, from),
             Letter::Direct { to, sealed, work } => {
                 let local = self.directory.lock().is_ok_and(|d| d.is_local(&to));
                 let Ok(raw) = hex::decode(&sealed) else {
@@ -432,7 +433,7 @@ mod tests {
     }
 
     #[test]
-    fn message_prive_entre_deux_comptes_du_meme_pc() {
+    fn private_message_between_two_accounts_on_same_pc() {
         let m = Messaging::in_memory();
         let (alice, bob) = (Identity::generate(), Identity::generate());
         sign_in(&m, &alice, "alice");
@@ -455,7 +456,7 @@ mod tests {
     }
 
     #[test]
-    fn presence_d_un_autre_service_refusee() {
+    fn presence_from_another_service_refused() {
         let m = Messaging::in_memory();
         let alice = Identity::generate();
         let p = Presence::new(&alice, "alice", "fr", &"ab".repeat(32), now());
@@ -463,7 +464,7 @@ mod tests {
     }
 
     #[test]
-    fn courrier_pour_un_inconnu_ignore() {
+    fn mail_for_an_unknown_is_ignored() {
         let m = Messaging::in_memory();
         let letter = Letter::Direct {
             to: "ab".repeat(32),
@@ -474,7 +475,7 @@ mod tests {
     }
 
     #[test]
-    fn message_d_un_autre_service_sans_preuve_de_travail_refuse() {
+    fn message_from_another_service_without_proof_of_work_refused() {
         let m = Messaging::in_memory();
         let bob = Identity::generate();
         sign_in(&m, &bob, "bob");
@@ -520,7 +521,7 @@ mod tests {
     }
 
     #[test]
-    fn preuve_de_travail_faite_pour_le_courrier_en_attente() {
+    fn proof_of_work_done_for_pending_mail() {
         let m = Messaging::in_memory();
         let alice = Identity::generate();
         sign_in(&m, &alice, "alice");
@@ -548,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn enveloppe_entre_services() {
+    fn envelope_between_services() {
         let a = Messaging::in_memory();
         let b = Messaging::in_memory();
         let sealed = a.seal_for(b.node_hex(), &vec![1, 2, 3]).unwrap();

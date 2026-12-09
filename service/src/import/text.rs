@@ -102,7 +102,7 @@ pub fn decode(s: &str) -> String {
 /// Une image JPEG ou PNG assez légère pour une fiche.
 pub fn small_image(bytes: &[u8]) -> Option<String> {
     let is_image = bytes.starts_with(&[0xff, 0xd8, 0xff]) || bytes.starts_with(b"\x89PNG");
-    (is_image && bytes.len() <= veldra_core::fiche::MAX_IMAGE_BYTES).then(|| hex::encode(bytes))
+    (is_image && bytes.len() <= veldra_core::listing::MAX_IMAGE_BYTES).then(|| hex::encode(bytes))
 }
 
 pub fn now() -> u64 {
@@ -125,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn nettoie_le_html() {
+    fn cleans_the_html() {
         assert_eq!(
             clean_html("<p>Zombies &amp; <b>horreur</b></p>"),
             "Zombies & horreur"

@@ -89,13 +89,17 @@ pub struct Status {
     /// (secondes Unix, 0 = pas de pause).
     pub github_pause_until: u64,
     /// Ce service est un serveur (relais Docker, NAS ou Linux).
-    pub relais: bool,
+    #[serde(rename = "relais")]
+    pub relay: bool,
     /// Version du serveur en cours (« 1.4.0 »), vide avant la première.
-    pub serveur_version: &'static str,
+    #[serde(rename = "serveur_version")]
+    pub server_version: &'static str,
     /// Dernière version du serveur publiée (GitHub), signature vérifiée.
-    pub serveur: Option<ServerLatest>,
+    #[serde(rename = "serveur")]
+    pub server: Option<ServerLatest>,
     /// Versions du serveur publiées, de la plus récente à la plus ancienne.
-    pub historique: Vec<github::ServerEntry>,
+    #[serde(rename = "historique")]
+    pub history: Vec<github::ServerEntry>,
     /// Serveur : une version précédente est gardée (retour possible).
     pub precedent: bool,
     /// Serveur : version écartée (retour en arrière demandé, ou version qui
@@ -172,7 +176,7 @@ impl Updater {
         }
         let updater = Self::in_dir(veldra_core::paths::data_dir().join("maj"));
         updater.refresh_creator();
-        if crate::relais::active() {
+        if crate::relay::active() {
             if let Some(dir) = apply::install_dir() {
                 if let Some(build) = apply::take_refused(&dir) {
                     eprintln!(
@@ -219,8 +223,8 @@ impl Updater {
             source: chosen.source.as_str(),
             auto: chosen.auto,
             github_pause_until: pause,
-            relais: crate::relais::active(),
-            serveur_version: release::SERVEUR_VERSION,
+            relay: crate::relay::active(),
+            server_version: release::SERVER_VERSION,
             bloquee: blocked,
             ..Status::default()
         };
@@ -260,7 +264,7 @@ impl Updater {
     /// Serveur : « Revenir à la version précédente ». La version en cours
     /// est écartée, la précédente reprend sa place, puis le service redémarre.
     pub fn rollback(&self) -> Result<(), String> {
-        if !crate::relais::active() {
+        if !crate::relay::active() {
             return Err("Seul un serveur revient à sa version précédente.".into());
         }
         let dir = apply::install_dir().ok_or("Ce serveur ne s'installe pas tout seul.")?;
@@ -282,7 +286,7 @@ impl Updater {
     /// automatique, et fenêtre de nuit s'il l'a choisie). Appelé toutes les
     /// 10 minutes.
     fn apply_if_due(&self) {
-        if !crate::relais::active() || !self.server_may_install() {
+        if !crate::relay::active() || !self.server_may_install() {
             return;
         }
         let ready = self.ready.lock().ok().and_then(|mut r| r.take());
@@ -299,7 +303,7 @@ impl Updater {
     /// Serveur : l'installation automatique est permise maintenant.
     fn server_may_install(&self) -> bool {
         use chrono::Timelike;
-        let prefs = veldra_core::settings::Settings::load().relais_maj;
+        let prefs = veldra_core::settings::Settings::load().relay_update;
         prefs.auto && prefs.now_ok(chrono::Local::now().hour())
     }
 
@@ -553,7 +557,7 @@ impl Updater {
             }
         };
         let platform = release::platform();
-        let server = if crate::relais::active() {
+        let server = if crate::relay::active() {
             self.check_server(&client, &platform).await
         } else {
             None
@@ -647,7 +651,7 @@ impl Updater {
     /// du serveur seul arrivée par erreur) : service et fenêtre doivent
     /// rester de la même version.
     fn check_window_binary(&self, package: &Package) -> Result<(), String> {
-        if crate::relais::active() {
+        if crate::relay::active() {
             return Ok(());
         }
         let window = format!("veldra{}", std::env::consts::EXE_SUFFIX);
@@ -668,13 +672,13 @@ impl Updater {
     ) -> Option<(String, github::Found)> {
         if let Ok(list) = github::server_history(client).await {
             if let Ok(mut s) = self.status.lock() {
-                s.historique = list;
+                s.history = list;
             }
         }
         match github::latest_server(client, platform).await {
             Ok(Some((version, found))) => {
                 if let Ok(mut s) = self.status.lock() {
-                    s.serveur = Some(ServerLatest {
+                    s.server = Some(ServerLatest {
                         version: version.clone(),
                         latest: Latest::of(&found.release),
                     });
@@ -820,11 +824,11 @@ impl Updater {
             dir,
             latest,
         };
-        if crate::relais::active() {
+        if crate::relay::active() {
             if self.server_may_install() {
                 return self.apply(&ready);
             }
-            let prefs = veldra_core::settings::Settings::load().relais_maj;
+            let prefs = veldra_core::settings::Settings::load().relay_update;
             if let Ok(mut s) = self.status.lock() {
                 s.pending = Some(ready.latest.clone());
                 s.state = "prete";
@@ -877,7 +881,7 @@ impl Updater {
     fn target(&self, mut package: Package) -> Option<(PathBuf, Package)> {
         let dir = apply::install_dir()?;
         // Un relais n'a que le service : pas de fenêtre à installer.
-        if crate::relais::active() {
+        if crate::relay::active() {
             package.files.retain(|f| f.name.starts_with("veldrad"));
         }
         Some((dir, package))
@@ -885,7 +889,7 @@ impl Updater {
 
     fn apply(&self, ready: &Ready) -> Result<(), String> {
         let label = short(&ready.latest.commit);
-        if crate::relais::active() {
+        if crate::relay::active() {
             apply::keep_previous(&ready.dir)
                 .map_err(|e| format!("version précédente non gardée : {e}"))?;
         }
@@ -958,7 +962,7 @@ pub fn start(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList
                 updater.check(&peers, false).await;
                 updater.apply_if_due();
             }
-            crate::veille::pause(CHECK_EVERY).await;
+            crate::disk_sleep::pause(CHECK_EVERY).await;
         }
     });
 }
@@ -1031,7 +1035,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rien_a_installer_sans_accord_prepare() {
+    fn nothing_to_install_without_prepared_approval() {
         let u = Updater::in_dir(tempfile::tempdir().unwrap().keep());
         assert!(u.install_ready().is_err());
         let s = u.status();
@@ -1041,7 +1045,7 @@ mod tests {
     }
 
     #[test]
-    fn choix_garde() {
+    fn choice_kept() {
         let dir = tempfile::tempdir().unwrap().keep();
         let u = Updater::in_dir(dir.clone());
         u.set_choice(None, Some(true)).unwrap();
@@ -1057,7 +1061,7 @@ mod tests {
     }
 
     #[test]
-    fn pause_github_gardee_puis_levee() {
+    fn github_pause_kept_then_lifted() {
         let dir = tempfile::tempdir().unwrap().keep();
         let u = Updater::in_dir(dir.clone());
         assert!(!u.github_paused());
@@ -1077,7 +1081,7 @@ mod tests {
     }
 
     #[test]
-    fn pairs_au_plus_toutes_les_30_minutes() {
+    fn peers_at_most_every_30_minutes() {
         let u = Updater::in_dir(tempfile::tempdir().unwrap().keep());
         assert!(u.peers_due(false));
         assert!(!u.peers_due(false));

@@ -177,7 +177,7 @@ mod tests {
     const CONF: &str = "# Proton\n[Interface]\nPrivateKey = aGVsbG8=\nAddress = 10.2.0.2/32, fd00::2/128\nDNS = 10.2.0.1\n\n[Peer]\nPublicKey = d29ybGQ=\nAllowedIPs = 0.0.0.0/0\nEndpoint = 185.159.157.1:51820\n";
 
     #[test]
-    fn lit_un_fichier_wireguard() {
+    fn reads_a_wireguard_file() {
         let p = parse(CONF).unwrap();
         assert_eq!(p.address, Ipv4Addr::new(10, 2, 0, 2));
         assert_eq!(p.endpoint, "185.159.157.1");
@@ -186,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn nomme_la_carte() {
+    fn names_the_adapter() {
         assert_eq!(interface_name("wg-FR-12", &[]), "vwg-fr-12");
         assert_eq!(
             interface_name("Proton FR#12 (Paris)", &[]),

@@ -44,7 +44,8 @@ pub struct ChannelView {
     #[serde(flatten)]
     pub channel: Channel,
     pub fingerprint: String,
-    pub fiches: u32,
+    #[serde(rename = "fiches")]
+    pub listings: u32,
     pub last_added: Option<u64>,
     /// Fiches arrivées depuis la dernière visite.
     pub fresh: u32,
@@ -175,7 +176,7 @@ impl Channels {
                     .unwrap_or(0);
                 ChannelView {
                     fingerprint: fingerprint_hex(&channel.publisher),
-                    fiches: summary.fiches,
+                    listings: summary.listings,
                     last_added: summary.last_added,
                     fresh,
                     channel,
@@ -197,8 +198,8 @@ impl Channels {
                 continue;
             }
             c.notified_at = now;
-            let fiche = arrived.latest.map(|(id, _)| id);
-            found.push((c.name.clone(), arrived.count, fiche));
+            let listing = arrived.latest.map(|(id, _)| id);
+            found.push((c.name.clone(), arrived.count, listing));
         }
         if !found.is_empty() {
             self.save(&list);
@@ -214,7 +215,7 @@ mod tests {
     const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     #[test]
-    fn suivre_et_ne_plus_suivre() {
+    fn follow_and_unfollow() {
         let c = Channels::in_memory();
         assert!(c.add("pas-une-cle", "x", 1).is_err());
         c.add(&KEY.to_uppercase(), "Lecteur_77", 10).unwrap();
@@ -229,7 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn nouveautes_et_notifications() {
+    fn news_and_notifications() {
         let cat = Catalogue::in_memory().unwrap();
         let c = Channels::in_memory();
         c.add(KEY, "Lecteur_77", 100).unwrap();
@@ -241,7 +242,7 @@ mod tests {
         // Une seule fois.
         assert!(c.check(&cat, 300).is_empty());
         let view = c.view(&cat);
-        assert_eq!(view[0].fiches, 1);
+        assert_eq!(view[0].listings, 1);
         assert_eq!(view[0].fresh, 1);
         c.mark_seen(None, 400);
         assert_eq!(c.view(&cat)[0].fresh, 0);

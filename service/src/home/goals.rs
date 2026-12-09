@@ -273,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn objectif_atteint_une_seule_fois_et_envoi_cumule() {
+    fn goal_reached_only_once_and_cumulative_upload() {
         let g = Goals::in_memory();
         g.set_rules(Rules {
             target: Target {

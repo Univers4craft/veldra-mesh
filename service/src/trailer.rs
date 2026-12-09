@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use serde_json::Value;
-use veldra_core::fiche::{Category, FicheBody};
+use veldra_core::listing::{Category, ListingBody};
 
 use crate::tmdb::Tmdb;
 
@@ -14,18 +14,18 @@ const SEARCH: &str = "https://www.youtube.com/results";
 const WAIT: Duration = Duration::from_secs(8);
 
 /// Adresse à ouvrir pour la fiche, dans la langue `lang` (« fr », « en »…).
-pub async fn url(body: &FicheBody, lang: &str) -> String {
+pub async fn url(body: &ListingBody, lang: &str) -> String {
     if let Some(found) = from_tmdb(body, lang).await {
         return found;
     }
     search_url(body, lang)
 }
 
-async fn from_tmdb(body: &FicheBody, lang: &str) -> Option<String> {
+async fn from_tmdb(body: &ListingBody, lang: &str) -> Option<String> {
     let id: u64 = body.external_ids.get("tmdb")?.parse().ok()?;
     let kind = match body.category {
         Category::Film => "movie",
-        Category::Serie => "tv",
+        Category::Series => "tv",
         _ => return None,
     };
     let tmdb = tokio::task::spawn_blocking(Tmdb::from_keychain)
@@ -73,7 +73,7 @@ fn best_video(videos: &Value, lang: &str) -> Option<String> {
         .map(|(_, key)| key)
 }
 
-fn search_url(body: &FicheBody, lang: &str) -> String {
+fn search_url(body: &ListingBody, lang: &str) -> String {
     let word = if lang == "fr" {
         "bande annonce"
     } else {
@@ -96,7 +96,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn choisit_la_bande_annonce_dans_la_langue() {
+    fn picks_the_trailer_in_the_language() {
         let videos = json!({ "results": [
             { "site": "YouTube", "key": "teaserFR", "type": "Teaser", "iso_639_1": "fr", "official": true },
             { "site": "YouTube", "key": "trailerEN", "type": "Trailer", "iso_639_1": "en", "official": true },
@@ -110,8 +110,8 @@ mod tests {
     }
 
     #[test]
-    fn recherche_sur_le_titre() {
-        let body: FicheBody = serde_json::from_value(json!({
+    fn search_on_the_title() {
+        let body: ListingBody = serde_json::from_value(json!({
             "version": 1, "category": "film", "title": "M3GAN 2.0", "year": 2025,
             "size_bytes": 1, "licence": "", "publisher": "", "publisher_name": "", "published_at": 0,
         }))

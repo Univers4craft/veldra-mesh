@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use librqbit::Magnet;
 use tokio::sync::Semaphore;
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION, MAX_DESCRIPTION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION, MAX_DESCRIPTION};
 
 use super::text::{clean_html, clip, decode_entities, now};
 use super::{is_btih, magnet};
@@ -46,7 +46,7 @@ pub async fn fetch(
     feed: &Feed,
     publisher: &str,
     limit: &Arc<Semaphore>,
-) -> anyhow::Result<Vec<FicheBody>> {
+) -> anyhow::Result<Vec<ListingBody>> {
     let guarded = feed.guarded;
     let raw = read_limited(client, &feed.url, MAX_FEED_BYTES, guarded)
         .await
@@ -123,8 +123,8 @@ pub fn total_length<B>(info: &librqbit::TorrentMetaV1Info<B>) -> u64 {
         .unwrap_or(0)
 }
 
-fn body(feed: &Feed, publisher: &str, item: Item, hash: &str, link: String) -> FicheBody {
-    FicheBody {
+fn body(feed: &Feed, publisher: &str, item: Item, hash: &str, link: String) -> ListingBody {
+    ListingBody {
         version: FORMAT_VERSION,
         category: feed.category,
         title: clip(&item.title, 200),
@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn empreinte_et_magnet_sans_telechargement() {
+    fn fingerprint_and_magnet_without_download() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 
 use super::chain::Chain;
 use super::games::Igdb;
@@ -42,14 +42,14 @@ impl<'a> Sources<'a> {
 
     pub async fn lookup(&mut self, category: Category, raw: &str) -> anyhow::Result<Lookup> {
         let infos = match category {
-            Category::Musique => music::lookup(self.client, raw).await?,
-            Category::Livre => books::lookup(self.client, self.google_key.as_deref(), raw).await?,
-            Category::Jeu => self.games(raw).await?,
-            Category::Serie | Category::Film => series::lookup(self.client, raw)
+            Category::Music => music::lookup(self.client, raw).await?,
+            Category::Book => books::lookup(self.client, self.google_key.as_deref(), raw).await?,
+            Category::Game => self.games(raw).await?,
+            Category::Series | Category::Film => series::lookup(self.client, raw)
                 .await?
                 .into_iter()
                 .collect(),
-            Category::Logiciel => return self.software(raw).await,
+            Category::Software => return self.software(raw).await,
             Category::Document => self.document(raw).await?,
             _ => Vec::new(),
         };
@@ -79,7 +79,7 @@ impl<'a> Sources<'a> {
         // Jeu de console ou repack publié comme logiciel.
         if game_name::looks_like_game(raw) {
             let infos = self.games(raw).await?;
-            let move_to = (!infos.is_empty()).then_some(Category::Jeu);
+            let move_to = (!infos.is_empty()).then_some(Category::Game);
             return Ok(Lookup { infos, move_to });
         }
         let key = format!("logiciel:{}", software::clean_name(raw).to_lowercase());
@@ -106,7 +106,7 @@ impl<'a> Sources<'a> {
         match steam::lookup(self.client, raw).await {
             Ok(Some((info, score))) if score >= SURE_GAME => Ok(Lookup {
                 infos: vec![info],
-                move_to: Some(Category::Jeu),
+                move_to: Some(Category::Game),
             }),
             _ => Ok(Lookup::default()),
         }

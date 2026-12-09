@@ -16,7 +16,7 @@ pub static TMDB: LazyLock<Notify> = LazyLock::new(Notify::new);
 pub static META: LazyLock<Notify> = LazyLock::new(Notify::new);
 
 /// À appeler dès qu'une fiche nouvelle est entrée au catalogue.
-pub fn new_fiche() {
+pub fn new_listing() {
     TMDB.notify_one();
     META.notify_one();
 }
@@ -36,7 +36,7 @@ mod tests {
     use super::*;
 
     #[tokio::test(start_paused = true)]
-    async fn arrivee_puis_attente_courte() {
+    async fn arrival_then_short_wait() {
         let wake = Notify::new();
         let arrivals = Notify::new();
         // Arrivée pendant un passage : gardée pour le prochain tour.

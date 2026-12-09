@@ -8,8 +8,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::fiche::Category;
 use crate::identity::{verify_hex, Identity};
+use crate::listing::Category;
 use crate::sources::{is_collection, is_feed_url};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -147,7 +147,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses_proposables() {
+    fn proposable_addresses() {
         assert!(check_shareable("rss", "https://exemple.org/flux.xml").is_ok());
         assert!(check_shareable("rss", "https://exemple.org/rss?cat=films").is_ok());
         assert!(check_shareable("archive", "silent_films").is_ok());
@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn signature_verifiee() {
+    fn signature_verified() {
         let id = Identity::generate();
         let p = ProposalBody {
             kind: "archive".into(),

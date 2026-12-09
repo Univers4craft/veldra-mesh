@@ -79,7 +79,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn titre_echappe() {
+    fn escaped_title() {
         let d = didl(
             "http://192.168.1.2:47816/ab/v.mkv",
             "Tom & Jerry <1>",

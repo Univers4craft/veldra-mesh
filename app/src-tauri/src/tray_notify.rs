@@ -301,7 +301,7 @@ fn show(body: &str, link: Option<String>) {
             });
         }
         Ok(_) => {}
-        Err(e) => crate::journal::write(&format!("notification du système impossible : {e}")),
+        Err(e) => crate::app_log::write(&format!("notification du système impossible : {e}")),
     }
 }
 
@@ -333,7 +333,7 @@ fn show(body: &str, link: Option<String>) {
         })
         .show();
     if let Err(e) = shown {
-        crate::journal::write(&format!("notification du système impossible : {e}"));
+        crate::app_log::write(&format!("notification du système impossible : {e}"));
     }
 }
 
@@ -376,7 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn seules_les_nouvelles_non_lues() {
+    fn only_new_unread() {
         let items = vec![
             notice(3, 30, false),
             notice(2, 20, true),
@@ -391,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn lit_les_fichiers_de_langue() {
+    fn reads_language_files() {
         let src = r#"
 export const frHome = {
     'notif.title': "Notifications",
@@ -406,7 +406,7 @@ export const frHome = {
     }
 
     #[test]
-    fn les_vrais_fichiers_ont_les_textes() {
+    fn real_files_have_the_texts() {
         let fr = parse_locale(include_str!("../../ui/js/locales/fr-home.js"));
         let es = parse_locale(include_str!("../../ui/js/locales/es.js"));
         assert!(fr["fini"].contains("{name}"));
@@ -414,7 +414,7 @@ export const frHome = {
     }
 
     #[test]
-    fn texte_rempli() {
+    fn filled_text() {
         let mut table = HashMap::new();
         table.insert(
             "episode".into(),

@@ -134,7 +134,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn empreinte_hexa_ou_base32() {
+    fn hex_or_base32_fingerprint() {
         let hex = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
         assert_eq!(
             btih(&format!("magnet:?xt=urn:btih:{}", hex.to_uppercase())).as_deref(),

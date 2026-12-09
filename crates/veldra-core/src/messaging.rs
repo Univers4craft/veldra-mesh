@@ -289,14 +289,14 @@ pub fn is_room(room: &str) -> bool {
 /// Salon d'une fiche du catalogue : l'empreinte de son torrent (40
 /// caractères hexadécimaux, en minuscules) ou, pour une fiche sans torrent,
 /// son identifiant (32 caractères). Même cible que les notes et avis.
-pub fn is_fiche_room(room: &str) -> bool {
+pub fn is_listing_room(room: &str) -> bool {
     matches!(room.len(), 32 | 40) && room.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// Salon de langue (pièces jointes permises) ou salon de fiche (texte seul :
 /// ses messages sont gardés longtemps, chez tout le monde).
 fn room_accepts(room: &str, attachment: Option<&Attachment>) -> bool {
-    is_room(room) || (is_fiche_room(room) && attachment.is_none())
+    is_room(room) || (is_listing_room(room) && attachment.is_none())
 }
 
 pub fn is_hex_key(value: &str) -> bool {
@@ -349,7 +349,7 @@ mod tests {
     const NOW: u64 = 1_800_000_000;
 
     #[test]
-    fn presence_signee() {
+    fn signed_presence() {
         let alice = Identity::generate();
         let node = "ab".repeat(32);
         let p = Presence::new(&alice, "alice", "fr", &node, NOW);
@@ -361,7 +361,7 @@ mod tests {
     }
 
     #[test]
-    fn chat_signe_et_infalsifiable() {
+    fn signed_and_unforgeable_chat() {
         let alice = Identity::generate();
         let m = ChatMessage::new(&alice, "alice", "fr", "  salut  ", None, NOW).unwrap();
         assert_eq!(m.text, "salut");
@@ -375,7 +375,7 @@ mod tests {
     }
 
     #[test]
-    fn salon_de_fiche_texte_seul() {
+    fn listing_room_text_only() {
         let alice = Identity::generate();
         let torrent = "ab".repeat(20);
         let m = ChatMessage::new(&alice, "alice", &torrent, "sous-titres ?", None, NOW).unwrap();
@@ -393,11 +393,11 @@ mod tests {
             ChatMessage::with_attachment(&alice, "alice", &torrent, "", None, Some(file), NOW),
             Err(MessageError::Invalid)
         );
-        assert!(is_fiche_room(&torrent) && !is_room(&torrent));
+        assert!(is_listing_room(&torrent) && !is_room(&torrent));
     }
 
     #[test]
-    fn chat_refuse_vide_et_trop_long() {
+    fn chat_refuses_empty_and_too_long() {
         let alice = Identity::generate();
         assert_eq!(
             ChatMessage::new(&alice, "alice", "fr", "   ", None, NOW),
@@ -411,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn message_prive_lisible_par_les_deux_seuls() {
+    fn private_message_readable_by_the_two_only() {
         let alice = Identity::generate();
         let bob = Identity::generate();
         let eve = Identity::generate();
@@ -428,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn message_prive_falsifie_refuse() {
+    fn forged_private_message_refused() {
         let alice = Identity::generate();
         let bob = Identity::generate();
         let mallory = Identity::generate();
@@ -442,7 +442,7 @@ mod tests {
     }
 
     #[test]
-    fn piece_jointe_signee_et_retirable() {
+    fn signed_removable_attachment() {
         let alice = Identity::generate();
         let bob = Identity::generate();
         let torrent = b"d4:infod4:name1:xee";
@@ -471,7 +471,7 @@ mod tests {
     }
 
     #[test]
-    fn pas_de_message_a_soi_meme() {
+    fn no_message_to_self() {
         let alice = Identity::generate();
         assert_eq!(
             DirectMessage::new(&alice, "alice", &alice.public_key_hex(), "x", None, NOW),

@@ -37,7 +37,8 @@ pub enum Mode {
     Veldra,
     Client,
     Seedbox,
-    Demander,
+    #[serde(rename = "demander")]
+    Request,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,7 +50,8 @@ pub enum Software {
     Transmission,
     /// µTorrent ou BitTorrent : leur interface web n'est pas gérée.
     Utorrent,
-    Autre,
+    #[serde(rename = "autre")]
+    Other,
 }
 
 impl Software {
@@ -58,7 +60,7 @@ impl Software {
             Software::Qbittorrent => Some(Kind::Qbittorrent),
             Software::Deluge => Some(Kind::Deluge),
             Software::Transmission => Some(Kind::Transmission),
-            Software::Utorrent | Software::Autre => None,
+            Software::Utorrent | Software::Other => None,
         }
     }
 }
@@ -68,7 +70,8 @@ impl Software {
 pub enum How {
     #[default]
     Webui,
-    Systeme,
+    #[serde(rename = "systeme")]
+    System,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,7 +101,7 @@ impl Config {
     /// Un logiciel sans interface web gérée passe toujours par le système.
     fn normalized(mut self) -> Self {
         if self.client.software.kind().is_none() {
-            self.client.how = How::Systeme;
+            self.client.how = How::System;
         }
         self
     }
@@ -290,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn par_defaut_veldra_mesh() {
+    fn default_veldra_mesh() {
         let c = Config::default();
         assert_eq!(c.mode, Mode::Veldra);
         assert_eq!(c.client.software, Software::Qbittorrent);
@@ -298,18 +301,18 @@ mod tests {
     }
 
     #[test]
-    fn un_logiciel_sans_interface_geree_passe_par_le_systeme() {
+    fn software_without_managed_interface_goes_through_the_system() {
         let mut c = Config::default();
         apply(
             &mut c,
             patch(r#"{"client":{"software":"utorrent","how":"webui"}}"#),
         )
         .unwrap();
-        assert_eq!(c.normalized().client.how, How::Systeme);
+        assert_eq!(c.normalized().client.how, How::System);
     }
 
     #[test]
-    fn l_adresse_est_nettoyee_et_le_test_oublie() {
+    fn address_is_cleaned_and_test_forgotten() {
         let mut c = Config::default();
         c.client.last_ok = true;
         let pw = apply(
@@ -326,7 +329,7 @@ mod tests {
     }
 
     #[test]
-    fn changer_de_mode_garde_le_test() {
+    fn changing_mode_keeps_the_test() {
         let mut c = Config::default();
         c.client.last_ok = true;
         apply(&mut c, patch(r#"{"mode":"seedbox"}"#)).unwrap();
@@ -334,7 +337,7 @@ mod tests {
     }
 
     #[test]
-    fn les_messages_parlent_du_logiciel() {
+    fn messages_talk_about_the_software() {
         let m = local_words("Impossible de joindre la seedbox : vérifiez l'adresse, le port et le pare-feu de la machine qui l'héberge.".into());
         assert!(!m.contains("seedbox"));
         assert!(m.contains("le logiciel est-il ouvert"));

@@ -47,7 +47,7 @@ pub struct Observation {
 
 /// Santé d'un torrent telle que la fiche l'affiche.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct FicheHealth {
+pub struct ListingHealth {
     /// Sources vues sur le DHT au dernier relevé, le nôtre ou celui d'un
     /// pair s'il est plus récent.
     pub peers: u32,
@@ -61,7 +61,7 @@ pub struct FicheHealth {
 
 impl Catalogue {
     /// Dernier relevé connu du torrent d'une fiche, s'il y en a un.
-    pub fn health_of(&self, id: &str) -> Option<FicheHealth> {
+    pub fn health_of(&self, id: &str) -> Option<ListingHealth> {
         self.db
             .query_row(
                 "SELECT t.peers, t.checked_at, t.alive_at, t.reported_peers, t.reported_at
@@ -89,7 +89,7 @@ impl Catalogue {
                     } else {
                         (peers, checked_at)
                     };
-                    Ok(FicheHealth {
+                    Ok(ListingHealth {
                         peers,
                         checked_at,
                         alive_at: r.get::<_, i64>(2)?.max(0) as u64,
@@ -168,7 +168,7 @@ impl Catalogue {
     }
 
     /// Torrents d'une fiche (empreintes en minuscules).
-    pub fn fiche_torrents(&self, id: &str) -> rusqlite::Result<Vec<String>> {
+    pub fn listing_torrents(&self, id: &str) -> rusqlite::Result<Vec<String>> {
         let mut stmt = self
             .db
             .prepare_cached("SELECT hash FROM fiche_hashes WHERE id = ?1 ORDER BY hash")?;
@@ -382,9 +382,9 @@ mod tests {
         body.title = "Zorglubesque essai".into();
         body.magnet = Some(format!("magnet:?xt=urn:btih:{hash}"));
         body.publisher = key.public_key_hex();
-        let fiche = body.sign(&key).unwrap();
-        c.insert(&fiche, "pair").unwrap();
-        (c, hash, fiche.id())
+        let listing = body.sign(&key).unwrap();
+        c.insert(&listing, "pair").unwrap();
+        (c, hash, listing.id())
     }
 
     fn visible(c: &Catalogue, id: &str) -> bool {
@@ -399,7 +399,7 @@ mod tests {
     }
 
     #[test]
-    fn la_fiche_montre_le_dernier_releve() {
+    fn listing_shows_the_latest_probe() {
         let (c, hash, id) = setup();
         assert_eq!(c.get(&id).unwrap().unwrap().health, None);
         c.record_check(&hash, 7, NOW).unwrap();
@@ -408,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn la_fiche_d_un_autre_montre_les_sources_vues_par_un_pair() {
+    fn others_listing_shows_sources_seen_by_a_peer() {
         let (c, hash, id) = setup();
         let obs = |n, t| Observation {
             h: hash.clone(),
@@ -440,7 +440,7 @@ mod tests {
     }
 
     #[test]
-    fn les_fiches_perso_ou_privees_ne_sont_jamais_cherchees_sur_le_dht() {
+    fn personal_or_private_listings_never_looked_up_on_dht() {
         let (c, _, id) = setup();
         assert!(c.health_checkable(&id).unwrap());
         let (_, sample) = c.since(0, 1).unwrap().remove(0);
@@ -461,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn deux_releves_vides_cachent_puis_un_pair_vivant_fait_revenir() {
+    fn two_empty_probes_hide_then_a_live_peer_brings_back() {
         let (c, hash, id) = setup();
         assert!(visible(&c, &id));
         c.record_check(&hash, 0, NOW).unwrap();
@@ -486,9 +486,9 @@ mod tests {
     }
 
     #[test]
-    fn une_verification_demandee_vide_cache_tout_de_suite() {
+    fn requested_empty_check_hides_immediately() {
         let (c, hash, id) = setup();
-        assert_eq!(c.fiche_torrents(&id).unwrap(), vec![hash.clone()]);
+        assert_eq!(c.listing_torrents(&id).unwrap(), vec![hash.clone()]);
         c.record_manual_check(&hash, 0, NOW).unwrap();
         assert!(!visible(&c, &id));
         assert!(c.is_hidden(&id).unwrap());
@@ -498,7 +498,7 @@ mod tests {
     }
 
     #[test]
-    fn une_verification_vide_garde_une_fiche_vue_vivante_pendant_la_grace() {
+    fn empty_check_keeps_recently_alive_listing_during_grace() {
         let (c, hash, id) = setup();
         c.record_check(&hash, 3, NOW).unwrap();
         c.record_manual_check(&hash, 0, NOW + 1800).unwrap();
@@ -507,7 +507,7 @@ mod tests {
     }
 
     #[test]
-    fn un_seul_releve_vide_cache_au_bout_d_une_heure() {
+    fn single_empty_probe_hides_after_an_hour() {
         let (c, hash, id) = setup();
         c.record_check(&hash, 0, NOW).unwrap();
         c.refresh_hidden(NOW + GRACE - 60).unwrap();
@@ -518,7 +518,7 @@ mod tests {
     }
 
     #[test]
-    fn un_pair_qui_dit_mort_ne_cache_rien_mais_passe_en_tete() {
+    fn peer_reporting_dead_hides_nothing_but_goes_first() {
         let (c, hash, id) = setup();
         c.record_reports(
             &[Observation {
@@ -535,7 +535,7 @@ mod tests {
     }
 
     #[test]
-    fn un_torrent_vu_vivant_recemment_reste_affiche_pendant_la_grace() {
+    fn recently_seen_alive_torrent_stays_shown_during_grace() {
         let (c, hash, id) = setup();
         c.record_check(&hash, 4, NOW).unwrap();
         c.record_check(&hash, 0, NOW + 60).unwrap();
@@ -547,7 +547,7 @@ mod tests {
     }
 
     #[test]
-    fn les_releves_inconnus_ou_mal_formes_sont_ignores() {
+    fn unknown_or_malformed_probes_are_ignored() {
         let (c, _, _) = setup();
         let n = c
             .record_reports(
@@ -574,7 +574,7 @@ mod tests {
     }
 
     #[test]
-    fn une_date_future_est_ramenee_a_maintenant() {
+    fn future_date_is_clamped_to_now() {
         let (c, hash, _) = setup();
         c.record_reports(
             &[Observation {
@@ -590,7 +590,7 @@ mod tests {
     }
 
     #[test]
-    fn on_partage_seulement_nos_releves() {
+    fn we_only_share_our_probes() {
         let (c, hash, _) = setup();
         c.record_reports(
             &[Observation {
@@ -614,23 +614,23 @@ mod tests {
     }
 
     #[test]
-    fn les_torrents_prives_ou_sans_fiche_ne_sont_ni_partages_ni_releves() {
+    fn private_or_listingless_torrents_are_neither_shared_nor_probed() {
         let (c, _, _) = setup();
         // Un torrent lu dans un dossier, sans fiche au catalogue.
-        let orphelin = "fedcba9876543210fedcba9876543210fedcba98".to_owned();
-        c.record_check(&orphelin, 3, NOW).unwrap();
+        let orphan = "fedcba9876543210fedcba9876543210fedcba98".to_owned();
+        c.record_check(&orphan, 3, NOW).unwrap();
         // Une fiche privée reçue d'un pair.
         let (_, sample) = c.since(0, 1).unwrap().remove(0);
         let key = veldra_core::Identity::generate();
-        let prive = "1111111111111111111111111111111111111111".to_owned();
+        let private = "1111111111111111111111111111111111111111".to_owned();
         let mut body = sample.body.clone();
         body.title = "Fiche privée".into();
-        body.magnet = Some(format!("magnet:?xt=urn:btih:{prive}"));
+        body.magnet = Some(format!("magnet:?xt=urn:btih:{private}"));
         body.publisher = key.public_key_hex();
         body.tags.push(crate::import::PRIVATE_TAG.into());
         c.insert(&body.sign(&key).unwrap(), "pair").unwrap();
-        assert!(!c.health_todo(NOW, 100).unwrap().contains(&prive));
-        c.record_check(&prive, 2, NOW + 1).unwrap();
+        assert!(!c.health_todo(NOW, 100).unwrap().contains(&private));
+        c.record_check(&private, 2, NOW + 1).unwrap();
         assert!(c.own_checks_since(0, 10).unwrap().is_empty());
     }
 }

@@ -14,7 +14,7 @@ use std::collections::HashSet;
 use serde::Deserialize;
 use serde_json::json;
 use tiny_http::{Method, Request};
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 
 use super::{publish, Answer, Ask, Config, Kind};
 use crate::api::{body, Reply, Services};
@@ -91,10 +91,10 @@ pub fn route(s: &Services, request: &mut Request, path: &[&str]) -> Reply {
                 _ => return Err((502, "Réponse inattendue de la seedbox.".into())),
             };
             let publisher = s.importer.share_publisher();
-            let fiche =
+            let listing =
                 publish::body(&details, category, &ask.pseudo, &publisher).map_err(|e| (422, e))?;
-            let title = fiche.title.clone();
-            let id = s.importer.publish_own(fiche).map_err(|e| (500, e))?;
+            let title = listing.title.clone();
+            let id = s.importer.publish_own(listing).map_err(|e| (500, e))?;
             s.wake_meta.notify_one();
             Ok(json!({ "published": true, "id": id, "title": title }))
         }

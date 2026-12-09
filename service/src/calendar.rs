@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn evenements_gardes_sur_le_disque() {
+    fn events_kept_on_disk() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("calendrier.json");
         let cal = Calendar::in_file(file.clone());

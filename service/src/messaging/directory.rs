@@ -236,7 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn un_local_n_est_pas_remplace_par_une_annonce() {
+    fn local_one_is_not_replaced_by_an_announcement() {
         let alice = Identity::generate();
         let mut d = Directory::default();
         d.set_local(presence(&alice, "alice", "fr", &"aa".repeat(32)), true, NOW);
@@ -254,7 +254,7 @@ mod tests {
     }
 
     #[test]
-    fn une_presence_republiee_d_ailleurs_ne_detourne_pas_la_route() {
+    fn presence_republished_elsewhere_does_not_divert_the_route() {
         let bob = Identity::generate();
         let node = "bb".repeat(32);
         let mut d = Directory::default();
@@ -276,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn salons_et_silence() {
+    fn rooms_and_silence() {
         let (alice, bob, carol) = (
             Identity::generate(),
             Identity::generate(),

@@ -227,7 +227,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnait_les_formats_de_cle() {
+    fn recognizes_key_formats() {
         assert!(plausible(ApiKey::Tmdb, "0123456789abcdef0123456789abcdef"));
         assert!(plausible(
             ApiKey::Tmdb,

@@ -70,7 +70,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn categories_pauvres_d_abord() {
+    fn poor_categories_first() {
         let counts = HashMap::from([("film".to_owned(), 500), ("musique".to_owned(), 3)]);
         let list = collections(&Settings::default(), &counts);
         assert_eq!(list.first().map(|s| s.category.as_str()), Some("serie"));

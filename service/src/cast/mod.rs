@@ -10,7 +10,7 @@ pub mod serve;
 mod wake;
 
 #[cfg(test)]
-mod essai;
+mod trial;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

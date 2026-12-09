@@ -398,7 +398,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnait_son_adresse() {
+    fn recognizes_its_address() {
         assert!(Torznab::handles("/torznab/api?t=caps&apikey=x"));
         assert!(Torznab::handles("/torznab/api"));
         assert!(Torznab::handles("/torznab/api/?t=caps"));
@@ -407,7 +407,7 @@ mod tests {
     }
 
     #[test]
-    fn reseau_local_seulement() {
+    fn local_network_only() {
         let ok = |s: &str| is_local(s.parse().unwrap());
         assert!(ok("127.0.0.1"));
         assert!(ok("192.168.1.20"));
@@ -423,7 +423,7 @@ mod tests {
     }
 
     #[test]
-    fn tailscale_reconnu() {
+    fn tailscale_recognized() {
         assert!(is_tailscale(Ipv4Addr::new(100, 87, 41, 12)));
         assert!(!is_tailscale(Ipv4Addr::new(100, 128, 0, 1)));
         assert!(!is_tailscale(Ipv4Addr::new(192, 168, 1, 2)));
@@ -433,7 +433,7 @@ mod tests {
     }
 
     #[test]
-    fn reseau_de_la_box_avant_docker() {
+    fn home_router_network_before_docker() {
         let box_ip = Ipv4Addr::new(192, 168, 1, 41);
         let docker = Ipv4Addr::new(172, 17, 0, 1);
         let tailscale = Ipv4Addr::new(100, 87, 41, 12);
@@ -451,7 +451,7 @@ mod tests {
     }
 
     #[test]
-    fn cle_vide_ou_fausse_refusee() {
+    fn empty_or_wrong_key_refused() {
         assert!(!constant_time_eq("", ""));
         assert!(!constant_time_eq("abc", "abd"));
         assert!(constant_time_eq("abc", "abc"));

@@ -207,7 +207,7 @@ mod tests {
     use veldra_core::release::ReleaseFile;
 
     #[test]
-    fn remplace_les_fichiers() {
+    fn replaces_the_files() {
         let data = tempfile::tempdir().unwrap();
         let dir = tempfile::tempdir().unwrap();
         let store = Store::new(data.path().to_path_buf());

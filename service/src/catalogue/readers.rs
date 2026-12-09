@@ -163,7 +163,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lit_pendant_une_ecriture() {
+    fn reads_during_a_write() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite3");
         let writer = Catalogue::open(&path).unwrap();
@@ -177,7 +177,7 @@ mod tests {
     }
 
     #[test]
-    fn les_lectures_longues_ne_prennent_pas_les_connexions_courtes() {
+    fn long_reads_do_not_take_the_short_connections() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite3");
         drop(Catalogue::open(&path).unwrap());
@@ -196,7 +196,7 @@ mod tests {
     }
 
     #[test]
-    fn une_lecture_longue_trop_longue_est_coupee() {
+    fn overlong_long_read_is_cut() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite3");
         drop(Catalogue::open(&path).unwrap());

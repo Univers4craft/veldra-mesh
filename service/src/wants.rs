@@ -62,7 +62,7 @@ mod tests {
     use mainline::Testnet;
 
     #[test]
-    fn le_partageur_voit_la_demande() {
+    fn sharer_sees_the_request() {
         let testnet = Testnet::builder(10).build().unwrap();
         let node = || {
             // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
@@ -73,16 +73,16 @@ mod tests {
                 .build()
                 .unwrap();
             #[allow(deprecated)]
-            let amorce = dht.bootstrapped();
-            assert!(amorce, "amorçage sur le testnet");
+            let bootstrapped_ok = dht.bootstrapped();
+            assert!(bootstrapped_ok, "amorçage sur le testnet");
             dht
         };
-        let (demandeur, partageur) = (node(), node());
+        let (requester, sharer) = (node(), node());
         let hash = "ab".repeat(20);
         let target = Id::from(want_key(&hash));
-        assert!(others_at(&partageur, target, 1002).is_empty());
-        demandeur.announce_peer(target, Some(1001)).unwrap();
-        assert_eq!(others_at(&partageur, target, 1002).len(), 1);
+        assert!(others_at(&sharer, target, 1002).is_empty());
+        requester.announce_peer(target, Some(1001)).unwrap();
+        assert_eq!(others_at(&sharer, target, 1002).len(), 1);
         assert_eq!(want_key(&hash), want_key(&hash.to_uppercase()));
     }
 }

@@ -90,7 +90,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn refuse_un_contenu_different() {
+    fn refuses_different_content() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::new(dir.path().to_path_buf());
         let good = veldra_core::release::sha256_hex(b"bonjour");

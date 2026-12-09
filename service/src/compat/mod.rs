@@ -8,7 +8,7 @@ pub mod install;
 pub mod probe;
 
 #[cfg(test)]
-mod essai;
+mod trial;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

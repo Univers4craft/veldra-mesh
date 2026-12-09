@@ -298,14 +298,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nom_sans_marque_de_logiciel() {
+    fn name_without_software_mark() {
         assert!(plain("[ Torrent911.cc ] Blasphemous"));
         assert!(!plain("Topaz Video AI v7.0.0 x64"));
         assert!(!plain("Revo Uninstaller Pro 4.1.5"));
     }
 
     #[test]
-    fn nettoie_le_nom() {
+    fn cleans_the_name() {
         assert_eq!(
             clean_name("VLC media player 3.0.20 Win64"),
             "VLC media player"

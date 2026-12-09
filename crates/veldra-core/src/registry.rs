@@ -123,15 +123,15 @@ mod claim_tests {
     use super::*;
 
     #[test]
-    fn une_reservation_signee_se_verifie() {
+    fn signed_reservation_is_verified() {
         let id = Identity::generate();
         let c = Claim::new("dams", &id, 1000);
         assert!(c.verify());
-        let mut volee = c.clone();
-        volee.n = "autre".into();
-        assert!(!volee.verify());
-        let mut autre_cle = c;
-        autre_cle.k = Identity::generate().public_key_hex();
-        assert!(!autre_cle.verify());
+        let mut stolen = c.clone();
+        stolen.n = "autre".into();
+        assert!(!stolen.verify());
+        let mut other_key = c;
+        other_key.k = Identity::generate().public_key_hex();
+        assert!(!other_key.verify());
     }
 }

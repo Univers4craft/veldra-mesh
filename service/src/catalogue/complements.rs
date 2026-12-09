@@ -9,7 +9,7 @@ use super::Catalogue;
 
 /// Au plus quelques éditeurs différents par fiche : un pair ne peut pas
 /// remplir le catalogue de compléments concurrents.
-const MAX_PER_FICHE: i64 = 3;
+const MAX_PER_LISTING: i64 = 3;
 /// Avance d'horloge tolérée sur la date d'un complément.
 const MAX_CLOCK_SKEW: u64 = 24 * 3600;
 
@@ -46,7 +46,7 @@ impl Catalogue {
         let known: bool = db
             .query_row(
                 "SELECT EXISTS (SELECT 1 FROM fiches WHERE id = ?1 AND origin = 'pair')",
-                [&b.fiche],
+                [&b.listing],
                 |r| r.get(0),
             )
             .map_err(|e| e.to_string())?;
@@ -56,7 +56,7 @@ impl Catalogue {
         let existing: Option<i64> = db
             .query_row(
                 "SELECT published_at FROM complements WHERE fiche_id = ?1 AND publisher = ?2",
-                params![b.fiche, b.publisher],
+                params![b.listing, b.publisher],
                 |r| r.get(0),
             )
             .optional()
@@ -67,11 +67,11 @@ impl Catalogue {
                 let others: i64 = db
                     .query_row(
                         "SELECT COUNT(*) FROM complements WHERE fiche_id = ?1",
-                        [&b.fiche],
+                        [&b.listing],
                         |r| r.get(0),
                     )
                     .map_err(|e| e.to_string())?;
-                if others >= MAX_PER_FICHE {
+                if others >= MAX_PER_LISTING {
                     return Ok(false);
                 }
             }
@@ -82,24 +82,24 @@ impl Catalogue {
         db.execute(
             "INSERT OR REPLACE INTO complements (fiche_id, publisher, published_at, json)
              VALUES (?1, ?2, ?3, ?4)",
-            params![b.fiche, b.publisher, b.published_at as i64, json],
+            params![b.listing, b.publisher, b.published_at as i64, json],
         )
         .map_err(|e| e.to_string())?;
         let work = format!("{}:{}", b.kind, b.tmdb);
         if super::works::is_valid(&work) {
-            super::works::set(db, &b.fiche, Some(&work)).map_err(|e| e.to_string())?;
+            super::works::set(db, &b.listing, Some(&work)).map_err(|e| e.to_string())?;
         }
         Ok(true)
     }
 
     /// Complément le plus récent d'une fiche.
-    pub fn complement_for(&self, fiche_id: &str) -> rusqlite::Result<Option<Complement>> {
+    pub fn complement_for(&self, listing_id: &str) -> rusqlite::Result<Option<Complement>> {
         let json: Option<String> = self
             .db
             .query_row(
                 "SELECT json FROM complements WHERE fiche_id = ?1
                  ORDER BY published_at DESC LIMIT 1",
-                [fiche_id],
+                [listing_id],
                 |r| r.get(0),
             )
             .optional()?;
@@ -141,10 +141,10 @@ mod tests {
     use super::*;
     use crate::testdata;
 
-    fn complement(fiche: &str, key: &Identity, at: u64) -> Complement {
+    fn complement(listing: &str, key: &Identity, at: u64) -> Complement {
         ComplementBody {
             version: COMPLEMENT_VERSION,
-            fiche: fiche.into(),
+            listing: listing.into(),
             tmdb: 603,
             kind: "movie".into(),
             original_title: "The Matrix".into(),
@@ -162,7 +162,7 @@ mod tests {
     }
 
     #[test]
-    fn complements_ranges_et_bornes() {
+    fn supplements_sorted_and_bounded() {
         let c = Catalogue::in_memory().unwrap();
         testdata::seed(&c).unwrap();
         let id: String =
@@ -198,7 +198,7 @@ mod tests {
         let n: i64 =
             c.db.query_row("SELECT COUNT(*) FROM complements", [], |r| r.get(0))
                 .unwrap();
-        assert_eq!(n, MAX_PER_FICHE);
+        assert_eq!(n, MAX_PER_LISTING);
         assert_eq!(c.complements_since(0, 10).unwrap().len(), 3);
         // La fiche disparaît : ses compléments aussi.
         c.remove_id(&id).unwrap();

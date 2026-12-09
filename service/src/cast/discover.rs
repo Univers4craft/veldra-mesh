@@ -182,7 +182,7 @@ mod tests {
 </root>"#;
 
     #[test]
-    fn lit_une_description() {
+    fn reads_a_description() {
         let loc = Url::parse("http://192.168.1.30:9197/dmr").unwrap();
         let tv = parse_description(DESC, &loc).unwrap();
         assert_eq!(tv.name, "[TV] Salon");
@@ -195,14 +195,14 @@ mod tests {
     }
 
     #[test]
-    fn refuse_une_commande_hors_du_reseau_local() {
+    fn refuses_command_outside_local_network() {
         let evil = DESC.replace("upnp/control/AVTransport1", "http://8.8.8.8/x");
         let loc = Url::parse("http://192.168.1.30:9197/dmr").unwrap();
         assert!(parse_description(&evil, &loc).is_err());
     }
 
     #[test]
-    fn reponse_ssdp() {
+    fn ssdp_response() {
         let r = "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nLocation: http://192.168.1.30:9197/dmr\r\n\r\n";
         assert_eq!(location(r).as_deref(), Some("http://192.168.1.30:9197/dmr"));
     }

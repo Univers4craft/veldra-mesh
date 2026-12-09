@@ -126,12 +126,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_nouvelle_fenetre_ne_cede_pas_a_l_ancienne() {
+    fn new_window_does_not_yield_to_old_one() {
         let command = relaunch_command(PathBuf::from("veldra"));
-        let relance = command
+        let relaunch = command
             .get_envs()
             .find(|(k, _)| *k == crate::instance::RESTARTING)
             .and_then(|(_, v)| v);
-        assert_eq!(relance, Some(std::ffi::OsStr::new("1")));
+        assert_eq!(relaunch, Some(std::ffi::OsStr::new("1")));
     }
 }

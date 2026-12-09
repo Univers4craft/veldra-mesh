@@ -68,7 +68,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nonce_trouve_et_verifie() {
+    fn nonce_found_and_verified() {
         let seed = [7u8; 32];
         let nonce = mine(&seed, 10);
         assert!(check(&seed, nonce, 10));
@@ -76,7 +76,7 @@ mod tests {
     }
 
     #[test]
-    fn bits_selon_le_poids() {
+    fn bits_by_weight() {
         assert_eq!(bits_for(10, 20, 23, 1000), 20);
         assert_eq!(bits_for(1000, 20, 23, 1000), 20);
         assert_eq!(bits_for(1001, 20, 23, 1000), 21);

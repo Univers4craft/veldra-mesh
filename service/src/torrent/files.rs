@@ -304,7 +304,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn genres_des_fichiers() {
+    fn file_genres() {
         assert_eq!(
             kind_of(Path::new("Film.MKV")),
             ("video", Some("video/x-matroska"))

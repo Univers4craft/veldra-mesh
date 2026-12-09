@@ -377,7 +377,7 @@ mod tests {
     }
 
     #[test]
-    fn demande_conforme_a_la_rfc() {
+    fn rfc_compliant_request() {
         assert_eq!(
             mapping_request(2, 51_234, 51_234),
             [0, 2, 0, 0, 0xc8, 0x22, 0xc8, 0x22, 0, 0, 0, 60]
@@ -398,13 +398,13 @@ mod tests {
     }
 
     #[test]
-    fn lit_l_adresse_publique() {
+    fn reads_the_public_address() {
         let r = [0, 128, 0, 0, 0, 0, 0, 1, 185, 159, 157, 7];
         assert_eq!(parse_address(&r), Ok(Ipv4Addr::new(185, 159, 157, 7)));
     }
 
     #[test]
-    fn passerelle_par_defaut() {
+    fn reads_default_gateway() {
         assert_eq!(
             default_gateway(Ipv4Addr::new(10, 2, 0, 2)),
             Ipv4Addr::new(10, 2, 0, 1)
@@ -414,7 +414,7 @@ mod tests {
     /// Passerelle NAT-PMP factice qui change de port, comme Proton VPN à
     /// une reconnexion.
     #[test]
-    fn suit_le_port_de_la_passerelle() {
+    fn follows_the_gateway_port() {
         let gateway = UdpSocket::bind("127.0.0.1:0").unwrap();
         let port = gateway.local_addr().unwrap().port();
         let given = Arc::new(AtomicU16::new(51_234));
@@ -441,7 +441,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_reponse_message_clair() {
+    fn no_response_clear_message() {
         let mute = UdpSocket::bind("127.0.0.1:0").unwrap();
         let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
         socket.connect(mute.local_addr().unwrap()).unwrap();

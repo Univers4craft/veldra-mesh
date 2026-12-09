@@ -167,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn son_dans_la_langue_voulue() {
+    fn audio_in_the_wanted_language() {
         let p = plan(
             &file("h264", "yuv420p", &[("aac", "eng"), ("aac", "fre")]),
             "mp4",

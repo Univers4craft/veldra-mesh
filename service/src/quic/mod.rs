@@ -35,7 +35,7 @@ use iroh::endpoint::{presets, Connection};
 use iroh::{Endpoint, EndpointAddr, RelayMap, RelayMode, RelayUrl, SecretKey};
 use tokio::net::TcpListener;
 
-use self::directory::{Card, Directory, Listing};
+use self::directory::{Card, Directory, DirectoryPage};
 use self::front::Origin;
 use crate::node::SharedStatus;
 use crate::peers::PeerList;
@@ -191,7 +191,7 @@ pub struct Quic {
     endpoint: Endpoint,
     internal: SocketAddr,
     peers: PeerList,
-    fiche_port: u16,
+    listing_port: u16,
     status: SharedStatus,
     dht: mainline::Dht,
     relay: Arc<relay::Local>,
@@ -219,7 +219,7 @@ struct State {
 /// Réglages de démarrage.
 pub struct Start {
     pub data_dir: std::path::PathBuf,
-    pub fiche_port: u16,
+    pub listing_port: u16,
     pub internal: SocketAddr,
     pub peers: PeerList,
     pub status: SharedStatus,
@@ -286,7 +286,7 @@ impl Quic {
         // Port UDP fixe (celui des fiches), pour qu'il puisse être ouvert
         // dans la box ; s'il est pris, un port au hasard.
         let endpoint = match builder()
-            .bind_addr(SocketAddrV4::new(ip, s.fiche_port))?
+            .bind_addr(SocketAddrV4::new(ip, s.listing_port))?
             .bind()
             .await
         {
@@ -294,7 +294,7 @@ impl Quic {
             Err(e) => {
                 eprintln!(
                     "Iroh : port UDP {} indisponible ({e}), port au hasard",
-                    s.fiche_port
+                    s.listing_port
                 );
                 builder()
                     .bind_addr(SocketAddrV4::new(ip, 0))?
@@ -308,7 +308,7 @@ impl Quic {
             endpoint,
             internal: s.internal,
             peers: s.peers,
-            fiche_port: s.fiche_port,
+            listing_port: s.listing_port,
             status: s.status,
             dht: s.dht,
             relay: s.relay,
@@ -351,7 +351,7 @@ impl Quic {
 
     /// Adresse de son propre relais par la boucle locale.
     fn own_local_relay(&self) -> Option<RelayUrl> {
-        relay::url_for(SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.fiche_port))
+        relay::url_for(SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.listing_port))
     }
 
     /// Adresse de relais telle que les autres la voient (publique) ↔ telle
@@ -390,16 +390,16 @@ impl Quic {
     }
 
     /// Réponse à `GET /v1/iroh`.
-    fn listing_for(&self, origin: Option<Origin>) -> Listing {
+    fn listing_for(&self, origin: Option<Origin>) -> DirectoryPage {
         let lan = matches!(origin, Some(Origin::Direct(SocketAddr::V4(a))) if a.ip().is_private());
         let me = self.my_card(lan);
         self.state
             .lock()
             .map(|s| s.dir.listing(me.clone(), now()))
-            .unwrap_or(Listing {
-                moi: me,
-                pairs: Vec::new(),
-                relais: Vec::new(),
+            .unwrap_or(DirectoryPage {
+                me: me,
+                peers: Vec::new(),
+                relays: Vec::new(),
             })
     }
 
@@ -645,16 +645,16 @@ impl Quic {
     }
 
     /// Range ce qu'un pair a dit de lui et des autres.
-    fn absorb(&self, listing: Listing, from_lan: bool) -> Option<String> {
+    fn absorb(&self, listing: DirectoryPage, from_lan: bool) -> Option<String> {
         let now = now();
         let me = self.id_hex();
         let mut st = self.state.lock().ok()?;
-        let own = listing.moi.sanitized(true, self.allow_local || from_lan);
+        let own = listing.me.sanitized(true, self.allow_local || from_lan);
         let id = own.as_ref().map(|c| c.id.clone());
         if let Some(card) = own.filter(|c| c.id != me) {
             st.dir.learn(card, now);
         }
-        for card in listing.pairs.into_iter().take(directory::MAX_LISTED) {
+        for card in listing.peers.into_iter().take(directory::MAX_LISTED) {
             if let Some(card) = card
                 .sanitized(false, self.allow_local)
                 .filter(|c| c.id != me)
@@ -662,7 +662,7 @@ impl Quic {
                 st.dir.learn(card, now);
             }
         }
-        for raw in listing.relais.into_iter().take(directory::MAX_RELAYS) {
+        for raw in listing.relays.into_iter().take(directory::MAX_RELAYS) {
             if let Some(url) = relay::parse_url(&raw, self.allow_local) {
                 st.dir.add_relay(url.as_ref(), now);
             }
@@ -670,7 +670,7 @@ impl Quic {
         id
     }
 
-    async fn fetch_listing(&self, peer: SocketAddrV4) -> anyhow::Result<Listing> {
+    async fn fetch_listing(&self, peer: SocketAddrV4) -> anyhow::Result<DirectoryPage> {
         let mut resp = self
             .client
             .get(format!("http://{peer}/v1/iroh"))
@@ -809,8 +809,8 @@ impl Quic {
                             debug(format_args!(
                                 "liste de {} : {} pairs, {} relais",
                                 &id[..10],
-                                listing.pairs.len(),
-                                listing.relais.len()
+                                listing.peers.len(),
+                                listing.relays.len()
                             ));
                             q.absorb(listing, false);
                         }
@@ -880,7 +880,7 @@ impl Quic {
         if !self.relays_allowed {
             return false;
         }
-        let forced = crate::relais::active();
+        let forced = crate::relay::active();
         let reachable = self
             .status
             .read()
@@ -896,15 +896,15 @@ impl Quic {
             if let Some(ip) = public.filter(|ip| veldra_core::network::is_public_ipv4(*ip)) {
                 let qad = SocketAddr::V4(SocketAddrV4::new(
                     crate::vpn::bind_ip().unwrap_or(Ipv4Addr::UNSPECIFIED),
-                    self.fiche_port.saturating_add(relay::QAD_OFFSET),
+                    self.listing_port.saturating_add(relay::QAD_OFFSET),
                 ));
                 match self.relay.start(Some(qad)).await {
-                    Ok(()) => own = relay::url_for(SocketAddrV4::new(ip, self.fiche_port)),
+                    Ok(()) => own = relay::url_for(SocketAddrV4::new(ip, self.listing_port)),
                     Err(e) => eprintln!("relais Iroh impossible : {e:#}"),
                 }
             }
         }
-        let port = self.fiche_port;
+        let port = self.listing_port;
         let dht = self.dht.clone();
         let announce = own.is_some();
         let key = self.rendezvous_key.clone();

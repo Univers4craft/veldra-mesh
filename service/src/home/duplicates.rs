@@ -121,7 +121,7 @@ mod tests {
     }
 
     #[test]
-    fn meme_film_en_deux_versions() {
+    fn same_movie_in_two_versions() {
         let items = vec![
             own("telechargement", "a", "Matrix.1999.1080p.BluRay", 8, None),
             own("partage", "b", "Matrix 1999 720p", 4, None),

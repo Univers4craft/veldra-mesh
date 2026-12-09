@@ -55,31 +55,31 @@ function hexPreview(colors = ['#5a67d8', '#1a202c']) {
 const find = (id) => items.find((i) => i.id === id);
 
 export const boutiqueCommands = {
-    boutique_list: ({ form, q }) => items
+    shop_list: ({ form, q }) => items
         .filter((i) => (form ? i.form === form : !['logiciel', 'plugin'].includes(i.form)))
         .filter((i) => !q || i.name.toLowerCase().includes(q.toLowerCase()))
         .map(({ colors, ...rest }) => rest),
-    boutique_preview: ({ id }) => ({ preview_hex: hexPreview(find(id)?.colors) }),
-    boutique_install: ({ id }) => {
+    shop_preview: ({ id }) => ({ preview_hex: hexPreview(find(id)?.colors) }),
+    shop_install: ({ id }) => {
         const it = find(id);
         it.etat = 'telechargement';
         setTimeout(() => { it.etat = 'installe'; it.installed_version = it.version; }, 2500);
         return { ok: true };
     },
-    boutique_auto: ({ id, auto }) => { find(id).auto = auto; return { ok: true }; },
-    boutique_uninstall: ({ id }) => { find(id).etat = 'absent'; return { ok: true }; },
-    boutique_hide: ({ id, hidden }) => { find(id).hidden = hidden; return { ok: true }; },
-    boutique_hide_author: ({ key, hidden }) => { items.filter((i) => i.publisher === key).forEach((i) => { i.hidden = hidden; }); return { ok: true }; },
-    boutique_captures: () => ({ ok: true }),
+    shop_auto: ({ id, auto }) => { find(id).auto = auto; return { ok: true }; },
+    shop_uninstall: ({ id }) => { find(id).etat = 'absent'; return { ok: true }; },
+    shop_hide: ({ id, hidden }) => { find(id).hidden = hidden; return { ok: true }; },
+    shop_hide_author: ({ key, hidden }) => { items.filter((i) => i.publisher === key).forEach((i) => { i.hidden = hidden; }); return { ok: true }; },
+    shop_screenshots: () => ({ ok: true }),
     plugins_list: () => [],
     plugin_test_load: () => ({ id: '0'.repeat(32), name: 'Essai', version: '0.1.0', permissions: [], test: true }),
     plugin_test_remove: () => ({}),
     save_text_file: () => true,
-    boutique_installed: () => items.filter((i) => i.etat === 'installe' && !['logiciel', 'plugin'].includes(i.form)).map((i) => ({
+    shop_installed: () => items.filter((i) => i.etat === 'installe' && !['logiciel', 'plugin'].includes(i.form)).map((i) => ({
         id: i.id, form: i.form, name: i.name, mime: i.mime, version: i.version, auto: i.auto, publisher_name: i.publisher_name,
         scene_json: i.form === 'scene' ? JSON.stringify({ scene: 'essaim', colors: ['#120428', '#2a0845', '#ff2fb3', '#00e5ff', '#ffe600'], speed: 1.4 }) : undefined,
     })),
-    boutique_publish: ({ payload }) => {
+    shop_publish: ({ payload }) => {
         const n = items.length + 10;
         const created = item(n, payload.form, payload.name, ME, { description: payload.description, tags: payload.tags, etat: 'installe' });
         items.unshift(created);

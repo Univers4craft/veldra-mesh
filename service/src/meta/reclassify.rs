@@ -6,7 +6,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 use veldra_core::Identity;
 
 use super::{apply, games::Igdb, lock, software, Client, Info};
@@ -39,15 +39,15 @@ pub async fn pass(
             break;
         }
         let (total, mut failed) = (list.len(), 0);
-        for (fiche, origin) in list {
-            let Some(source) = source_key(&fiche) else {
+        for (listing, origin) in list {
+            let Some(source) = source_key(&listing) else {
                 continue;
             };
-            let raw = fiche
+            let raw = listing
                 .body
                 .details
                 .get("torrent")
-                .unwrap_or(&fiche.body.title)
+                .unwrap_or(&listing.body.title)
                 .clone();
             // Source injoignable : on réessaiera au prochain passage.
             let Ok(found) = sort(&raw, client, igdb, tmdb.as_ref()).await else {
@@ -58,12 +58,12 @@ pub async fn pass(
                 .as_ref()
                 .and_then(|(_, i)| i.as_ref()?.image_url.clone())
             {
-                Some(url) if fiche.body.image_hex.is_none() => client.image(&url).await,
+                Some(url) if listing.body.image_hex.is_none() => client.image(&url).await,
                 _ => None,
             };
             let cat = lock(catalogue)?;
             if let Some((category, info)) = found {
-                let mut body = fiche.body.clone();
+                let mut body = listing.body.clone();
                 body.category = category;
                 if let Some(info) = &info {
                     apply(&mut body, info, image);
@@ -96,19 +96,19 @@ fn videos_out_of_games(
         if list.is_empty() {
             return Ok(moved);
         }
-        for (fiche, origin) in list {
-            let Some(source) = source_key(&fiche) else {
+        for (listing, origin) in list {
+            let Some(source) = source_key(&listing) else {
                 continue;
             };
-            let raw = fiche
+            let raw = listing
                 .body
                 .details
                 .get("torrent")
-                .unwrap_or(&fiche.body.title);
-            if let Some(category @ (Category::Film | Category::Serie)) =
+                .unwrap_or(&listing.body.title);
+            if let Some(category @ (Category::Film | Category::Series)) =
                 classify::by_name(&uncamel(raw))
             {
-                let mut body = fiche.body.clone();
+                let mut body = listing.body.clone();
                 body.category = category;
                 if let Ok(signed) = body.sign(key) {
                     moved += usize::from(cat.insert(&signed, &origin).is_ok());
@@ -130,20 +130,20 @@ async fn sort(
     let raw = spaced.as_str();
     let named = classify::by_name(raw);
     if let Some(category) = named {
-        if !matches!(category, Category::Logiciel | Category::Jeu) {
+        if !matches!(category, Category::Software | Category::Game) {
             return Ok(Some((category, None)));
         }
     }
     // Le nom désigne un logiciel ou un jeu, ou ne dit rien : les sources.
-    if named != Some(Category::Jeu) {
+    if named != Some(Category::Game) {
         if let Some(info) = software::wikidata_only(client, raw).await? {
-            return Ok(Some((Category::Logiciel, Some(info))));
+            return Ok(Some((Category::Software, Some(info))));
         }
     }
-    if named != Some(Category::Logiciel) {
+    if named != Some(Category::Software) {
         if let Some(igdb) = igdb {
             if let Some(info) = igdb.lookup(client, raw).await? {
-                return Ok(Some((Category::Jeu, Some(info))));
+                return Ok(Some((Category::Game, Some(info))));
             }
         }
     }
@@ -153,7 +153,7 @@ async fn sort(
     if let Some(tmdb) = tmdb {
         if let Some(found) = tmdb.lookup(Category::Film, raw, None).await? {
             let category = if found.kind == "tv" {
-                Category::Serie
+                Category::Series
             } else {
                 Category::Film
             };
@@ -191,7 +191,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn noms_colles() {
+    fn glued_names() {
         assert_eq!(uncamel("LeGorille1939"), "Le Gorille 1939");
         assert_eq!(
             uncamel("DombeyAndSonEpisode10"),
@@ -201,14 +201,14 @@ mod tests {
     }
 
     #[test]
-    fn noms_de_jeux_et_logiciels() {
+    fn game_and_software_names() {
         assert_eq!(
             classify::by_name("[ Torrent911.io ] Days.Gone.v1.07.FRENCH-Mephisto"),
-            Some(Category::Jeu)
+            Some(Category::Game)
         );
         assert_eq!(
             classify::by_name("msoffice-2021x-64-pre-activated"),
-            Some(Category::Logiciel)
+            Some(Category::Software)
         );
     }
 }

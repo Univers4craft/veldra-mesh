@@ -284,7 +284,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nom_archive_org() {
+    fn archive_org_name() {
         assert_eq!(
             archive_name("trois_mousquetaires_0810_librivox"),
             "trois mousquetaires"
@@ -297,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn choisit_le_livre() {
+    fn picks_the_book() {
         let json: Value = serde_json::from_str(
             r#"{"docs":[
                 {"key":"/works/OL1W","title":"Guide d'Astérix","cover_i":1},
@@ -317,7 +317,7 @@ mod tests {
     }
 
     #[test]
-    fn titres_gutenberg() {
+    fn gutenberg_titles() {
         assert_eq!(gutenberg("Account Of Egypt, An"), "An Account Of Egypt");
         assert_eq!(
             gutenberg("Writings Of Abraham Lincoln, The -- Volume 5"),
@@ -338,7 +338,7 @@ mod tests {
     }
 
     #[test]
-    fn tomes_ecrits_autrement() {
+    fn volumes_written_differently() {
         assert_eq!(
             tomes("Blacksad T01 Quelque part"),
             "Blacksad 1 Quelque part"
@@ -356,7 +356,7 @@ mod tests {
     }
 
     #[test]
-    fn titre_et_auteur_dans_le_nom() {
+    fn title_and_author_in_the_name() {
         let json: Value = serde_json::from_str(
             r#"{"docs":[{"key":"/works/OL9W","title":"Psychopompe",
                  "author_name":["Amélie Nothomb"]}]}"#,

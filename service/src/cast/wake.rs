@@ -79,7 +79,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses_materielles() {
+    fn hardware_addresses() {
         assert_eq!(
             normalize_mac("AA-BB-CC-DD-EE-0F").as_deref(),
             Some("aa:bb:cc:dd:ee:0f")

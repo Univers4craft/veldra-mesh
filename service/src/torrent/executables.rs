@@ -336,8 +336,10 @@ pub(super) fn check(engine: &Engine, pause: bool, category: impl Fn(&str) -> Opt
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum Contents {
-    Recherche,
-    Pret {
+    #[serde(rename = "recherche")]
+    Search,
+    #[serde(rename = "pret")]
+    Ready {
         name: String,
         files: u32,
         #[serde(flatten)]
@@ -355,15 +357,15 @@ impl Engine {
     /// « Générer un .torrent »).
     pub fn torrent_contents(&self, magnet: &str) -> Contents {
         match self.export_torrent(magnet) {
-            Export::Recherche => Contents::Recherche,
+            Export::Search => Contents::Search,
             Export::Erreur { code, detail } => Contents::Erreur { code, detail },
-            Export::Pret { name, torrent } => {
+            Export::Ready { name, torrent } => {
                 let listed = base64::engine::general_purpose::STANDARD
                     .decode(torrent)
                     .map_err(anyhow::Error::from)
                     .and_then(|raw| files_in_torrent(&raw));
                 match listed {
-                    Ok(paths) => Contents::Pret {
+                    Ok(paths) => Contents::Ready {
                         name,
                         files: paths.len() as u32,
                         found: Found::of(paths),
@@ -424,7 +426,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnait_les_executables() {
+    fn recognizes_executables() {
         for p in [
             "Film.2024.1080p/setup.exe",
             "Film.2024.1080p.mkv.exe",
@@ -471,7 +473,7 @@ mod tests {
     }
 
     #[test]
-    fn alerte_selon_la_categorie() {
+    fn alert_by_category() {
         let found = Found::of([
             ("Film/film.mkv".into(), false),
             ("Film/setup.exe".into(), false),
@@ -486,7 +488,7 @@ mod tests {
     }
 
     #[test]
-    fn noms_limites_mais_tout_compte() {
+    fn names_limited_but_everything_counts() {
         let found = Found::of((0..12).map(|i| (format!("x/{i}.exe"), false)));
         assert_eq!(found.total, 12);
         assert_eq!(found.names.len(), SHOWN);
@@ -503,7 +505,7 @@ mod tests {
     }
 
     #[test]
-    fn fichiers_d_un_torrent() {
+    fn files_of_a_torrent() {
         let multi = b"d4:infod5:filesld6:lengthi1e4:pathl4:film8:film.mkveed6:lengthi1e4:pathl9:setup.exeeed4:attr1:x6:lengthi1e4:pathl7:lecteureed4:attr1:p6:lengthi1e4:pathl4:.pad1:0eee4:name3:Dos12:piece lengthi16384e6:pieces0:ee";
         assert_eq!(
             files_in_torrent(multi).unwrap(),
@@ -524,7 +526,7 @@ mod tests {
     }
 
     #[test]
-    fn garde_persistant() {
+    fn persistent_guard() {
         let dir = tempfile::tempdir().unwrap();
         let file = guard_file(dir.path());
         let mut g = Guard::load(file.clone());
@@ -541,7 +543,7 @@ mod tests {
     /// fichiers » le signale, et une reprise par l'utilisateur tient même
     /// après un redémarrage.
     #[test]
-    fn film_avec_exe_mis_en_pause_une_fois() {
+    fn movie_with_exe_paused_once() {
         use std::time::{Duration, Instant};
         let root = tempfile::tempdir().unwrap();
         let folder = root.path().join("src/Film.2024.1080p");
@@ -614,7 +616,7 @@ mod tests {
 
         // « Voir les fichiers » : métadonnées déjà dans le moteur.
         match other.torrent_contents(&magnet) {
-            Contents::Pret { files, found, .. } => {
+            Contents::Ready { files, found, .. } => {
                 assert_eq!(files, 2);
                 assert_eq!(found.total, 1);
             }

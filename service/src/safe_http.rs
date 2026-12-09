@@ -86,7 +86,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses_ecrites_en_ip() {
+    fn addresses_written_as_ip() {
         let ok = |u: &str| url_allowed(&reqwest::Url::parse(u).unwrap());
         assert!(ok("https://example.org/flux.xml"));
         assert!(ok("https://8.8.8.8/x"));
@@ -97,7 +97,7 @@ mod tests {
     }
 
     #[test]
-    fn un_nom_qui_mene_au_reseau_local_est_refuse() {
+    fn name_leading_to_local_network_is_refused() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -114,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn un_pair_ne_peut_pas_rediriger() {
+    fn peer_cannot_redirect() {
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let port = server.server_addr().to_ip().unwrap().port();
         std::thread::spawn(move || {

@@ -91,7 +91,7 @@ impl Home {
                 let mut finished: Option<HashSet<String>> = None;
                 loop {
                     looping.tick(&mut finished);
-                    crate::veille::pause_blocking(EVERY);
+                    crate::disk_sleep::pause_blocking(EVERY);
                 }
             });
         home
@@ -143,42 +143,42 @@ impl Home {
                 self.alerts.check(&cat, now),
             )
         };
-        for (words, n, fiche) in alerted {
+        for (words, n, listing) in alerted {
             let kind = if n == 1 { "alerte" } else { "alerte_n" };
             notify::push(
                 kind,
                 &[("words", &words), ("n", &n.to_string())],
-                Some(&format!("fiche:{fiche}")),
+                Some(&format!("fiche:{listing}")),
             );
         }
-        for (name, n, fiche) in published {
-            let link = fiche.map_or_else(|| "#chaines".to_owned(), |f| format!("fiche:{f}"));
+        for (name, n, listing) in published {
+            let link = listing.map_or_else(|| "#chaines".to_owned(), |f| format!("fiche:{f}"));
             let kind = if n == 1 { "chaine" } else { "chaine_n" };
             notify::push(kind, &[("name", &name), ("n", &n.to_string())], Some(&link));
         }
-        for (title, episode, fiche) in &found.notices {
+        for (title, episode, listing) in &found.notices {
             notify::push(
                 "episode",
                 &[("title", title), ("episode", episode)],
-                Some(&format!("fiche:{fiche}")),
+                Some(&format!("fiche:{listing}")),
             );
         }
-        for fiche in &found.downloads {
-            self.download(fiche);
+        for listing in &found.downloads {
+            self.download(listing);
         }
-        for (title, fiche) in fulfilled {
+        for (title, listing) in fulfilled {
             notify::push(
                 "demande_dispo",
                 &[("title", &title)],
-                Some(&format!("fiche:{fiche}")),
+                Some(&format!("fiche:{listing}")),
             );
         }
         self.refresh_seasons();
     }
 
     /// Lance le téléchargement d'une fiche du catalogue.
-    pub fn download(&self, fiche: &str) -> bool {
-        let magnet = self.readers.get().magnet_of(fiche).ok().flatten();
+    pub fn download(&self, listing: &str) -> bool {
+        let magnet = self.readers.get().magnet_of(listing).ok().flatten();
         let Some(magnet) = magnet else {
             return false;
         };
@@ -259,7 +259,7 @@ impl Home {
             .ok()
             .flatten()
             .and_then(|id| cat.get(&id).ok().flatten())
-            .map(|d| d.fiche.body)
+            .map(|d| d.listing.body)
         else {
             return from_name;
         };
@@ -328,7 +328,7 @@ impl Home {
                 .by_hash(&item.id)
                 .ok()
                 .flatten()
-                .and_then(|fiche| cat.work_of(&fiche).ok().flatten());
+                .and_then(|listing| cat.work_of(&listing).ok().flatten());
         }
         list
     }

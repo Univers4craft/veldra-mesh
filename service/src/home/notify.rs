@@ -130,7 +130,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ajout_lecture_et_retrait() {
+    fn add_read_and_remove() {
         let n = Notices::in_memory();
         n.add(
             "episode",

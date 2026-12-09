@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
 use veldra_core::sources::SharedFolder;
 use veldra_core::{paths, Identity};
 
@@ -192,7 +192,7 @@ impl Shares {
         let rescan = this.clone();
         this.rt.spawn(async move {
             loop {
-                crate::veille::pause(RESCAN).await;
+                crate::disk_sleep::pause(RESCAN).await;
                 let config = rescan.config.lock().map(|c| c.clone()).unwrap_or_default();
                 if !config.iter().any(|s| s.library) {
                     continue;
@@ -576,7 +576,7 @@ impl Shares {
             return;
         };
         let _ = cat.remove_source(&self.source_key(&state.info_hash));
-        let body = fiche_body(share, state, &self.key.public_key_hex());
+        let body = listing_body(share, state, &self.key.public_key_hex());
         match body
             .sign(&self.key)
             .map_err(|e| e.to_string())
@@ -584,7 +584,7 @@ impl Shares {
         {
             Ok(()) => {
                 state.published = Some(share.clone());
-                crate::arrivals::new_fiche();
+                crate::arrivals::new_listing();
             }
             Err(e) => state.error = Some(e),
         }
@@ -611,7 +611,7 @@ fn source_key(key: &Identity, hash: &str) -> String {
     format!("{}:partage:{hash}", key.public_key_hex())
 }
 
-fn fiche_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> FicheBody {
+fn listing_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> ListingBody {
     let mut body = base_body(share, state, publisher);
     if let Some(info) = &state.info {
         crate::enrich::apply(&mut body, &info.found());
@@ -621,25 +621,25 @@ fn fiche_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> Fich
     body
 }
 
-fn base_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> FicheBody {
+fn base_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> ListingBody {
     let title = if share.title.is_empty() {
         folder_name(&share.path)
     } else {
         share.title.clone()
     };
-    let category = Category::parse(&share.category).unwrap_or(Category::Autre);
+    let category = Category::parse(&share.category).unwrap_or(Category::Other);
     let mut external_ids = BTreeMap::from([("partage".to_owned(), state.info_hash.clone())]);
     // Œuvre choisie à la main : la fiche y est reliée tout de suite, même
     // sans clé TMDB (la demande correspondante passe en « Disponible »).
     if let Some((kind, id)) = veldra_core::sources::parse_tmdb_work(&share.tmdb) {
         if matches!(
             (kind, category),
-            ("movie", Category::Film) | ("tv", Category::Serie)
+            ("movie", Category::Film) | ("tv", Category::Series)
         ) {
             external_ids.insert("tmdb".to_owned(), id.to_string());
         }
     }
-    FicheBody {
+    ListingBody {
         version: FORMAT_VERSION,
         category,
         title,
@@ -838,7 +838,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fiche_d_un_partage() {
+    fn share_listing() {
         let share = SharedFolder {
             path: "/home/alice/Vidéos/Mon film".into(),
             category: "film".into(),
@@ -857,7 +857,7 @@ mod tests {
             ..Default::default()
         };
         let id = Identity::generate();
-        let body = fiche_body(&share, &state, &id.public_key_hex());
+        let body = listing_body(&share, &state, &id.public_key_hex());
         assert_eq!(body.title, "Mon film");
         assert_eq!(body.publisher_name, "alice");
         assert!(!body.external_ids.contains_key("tmdb"));
@@ -866,7 +866,7 @@ mod tests {
         // Avec un long NFO : découpé dans les détails, la fiche reste valide.
         let mut with_nfo = state.clone();
         crate::nfo::add_to(&mut with_nfo.media, &"██ NFO ██\n".repeat(900));
-        let body = fiche_body(&share, &with_nfo, &id.public_key_hex());
+        let body = listing_body(&share, &with_nfo, &id.public_key_hex());
         assert!(crate::nfo::from_details(&body.details)
             .unwrap()
             .starts_with("██ NFO ██"));
@@ -877,7 +877,7 @@ mod tests {
             tmdb: "movie:603".into(),
             ..share.clone()
         };
-        let body = fiche_body(&linked, &state, &id.public_key_hex());
+        let body = listing_body(&linked, &state, &id.public_key_hex());
         assert_eq!(
             body.external_ids.get("tmdb").map(String::as_str),
             Some("603")
@@ -886,7 +886,7 @@ mod tests {
             tmdb: "tv:1399".into(),
             ..share.clone()
         };
-        assert!(!fiche_body(&wrong, &state, &id.public_key_hex())
+        assert!(!listing_body(&wrong, &state, &id.public_key_hex())
             .external_ids
             .contains_key("tmdb"));
         assert!(needs_new_info(&share, &linked));
@@ -914,7 +914,7 @@ mod tests {
     }
 
     #[test]
-    fn une_bibliotheque_donne_un_partage_par_element() {
+    fn library_gives_one_share_per_item() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("Film A (2001)")).unwrap();
         std::fs::create_dir(dir.path().join("Film B (2002)")).unwrap();
@@ -943,7 +943,7 @@ mod tests {
     }
 
     #[test]
-    fn une_bibliotheque_choisie_ne_partage_que_sa_selection() {
+    fn chosen_library_only_shares_its_selection() {
         let dir = tempfile::tempdir().unwrap();
         for name in ["Dune", "Séries/Fallout S02", "Hades II"] {
             std::fs::create_dir_all(dir.path().join(name)).unwrap();
@@ -974,7 +974,7 @@ mod tests {
     }
 
     #[test]
-    fn une_bibliotheque_injoignable_garde_ses_elements() {
+    fn unreachable_library_keeps_its_items() {
         let known = ShareState {
             path: "/disque/Films/Film A".into(),
             status: "partage".into(),
@@ -989,7 +989,7 @@ mod tests {
     }
 
     #[test]
-    fn resume_d_une_bibliotheque() {
+    fn summarizes_library() {
         let child = |name: &str, status: &str, bytes: u64| ShareState {
             path: PathBuf::from("/Films").join(name),
             status: status.into(),

@@ -22,7 +22,7 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 #[test]
-fn aucun_command_new_hors_de_process() {
+fn no_command_new_outside_process() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
     for dir in ["app/src-tauri/src", "service/src", "crates"] {

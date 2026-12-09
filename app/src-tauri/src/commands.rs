@@ -104,7 +104,7 @@ pub async fn register(
     })
     .await?;
     let info = open_session(&state, session, false).await?;
-    crate::serveur::sync_web_account(info.pseudo.clone(), info.fingerprint.clone(), typed);
+    crate::server::sync_web_account(info.pseudo.clone(), info.fingerprint.clone(), typed);
     Ok(info)
 }
 
@@ -119,7 +119,7 @@ pub async fn login(
     let typed = password.clone();
     let session = blocking(move || store.login(&pseudo, &password).map_err(message)).await?;
     let info = open_session(&state, session, remember).await?;
-    crate::serveur::sync_web_account(info.pseudo.clone(), info.fingerprint.clone(), typed);
+    crate::server::sync_web_account(info.pseudo.clone(), info.fingerprint.clone(), typed);
     Ok(info)
 }
 

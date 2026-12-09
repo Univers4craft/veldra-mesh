@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION, MAX_DESCRIPTION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION, MAX_DESCRIPTION};
 
 use super::text::{clean_html, clip, encode, list, now, small_image, text};
 
@@ -69,7 +69,7 @@ pub fn builtin() -> Vec<Collection> {
         ),
         Collection::new(
             "classic_tv",
-            Category::Serie,
+            Category::Series,
             &["télévision"],
             50_000_000,
             100,
@@ -81,19 +81,19 @@ pub fn builtin() -> Vec<Collection> {
             20_000_000,
             80,
         ),
-        Collection::new("etree", Category::Musique, &["concert"], 20_000_000, 120),
+        Collection::new("etree", Category::Music, &["concert"], 20_000_000, 120),
         Collection::new(
             "librivoxaudio",
-            Category::Livre,
+            Category::Book,
             &["livre audio"],
             5_000_000,
             80,
         ),
-        Collection::new("gutenberg", Category::Livre, &[], 100_000, 150),
+        Collection::new("gutenberg", Category::Book, &[], 100_000, 150),
     ]
 }
 
-pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<FicheBody> {
+pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<ListingBody> {
     let id = text(&doc["identifier"])?;
     let btih = text(&doc["btih"]).filter(|h| super::is_btih(h))?;
     let title = clip(&text(&doc["title"])?, 200);
@@ -103,8 +103,8 @@ pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<Fi
 
     let mut details = BTreeMap::new();
     let who = match source.category {
-        Category::Musique => "artiste",
-        Category::Livre => "auteur",
+        Category::Music => "artiste",
+        Category::Book => "auteur",
         _ => "realisation",
     };
     if let Some(c) = &creator {
@@ -116,7 +116,7 @@ pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<Fi
     if let Some(l) = text(&doc["language"]) {
         details.insert("langues".to_owned(), clip(&l, 60));
     }
-    if !subjects.is_empty() && source.category != Category::Livre {
+    if !subjects.is_empty() && source.category != Category::Book {
         details.insert(
             "genres".to_owned(),
             clip(
@@ -138,7 +138,7 @@ pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<Fi
         tags.push("adulte".into());
     }
 
-    Some(FicheBody {
+    Some(ListingBody {
         version: FORMAT_VERSION,
         category: source.category,
         title: title.clone(),
@@ -267,12 +267,12 @@ pub(super) mod tests {
         })
     }
 
-    pub fn sample(publisher: &str) -> FicheBody {
+    pub fn sample(publisher: &str) -> ListingBody {
         body_from(&doc(), &builtin()[0], publisher).unwrap()
     }
 
     #[test]
-    fn fiche_depuis_une_reponse_archive() {
+    fn listing_from_an_archive_response() {
         let body = sample("00");
         assert_eq!(body.year, Some(1968));
         assert_eq!(body.description, "Zombies & horreur");
@@ -286,14 +286,14 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn ignore_les_reponses_incompletes() {
+    fn ignores_incomplete_responses() {
         let c = &builtin()[0];
         assert!(body_from(&json!({"identifier": "x", "title": "X"}), c, "00").is_none());
         assert!(body_from(&json!({"identifier": "x", "btih": "zz"}), c, "00").is_none());
     }
 
     #[test]
-    fn repere_les_titres_pour_adultes() {
+    fn spots_adult_titles() {
         assert!(looks_adult("Sex Madness", &[]));
         assert!(!looks_adult("His Girl Friday", &["comedy".into()]));
     }

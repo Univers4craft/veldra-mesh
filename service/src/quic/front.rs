@@ -204,7 +204,7 @@ async fn peek_head(stream: &TcpStream) -> std::io::Result<Vec<u8>> {
 
 #[cfg(test)]
 #[test]
-fn une_adresse_ne_prend_pas_tous_les_fils() {
+fn address_does_not_take_all_threads() {
     let ip: std::net::IpAddr = "203.0.113.9".parse().unwrap();
     let slots: Vec<_> = (0..MAX_HTTP_PER_IP)
         .map(|_| IpSlot::take(ip).unwrap())
@@ -298,7 +298,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnait_les_chemins_du_relais() {
+    fn recognizes_relay_paths() {
         assert!(is_relay_request(b"GET /relay HTTP/1.1\r\n"));
         assert!(is_relay_request(b"GET /ping HTTP/1.1\r\n"));
         assert!(is_relay_request(b"GET /relay?x=1 HTTP/1.1"));
@@ -308,7 +308,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn la_porte_note_l_origine_puis_l_oublie() {
+    async fn gate_notes_the_origin_then_forgets_it() {
         let internal = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = internal.local_addr().unwrap();
         let from = Origin::Iroh([7; 32]);
@@ -321,7 +321,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn la_porte_aiguille_http_et_relais() {
+    async fn gate_routes_http_and_relay() {
         // Faux serveur HTTP et faux relais : chacun répond son nom.
         async fn named(name: &'static str) -> SocketAddr {
             let l = TcpListener::bind("127.0.0.1:0").await.unwrap();

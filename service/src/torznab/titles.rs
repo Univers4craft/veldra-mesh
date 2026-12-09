@@ -310,7 +310,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn chiffres_romains() {
+    fn roman_numerals() {
         assert_eq!(numeral_variant("Frozen II").as_deref(), Some("Frozen 2"));
         assert_eq!(numeral_variant("frozen 2").as_deref(), Some("frozen II"));
         assert_eq!(numeral_variant("Rocky iv").as_deref(), Some("Rocky 4"));
@@ -320,7 +320,7 @@ mod tests {
     }
 
     #[test]
-    fn variantes_locales() {
+    fn local_variants() {
         assert_eq!(
             variants("The Lord of the Rings: The Two Towers"),
             vec!["Lord Rings Two Towers"]
@@ -335,7 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn meme_titre() {
+    fn same_title_matches() {
         assert!(same_title(
             "La Reine des neiges II",
             "la reine des neiges 2"
@@ -351,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn choisit_le_bon_resultat() {
+    fn picks_the_right_result() {
         let found = json!({ "results": [
             { "media_type": "person", "id": 1, "name": "La Reine des Neiges 2" },
             { "media_type": "movie", "id": 913579, "title": "Frozen 2: Santa", "original_title": "Frozen 2: Santa" },
@@ -367,7 +367,7 @@ mod tests {
     }
 
     #[test]
-    fn titres_d_une_oeuvre() {
+    fn titles_of_a_work() {
         let details = json!({
             "title": "Frozen II",
             "original_title": "Frozen II",

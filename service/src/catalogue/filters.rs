@@ -262,7 +262,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn options_inconnues_ignorees() {
+    fn unknown_options_ignored() {
         let a = Advanced {
             quality: vec!["1080p".into(), "'; DROP TABLE fiches; --".into()],
             origins: vec!["pair".into(), "x' OR 1=1".into()],
@@ -276,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn mes_fiches_ou_les_autres() {
+    fn my_listings_or_the_others() {
         let cond = |owner: Option<&str>| {
             let a = Advanced {
                 owner: owner.map(Into::into),
@@ -305,7 +305,7 @@ mod tests {
     }
 
     #[test]
-    fn fiches_precises() {
+    fn precise_listings() {
         let a = Advanced {
             ids: vec!["abc123".into(), "x' OR 1=1".into()],
             ..Advanced::default()

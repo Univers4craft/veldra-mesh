@@ -303,7 +303,7 @@ pub fn parse(raw: &str) -> Release {
             // « M3gan.2.0.2025 » : juste avant l'année, c'est un numéro de
             // suite, pas un nombre de canaux audio.
             title.push(tok);
-        } else if let Some(prefix) = glued_integrale(tok) {
+        } else if let Some(prefix) = glued_complete(tok) {
             // « NCIS Los AngelesiNTEGRALE »
             if !title_done {
                 title.push(prefix);
@@ -525,7 +525,7 @@ fn season_marker(low: &str) -> Option<(u16, Option<u16>)> {
     (ok(s) && ok(e) && e.len() >= 2).then(|| (s.parse().unwrap_or(0), e.parse().ok()))
 }
 
-fn glued_integrale(tok: &str) -> Option<&str> {
+fn glued_complete(tok: &str) -> Option<&str> {
     let low = tok.to_lowercase();
     let cut = low.len().checked_sub("integrale".len())?;
     (cut > 0 && low.ends_with("integrale") && tok.is_char_boundary(cut)).then(|| &tok[..cut])
@@ -549,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn films_classiques() {
+    fn classic_movies() {
         let cases: &[(&str, &str, Option<u16>)] = &[
             (
                 "22.Jump.Street.2014.1080p.FRENCH.x264",
@@ -630,7 +630,7 @@ mod tests {
     }
 
     #[test]
-    fn noms_constates_sur_le_pc() {
+    fn names_observed_on_the_pc() {
         let cases: [(&str, &str, Option<u16>); 3] = [
             ("Opus.2025.Multi.720P. WEBRIP.mkv", "Opus", Some(2025)),
             (
@@ -651,7 +651,7 @@ mod tests {
     }
 
     #[test]
-    fn sites_en_tete() {
+    fn sites_first() {
         let cases: &[(&str, &str, Option<u16>)] = &[
             ("Torrent911 ps The Crow 2024", "The Crow", Some(2024)),
             (
@@ -728,7 +728,7 @@ mod tests {
     }
 
     #[test]
-    fn integrales() {
+    fn complete_collections() {
         for (raw, title) in [
             ("Torrent911 eu Lucifer COMPLETE", "Lucifer"),
             ("Succession iNTEGRALE", "Succession"),
@@ -742,7 +742,7 @@ mod tests {
     }
 
     #[test]
-    fn pas_de_serie_par_erreur() {
+    fn no_series_by_mistake() {
         for raw in [
             "Seven.1995.1080p",
             "Sex.Education.2019",
@@ -760,7 +760,7 @@ mod tests {
     }
 
     #[test]
-    fn noms_sans_espaces() {
+    fn names_without_spaces() {
         let cases: &[(&str, &str, Option<u16>)] = &[
             (
                 "love-in-the--time-of-civil-war-2014",
@@ -801,7 +801,7 @@ mod tests {
     }
 
     #[test]
-    fn pas_des_videos() {
+    fn not_videos() {
         for raw in [
             "Que Choisir Santé.N.207.Septembre.2025.pdf",
             "[ Torrent911.com ] MiCROSOFT WiNDOWS 11 PRO v10.0.22000.318.iso",

@@ -90,26 +90,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn garde_le_meilleur_tampon() {
+    fn keeps_the_best_stamp() {
         let c = Catalogue::in_memory().unwrap();
         let key = veldra_core::Identity::generate().public_key_hex();
         assert_eq!(c.key_work(&key).unwrap(), None);
         // Un tampon sans valeur n'est pas gardé.
-        let faible = (0..)
+        let weak = (0..)
             .find(|n| veldra_core::key_work::bits(&key, *n) == 0)
             .unwrap();
-        assert_eq!(c.record_key_work(&key, faible).unwrap(), 0);
+        assert_eq!(c.record_key_work(&key, weak).unwrap(), 0);
         assert_eq!(c.key_work(&key).unwrap(), None);
-        let bon = veldra_core::key_work::mine(&key, 10).unwrap();
-        let bits = c.record_key_work(&key, bon).unwrap();
+        let good = veldra_core::key_work::mine(&key, 10).unwrap();
+        let bits = c.record_key_work(&key, good).unwrap();
         assert!(bits >= 10);
-        let moins_bon = veldra_core::key_work::mine(&key, 2).unwrap();
-        if veldra_core::key_work::bits(&key, moins_bon) < bits {
-            assert_eq!(c.record_key_work(&key, moins_bon).unwrap(), bits);
-            assert_eq!(c.key_work(&key).unwrap(), Some((bon, bits)));
+        let worse = veldra_core::key_work::mine(&key, 2).unwrap();
+        if veldra_core::key_work::bits(&key, worse) < bits {
+            assert_eq!(c.record_key_work(&key, worse).unwrap(), bits);
+            assert_eq!(c.key_work(&key).unwrap(), Some((good, bits)));
         }
         let page = c.key_works_for([key.as_str(), "inconnue"]);
         assert_eq!(page.len(), 1);
-        assert_eq!(page[&key], bon);
+        assert_eq!(page[&key], good);
     }
 }

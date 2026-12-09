@@ -43,7 +43,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cles_et_qualite() {
+    fn keys_and_quality() {
         assert_eq!(
             key_of("Lupin.S03E01.FRENCH.1080p.WEB").as_deref(),
             Some("S03E01")

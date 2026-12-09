@@ -152,7 +152,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_le_jeu() {
+    fn picks_the_game() {
         let search: Value = serde_json::from_str(
             r#"{"total":2,"items":[
                 {"type":"app","name":"Blasphemous 2","id":2},

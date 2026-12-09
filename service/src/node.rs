@@ -33,7 +33,7 @@ pub type SharedStatus = Arc<RwLock<NetStatus>>;
 pub fn start(
     found: PeerList,
     dht_port: u16,
-    fiche_port: u16,
+    listing_port: u16,
     rendezvous_key: String,
 ) -> std::io::Result<(SharedStatus, Dht)> {
     let mut builder = Dht::builder();
@@ -66,14 +66,14 @@ pub fn start(
             builder.build()?
         }
     };
-    let status = start_with(dht.clone(), found, fiche_port, rendezvous_key)?;
+    let status = start_with(dht.clone(), found, listing_port, rendezvous_key)?;
     Ok((status, dht))
 }
 
 fn start_with(
     dht: Dht,
     found: PeerList,
-    fiche_port: u16,
+    listing_port: u16,
     rendezvous_key: String,
 ) -> std::io::Result<SharedStatus> {
     let status: SharedStatus = Arc::new(RwLock::new(NetStatus {
@@ -85,11 +85,11 @@ fn start_with(
     let shared = Arc::clone(&status);
     thread::Builder::new()
         .name("noeud-dht".into())
-        .spawn(move || run(dht, shared, found, fiche_port, &rendezvous_key))?;
+        .spawn(move || run(dht, shared, found, listing_port, &rendezvous_key))?;
     Ok(status)
 }
 
-fn run(dht: Dht, status: SharedStatus, found: PeerList, fiche_port: u16, rendezvous_key: &str) {
+fn run(dht: Dht, status: SharedStatus, found: PeerList, listing_port: u16, rendezvous_key: &str) {
     let started = Instant::now();
     let mut next_announce = Instant::now() + FIRST_ANNOUNCE_AFTER;
 
@@ -101,7 +101,7 @@ fn run(dht: Dht, status: SharedStatus, found: PeerList, fiche_port: u16, rendezv
             // le réseau local ou le PC lui-même.
             // Un pair déjà joint par Iroh n'est plus appelé par l'ancienne
             // voie HTTP (voir `quic`).
-            let others: Vec<SocketAddrV4> = meet_others_on(&dht, fiche_port, rendezvous_key)
+            let others: Vec<SocketAddrV4> = meet_others_on(&dht, listing_port, rendezvous_key)
                 .into_iter()
                 .filter(|p| veldra_core::network::is_public_ipv4(*p.ip()) && p.port() != 0)
                 .filter(|p| !crate::quic::covered(*p))
@@ -179,7 +179,7 @@ mod tests {
     use mainline::Testnet;
 
     #[test]
-    fn deux_veldra_se_trouvent_au_rendez_vous() {
+    fn two_veldras_find_each_other_at_the_rendezvous() {
         let testnet = Testnet::builder(10).build().unwrap();
         let node = |_: u8| {
             // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
@@ -190,8 +190,8 @@ mod tests {
                 .build()
                 .unwrap();
             #[allow(deprecated)]
-            let amorce = dht.bootstrapped();
-            assert!(amorce, "amorçage sur le testnet");
+            let bootstrapped_ok = dht.bootstrapped();
+            assert!(bootstrapped_ok, "amorçage sur le testnet");
             dht
         };
         let (a, b) = (node(0), node(1));
@@ -203,7 +203,7 @@ mod tests {
     /// Avec un mot de réseau différent, deux Veldra ne se trouvent pas : ils
     /// ne sont plus au même rendez-vous.
     #[test]
-    fn mots_de_reseau_differents_ne_se_trouvent_pas() {
+    fn different_network_words_do_not_find_each_other() {
         let testnet = Testnet::builder(10).build().unwrap();
         let node = |_: u8| {
             // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
@@ -214,8 +214,8 @@ mod tests {
                 .build()
                 .unwrap();
             #[allow(deprecated)]
-            let amorce = dht.bootstrapped();
-            assert!(amorce, "amorçage sur le testnet");
+            let bootstrapped_ok = dht.bootstrapped();
+            assert!(bootstrapped_ok, "amorçage sur le testnet");
             dht
         };
         let (a, b) = (node(0), node(1));

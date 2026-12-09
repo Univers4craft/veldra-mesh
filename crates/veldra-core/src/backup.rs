@@ -241,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn chiffre_puis_dechiffre() {
+    fn encrypted_then_decrypted() {
         let raw = seal(&sample(), "un long mot de passe", FAST).unwrap();
         let text = String::from_utf8_lossy(&raw);
         assert!(!text.contains("cle-tmdb") && !text.contains("mes notes"));
@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn mauvais_mot_de_passe_ou_fichier_modifie() {
+    fn wrong_password_or_modified_file() {
         let raw = seal(&sample(), "un long mot de passe", FAST).unwrap();
         assert!(matches!(
             open(&raw, "un autre mot de passe"),
@@ -269,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn mot_de_passe_trop_court_refuse() {
+    fn too_short_password_is_refused() {
         assert!(matches!(
             seal(&sample(), "court", FAST),
             Err(BackupError::WeakPassword)
@@ -277,7 +277,7 @@ mod tests {
     }
 
     #[test]
-    fn version_future_refusee() {
+    fn future_version_refused() {
         let raw = seal(&sample(), "un long mot de passe", FAST).unwrap();
         let mut env: serde_json::Value = serde_json::from_slice(&raw).unwrap();
         env["version"] = serde_json::json!(VERSION + 1);
@@ -289,7 +289,7 @@ mod tests {
     }
 
     #[test]
-    fn secrets_et_preferences_inconnus_retires() {
+    fn unknown_secrets_and_preferences_removed() {
         let mut c = sample();
         c.secrets.insert("createur:cle".into(), "x".into());
         c.secrets.insert("session:abc".into(), "x".into());
@@ -300,7 +300,7 @@ mod tests {
     }
 
     #[test]
-    fn reglages_adaptes_a_ce_pc() {
+    fn settings_adapted_to_this_pc() {
         let here = tempfile::tempdir().unwrap();
         let mut current = Settings {
             download_dir: here.path().to_path_buf(),

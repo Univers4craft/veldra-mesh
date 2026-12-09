@@ -124,7 +124,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses_locales_seulement() {
+    fn local_addresses_only() {
         assert!(lan_addr(&Url::parse("http://192.168.1.20:9197/desc.xml").unwrap()).is_ok());
         assert!(lan_addr(&Url::parse("http://8.8.8.8/x").unwrap()).is_err());
         assert!(lan_addr(&Url::parse("http://exemple.fr/x").unwrap()).is_err());
@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn reponses() {
+    fn responses() {
         let ok = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\n<a/>\r\n0\r\n\r\n";
         assert_eq!(parse(ok).unwrap(), "<a/>");
         assert!(parse(b"HTTP/1.1 500 Internal\r\n\r\nx").is_err());

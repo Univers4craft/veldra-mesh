@@ -64,7 +64,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn appoint_en_panne_sans_effet() {
+    fn failed_fallback_has_no_effect() {
         let mut c = Chain::new(true);
         c.add(Err(anyhow::anyhow!("panne")), false);
         c.add(Ok(None), true);

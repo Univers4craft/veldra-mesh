@@ -110,7 +110,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mois_et_jours() {
+    fn months_and_days() {
         let m = Month::parse("2028-02").unwrap();
         assert_eq!(m.days(), 29);
         assert_eq!(m.last(), "2028-02-29");

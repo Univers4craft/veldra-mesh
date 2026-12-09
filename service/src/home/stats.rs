@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn compte_les_ecarts_et_les_redemarrages() {
+    fn counts_gaps_and_restarts() {
         let s = Stats::in_memory();
         let day = 20_000 * 86_400;
         // Première lecture : point de départ, rien n'est compté.
@@ -267,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn une_veille_ne_compte_pas() {
+    fn a_disk_sleep_does_not_count() {
         let s = Stats::in_memory();
         s.tick(&[item("a", 0, 0, "termine")], 1_000_000);
         s.tick(&[item("a", 10, 0, "termine")], 1_000_000 + 3_600);

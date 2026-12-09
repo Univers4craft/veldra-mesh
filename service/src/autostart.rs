@@ -13,7 +13,7 @@
 use std::io;
 use std::path::Path;
 
-mod barre;
+mod tray;
 
 #[cfg(target_os = "linux")]
 mod imp {
@@ -351,7 +351,7 @@ mod imp {
         use super::*;
 
         #[test]
-        fn plist_echappe_le_chemin() {
+        fn plist_escapes_the_path() {
             let p = plist(
                 LABEL,
                 Path::new("/Applications/A & B.app/Contents/MacOS/veldrad"),
@@ -403,17 +403,17 @@ mod imp {
 /// barre est un plus : son échec ne fait pas échouer l'inscription.
 pub fn install(exe: &Path) -> io::Result<()> {
     imp::install(exe)?;
-    let _ = barre::install(exe);
+    let _ = tray::install(exe);
     Ok(())
 }
 
 pub fn uninstall() -> io::Result<()> {
-    let _ = barre::remove();
+    let _ = tray::remove();
     imp::uninstall()
 }
 
 pub fn disable() -> io::Result<()> {
-    let _ = barre::remove();
+    let _ = tray::remove();
     imp::disable()
 }
 

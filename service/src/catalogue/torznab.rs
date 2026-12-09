@@ -79,7 +79,7 @@ impl Catalogue {
 #[cfg(test)]
 pub(crate) fn add_for_tests(
     c: &Catalogue,
-    category: Option<veldra_core::fiche::Category>,
+    category: Option<veldra_core::listing::Category>,
     title: &str,
     torrent: Option<&str>,
     hash: char,
@@ -103,9 +103,9 @@ pub(crate) fn add_for_tests(
         "magnet:?xt=urn:btih:{}&dn=x",
         hash.to_string().repeat(40)
     ));
-    let fiche = body.sign(&id).unwrap();
-    c.insert(&fiche, "pair").unwrap();
-    fiche.id()
+    let listing = body.sign(&id).unwrap();
+    c.insert(&listing, "pair").unwrap();
+    listing.id()
 }
 
 #[cfg(test)]
@@ -117,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn lignes_dans_l_ordre_avec_le_releve() {
+    fn lines_in_order_with_the_probe() {
         let c = Catalogue::in_memory().unwrap();
         crate::testdata::seed(&c).unwrap();
         let a = add(&c, "Premier", 'a', 1_000);

@@ -96,7 +96,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trouve_series_et_animes() {
+    fn finds_series_and_animes() {
         let tv: Value = serde_json::from_str(
             r#"[{"score":0.7,"show":{"id":1,"name":"Prison Break","premiered":"2005-08-29"}},
                 {"score":0.9,"show":{"id":2,"name":"Prison School","premiered":"2015-07-11",

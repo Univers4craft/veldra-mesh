@@ -125,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn regroupe_le_meme_fichier() {
+    fn groups_the_same_file() {
         let cat = Catalogue::in_memory().unwrap();
         add(&cat, "a", "Nosferatu.1922.1080p", 1000, 10);
         add(&cat, "b", "Nosferatu.1922.1080p", 1000, 20);

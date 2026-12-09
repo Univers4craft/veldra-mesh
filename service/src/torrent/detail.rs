@@ -140,7 +140,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn carte_des_morceaux() {
+    fn piece_map() {
         assert!(cells(&[]).is_empty());
         assert_eq!(cells(&[true, false]), vec![100, 0]);
         let many: Vec<bool> = (0..240).map(|i| i < 120).collect();

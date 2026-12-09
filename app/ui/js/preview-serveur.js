@@ -67,8 +67,8 @@ function runJob(kind, steps, done) {
 }
 
 export const serveurCommands = {
-    serveur_get: () => listJson(),
-    serveur_save: ({ config }) => {
+    server_get: () => listJson(),
+    server_save: ({ config }) => {
         if (!config.host) throw 'Adresse du serveur invalide.';
         const fields = {
             name: config.name || config.host, type: config.type, kind: config.kind || 'ssh', host: config.host, port: config.port,
@@ -79,29 +79,29 @@ export const serveurCommands = {
         else connections.push({ id: `c${nextId++}`, last_ok: null, installed: fields.kind === 'direct', ...fields });
         return listJson();
     },
-    serveur_delete: ({ id }) => {
+    server_delete: ({ id }) => {
         connections = connections.filter((c) => c.id !== id);
         if (activeId === id) activeId = null;
         server = activeConn();
         return listJson();
     },
-    serveur_connect: ({ id }) => {
+    server_connect: ({ id }) => {
         activeId = id;
         server = activeConn();
         installed = Boolean(server?.installed);
         server.last_ok = Math.floor(Date.now() / 1000);
         return test();
     },
-    serveur_disconnect: () => { activeId = null; server = null; return listJson(); },
-    serveur_trust: () => test(),
-    serveur_install: () => runJob('installation', [
+    server_disconnect: () => { activeId = null; server = null; return listJson(); },
+    server_trust: () => test(),
+    server_install: () => runJob('installation', [
         'Serveur linux-x86_64 joint.', 'Envoi du service Veldra Mesh…', 'Installation en mode utilisateur',
         'Version 3614893a1b2c vérifiée sur ce serveur', 'Fichiers installés dans ~/.local/share/veldra-relais',
         'Service veldra-relais démarré', 'Relais installé et démarré.',
     ], () => { installed = true; active = true; if (server) server.installed = true; }),
-    serveur_uninstall: () => runJob('desinstallation', ['Relais désinstallé'], () => { installed = false; }),
-    serveur_job: () => ({ job }),
-    serveur_state: () => {
+    server_uninstall: () => runJob('desinstallation', ['Relais désinstallé'], () => { installed = false; }),
+    server_job: () => ({ job }),
+    server_state: () => {
         if (!installed) return { installed: false };
         return {
             installed: true, mode: docker() ? 'docker' : 'utilisateur', service: active ? 'active' : 'inactive',
@@ -131,9 +131,9 @@ export const serveurCommands = {
             veille: relayConfig.veille?.active ? { working: false, next_at: Math.floor(Date.now() / 1000 / 3600 + 2) * 3600, last_at: Math.floor(Date.now() / 1000 / 3600 - 1) * 3600, last_secs: 190, last_fiches: 214 } : null,
         };
     },
-    serveur_config: ({ config }) => { relayConfig = config; return { saved: true }; },
-    serveur_journal: () => ({ text: 'veldrad : nœud DHT prêt sur le port 47814\nmise à jour : serveur 1.4.0 vérifié (Ed25519) et installé\nrendez-vous : 9 Veldra trouvés\nArchive.org : 312 fiches mises à jour\npairs : 1 240 fiches reçues de 5 pairs\nséance de veille : 3 min, 214 nouvelles fiches\n' }),
-    serveur_torznab: ({ action }) => {
+    server_config: ({ config }) => { relayConfig = config; return { saved: true }; },
+    server_log: () => ({ text: 'veldrad : nœud DHT prêt sur le port 47814\nmise à jour : serveur 1.4.0 vérifié (Ed25519) et installé\nrendez-vous : 9 Veldra trouvés\nArchive.org : 312 fiches mises à jour\npairs : 1 240 fiches reçues de 5 pairs\nséance de veille : 3 min, 214 nouvelles fiches\n' }),
+    server_torznab: ({ action }) => {
         if (action === 'cle') torznab = { ...torznab, key: Math.random().toString(16).slice(2).padEnd(32, '7').slice(0, 32) };
         if (action === 'lan-oui' || action === 'lan-non') {
             const on = action === 'lan-oui';
@@ -141,9 +141,9 @@ export const serveurCommands = {
         }
         return torznab;
     },
-    serveur_prepared_token: () => ({ token: '9f2c41d8b7e05a63c1f4e8d29a7b5c3e0d6f1a84b2c97e5d3f0a1b6c8e4d2f7a' }),
-    serveur_find: () => ({ found: [{ host: '192.168.1.20', port: 47820, ready: true, platform: 'linux-aarch64', version: '1.4.0' }] }),
-    serveur_adopt: ({ host }) => {
+    server_prepared_token: () => ({ token: '9f2c41d8b7e05a63c1f4e8d29a7b5c3e0d6f1a84b2c97e5d3f0a1b6c8e4d2f7a' }),
+    server_find: () => ({ found: [{ host: '192.168.1.20', port: 47820, ready: true, platform: 'linux-aarch64', version: '1.4.0' }] }),
+    server_adopt: ({ host }) => {
         const conn = { id: `c${nextId++}`, name: host, type: 'nas', kind: 'direct', host, port: 47820, username: '', auth: 'password', has_secret: true, last_ok: Math.floor(Date.now() / 1000), installed: true };
         connections.push(conn);
         activeId = conn.id;
@@ -151,17 +151,17 @@ export const serveurCommands = {
         installed = true;
         return { configured: true, host, port: 47820 };
     },
-    serveur_firewall: ({ ports }) => ({ tool: 'ufw', opened: [...ports.tcp.map((p) => `${p}/tcp`), ...ports.udp.map((p) => `${p}/udp`), ...ports.tcp_local.map((p) => `${p}/tcp`)] }),
-    serveur_save_text: ({ name }) => `C:\\Users\\moi\\Documents\\${name}`,
-    serveur_web_account: () => ({ saved: true }),
-    serveur_web_page: ({ active: on, acces }) => { web = { active: on, acces }; return { saved: true }; },
-    serveur_web_open: () => ({ url: web?.acces === 'tunnel' ? 'http://localhost:47821/' : `${web?.acces === 'public' ? 'https' : 'http'}://${server.host}:47821/` }),
-    serveur_alerts: () => ({ hors_ligne: true, disque: true, maj: true }),
-    serveur_alerts_save: () => ({ saved: true }),
-    serveur_key_info: () => (installed ? { copie: true, fingerprint: '7F3A·C2D9·41BE·08F6', created_at: Math.floor(Date.now() / 1000) - 3 * 3600, host: 'nas' } : { copie: false }),
-    serveur_key_save: () => 'C:\\Users\\moi\\Documents\\veldra-serveur-nas.veldra-serveur',
-    serveur_key_restore: () => ({ done: true }),
-    serveur_action: ({ action }) => {
+    server_firewall: ({ ports }) => ({ tool: 'ufw', opened: [...ports.tcp.map((p) => `${p}/tcp`), ...ports.udp.map((p) => `${p}/udp`), ...ports.tcp_local.map((p) => `${p}/tcp`)] }),
+    server_save_text: ({ name }) => `C:\\Users\\moi\\Documents\\${name}`,
+    server_web_account: () => ({ saved: true }),
+    server_web_page: ({ active: on, access: acces }) => { web = { active: on, acces }; return { saved: true }; },
+    server_web_open: () => ({ url: web?.acces === 'tunnel' ? 'http://localhost:47821/' : `${web?.acces === 'public' ? 'https' : 'http'}://${server.host}:47821/` }),
+    server_alerts: () => ({ hors_ligne: true, disque: true, maj: true }),
+    server_alerts_save: () => ({ saved: true }),
+    server_key_info: () => (installed ? { copie: true, fingerprint: '7F3A·C2D9·41BE·08F6', created_at: Math.floor(Date.now() / 1000) - 3 * 3600, host: 'nas' } : { copie: false }),
+    server_key_save: () => 'C:\\Users\\moi\\Documents\\veldra-serveur-nas.veldra-serveur',
+    server_key_restore: () => ({ done: true }),
+    server_action: ({ action }) => {
         if (action.startsWith('maj-')) return { done: true };
         active = action !== 'arreter';
         return { done: true };

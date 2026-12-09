@@ -139,7 +139,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quota_double_a_chaque_bit() {
+    fn quota_doubles_with_each_bit() {
         assert_eq!(total(0), FREE_TOTAL);
         assert_eq!(total(BASE_BITS - 1), FREE_TOTAL);
         assert_eq!(total(BASE_BITS), BASE_TOTAL);
@@ -149,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn palier_vise_pour_ses_propres_cles() {
+    fn target_tier_for_own_keys() {
         assert_eq!(bits_for(0), BASE_BITS);
         assert_eq!(bits_for(BASE_TOTAL / 2), BASE_BITS);
         assert_eq!(bits_for(BASE_TOTAL / 2 + 1), BASE_BITS + 1);
@@ -157,7 +157,7 @@ mod tests {
     }
 
     #[test]
-    fn compteur_du_jour() {
+    fn daily_counter() {
         let d = Daily::default();
         let now = 10 * DAY + 5;
         for _ in 0..3 {

@@ -17,7 +17,7 @@ use super::Engine;
 
 /// Limites en vigueur maintenant, heure locale.
 pub fn limits_now(settings: &Settings) -> ActiveLimits {
-    if crate::relais::active() {
+    if crate::relay::active() {
         return ActiveLimits {
             download_limit_kib: settings.download_limit_kib,
             upload_limit_kib: settings.upload_limit_kib,

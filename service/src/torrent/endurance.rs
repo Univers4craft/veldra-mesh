@@ -84,7 +84,7 @@ fn wait(mut done: impl FnMut() -> bool, secs: u64) -> bool {
 }
 
 #[test]
-fn reprend_apres_un_arret_brutal_et_une_liste_abimee() {
+fn resumes_after_abrupt_stop_and_damaged_list() {
     let root = std::env::temp_dir().join(format!("veldra-endurance-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let folder = content(&root.join("src"), "Film", 24 * MB);
@@ -184,7 +184,7 @@ fn reprend_apres_un_arret_brutal_et_une_liste_abimee() {
 }
 
 #[test]
-fn file_d_attente_et_disque_plein() {
+fn queue_and_full_disk() {
     let root = std::env::temp_dir().join(format!("veldra-file-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let a = content(&root.join("src"), "A", 3 * MB);
@@ -267,7 +267,7 @@ fn file_d_attente_et_disque_plein() {
 /// figeait le démarrage : le moteur attendait ses métadonnées comme pour
 /// un lien magnet. Il est maintenant mis de côté et recherché à part.
 #[test]
-fn demarrage_avec_torrent_perdu() {
+fn startup_with_lost_torrent() {
     let root = std::env::temp_dir().join(format!("veldra-perdu-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let dir = root.join("torrents");

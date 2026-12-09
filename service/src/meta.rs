@@ -17,7 +17,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use veldra_core::fiche::{Category, FicheBody, MAX_DESCRIPTION, MAX_IMAGE_BYTES};
+use veldra_core::listing::{Category, ListingBody, MAX_DESCRIPTION, MAX_IMAGE_BYTES};
 use veldra_core::Identity;
 
 use crate::catalogue::{source_key, Catalogue, META_TRIED_PREFIX};
@@ -38,7 +38,7 @@ mod music_name;
 mod pace;
 mod press;
 mod reclassify;
-pub use reclassify::TRIED_PREFIX as CLASSE_TRIED_PREFIX;
+pub use reclassify::TRIED_PREFIX as CLASS_TRIED_PREFIX;
 mod series;
 mod software;
 mod sources;
@@ -64,11 +64,11 @@ pub const SCAN_IDS: [&str; 5] = ["musicbrainz", "openlibrary", "tvmaze", "igdb",
 
 fn scan_id(category: Category) -> Option<&'static str> {
     match category {
-        Category::Musique => Some("musicbrainz"),
-        Category::Livre => Some("openlibrary"),
-        Category::Jeu => Some("igdb"),
-        Category::Logiciel | Category::Document => Some("wikidata"),
-        Category::Serie | Category::Film => Some("tvmaze"),
+        Category::Music => Some("musicbrainz"),
+        Category::Book => Some("openlibrary"),
+        Category::Game => Some("igdb"),
+        Category::Software | Category::Document => Some("wikidata"),
+        Category::Series | Category::Film => Some("tvmaze"),
         _ => None,
     }
 }
@@ -210,8 +210,8 @@ pub fn start(
     rt.spawn(async move {
         let _ = tokio::time::timeout(FIRST_PASS_AFTER, wake.notified()).await;
         loop {
-            crate::veille::wait_session().await;
-            let busy = crate::veille::busy();
+            crate::disk_sleep::wait_session().await;
+            let busy = crate::disk_sleep::busy();
             let began = now();
             let result = pass(&catalogue, &key).await;
             if let Err(e) = &result {
@@ -260,11 +260,11 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
             break;
         }
         let (total, mut failed) = (list.len(), 0);
-        for (fiche, origin) in list {
-            let Some(source) = source_key(&fiche) else {
+        for (listing, origin) in list {
+            let Some(source) = source_key(&listing) else {
                 continue;
             };
-            let b = &fiche.body;
+            let b = &listing.body;
             let raw = b.details.get("torrent").unwrap_or(&b.title).clone();
             let scan_id = scan_id(b.category);
             if let Some(id) = scan_id {
@@ -286,7 +286,7 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
             }
             let cat = lock(catalogue)?;
             if !found.infos.is_empty() && b.publisher == mine {
-                let mut body = fiche.body.clone();
+                let mut body = listing.body.clone();
                 if let Some(category) = found.move_to {
                     body.category = category;
                 }
@@ -296,10 +296,10 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
                 // Jeux : le nom officiel remplace le nom de torrent
                 // (« TEKKEN.8-Mephisto » → « Tekken 8 »).
                 let official = found.infos[0].title.trim();
-                if body.category == Category::Jeu && !official.is_empty() {
+                if body.category == Category::Game && !official.is_empty() {
                     body.title = clip(official, 200);
                 }
-                if body != fiche.body {
+                if body != listing.body {
                     if let Ok(signed) = body.sign(key) {
                         let ok = cat.insert(&signed, &origin).is_ok();
                         completed += usize::from(ok);
@@ -309,7 +309,7 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
                     }
                 }
             }
-            let version = if b.category == Category::Jeu {
+            let version = if b.category == Category::Game {
                 GAMES_VERSION
             } else {
                 VERSION
@@ -351,7 +351,7 @@ fn lock(catalogue: &Mutex<Catalogue>) -> anyhow::Result<std::sync::MutexGuard<'_
 }
 
 /// Ajoute à une fiche ce qui lui manque, sans rien écraser.
-pub fn apply(body: &mut FicheBody, found: &Info, image: Option<Vec<u8>>) {
+pub fn apply(body: &mut ListingBody, found: &Info, image: Option<Vec<u8>>) {
     if body.description.trim().is_empty() && !found.overview.trim().is_empty() {
         body.description = clip(&strip_html(&found.overview), MAX_DESCRIPTION);
     }
@@ -445,7 +445,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rapproche_les_titres() {
+    fn matches_the_titles() {
         assert!(similarity("Prison School", "Prison School") > 0.99);
         assert!(similarity("Asterix le Gaulois", "Astérix le Gaulois") > 0.99);
         assert!(similarity("Polaris", "Polaris Tour") < 0.6);
@@ -457,10 +457,10 @@ mod tests {
     }
 
     #[test]
-    fn complete_sans_ecraser() {
-        let mut body = FicheBody {
-            version: veldra_core::fiche::FORMAT_VERSION,
-            category: Category::Musique,
+    fn fills_in_without_overwriting() {
+        let mut body = ListingBody {
+            version: veldra_core::listing::FORMAT_VERSION,
+            category: Category::Music,
             title: "Polaris".into(),
             year: None,
             description: "Déjà là".into(),

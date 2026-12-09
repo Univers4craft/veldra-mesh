@@ -3,7 +3,7 @@
 //! étiquetée « prive »), trouvées par l'index plein texte.
 
 use rusqlite::params;
-use veldra_core::fiche::{Category, Fiche};
+use veldra_core::listing::{Category, Listing};
 
 use super::{fts_query, Catalogue};
 
@@ -16,7 +16,7 @@ impl Catalogue {
         query: &str,
         category: Option<Category>,
         limit: u32,
-    ) -> rusqlite::Result<Vec<Fiche>> {
+    ) -> rusqlite::Result<Vec<Listing>> {
         let Some(fts) = fts_query(query) else {
             return Ok(Vec::new());
         };
@@ -45,7 +45,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_recherche_publique_trouve_et_borne() {
+    fn public_search_finds_and_bounds() {
         let c = Catalogue::in_memory().unwrap();
         crate::testdata::seed(&c).unwrap();
         let all = c.since(0, 1000).unwrap();

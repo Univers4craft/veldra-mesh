@@ -73,7 +73,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn presentation_en_francais() {
+    fn presentation_in_french() {
         let json: Value = serde_json::from_str(
             r#"{"album":[{"idAlbum":"2374909","strAlbum":"Civilisation","strArtist":"OrelSan",
                 "intYearReleased":"2021","strGenre":"Hip-Hop","strDescriptionEN":null,

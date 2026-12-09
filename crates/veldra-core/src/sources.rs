@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::fiche::Category;
+use crate::listing::Category;
 
 /// Catégorie « Automatique » d'un dossier de .torrent.
 pub const AUTO_CATEGORY: &str = "auto";
@@ -273,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn garde_les_sources_valables() {
+    fn keeps_valid_sources() {
         let s = CatalogueSources {
             custom: vec![
                 src("src1", "archive", "silent_films"),
@@ -298,7 +298,7 @@ mod tests {
     };
 
     #[test]
-    fn partages_absolus_et_uniques() {
+    fn absolute_and_unique_shares() {
         let f = |p: &str| SharedFolder {
             path: p.into(),
             category: "inconnue".into(),
@@ -316,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn une_bibliotheque_n_a_ni_titre_ni_torrent() {
+    fn library_has_no_title_nor_torrent() {
         let raw = serde_json::json!({
             "path": ABS_FILMS, "category": "film", "title": "Mes films",
             "torrent": "/home/a/Films.torrent", "library": true,
@@ -333,7 +333,7 @@ mod tests {
     }
 
     #[test]
-    fn oeuvre_tmdb_choisie() {
+    fn tmdb_work_picked() {
         assert_eq!(parse_tmdb_work("movie:603"), Some(("movie", 603)));
         assert_eq!(parse_tmdb_work("tv:1399"), Some(("tv", 1399)));
         assert_eq!(parse_tmdb_work("tv:0"), None);

@@ -8,9 +8,9 @@ use std::path::Path;
 
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use veldra_core::fiche::{Category, Fiche};
 use veldra_core::genres::{genres_of, is_known, rules as genre_rules};
 use veldra_core::identity::fingerprint_of;
+use veldra_core::listing::{Category, Listing};
 
 pub mod alerts;
 mod by_work;
@@ -18,16 +18,16 @@ pub mod channels;
 mod complements;
 pub mod copies;
 mod enrich;
-pub mod etapes;
 mod filters;
 mod fts;
 pub mod hashes;
 pub mod health;
-mod index_vues;
 pub mod masked;
 pub mod reputation;
 pub mod reviews;
-pub use by_work::WorkFiche;
+pub mod steps;
+mod view_indexes;
+pub use by_work::WorkListing;
 mod meta;
 mod moves;
 mod public;
@@ -40,7 +40,6 @@ mod torznab;
 mod variant;
 mod works;
 pub use enrich::Todo;
-pub use index_vues::build_in_background as build_indexes_in_background;
 pub use meta::TRIED_PREFIX as META_TRIED_PREFIX;
 pub use readers::{is_interrupted, Readers};
 pub use rescan::Progress as RescanProgress;
@@ -48,6 +47,7 @@ pub use stats::StatsMemo;
 #[cfg(test)]
 pub(crate) use torznab::add_for_tests;
 pub use torznab::TorznabRow;
+pub use view_indexes::build_in_background as build_indexes_in_background;
 pub use works::is_valid as is_valid_work;
 
 pub const PAGE_MAX: u32 = 96;
@@ -106,12 +106,13 @@ pub struct SearchQuery {
     #[serde(flatten)]
     pub advanced: filters::Advanced,
     /// Numéro de suivi : l'avancement se lit pendant la recherche (voir `etapes`).
-    pub suivi: Option<String>,
+    #[serde(rename = "suivi")]
+    pub tracker: Option<String>,
 }
 
 /// Ce que la grille affiche d'une fiche.
 #[derive(Debug, Serialize)]
-pub struct FicheSummary {
+pub struct ListingSummary {
     pub id: String,
     pub category: String,
     pub title: String,
@@ -195,7 +196,7 @@ pub struct SearchResult {
     pub counts: Vec<(String, u32)>,
     /// Genres de la catégorie choisie, avec leur nombre de fiches.
     pub genres: Vec<(String, u32)>,
-    pub items: Vec<FicheSummary>,
+    pub items: Vec<ListingSummary>,
     /// Rien trouvé : le titre le plus proche de la recherche (« M3GAN 2.0 »
     /// pour « Megane 2.0 »).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -203,7 +204,7 @@ pub struct SearchResult {
 }
 
 #[derive(Debug, Serialize)]
-pub struct FicheDetail {
+pub struct ListingDetail {
     pub id: String,
     pub origin: String,
     pub publisher_fingerprint: String,
@@ -219,7 +220,7 @@ pub struct FicheDetail {
     pub genres: Vec<String>,
     /// Dernier relevé DHT de son torrent (ce PC ou un pair).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub health: Option<health::FicheHealth>,
+    pub health: Option<health::ListingHealth>,
     /// NFO du partageur, recollé depuis les détails « nfo.1 »… (voir `crate::nfo`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nfo: Option<String>,
@@ -228,7 +229,8 @@ pub struct FicheDetail {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reputation: Option<reputation::Reputation>,
     #[serde(flatten)]
-    pub fiche: Fiche,
+    #[serde(rename = "fiche")]
+    pub listing: Listing,
 }
 
 impl Catalogue {
@@ -513,39 +515,39 @@ impl Catalogue {
     ///
     /// `origin` dit d'où vient la fiche sur ce PC (voir `Origin`) ; il n'est
     /// jamais transmis aux pairs.
-    pub fn insert(&self, fiche: &Fiche, origin: &str) -> Result<(), String> {
-        fiche.verify().map_err(|e| e.to_string())?;
-        if fiche.body.published_at > unix_now() + MAX_FUTURE_SECS {
+    pub fn insert(&self, listing: &Listing, origin: &str) -> Result<(), String> {
+        listing.verify().map_err(|e| e.to_string())?;
+        if listing.body.published_at > unix_now() + MAX_FUTURE_SECS {
             return Err("Fiche datée dans le futur.".into());
         }
         // Une seule écriture de la clé (hexadécimal minuscule, comme
         // `public_key_hex`) : la même clé en majuscules ne contourne pas un
         // masque.
-        if !masked::is_key(&fiche.body.publisher) {
+        if !masked::is_key(&listing.body.publisher) {
             return Err("Clé de partageur invalide.".into());
         }
-        if self.is_masked(&fiche.body.publisher).unwrap_or(false) {
+        if self.is_masked(&listing.body.publisher).unwrap_or(false) {
             return Err("Partageur masqué.".into());
         }
-        let b = &fiche.body;
-        let id = fiche.id();
+        let b = &listing.body;
+        let id = listing.id();
         // Une de mes fiches revenue par un pair, alors que ce PC a déjà sa
         // propre fiche du même torrent (publiée séparément, sous une autre
         // source) : ce serait un doublon.
         if origin == ORIGIN_PEER {
             if let Some(hash) = b.magnet.as_deref().and_then(hashes::btih) {
-                if self.has_local_copy(&b.publisher, &hash, source_key(fiche).as_deref())? {
+                if self.has_local_copy(&b.publisher, &hash, source_key(listing).as_deref())? {
                     return Err("Déjà sur ce PC.".into());
                 }
                 // Un élément Archive.org que ce PC a déjà importé lui-même.
-                if let Some(suffix) = archive_suffix(fiche) {
+                if let Some(suffix) = archive_suffix(listing) {
                     if self.has_archive_copy(&hash, &suffix)? {
                         return Err("Déjà sur ce PC (Archive.org).".into());
                     }
                 }
             }
         }
-        let json = serde_json::to_string(fiche).map_err(|e| e.to_string())?;
+        let json = serde_json::to_string(listing).map_err(|e| e.to_string())?;
         let body_text = [
             // « M3GAN » se trouve aussi en tapant « megan ».
             suggest::plain(&b.title),
@@ -561,7 +563,7 @@ impl Catalogue {
         tx.execute(
             "DELETE FROM fiches_fts WHERE rowid IN
              (SELECT fts_row(id) FROM fiches WHERE source = ?1 AND id != ?2)",
-            params![source_key(fiche), id],
+            params![source_key(listing), id],
         )
         .map_err(|e| e.to_string())?;
         for table in ["fiche_genres", "fiche_search"] {
@@ -570,11 +572,11 @@ impl Catalogue {
                     "DELETE FROM {table} WHERE id IN
                      (SELECT id FROM fiches WHERE source = ?1 AND id != ?2)"
                 ),
-                params![source_key(fiche), id],
+                params![source_key(listing), id],
             )
             .map_err(|e| e.to_string())?;
         }
-        moves::record(&tx, source_key(fiche).as_deref(), &id).map_err(|e| e.to_string())?;
+        moves::record(&tx, source_key(listing).as_deref(), &id).map_err(|e| e.to_string())?;
         // Nouvelle version d'une fiche déjà là : elle garde sa date d'arrivée,
         // sans quoi chaque mise à jour la remettrait en tête des ajouts.
         let added_at: i64 = tx
@@ -582,7 +584,7 @@ impl Catalogue {
                 "SELECT added_at FROM fiches
                  WHERE (id = ?1 OR (?2 IS NOT NULL AND source = ?2)) AND added_at IS NOT NULL
                  ORDER BY added_at LIMIT 1",
-                params![id, source_key(fiche)],
+                params![id, source_key(listing)],
                 |r| r.get(0),
             )
             .optional()
@@ -599,7 +601,7 @@ impl Catalogue {
                 b.category.as_str(),
                 b.title.trim(),
                 b.year,
-                subtitle(fiche),
+                subtitle(listing),
                 b.size_bytes as i64,
                 b.publisher,
                 b.publisher_name,
@@ -607,7 +609,7 @@ impl Catalogue {
                 b.image_hex.is_some(),
                 json,
                 is_adult(&b.tags) || genres.contains(&ADULT_GENRE),
-                source_key(fiche),
+                source_key(listing),
                 origin,
                 added_at
             ],
@@ -640,7 +642,7 @@ impl Catalogue {
             // Publiée ici après être revenue d'un pair : la copie du pair part.
             self.drop_own_echoes(Some(&id)).map_err(|e| e.to_string())?;
             if let (Some(suffix), Some(hash)) = (
-                archive_suffix(fiche),
+                archive_suffix(listing),
                 b.magnet.as_deref().and_then(hashes::btih),
             ) {
                 self.drop_archive_echoes(&hash, &suffix, &id)
@@ -830,7 +832,7 @@ impl Catalogue {
     /// Fiches transmissibles aux pairs, après le curseur `after` (numéro de
     /// ligne SQLite, croissant). Les fiches des sources personnelles restent
     /// sur ce PC.
-    pub fn since(&self, after: i64, limit: u32) -> rusqlite::Result<Vec<(i64, Fiche)>> {
+    pub fn since(&self, after: i64, limit: u32) -> rusqlite::Result<Vec<(i64, Listing)>> {
         let mut stmt = self.db.prepare(
             "SELECT rowid, json FROM fiches
              WHERE demo = 0 AND rowid > ?1
@@ -877,7 +879,7 @@ impl Catalogue {
     }
 
     /// Fiches de ce PC (hors fiches reçues de pairs) signées par `publisher`.
-    pub fn signed_by(&self, publisher: &str) -> rusqlite::Result<Vec<(Fiche, String)>> {
+    pub fn signed_by(&self, publisher: &str) -> rusqlite::Result<Vec<(Listing, String)>> {
         let mut stmt = self
             .db
             .prepare("SELECT json, origin FROM fiches WHERE publisher = ?1 AND origin != 'pair'")?;
@@ -905,7 +907,7 @@ impl Catalogue {
                 .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<rusqlite::Result<_>>()?;
             for (id, json) in rows {
-                if let Ok(f) = serde_json::from_str::<Fiche>(&json) {
+                if let Ok(f) = serde_json::from_str::<Listing>(&json) {
                     set_genres(&tx, &id, &genres_of(&f.body))?;
                 }
             }
@@ -915,7 +917,7 @@ impl Catalogue {
 
     /// Retire les fiches publiées depuis les dossiers de `.torrent`. Les
     /// dossiers encore actifs les republient à la lecture suivante.
-    pub fn remove_folder_fiches(&self, publisher: &str) -> rusqlite::Result<usize> {
+    pub fn remove_folder_listings(&self, publisher: &str) -> rusqlite::Result<usize> {
         self.remove_where_like_source(&format!("{publisher}:dossier:%"))
     }
 
@@ -1045,7 +1047,7 @@ impl Catalogue {
     }
 
     pub fn search(&self, q: &SearchQuery) -> rusqlite::Result<SearchResult> {
-        let suivi = etapes::Suiveur::new(q.suivi.as_deref());
+        let tracker = steps::StepTracker::new(q.tracker.as_deref());
         let mut filters: Vec<String> = Vec::new();
         let mut args: Vec<rusqlite::types::Value> = Vec::new();
 
@@ -1097,7 +1099,7 @@ impl Catalogue {
             &format!("SELECT f.category, COUNT(*) FROM fiches f {base_where} GROUP BY f.category"),
             &args,
         )?;
-        suivi.passe(etapes::Etape::Compteurs);
+        tracker.passed(steps::Step::Counters);
 
         if let Some(cat) = q.category.as_deref().and_then(Category::parse) {
             filters.push("f.category = ?".into());
@@ -1138,7 +1140,7 @@ impl Catalogue {
             )?
             .first()
             .map_or(0, |(_, n)| *n);
-        suivi.passe(etapes::Etape::Partageurs);
+        tracker.passed(steps::Step::Sharers);
 
         // Torrents d'une série, ordre par défaut : saison puis épisode, en
         // nombres (S02E3 avant S02E12), la saison complète en tête de sa saison.
@@ -1202,7 +1204,7 @@ impl Catalogue {
             let mut high_args = args.clone();
             high_args.push(reputation::DOUBTFUL.into());
             let high_total = total.saturating_sub(low_total);
-            suivi.passe(etapes::Etape::Page);
+            tracker.passed(steps::Step::Page);
             let mut items = Vec::new();
             if q.offset < high_total {
                 items = self.page(&where_clause(&high), &high_args, order, limit, q.offset)?;
@@ -1214,7 +1216,7 @@ impl Catalogue {
             }
             items
         } else {
-            suivi.passe(etapes::Etape::Page);
+            tracker.passed(steps::Step::Page);
             self.page(&full_where, &args, order, limit, q.offset)?
         };
 
@@ -1243,7 +1245,7 @@ impl Catalogue {
         order: &str,
         limit: u32,
         offset: u32,
-    ) -> rusqlite::Result<Vec<FicheSummary>> {
+    ) -> rusqlite::Result<Vec<ListingSummary>> {
         let sql = format!(
             "SELECT f.id, f.category, f.title, f.year, f.subtitle, f.size_bytes, f.publisher,
                     f.publisher_name,
@@ -1277,7 +1279,7 @@ impl Catalogue {
                 let rating = reviews::parse_rating(r.get(12)?);
                 let score: Option<f64> = r.get(13)?;
                 let copies: u32 = r.get(14)?;
-                Ok(FicheSummary {
+                Ok(ListingSummary {
                     id: r.get(0)?,
                     category,
                     title,
@@ -1421,7 +1423,7 @@ impl Catalogue {
     /// Note qu'une fiche vient d'être ouverte (elle reste plus longtemps
     /// dans le cache des fiches des pairs).
     /// Genres d'une fiche (vide si la table manque ou si rien n'est classé).
-    fn genres_of_fiche(&self, id: &str) -> Vec<String> {
+    fn genres_of_listing(&self, id: &str) -> Vec<String> {
         let Ok(mut stmt) = self
             .db
             .prepare_cached("SELECT genre FROM fiche_genres WHERE id = ?1 ORDER BY genre")
@@ -1440,7 +1442,7 @@ impl Catalogue {
         );
     }
 
-    pub fn get(&self, id: &str) -> rusqlite::Result<Option<FicheDetail>> {
+    pub fn get(&self, id: &str) -> rusqlite::Result<Option<ListingDetail>> {
         let row: Option<(String, String)> = self
             .db
             .query_row("SELECT json, origin FROM fiches WHERE id = ?1", [id], |r| {
@@ -1450,34 +1452,34 @@ impl Catalogue {
         let complement = self.complement_for(id)?;
         let work = self.work_of(id)?;
         let health = self.health_of(id);
-        let genres = self.genres_of_fiche(id);
+        let genres = self.genres_of_listing(id);
         Ok(row.and_then(|(json, origin)| {
-            let mut fiche: Fiche = serde_json::from_str(&json).ok()?;
+            let mut listing: Listing = serde_json::from_str(&json).ok()?;
             let reputation = (origin != crate::shares::ORIGIN)
-                .then(|| self.reputation_of(&fiche.body.publisher).ok())
+                .then(|| self.reputation_of(&listing.body.publisher).ok())
                 .flatten();
             // Affichage seulement : la fiche signée reste intacte en base.
             if let Some(c) = &complement {
-                crate::enrich::apply_complement(&mut fiche.body, &c.body);
+                crate::enrich::apply_complement(&mut listing.body, &c.body);
             }
-            Some(FicheDetail {
-                id: fiche.id(),
+            Some(ListingDetail {
+                id: listing.id(),
                 origin,
-                publisher_fingerprint: fingerprint_hex(&fiche.body.publisher),
-                detail_keys: fiche.body.category.detail_keys().to_vec(),
+                publisher_fingerprint: fingerprint_hex(&listing.body.publisher),
+                detail_keys: listing.body.category.detail_keys().to_vec(),
                 work,
                 variant: variant::of(
-                    fiche
+                    listing
                         .body
                         .details
                         .get("torrent")
-                        .map_or(&fiche.body.title, |t| t),
+                        .map_or(&listing.body.title, |t| t),
                 ),
                 genres,
                 health,
-                nfo: crate::nfo::from_details(&fiche.body.details),
+                nfo: crate::nfo::from_details(&listing.body.details),
                 reputation,
-                fiche,
+                listing,
             })
         }))
     }
@@ -1577,7 +1579,7 @@ fn where_clause(filters: &[String]) -> String {
 
 /// Ligne secondaire de la carte : l'artiste pour la musique, l'auteur pour un
 /// livre, la réalisation pour un film…
-fn subtitle(fiche: &Fiche) -> Option<String> {
+fn subtitle(listing: &Listing) -> Option<String> {
     [
         "artiste",
         "auteur",
@@ -1587,7 +1589,7 @@ fn subtitle(fiche: &Fiche) -> Option<String> {
         "version",
     ]
     .iter()
-    .find_map(|k| fiche.body.details.get(*k).cloned())
+    .find_map(|k| listing.body.details.get(*k).cloned())
 }
 
 pub(crate) fn fingerprint_hex(publisher: &str) -> String {
@@ -1602,9 +1604,9 @@ pub(crate) fn fingerprint_hex(publisher: &str) -> String {
 /// entre guillemets, tous les mots doivent être présents.
 /// Une même œuvre d'une même source, par un même publieur, n'est gardée
 /// qu'une fois.
-pub fn source_key(fiche: &Fiche) -> Option<String> {
-    let (name, id) = fiche.body.external_ids.iter().next()?;
-    Some(format!("{}:{name}:{id}", fiche.body.publisher))
+pub fn source_key(listing: &Listing) -> Option<String> {
+    let (name, id) = listing.body.external_ids.iter().next()?;
+    Some(format!("{}:{name}:{id}", listing.body.publisher))
 }
 
 /// Titre rangé dans l'index de recherche : avec ses mots à trait d'union
@@ -1624,8 +1626,8 @@ pub const TIDY_BATCH: usize = 300;
 
 /// Fin de la source d'une fiche importée d'Archive.org (voir `source_key`) :
 /// « :archive_org:<identifiant> ».
-fn archive_suffix(fiche: &Fiche) -> Option<String> {
-    let key = source_key(fiche)?;
+fn archive_suffix(listing: &Listing) -> Option<String> {
+    let key = source_key(listing)?;
     let (_, item) = key.split_once(":archive_org:")?;
     Some(format!(":archive_org:{item}"))
 }
@@ -1685,7 +1687,7 @@ mod tests {
     use crate::testdata;
 
     #[test]
-    fn une_fiche_datee_dans_le_futur_est_refusee() {
+    fn future_dated_listing_is_refused() {
         let c = filled();
         let (_, sample) = c.since(0, 1).unwrap().remove(0);
         let id = veldra_core::Identity::generate();
@@ -1703,7 +1705,7 @@ mod tests {
     }
 
     #[test]
-    fn ajouts_recents_par_date_d_arrivee() {
+    fn recent_additions_by_arrival_date() {
         let c = filled();
         // Tout ce qui est déjà là est arrivé il y a une heure.
         c.db.execute(
@@ -1754,7 +1756,7 @@ mod tests {
     }
 
     #[test]
-    fn reconnait_les_etiquettes_adultes() {
+    fn recognizes_adult_labels() {
         let tags = |v: &[&str]| v.iter().map(|t| t.to_string()).collect::<Vec<_>>();
         assert!(is_adult(&tags(&["film", " NSFW "])));
         assert!(is_adult(&tags(&["18+"])));
@@ -1777,7 +1779,7 @@ mod tests {
     }
 
     #[test]
-    fn recherche_sans_accents_et_par_prefixe() {
+    fn search_without_accents_and_by_prefix() {
         let c = filled();
         let r = search(&c, |q| q.query = "miserab".into());
         assert_eq!(r.items.len(), 1);
@@ -1791,11 +1793,11 @@ mod tests {
     /// « Les autres » : mes fiches revenues par les pairs (même clé, origine
     /// « pair ») n'y sont pas ; « Mes fiches » les montre.
     #[test]
-    fn les_autres_sans_mes_fiches_revenues_des_pairs() {
+    fn others_without_my_listings_returned_by_peers() {
         let c = Catalogue::in_memory().unwrap();
         let (_, sample) = filled().since(0, 1).unwrap().remove(0);
-        let moi = veldra_core::Identity::generate();
-        let autre = veldra_core::Identity::generate();
+        let me = veldra_core::Identity::generate();
+        let other = veldra_core::Identity::generate();
         let add = |id: &veldra_core::Identity, title: &str, origin: &str| {
             let mut body = sample.body.clone();
             body.publisher = id.public_key_hex();
@@ -1806,9 +1808,9 @@ mod tests {
             body.magnet = Some(format!("magnet:?xt=urn:btih:{:0>40}", title.len()));
             c.insert(&body.sign(id).unwrap(), origin).unwrap();
         };
-        add(&moi, "Publiee ici", "moi");
-        add(&moi, "Revenue des pairs", "pair");
-        add(&autre, "Fiche d'un autre", "pair");
+        add(&me, "Publiee ici", "moi");
+        add(&me, "Revenue des pairs", "pair");
+        add(&other, "Fiche d'un autre", "pair");
         let titles = |owner: &str| {
             let mut t: Vec<String> = search(&c, |q| q.advanced.owner = Some(owner.into()))
                 .items
@@ -1825,12 +1827,12 @@ mod tests {
     /// Ma fiche revenue d'un pair, publiée séparément pour un torrent que ce
     /// PC a déjà publié : pas de doublon, dans un sens comme dans l'autre.
     #[test]
-    fn mes_fiches_revenues_ne_font_pas_doublon() {
+    fn my_returned_listings_are_not_duplicates() {
         let c = Catalogue::in_memory().unwrap();
         let (_, sample) = filled().since(0, 1).unwrap().remove(0);
-        let moi = veldra_core::Identity::generate();
-        let autre = veldra_core::Identity::generate();
-        let fiche = |id: &veldra_core::Identity, source: &str, hash: char| {
+        let me = veldra_core::Identity::generate();
+        let other = veldra_core::Identity::generate();
+        let listing = |id: &veldra_core::Identity, source: &str, hash: char| {
             let mut body = sample.body.clone();
             body.publisher = id.public_key_hex();
             body.title = source.into();
@@ -1842,18 +1844,19 @@ mod tests {
                 std::collections::BTreeMap::from([("essai".to_owned(), source.to_owned())]);
             body.sign(id).unwrap()
         };
-        c.insert(&fiche(&moi, "ici", 'a'), "moi").unwrap();
-        assert!(c.insert(&fiche(&moi, "ailleurs", 'a'), "pair").is_err());
+        c.insert(&listing(&me, "ici", 'a'), "moi").unwrap();
+        assert!(c.insert(&listing(&me, "ailleurs", 'a'), "pair").is_err());
         // Autre torrent, ou fiche d'un autre partageur : elles entrent.
-        c.insert(&fiche(&moi, "autre-torrent", 'b'), "pair")
+        c.insert(&listing(&me, "autre-torrent", 'b'), "pair")
             .unwrap();
-        c.insert(&fiche(&autre, "meme-torrent", 'a'), "pair")
+        c.insert(&listing(&other, "meme-torrent", 'a'), "pair")
             .unwrap();
         // Revenue d'abord, publiée ici ensuite : la copie du pair part.
-        c.insert(&fiche(&moi, "revenue", 'c'), "pair").unwrap();
-        c.insert(&fiche(&moi, "republiee", 'c'), "moi").unwrap();
+        c.insert(&listing(&me, "revenue", 'c'), "pair").unwrap();
+        c.insert(&listing(&me, "republiee", 'c'), "moi").unwrap();
         // Doublon d'avant la correction : retiré par le nettoyage.
-        c.insert(&fiche(&moi, "vieux-doublon", 'a'), "moi").unwrap();
+        c.insert(&listing(&me, "vieux-doublon", 'a'), "moi")
+            .unwrap();
         c.db.execute(
             "UPDATE fiches SET origin = 'pair' WHERE title = 'vieux-doublon'",
             [],
@@ -1882,10 +1885,10 @@ mod tests {
     /// Une fiche de pair qui prétend être cet élément ne fait rien retirer ni
     /// bloquer.
     #[test]
-    fn archive_org_une_seule_fois() {
+    fn archive_org_only_once() {
         let c = Catalogue::in_memory().unwrap();
         let (_, sample) = filled().since(0, 1).unwrap().remove(0);
-        let fiche = |item: &str, hash: char| {
+        let listing = |item: &str, hash: char| {
             let id = veldra_core::Identity::generate();
             let mut body = sample.body.clone();
             body.publisher = id.public_key_hex();
@@ -1905,21 +1908,21 @@ mod tests {
             ))
         };
         // Pas importé ici : les copies des pairs entrent.
-        c.insert(&fiche("art_of_war", 'a'), "pair").unwrap();
-        c.insert(&fiche("art_of_war", 'a'), "pair").unwrap();
+        c.insert(&listing("art_of_war", 'a'), "pair").unwrap();
+        c.insert(&listing("art_of_war", 'a'), "pair").unwrap();
         // Un pair malveillant : même élément, autre torrent.
-        c.insert(&fiche("art_of_war", 'z'), "pair").unwrap();
+        c.insert(&listing("art_of_war", 'z'), "pair").unwrap();
         // Importé ici : les copies du même torrent partent, pas l'autre.
-        c.insert(&fiche("art_of_war", 'a'), "archive").unwrap();
+        c.insert(&listing("art_of_war", 'a'), "archive").unwrap();
         assert_eq!(copies("art_of_war"), 2);
-        assert!(c.insert(&fiche("art_of_war", 'a'), "pair").is_err());
-        assert!(c.insert(&fiche("art_of_war", 'y'), "pair").is_ok());
+        assert!(c.insert(&listing("art_of_war", 'a'), "pair").is_err());
+        assert!(c.insert(&listing("art_of_war", 'y'), "pair").is_ok());
         // Ménage des copies d'avant : trois reçues du même torrent, une
         // importée ici, une qui prétend être l'élément.
         for _ in 0..4 {
-            c.insert(&fiche("odyssee", 'c'), "moi").unwrap();
+            c.insert(&listing("odyssee", 'c'), "moi").unwrap();
         }
-        c.insert(&fiche("odyssee", 'x'), "moi").unwrap();
+        c.insert(&listing("odyssee", 'x'), "moi").unwrap();
         c.db.execute_batch(
             "UPDATE fiches SET origin = 'pair' WHERE source LIKE '%:archive_org:odyssee';
              UPDATE fiches SET origin = 'archive' WHERE rowid =
@@ -1939,7 +1942,7 @@ mod tests {
     /// « spiderman » trouve « Spider-Man », aussi pour une fiche d'avant
     /// (rattrapée par `tidy_once`).
     #[test]
-    fn spiderman_trouve_spider_man() {
+    fn spiderman_finds_spider_man() {
         let c = Catalogue::in_memory().unwrap();
         let (_, sample) = filled().since(0, 1).unwrap().remove(0);
         let id = veldra_core::Identity::generate();
@@ -1962,7 +1965,7 @@ mod tests {
     /// « One Piece » : la fiche qui a ces mots dans son titre passe avant
     /// celles, plus récentes, qui ne les ont que dans leur description.
     #[test]
-    fn le_titre_passe_avant_la_description() {
+    fn title_ranks_before_description() {
         let c = Catalogue::in_memory().unwrap();
         let (_, sample) = filled().since(0, 1).unwrap().remove(0);
         let id = veldra_core::Identity::generate();
@@ -1973,11 +1976,11 @@ mod tests {
             body.description = description.into();
             body.external_ids =
                 std::collections::BTreeMap::from([("archive_org".to_owned(), title.to_owned())]);
-            let fiche = body.sign(&id).unwrap();
-            c.insert(&fiche, "pair").unwrap();
+            let listing = body.sign(&id).unwrap();
+            c.insert(&listing, "pair").unwrap();
             c.db.execute(
                 "UPDATE fiches SET added_at = ?1 WHERE id = ?2",
-                rusqlite::params![at, fiche.id()],
+                rusqlite::params![at, listing.id()],
             )
             .unwrap();
         };
@@ -2002,7 +2005,7 @@ mod tests {
     }
 
     #[test]
-    fn filtre_par_categorie_et_compte() {
+    fn filter_by_category_and_count() {
         let c = filled();
         let all = search(&c, |_| {});
         let r = search(&c, |q| q.category = Some("musique".into()));
@@ -2013,7 +2016,7 @@ mod tests {
     }
 
     #[test]
-    fn filtre_par_annee_et_tri() {
+    fn filter_by_year_and_sort() {
         let c = filled();
         let r = search(&c, |q| {
             q.year_max = Some(1930);
@@ -2024,7 +2027,7 @@ mod tests {
     }
 
     #[test]
-    fn saisie_hostile_sans_erreur() {
+    fn hostile_input_without_error() {
         let c = filled();
         for q in ["\"", "NEAR(", "a OR", "*", "'; DROP TABLE fiches; --"] {
             search(&c, |s| s.query = q.into());
@@ -2033,15 +2036,15 @@ mod tests {
     }
 
     #[test]
-    fn sous_categories() {
+    fn subcategories() {
         let c = filled();
         let films = search(&c, |s| s.category = Some("film".into()));
-        let horreur = films
+        let horror = films
             .genres
             .iter()
             .find(|(g, _)| g == "horreur")
             .map(|(_, n)| *n);
-        assert_eq!(horreur, Some(2));
+        assert_eq!(horror, Some(2));
         let r = search(&c, |s| {
             s.category = Some("film".into());
             s.genre = Some("horreur".into());
@@ -2056,7 +2059,7 @@ mod tests {
     }
 
     #[test]
-    fn detail_d_une_fiche() {
+    fn listing_detail() {
         let c = filled();
         let first = &search(&c, |_| {}).items[0];
         let d = c.get(&first.id).unwrap().unwrap();
@@ -2069,7 +2072,7 @@ mod tests {
     }
 
     #[test]
-    fn le_nettoyage_ne_retire_que_les_fiches_de_pairs() {
+    fn cleanup_only_removes_peer_listings() {
         let c = filled();
         let total = c.data_bytes().unwrap();
         // La moitié des fiches vient de pairs ; une d'elles a été ouverte.
@@ -2115,7 +2118,7 @@ mod tests {
     }
 
     #[test]
-    fn la_fiche_ouverte_part_en_dernier() {
+    fn opened_listing_goes_last() {
         let c = filled();
         c.db.execute_batch("UPDATE fiches SET origin = 'pair';")
             .unwrap();
@@ -2150,7 +2153,7 @@ mod episode_tests {
     use super::Episode;
 
     #[test]
-    fn saison_episode_ou_integrale() {
+    fn season_episode_or_complete() {
         let e = |name: &str| Episode::from_name(name);
         assert_eq!(
             e("NCIS.S03.FRENCH.1080p.WEB").unwrap(),
@@ -2174,15 +2177,15 @@ mod episode_tests {
 
     /// Le nom du torrent est lu dans la fiche enregistrée (pas de niveau « body »).
     #[test]
-    fn badge_lu_depuis_le_nom_du_torrent() {
+    fn badge_read_from_torrent_name() {
         use std::collections::BTreeMap;
-        use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+        use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
         use veldra_core::Identity;
 
         let key = Identity::generate();
-        let body = FicheBody {
+        let body = ListingBody {
             version: FORMAT_VERSION,
-            category: Category::Serie,
+            category: Category::Series,
             title: "NCIS Origins".into(),
             year: Some(2024),
             description: String::new(),
@@ -2220,11 +2223,11 @@ mod episode_tests {
 }
 
 #[cfg(test)]
-mod requete_tests {
+mod query_tests {
     use super::*;
 
     #[test]
-    fn requete_complete_de_l_interface() {
+    fn full_ui_query() {
         let mut q: SearchQuery = serde_json::from_str(
             r#"{"sort":"recent","year_min":null,"year_max":null,"size_min_mb":null,
                 "size_max_mb":null,"added_days":null,"kind":null,"publisher":"","exclude":"",

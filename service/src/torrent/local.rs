@@ -67,7 +67,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn retrouve_le_torrent_par_empreinte() {
+    fn finds_torrent_by_fingerprint() {
         let root = std::env::temp_dir().join(format!("veldra-local-{}", std::process::id()));
         let data = root.join("Album");
         std::fs::create_dir_all(&data).unwrap();

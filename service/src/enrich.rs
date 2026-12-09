@@ -15,7 +15,7 @@ use std::time::Duration;
 use futures::StreamExt;
 use tokio::sync::Notify;
 use veldra_core::complement::{Complement, ComplementBody, COMPLEMENT_VERSION};
-use veldra_core::fiche::{FicheBody, MAX_DESCRIPTION, MAX_TAG, MAX_TAGS, MAX_TITLE};
+use veldra_core::listing::{ListingBody, MAX_DESCRIPTION, MAX_TAG, MAX_TAGS, MAX_TITLE};
 use veldra_core::Identity;
 
 use crate::catalogue::{source_key, Catalogue, Todo};
@@ -55,8 +55,8 @@ pub fn start(
     rt.spawn(async move {
         tokio::time::sleep(FIRST_PASS_AFTER).await;
         loop {
-            crate::veille::wait_session().await;
-            let busy = crate::veille::busy();
+            crate::disk_sleep::wait_session().await;
+            let busy = crate::disk_sleep::busy();
             let began = now();
             let result = pass(&catalogue, &shares, &share_key).await;
             if let Err(e) = &result {
@@ -91,8 +91,8 @@ async fn pass(
         } else {
             share.title.clone()
         };
-        let category = veldra_core::fiche::Category::parse(&share.category)
-            .unwrap_or(veldra_core::fiche::Category::Autre);
+        let category = veldra_core::listing::Category::parse(&share.category)
+            .unwrap_or(veldra_core::listing::Category::Other);
         // Œuvre choisie à la main (réponse à une demande) : pas de recherche.
         let found = match veldra_core::sources::parse_tmdb_work(&share.tmdb) {
             Some((kind, id)) => tmdb.details(kind, id).await.map(Some),
@@ -105,7 +105,7 @@ async fn pass(
     }
     let before = lock(catalogue)?.count_missing_info()?;
     for todo in [Todo::Folders, Todo::Imports, Todo::Peers] {
-        enrich_fiches(catalogue, &tmdb, share_key, todo).await?;
+        enrich_listings(catalogue, &tmdb, share_key, todo).await?;
     }
     recheck_folders(catalogue, &tmdb, share_key).await?;
     let after = lock(catalogue)?.count_missing_info()?;
@@ -121,7 +121,7 @@ fn lock(catalogue: &Mutex<Catalogue>) -> anyhow::Result<std::sync::MutexGuard<'_
         .map_err(|_| anyhow::anyhow!("catalogue verrouillé"))
 }
 
-async fn enrich_fiches(
+async fn enrich_listings(
     catalogue: &Arc<Mutex<Catalogue>>,
     tmdb: &Tmdb,
     key: &Identity,
@@ -136,16 +136,16 @@ async fn enrich_fiches(
         }
         // Plusieurs recherches à la fois (le débit reste réglé par `Tmdb`) ;
         // les écritures, elles, se font une par une.
-        let lookups = futures::stream::iter(list.into_iter().filter_map(|(fiche, origin)| {
-            let source = source_key(&fiche)?;
+        let lookups = futures::stream::iter(list.into_iter().filter_map(|(listing, origin)| {
+            let source = source_key(&listing)?;
             Some(async move {
-                let b = &fiche.body;
+                let b = &listing.body;
                 // Le nom du .torrent garde les marques de saison, l'année et
                 // le type de fichier, que le titre nettoyé a perdus.
                 let raw = b.details.get("torrent").unwrap_or(&b.title);
                 crate::scan::item(SCAN_ID, b.category.as_str(), &b.title);
                 let found = tmdb.lookup(b.category, raw, b.year).await;
-                (fiche, origin, source, found)
+                (listing, origin, source, found)
             })
         }))
         .buffer_unordered(PARALLEL)
@@ -153,26 +153,26 @@ async fn enrich_fiches(
         .await;
         let mut failed = 0;
         let total = lookups.len();
-        for (fiche, origin, source, found) in lookups {
+        for (listing, origin, source, found) in lookups {
             // TMDB injoignable pour cette fiche : elle sera reprise au
             // prochain passage, les autres continuent.
             let Ok(found) = found else {
                 failed += 1;
                 continue;
             };
-            let b = &fiche.body;
+            let b = &listing.body;
             let cat = lock(catalogue)?;
             if let Some(found) = found {
                 crate::scan::updated(SCAN_ID, b.category.as_str());
                 if b.publisher == mine {
                     // Publication de ce PC : les infos entrent dans la fiche
                     // signée, transmise telle quelle aux pairs.
-                    let mut body = fiche.body.clone();
+                    let mut body = listing.body.clone();
                     apply(&mut body, &found);
                     if let Ok(signed) = body.sign(key) {
                         let _ = cat.insert(&signed, &origin);
                     }
-                } else if let Some(c) = complement(&fiche.id(), &found, &mine, key) {
+                } else if let Some(c) = complement(&listing.id(), &found, &mine, key) {
                     // Fiche d'un autre : complément signé à part.
                     let _ = cat.insert_complement(&c);
                 }
@@ -196,15 +196,15 @@ async fn recheck_folders(
 ) -> anyhow::Result<()> {
     let mine = key.public_key_hex();
     loop {
-        let list = lock(catalogue)?.enriched_folder_fiches(&mine, BATCH, RECHECK_VERSION)?;
+        let list = lock(catalogue)?.enriched_folder_listings(&mine, BATCH, RECHECK_VERSION)?;
         if list.is_empty() {
             return Ok(());
         }
-        for (fiche, origin) in list {
-            let Some(source) = source_key(&fiche) else {
+        for (listing, origin) in list {
+            let Some(source) = source_key(&listing) else {
                 continue;
             };
-            let b = &fiche.body;
+            let b = &listing.body;
             let raw = b.details.get("torrent").unwrap_or(&b.title).clone();
             let old: u64 = b
                 .external_ids
@@ -216,7 +216,7 @@ async fn recheck_folders(
             };
             let cat = lock(catalogue)?;
             if found.as_ref().map_or(true, |f| f.id != old) {
-                let mut body = strip_tmdb(fiche.body.clone(), &raw);
+                let mut body = strip_tmdb(listing.body.clone(), &raw);
                 if let Some(found) = &found {
                     apply(&mut body, found);
                 }
@@ -231,7 +231,7 @@ async fn recheck_folders(
 
 /// Retire d'une fiche de dossier de .torrent tout ce que TMDB y a ajouté
 /// (ces fiches n'ont au départ ni résumé ni affiche).
-fn strip_tmdb(mut body: FicheBody, raw: &str) -> FicheBody {
+fn strip_tmdb(mut body: ListingBody, raw: &str) -> ListingBody {
     body.description.clear();
     body.image_hex = None;
     body.year = crate::release_name::parse(raw).year;
@@ -244,14 +244,14 @@ fn strip_tmdb(mut body: FicheBody, raw: &str) -> FicheBody {
 
 /// Complément publiable pour la fiche `fiche_id` d'un autre éditeur.
 fn complement(
-    fiche_id: &str,
+    listing_id: &str,
     found: &Found,
     publisher: &str,
     key: &Identity,
 ) -> Option<Complement> {
     ComplementBody {
         version: COMPLEMENT_VERSION,
-        fiche: fiche_id.to_owned(),
+        listing: listing_id.to_owned(),
         tmdb: found.id,
         kind: found.kind.to_owned(),
         original_title: clip(&found.original_title, MAX_TITLE),
@@ -274,7 +274,7 @@ fn complement(
 }
 
 /// Ajoute à une fiche, pour l'affichage, ce qu'un complément apporte.
-pub fn apply_complement(body: &mut FicheBody, c: &ComplementBody) {
+pub fn apply_complement(body: &mut ListingBody, c: &ComplementBody) {
     let found = Found {
         id: c.tmdb,
         kind: if c.kind == "tv" { "tv" } else { "movie" },
@@ -290,7 +290,7 @@ pub fn apply_complement(body: &mut FicheBody, c: &ComplementBody) {
 }
 
 /// Ajoute à une fiche ce qui lui manque, sans rien écraser.
-pub fn apply(body: &mut FicheBody, found: &Found) {
+pub fn apply(body: &mut ListingBody, found: &Found) {
     if body.description.trim().is_empty() && !found.overview.is_empty() {
         body.description = clip(&found.overview, MAX_DESCRIPTION);
     }
@@ -334,10 +334,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn complete_sans_ecraser() {
-        let mut body = FicheBody {
-            version: veldra_core::fiche::FORMAT_VERSION,
-            category: veldra_core::fiche::Category::Film,
+    fn fills_in_without_overwriting() {
+        let mut body = ListingBody {
+            version: veldra_core::listing::FORMAT_VERSION,
+            category: veldra_core::listing::Category::Film,
             title: "Film".into(),
             year: None,
             description: "Déjà là.".into(),
@@ -371,10 +371,10 @@ mod tests {
     }
 
     #[test]
-    fn infos_tmdb_retirees_d_une_fiche_de_dossier() {
-        let mut body = FicheBody {
-            version: veldra_core::fiche::FORMAT_VERSION,
-            category: veldra_core::fiche::Category::Film,
+    fn tmdb_info_removed_from_folder_listing() {
+        let mut body = ListingBody {
+            version: veldra_core::listing::FORMAT_VERSION,
+            category: veldra_core::listing::Category::Film,
             title: "Mercy".into(),
             year: Some(1995),
             description: "Mauvais résumé.".into(),

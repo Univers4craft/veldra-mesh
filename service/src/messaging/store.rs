@@ -90,7 +90,7 @@ impl Store {
                 "ALTER TABLE boite ADD COLUMN received INTEGER NOT NULL DEFAULT 0;",
             )?;
         }
-        super::fiches::init(&self.db)
+        super::listings::init(&self.db)
     }
 
     /// Range une enveloppe ; une enveloppe déjà reçue n'est pas doublée.
@@ -272,7 +272,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn heure_d_arrivee_et_effacement() {
+    fn arrival_time_and_erasure() {
         let store = Store::in_memory().unwrap();
         store.deposit("moi", b"un").unwrap();
         store.deposit("moi", b"deux").unwrap();
@@ -288,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn ancienne_boite_sans_heure_d_arrivee() {
+    fn old_mailbox_without_arrival_time() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("m.db");
         {
@@ -307,7 +307,7 @@ mod tests {
     }
 
     #[test]
-    fn boite_sans_doublon() {
+    fn mailbox_without_duplicate() {
         let s = Store::in_memory().unwrap();
         assert!(s.deposit("alice", b"abc").unwrap());
         assert!(!s.deposit("alice", b"abc").unwrap());
@@ -319,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn boite_la_plus_lourde_videe_d_abord() {
+    fn heaviest_mailbox_emptied_first() {
         let s = Store::in_memory().unwrap();
         for n in 0..10u8 {
             s.deposit("alice", &[n; 100]).unwrap();
@@ -338,7 +338,7 @@ mod tests {
     }
 
     #[test]
-    fn attente_expiration_et_relance() {
+    fn wait_expiry_and_retry() {
         let s = Store::in_memory().unwrap();
         s.enqueue(Some("bob"), None, "{}", 100).unwrap();
         s.enqueue(None, Some("node"), "{}", 10).unwrap();

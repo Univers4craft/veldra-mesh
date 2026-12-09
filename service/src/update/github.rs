@@ -349,7 +349,7 @@ mod tests {
     use veldra_core::release::ReleaseFile;
 
     #[test]
-    fn seuls_les_deux_programmes() {
+    fn only_the_two_programs() {
         let file = |name: &str| ReleaseFile {
             name: name.into(),
             sha256: "a".repeat(64),
@@ -369,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn historique_des_versions_du_serveur() {
+    fn server_version_history() {
         let raw = r#"[
             {"tag_name":"serveur-v1.4.0","name":"Serveur 1.4.0 — Mode petit NAS","published_at":"2026-12-06T04:00:00Z","draft":false,"assets":[]},
             {"tag_name":"v0.4.0","name":"Veldra Mesh v0.4.0","published_at":"2026-12-05T10:00:00Z","assets":[]},
@@ -386,7 +386,7 @@ mod tests {
     }
 
     #[test]
-    fn etiquettes_du_serveur() {
+    fn server_tags() {
         assert_eq!(
             server_version_of("serveur-v1.4.0").as_deref(),
             Some("1.4.0")
@@ -397,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn liens_de_telechargement_sans_tenir_compte_de_la_casse() {
+    fn download_links_case_insensitive() {
         let prefix = format!("https://github.com/{REPO}/releases/download/");
         let url = "https://github.com/Veldra-opensource/veldra-mesh/releases/download/v0.3.0/maj-signee.json";
         assert!(starts_with_ignore_case(url, &prefix));

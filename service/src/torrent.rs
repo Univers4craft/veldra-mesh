@@ -22,21 +22,21 @@ use veldra_core::settings::Settings;
 pub mod detail;
 pub mod diagnose;
 pub mod disk;
-pub mod duree;
+pub mod duration;
 #[cfg(test)]
 mod endurance;
-pub mod entraide;
 pub mod executables;
 pub mod existing;
 pub mod export;
 pub mod files;
 pub mod health;
 pub mod info;
-#[cfg(test)]
-mod lecture_essai;
 pub mod local;
 mod magnet;
+pub mod mutual_aid;
 pub mod planning;
+#[cfg(test)]
+mod read_probe;
 pub mod readonly;
 pub mod recovery;
 pub mod scrape;
@@ -76,7 +76,7 @@ pub struct Engine {
     /// Exécutables repérés dans les téléchargements (voir `executables`).
     exe_guard: Arc<Mutex<executables::Guard>>,
     /// Durées de partage choisies (voir `duree`).
-    seed_times: Arc<Mutex<duree::SeedTimes>>,
+    seed_times: Arc<Mutex<duration::SeedTimes>>,
 }
 
 struct Pending {
@@ -86,7 +86,7 @@ struct Pending {
     /// Réglages de l'ajout en cours, pour relancer la recherche des
     /// métadonnées avec un partageur trouvé (voir `entraide`). Absent :
     /// rien à relancer.
-    relaunch: Option<entraide::Relaunch>,
+    relaunch: Option<mutual_aid::Relaunch>,
 }
 
 /// Torrent créé pour un dossier partagé.
@@ -201,7 +201,7 @@ impl Engine {
             exe_guard: Arc::new(Mutex::new(executables::Guard::load(
                 executables::guard_file(&torrents_dir),
             ))),
-            seed_times: Arc::new(Mutex::new(duree::SeedTimes::load(duree::file(
+            seed_times: Arc::new(Mutex::new(duration::SeedTimes::load(duration::file(
                 &torrents_dir,
             )))),
             torrents_dir,
@@ -257,7 +257,7 @@ impl Engine {
             }
         }
         for t in &mut items {
-            t.entraide = crate::partageurs::etat(&t.id);
+            t.mutual_aid = crate::sharers::state(&t.id);
         }
         let pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
         for (hash, p) in pending.iter() {
@@ -270,18 +270,18 @@ impl Engine {
                 p.error.as_deref(),
                 now.duration_since(p.since),
             );
-            item.entraide = crate::partageurs::etat(hash);
+            item.mutual_aid = crate::sharers::state(hash);
             items.push(item);
         }
         items
     }
 
-    fn seed_times(&self) -> MutexGuard<'_, duree::SeedTimes> {
+    fn seed_times(&self) -> MutexGuard<'_, duration::SeedTimes> {
         self.seed_times.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Durée de partage choisie pour un téléchargement (`None` : sans fin).
-    pub fn set_seed_time(&self, id: &str, limit: Option<duree::Limit>) -> anyhow::Result<()> {
+    pub fn set_seed_time(&self, id: &str, limit: Option<duration::Limit>) -> anyhow::Result<()> {
         let h = self.handle(id)?;
         let restart = self.seed_times().set(id, limit, now_unix());
         if restart {
@@ -392,7 +392,7 @@ impl Engine {
         {
             let mut w = self.watch();
             anyhow::ensure!(
-                w.holds.get(id) != Some(&Hold::Disque),
+                w.holds.get(id) != Some(&Hold::Disk),
                 "Pas assez de place sur le disque : libérez de l'espace ou changez de dossier \
                  de téléchargement. Il reprendra tout seul."
             );
@@ -406,7 +406,7 @@ impl Engine {
 
     /// Veille des disques : met en pause tous les torrents qui tournent,
     /// partages compris, et rend leurs empreintes pour les relancer ensuite.
-    pub(crate) fn veille_pause(&self) -> Vec<String> {
+    pub(crate) fn disk_sleep_pause(&self) -> Vec<String> {
         let all = self
             .session
             .with_torrents(|it| it.map(|(_, h)| h.clone()).collect::<Vec<_>>());
@@ -425,7 +425,7 @@ impl Engine {
     }
 
     /// Relance les torrents mis en pause par `veille_pause`.
-    pub(crate) fn veille_resume(&self, hashes: &[String]) {
+    pub(crate) fn disk_sleep_resume(&self, hashes: &[String]) {
         for hash in hashes {
             let Some(h) = parse_hash(hash)
                 .ok()
@@ -579,8 +579,10 @@ fn options_normal(
                 config_filename: Some(torrents_dir.join("dht.json")),
                 // Veille des disques : la table du DHT n'est réécrite qu'une
                 // fois par écart entre deux séances (60 s sinon).
-                dump_interval: (settings.veille.active && crate::relais::active()).then(|| {
-                    std::time::Duration::from_secs(u64::from(settings.veille.every_hours) * 3600)
+                dump_interval: (settings.disk_sleep.active && crate::relay::active()).then(|| {
+                    std::time::Duration::from_secs(
+                        u64::from(settings.disk_sleep.every_hours) * 3600,
+                    )
                 }),
             }),
             ..Default::default()
@@ -609,7 +611,7 @@ fn options_normal(
             }
         },
         client_name_and_version: Some(format!("Veldra {}", env!("CARGO_PKG_VERSION"))),
-        peer_limit: Some(crate::ressources::peers_per_torrent(
+        peer_limit: Some(crate::resources::peers_per_torrent(
             settings,
             PEERS_PER_TORRENT,
         )),
@@ -638,7 +640,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn limite_jamais_sous_un_bloc() {
+    fn limit_never_below_one_block() {
         assert_eq!(limit(0), None);
         assert_eq!(limit(1).map(NonZeroU32::get), Some(16 * 1024));
         assert_eq!(limit(500).map(NonZeroU32::get), Some(500 * 1024));

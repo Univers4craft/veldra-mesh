@@ -96,7 +96,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn grille_par_defaut() {
+    fn default_grid() {
         let s = SpeedSchedule::default();
         assert!(!s.enabled);
         assert_eq!(s.hours.len(), SLOTS);
@@ -111,7 +111,7 @@ mod tests {
     }
 
     #[test]
-    fn case_selon_jour_et_heure() {
+    fn cell_by_day_and_hour() {
         let mut hours = "0".repeat(SLOTS);
         // Mercredi 14 h et dimanche 23 h.
         hours.replace_range(2 * 24 + 14..2 * 24 + 15, "1");
@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn grille_abimee_corrigee() {
+    fn damaged_grid_corrected() {
         let s = SpeedSchedule {
             hours: "1x1".into(),
             download_limit_kib: u32::MAX,
@@ -142,11 +142,11 @@ mod tests {
         assert_eq!(s.hours.len(), SLOTS);
         assert!(s.hours.starts_with("101000"));
         assert_eq!(s.download_limit_kib, 1000);
-        let trop_longue = SpeedSchedule {
+        let too_long = SpeedSchedule {
             hours: "1".repeat(500),
             ..SpeedSchedule::default()
         }
         .sanitized(1000);
-        assert_eq!(trop_longue.hours.len(), SLOTS);
+        assert_eq!(too_long.hours.len(), SLOTS);
     }
 }

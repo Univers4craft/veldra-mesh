@@ -5,7 +5,7 @@
 //! étiquettes et de leur champ `genres`, en français comme en anglais. Une
 //! fiche peut avoir plusieurs genres.
 
-use crate::fiche::{Category, FicheBody};
+use crate::listing::{Category, ListingBody};
 
 type Rule = (&'static str, &'static [&'static str]);
 
@@ -267,13 +267,13 @@ const SOFTWARE: &[Rule] = &[
 /// Les genres connus d'une catégorie, dans l'ordre d'affichage.
 pub fn rules(category: Category) -> &'static [Rule] {
     match category {
-        Category::Film | Category::Serie => SCREEN,
-        Category::Musique => MUSIC,
-        Category::Livre => BOOKS,
+        Category::Film | Category::Series => SCREEN,
+        Category::Music => MUSIC,
+        Category::Book => BOOKS,
         Category::Document => DOCUMENTS,
-        Category::Jeu => GAMES,
-        Category::Logiciel => SOFTWARE,
-        Category::Image | Category::Autre => &[],
+        Category::Game => GAMES,
+        Category::Software => SOFTWARE,
+        Category::Image | Category::Other => &[],
     }
 }
 
@@ -282,7 +282,7 @@ pub fn is_known(category: Category, genre: &str) -> bool {
 }
 
 /// Genres d'une fiche, d'après ses étiquettes et son champ `genres`.
-pub fn genres_of(body: &FicheBody) -> Vec<&'static str> {
+pub fn genres_of(body: &ListingBody) -> Vec<&'static str> {
     let mut hay: Vec<String> = body.tags.iter().map(|t| t.to_lowercase()).collect();
     if let Some(g) = body.details.get("genres") {
         hay.extend(g.split([',', ';', '/']).map(|p| p.trim().to_lowercase()));
@@ -314,9 +314,9 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
 
-    fn body(category: Category, tags: &[&str], genres: Option<&str>) -> FicheBody {
-        FicheBody {
-            version: crate::fiche::FORMAT_VERSION,
+    fn body(category: Category, tags: &[&str], genres: Option<&str>) -> ListingBody {
+        ListingBody {
+            version: crate::listing::FORMAT_VERSION,
             category,
             title: "x".into(),
             year: None,
@@ -350,12 +350,12 @@ mod tests {
     }
 
     #[test]
-    fn mots_courts_entiers() {
+    fn whole_short_words() {
         assert_eq!(
-            genres_of(&body(Category::Musique, &["rap"], None)),
+            genres_of(&body(Category::Music, &["rap"], None)),
             ["hip_hop"]
         );
-        assert!(genres_of(&body(Category::Musique, &["trapeze"], None)).is_empty());
+        assert!(genres_of(&body(Category::Music, &["trapeze"], None)).is_empty());
         assert!(genres_of(&body(Category::Film, &["software"], None)).is_empty());
         assert_eq!(
             genres_of(&body(Category::Film, &["documentaries"], None)),

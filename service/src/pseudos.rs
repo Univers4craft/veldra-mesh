@@ -44,7 +44,7 @@ impl Pseudos {
                 // Laisse le temps au nœud de rejoindre le réseau.
                 thread::sleep(Duration::from_secs(60));
                 worker.republish();
-                crate::veille::pause_blocking(REPUBLISH_EVERY);
+                crate::disk_sleep::pause_blocking(REPUBLISH_EVERY);
             });
         me
     }
@@ -139,7 +139,7 @@ mod tests {
     use veldra_core::Identity;
 
     #[test]
-    fn une_reservation_se_retrouve_par_le_pseudo() {
+    fn reservation_is_found_by_pseudo() {
         let testnet = mainline::Testnet::builder(10).build().unwrap();
         let dht = || {
             // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
@@ -150,8 +150,8 @@ mod tests {
                 .build()
                 .unwrap();
             #[allow(deprecated)]
-            let amorce = dht.bootstrapped();
-            assert!(amorce, "amorçage sur le testnet");
+            let bootstrapped_ok = dht.bootstrapped();
+            assert!(bootstrapped_ok, "amorçage sur le testnet");
             dht
         };
         let dir = tempfile::tempdir().unwrap();
@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(b.owner("dams"), Some(id.public_key_hex()));
         assert_eq!(b.owner("personne"), None);
         // Un autre ne peut pas réserver un pseudo déjà pris.
-        let autre = Claim::new("dams", &Identity::generate(), 20);
-        assert!(b.reserve(autre).is_err());
+        let other = Claim::new("dams", &Identity::generate(), 20);
+        assert!(b.reserve(other).is_err());
     }
 }

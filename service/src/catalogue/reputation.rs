@@ -312,7 +312,7 @@ pub(super) use veldra_core::catalogue_sql::BELOW_SQL;
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, Fiche, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, Listing, ListingBody, FORMAT_VERSION};
     use veldra_core::review::{Review, ReviewBody, REVIEW_VERSION};
     use veldra_core::Identity;
 
@@ -321,8 +321,8 @@ mod tests {
 
     const NOW: u64 = 10_000_000;
 
-    fn fiche(id: &Identity, title: &str) -> Fiche {
-        FicheBody {
+    fn listing(id: &Identity, title: &str) -> Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category: Category::Film,
             title: title.into(),
@@ -376,23 +376,23 @@ mod tests {
     }
 
     #[test]
-    fn un_partageur_sans_avis_est_nouveau() {
+    fn sharer_without_reviews_is_new() {
         let c = Catalogue::in_memory().unwrap();
         let p = Identity::generate();
-        c.insert(&fiche(&p, "A"), "pair").unwrap();
+        c.insert(&listing(&p, "A"), "pair").unwrap();
         assert_eq!(rank_of(&c, &p), "nouveau");
     }
 
     #[test]
-    fn mes_notes_et_celles_de_confiance_comptent() {
+    fn my_ratings_and_trusted_ones_count() {
         let c = Catalogue::in_memory().unwrap();
         let (good, bad, me) = (
             Identity::generate(),
             Identity::generate(),
             Identity::generate(),
         );
-        let g = fiche(&good, "Bon");
-        let b = fiche(&bad, "Piège");
+        let g = listing(&good, "Bon");
+        let b = listing(&bad, "Piège");
         c.insert(&g, "pair").unwrap();
         c.insert(&b, "pair").unwrap();
         c.insert_review(&review(&g.id(), &me, 5), NOW, true)
@@ -405,10 +405,10 @@ mod tests {
     }
 
     #[test]
-    fn les_cles_neuves_ne_suffisent_pas_a_couler_un_partageur() {
+    fn new_keys_do_not_suffice_to_sink_a_sharer() {
         let c = Catalogue::in_memory().unwrap();
         let victim = Identity::generate();
-        let f = fiche(&victim, "Honnête");
+        let f = listing(&victim, "Honnête");
         c.insert(&f, "pair").unwrap();
         // Cent fausses clés toutes neuves mettent une étoile.
         for _ in 0..100 {
@@ -426,11 +426,11 @@ mod tests {
     }
 
     #[test]
-    fn une_voix_par_auteur_et_par_partageur() {
+    fn one_vote_per_author_and_per_sharer() {
         let c = Catalogue::in_memory().unwrap();
         let (p, me) = (Identity::generate(), Identity::generate());
         for i in 0..5 {
-            let f = fiche(&p, &format!("F{i}"));
+            let f = listing(&p, &format!("F{i}"));
             c.insert(&f, "pair").unwrap();
             c.insert_review(&review(&f.id(), &me, 1), NOW, true)
                 .unwrap();
@@ -440,15 +440,15 @@ mod tests {
     }
 
     #[test]
-    fn la_confiance_passe_par_mes_bonnes_notes() {
+    fn trust_flows_through_my_good_ratings() {
         let c = Catalogue::in_memory().unwrap();
         let (friend, target, me) = (
             Identity::generate(),
             Identity::generate(),
             Identity::generate(),
         );
-        let ff = fiche(&friend, "Ami");
-        let tf = fiche(&target, "Cible");
+        let ff = listing(&friend, "Ami");
+        let tf = listing(&target, "Cible");
         c.insert(&ff, "pair").unwrap();
         c.insert(&tf, "pair").unwrap();
         // L'ami seul, clé neuve : douteux à peine (une étoile, poids 0,25).
@@ -462,7 +462,7 @@ mod tests {
     }
 
     #[test]
-    fn fiches_mal_notees_rangees_en_bas_ou_cachees() {
+    fn badly_rated_listings_sorted_down_or_hidden() {
         let c = Catalogue::in_memory().unwrap();
         let (good, bad, me) = (
             Identity::generate(),
@@ -470,10 +470,10 @@ mod tests {
             Identity::generate(),
         );
         // Le piège arrive en dernier : il serait en tête des ajouts récents.
-        let g1 = fiche(&good, "Bon 1");
+        let g1 = listing(&good, "Bon 1");
         c.insert(&g1, "pair").unwrap();
-        c.insert(&fiche(&good, "Bon 2"), "pair").unwrap();
-        let b = fiche(&bad, "Piège");
+        c.insert(&listing(&good, "Bon 2"), "pair").unwrap();
+        let b = listing(&bad, "Piège");
         c.insert(&b, "pair").unwrap();
         c.db.execute_batch(
             "UPDATE fiches SET added_at = 1 WHERE title = 'Bon 1';
@@ -525,18 +525,18 @@ mod tests {
         let p = all.items.iter().find(|f| f.title == "Piège").unwrap();
         assert_eq!(p.publisher_rank, Some("douteux"));
         // Une nouvelle fiche du même partageur prend son rang tout de suite.
-        c.insert(&fiche(&bad, "Piège 2"), "pair").unwrap();
+        c.insert(&listing(&bad, "Piège 2"), "pair").unwrap();
         assert_eq!(listed(&c, Some(DOUBTFUL)).len(), 2);
     }
 
     #[test]
-    fn le_seuil_du_declencheur_suit_douteux() {
+    fn trigger_threshold_follows_doubtful() {
         // Le déclencheur d'insertion écrit -0.4 en dur : il doit suivre DOUBTFUL.
         assert_eq!(DOUBTFUL, -0.4);
     }
 
     #[test]
-    fn republier_le_torrent_d_un_autre_ne_vole_ni_notes_ni_confiance() {
+    fn republishing_anothers_torrent_steals_neither_ratings_nor_trust() {
         let c = Catalogue::in_memory().unwrap();
         let (honest, thief, me) = (
             Identity::generate(),
@@ -545,7 +545,7 @@ mod tests {
         );
         let magnet = format!("magnet:?xt=urn:btih:{}", "ab".repeat(20));
         let with_magnet = |id: &Identity, title: &str| {
-            let mut body = fiche(id, title).body;
+            let mut body = listing(id, title).body;
             body.magnet = Some(magnet.clone());
             body.sign(id).unwrap()
         };
@@ -568,10 +568,10 @@ mod tests {
     }
 
     #[test]
-    fn les_cles_a_tampon_sont_bornees() {
+    fn stamp_keys_are_bounded() {
         let c = Catalogue::in_memory().unwrap();
         let victim = Identity::generate();
-        let f = fiche(&victim, "Honnête");
+        let f = listing(&victim, "Honnête");
         c.insert(&f, "pair").unwrap();
         for _ in 0..20 {
             let sybil = Identity::generate();

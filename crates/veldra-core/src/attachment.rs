@@ -173,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn refus() {
+    fn refusals() {
         assert_eq!(
             Attachment::new("x.svg", "image/svg+xml", b"<svg>"),
             Err(AttachmentError::Kind)
@@ -190,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    fn octets_retires_ou_remplaces() {
+    fn bytes_removed_or_replaced() {
         let mut t = Attachment::new("a.torrent", TORRENT_TYPE, TORRENT).unwrap();
         let mut stripped = t.clone();
         stripped.data = None;

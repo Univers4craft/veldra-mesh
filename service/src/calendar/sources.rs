@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn premiers_episodes_seulement() {
+    fn first_episodes_only() {
         let premiere = json!({ "season": 3, "number": 1, "show": { "name": "Lupin" } });
         let suite = json!({ "season": 3, "number": 2, "show": { "name": "Lupin" } });
         let web =

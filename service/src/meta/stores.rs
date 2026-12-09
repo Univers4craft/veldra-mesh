@@ -159,7 +159,7 @@ mod tests {
 </feed>"#;
 
     #[test]
-    fn paquet_chocolatey() {
+    fn chocolatey_package() {
         let info = best_package(FEED, "CCleaner").unwrap();
         assert_eq!(info.id, ("chocolatey", "ccleaner".into()));
         assert_eq!(

@@ -10,7 +10,7 @@ use std::net::{SocketAddr, SocketAddrV4};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tiny_http::{Header, Method, Request, Response};
-use veldra_core::messaging::{is_fiche_room, is_hex_key, is_room, Presence};
+use veldra_core::messaging::{is_hex_key, is_listing_room, is_room, Presence};
 
 use super::{now, Letter, Messaging};
 
@@ -36,7 +36,8 @@ pub struct Presences {
     /// Ce service connaît les salons de fiche (les anciennes versions ne
     /// l'envoient pas : elles ne reçoivent pas ces messages).
     #[serde(default)]
-    pub fiches: bool,
+    #[serde(rename = "fiches")]
+    pub listings: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -56,7 +57,7 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
         (Method::Post, "/v1/presence") => announce(m, request),
         // Veille des disques : rien n'est écrit pendant le repos. Le courrier
         // non acquitté reste chez l'expéditeur, qui réessaie plus tard.
-        (Method::Post, "/v1/courrier") if crate::veille::resting() => Err(()),
+        (Method::Post, "/v1/courrier") if crate::disk_sleep::resting() => Err(()),
         (Method::Post, "/v1/courrier") => {
             let from = crate::quic::provenance(request.remote_addr());
             body::<Envelope>(request)
@@ -100,8 +101,8 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
             _ => Err(()),
         },
         (Method::Get, "/v1/salon-fiche") => match (param(query, "noeud"), param(query, "salon")) {
-            (Some(node), Some(room)) if is_hex_key(&node) && is_fiche_room(&room) => m
-                .seal_for(&node, &m.fiche_backlog(&room))
+            (Some(node), Some(room)) if is_hex_key(&node) && is_listing_room(&room) => m
+                .seal_for(&node, &m.listing_backlog(&room))
                 .map(|sealed| json!(Envelope { sealed }))
                 .ok_or(()),
             _ => Err(()),
@@ -216,7 +217,7 @@ impl Messaging {
             node: self.node_hex.clone(),
             port,
             users,
-            fiches: true,
+            listings: true,
         }
     }
 
@@ -226,8 +227,8 @@ impl Messaging {
             return;
         }
         let now = now();
-        if p.fiches {
-            self.fiche_node_seen(&p.node, now);
+        if p.listings {
+            self.listing_node_seen(&p.node, now);
         }
         let valid = p
             .users

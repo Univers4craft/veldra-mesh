@@ -12,7 +12,7 @@ use std::time::Duration;
 use veldra_core::messaging::ChatMessage;
 
 use super::directory::Route;
-use super::fiches::{FicheChat, BACKLOG};
+use super::listings::{ListingChat, BACKLOG};
 use super::public::{Envelope, Presences};
 use super::{now, Letter, Messaging};
 use crate::peers::PeerList;
@@ -24,7 +24,7 @@ const MAX_PEERS: usize = 50;
 const MAX_REPLY: usize = 16 * 1024 * 1024;
 /// L'historique d'un salon de fiche suivi est relevé chez un même service
 /// au plus une fois par ce délai.
-const FICHE_REFETCH: u64 = 10 * 60;
+const LISTING_REFETCH: u64 = 10 * 60;
 /// Couples (service, salon) déjà relevés retenus au plus : les services
 /// vont et viennent pendant des semaines sans redémarrage. Au-delà, on
 /// oublie tout (un historique relevé deux fois est dédoublonné).
@@ -110,15 +110,15 @@ async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerLi
     // Salons déjà relevés chez chaque service, pour ne pas tout redemander.
     let mut fetched: HashSet<(SocketAddrV4, String)> = HashSet::new();
     // Salons de fiche suivis : dernière relève chez chaque service.
-    let mut fiche_fetched: HashMap<(SocketAddrV4, String), u64> = HashMap::new();
+    let mut listing_fetched: HashMap<(SocketAddrV4, String), u64> = HashMap::new();
     tokio::time::sleep(FIRST_EXCHANGE_AFTER).await;
     loop {
         // Veille des disques : le courrier relayé attend la séance.
-        crate::veille::wait_session().await;
+        crate::disk_sleep::wait_session().await;
         let now = now();
-        let watched = m.watched_fiches(now);
-        fiche_fetched.retain(|(_, room), at| {
-            watched.contains(room) && now.saturating_sub(*at) < FICHE_REFETCH
+        let watched = m.watched_listings(now);
+        listing_fetched.retain(|(_, room), at| {
+            watched.contains(room) && now.saturating_sub(*at) < LISTING_REFETCH
         });
         if fetched.len() > MAX_FETCHED {
             fetched.clear();
@@ -153,24 +153,24 @@ async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerLi
                     .filter(|r| !fetched.contains(&(peer, (*r).clone())))
                     .cloned()
                     .collect();
-                let fiches: Vec<String> = watched
+                let listings: Vec<String> = watched
                     .iter()
-                    .filter(|r| !fiche_fetched.contains_key(&(peer, (*r).clone())))
+                    .filter(|r| !listing_fetched.contains_key(&(peer, (*r).clone())))
                     .cloned()
                     .collect();
                 tasks.spawn(async move {
-                    let ok = exchange(&m, &client, peer, &mine, &rooms, &fiches).await;
+                    let ok = exchange(&m, &client, peer, &mine, &rooms, &listings).await;
                     let done = if ok {
-                        (rooms, fiches)
+                        (rooms, listings)
                     } else {
                         Default::default()
                     };
                     (peer, done)
                 });
             }
-            while let Some(Ok((peer, (rooms, fiches)))) = tasks.join_next().await {
+            while let Some(Ok((peer, (rooms, listings)))) = tasks.join_next().await {
                 fetched.extend(rooms.into_iter().map(|r| (peer, r)));
-                fiche_fetched.extend(fiches.into_iter().map(|r| ((peer, r), now)));
+                listing_fetched.extend(listings.into_iter().map(|r| ((peer, r), now)));
             }
         }
         // Un salon de fiche ouvert dans l'application n'attend pas le tour
@@ -186,7 +186,7 @@ async fn exchange(
     peer: SocketAddrV4,
     mine: &serde_json::Value,
     rooms: &[String],
-    fiches: &[String],
+    listings: &[String],
 ) -> bool {
     let Ok(theirs) = get::<Presences>(client, &format!("http://{peer}/v1/presence")).await else {
         return false;
@@ -231,17 +231,17 @@ async fn exchange(
             }
         }
     }
-    for room in fiches {
+    for room in listings {
         let url = format!("http://{peer}/v1/salon-fiche?noeud={me}&salon={room}");
         if let Ok(env) = get::<Envelope>(client, &url).await {
             for chat in m
-                .open_from::<Vec<FicheChat>>(&env.sealed)
+                .open_from::<Vec<ListingChat>>(&env.sealed)
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|c| &c.message.room == room)
                 .take(BACKLOG)
             {
-                m.receive_fiche(chat, None);
+                m.receive_listing(chat, None);
             }
         }
     }
@@ -292,7 +292,7 @@ mod tests {
     }
 
     #[test]
-    fn chat_et_message_prive_entre_deux_pc() {
+    fn chat_and_private_message_between_two_pcs() {
         let (a, addr_a) = service();
         let (b, addr_b) = service();
         let (alice, bob) = (Identity::generate(), Identity::generate());
@@ -425,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn salon_de_fiche_entre_deux_pc() {
+    fn listing_room_between_two_pcs() {
         let (a, addr_a) = service();
         let (b, addr_b) = service();
         let (alice, bob) = (Identity::generate(), Identity::generate());
@@ -442,19 +442,20 @@ mod tests {
         };
 
         // Écrit chez B avant que les deux PC se connaissent.
-        b.post_fiche(say(&bob, "bob", "sous-titres FR ok")).unwrap();
+        b.post_listing(say(&bob, "bob", "sous-titres FR ok"))
+            .unwrap();
         // Alice ouvre la fiche : le salon est suivi, son historique relevé.
-        assert!(a.fiche_messages(&room).is_empty());
+        assert!(a.listing_messages(&room).is_empty());
         let mine = serde_json::to_value(a.presences(addr_a.port())).unwrap();
-        let fiches = a.watched_fiches(now());
-        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &fiches)));
-        assert_eq!(a.fiche_messages(&room)[0].text, "sous-titres FR ok");
+        let listings = a.watched_listings(now());
+        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &listings)));
+        assert_eq!(a.listing_messages(&room)[0].text, "sous-titres FR ok");
 
         // Alice écrit : B l'a annoncé, le message part chez lui.
-        a.post_fiche(say(&alice, "alice", "merci !")).unwrap();
+        a.post_listing(say(&alice, "alice", "merci !")).unwrap();
         rt.block_on(deliver_due(&a, &client));
         let texts: Vec<String> = b
-            .fiche_messages(&room)
+            .listing_messages(&room)
             .into_iter()
             .map(|m| m.text)
             .collect();
@@ -466,12 +467,12 @@ mod tests {
             message: Box::new(say(&alice, "alice", "pub")),
         };
         assert!(rt.block_on(push(&a, &client, addr_b, b.node_hex(), &sneaky)));
-        assert_eq!(b.fiche_messages(&room).len(), 2);
+        assert_eq!(b.listing_messages(&room).len(), 2);
         assert!(b.post_chat(say(&bob, "bob", "x")).is_err());
     }
 
     #[test]
-    fn la_releve_par_un_autre_service_n_ecourte_pas_le_courrier() {
+    fn pickup_by_another_service_does_not_shorten_the_mail() {
         let (a, addr_a) = service();
         let (b, addr_b) = service();
         let (alice, bob) = (Identity::generate(), Identity::generate());
@@ -518,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn un_message_prive_refuse_n_est_pas_acquitte() {
+    fn refused_private_message_is_not_acknowledged() {
         let (a, _) = service();
         let (b, addr_b) = service();
         let bob = Identity::generate();

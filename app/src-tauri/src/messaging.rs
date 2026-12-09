@@ -289,7 +289,7 @@ pub async fn torrent_preview(data: String) -> CommandResult<Value> {
 }
 
 /// Adresse du salon d'une fiche (l'identifiant passe dans l'URL).
-fn fiche_salon_path(id: &str) -> CommandResult<String> {
+fn listing_room_path(id: &str) -> CommandResult<String> {
     if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
         Ok(format!("/v1/catalogue/fiche/{id}/salon"))
     } else {
@@ -300,8 +300,8 @@ fn fiche_salon_path(id: &str) -> CommandResult<String> {
 /// Salon de discussion d'une fiche : son nom (empreinte du torrent ou
 /// identifiant de la fiche) et ses messages.
 #[tauri::command]
-pub async fn fiche_chat(id: String, state: State<'_, AppState>) -> CommandResult<Value> {
-    let path = fiche_salon_path(&id)?;
+pub async fn listing_chat(id: String, state: State<'_, AppState>) -> CommandResult<Value> {
+    let path = listing_room_path(&id)?;
     let me = with_session(&state, |s| Ok(s.identity.public_key_hex())).unwrap_or_default();
     let mut reply = service("GET", path, None).await?;
     reply["me"] = json!(me);
@@ -311,13 +311,13 @@ pub async fn fiche_chat(id: String, state: State<'_, AppState>) -> CommandResult
 /// Écrit dans le salon d'une fiche (texte seul). Le service fait la preuve
 /// de travail avant de l'envoyer aux autres.
 #[tauri::command]
-pub async fn fiche_chat_send(
+pub async fn listing_chat_send(
     id: String,
     text: String,
     reply_to: Option<String>,
     state: State<'_, AppState>,
 ) -> CommandResult<Value> {
-    let path = fiche_salon_path(&id)?;
+    let path = listing_room_path(&id)?;
     let current = service("GET", path.clone(), None).await?;
     let room = current["room"].as_str().unwrap_or_default().to_owned();
     let message = with_session(&state, |s| {
@@ -361,7 +361,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn message_d_une_personne_bloquee_refuse_apres_le_blocage() {
+    fn message_from_blocked_person_refused_after_blocking() {
         let blocked = blocked_since(&json!([{ "user": "bob", "pseudo": "Bob", "at": 1000 }]));
         assert!(is_refused(&blocked, "moi", "bob", 1000));
         assert!(is_refused(&blocked, "moi", "bob", 2000));

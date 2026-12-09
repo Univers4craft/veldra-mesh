@@ -55,9 +55,11 @@ enum Job {
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum Export {
     /// Métadonnées demandées aux pairs.
-    Recherche,
+    #[serde(rename = "recherche")]
+    Search,
     /// Fichier prêt : `torrent` en base64 standard.
-    Pret { name: String, torrent: String },
+    #[serde(rename = "pret")]
+    Ready { name: String, torrent: String },
     /// `code` est traduit par l'interface : « aucun_pair », « prive »,
     /// « lien » ou « moteur » (alors `detail` donne le message du moteur).
     Erreur { code: &'static str, detail: String },
@@ -88,7 +90,7 @@ impl Engine {
         {
             let mut exports = self.exports.lock().unwrap_or_else(|e| e.into_inner());
             match exports.jobs.get(&hash) {
-                Some(Job::Searching) => return Export::Recherche,
+                Some(Job::Searching) => return Export::Search,
                 Some(Job::Ready { name, bytes, .. }) => return ready(name, bytes),
                 Some(Job::Failed { code, detail, at }) if at.elapsed() < FORGET_ERROR => {
                     return failed(code, detail);
@@ -149,7 +151,7 @@ impl Engine {
             let mut exports = exports.lock().unwrap_or_else(|e| e.into_inner());
             store(&mut exports, hash, job);
         });
-        Export::Recherche
+        Export::Search
     }
 
     /// Torrent complet (ou réduit à sa partie « info ») déjà connu.
@@ -207,7 +209,7 @@ fn finish(result: Result<(String, Vec<u8>), (&'static str, String)>) -> Job {
 
 fn answer(job: &Job) -> Export {
     match job {
-        Job::Searching => Export::Recherche,
+        Job::Searching => Export::Search,
         Job::Ready { name, bytes, .. } => ready(name, bytes),
         Job::Failed { code, detail, .. } => failed(code, detail),
     }
@@ -215,7 +217,7 @@ fn answer(job: &Job) -> Export {
 
 fn ready(name: &str, bytes: &[u8]) -> Export {
     use base64::Engine as _;
-    Export::Pret {
+    Export::Ready {
         name: name.to_owned(),
         torrent: base64::engine::general_purpose::STANDARD.encode(bytes),
     }
@@ -332,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn garde_l_empreinte_et_retire_le_tracker_prive() {
+    fn keeps_fingerprint_and_removes_private_tracker() {
         let (full, hash) = sample(false);
         let trackers = vec!["udp://tracker.opentrackr.org:1337/announce".to_owned()];
         let (name, out) = public_torrent(&full, &hash, &trackers).unwrap();
@@ -355,7 +357,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_un_torrent_prive_ou_une_autre_empreinte() {
+    fn refuses_private_torrent_or_other_fingerprint() {
         let (full, hash) = sample(true);
         assert_eq!(public_torrent(&full, &hash, &[]).unwrap_err().0, "prive");
         let (full, _) = sample(false);
@@ -366,7 +368,7 @@ mod tests {
     }
 
     #[test]
-    fn ne_garde_que_les_trackers_ouverts() {
+    fn keeps_only_open_trackers() {
         let m = format!(
             "magnet:?xt=urn:btih:{}&tr={}&tr={}",
             "a".repeat(40),
@@ -382,7 +384,7 @@ mod tests {
     /// De bout en bout : un PC partage, un autre récupère les métadonnées
     /// auprès de lui (BEP 9) sans rien ajouter à ses téléchargements.
     #[test]
-    fn recupere_les_metadonnees_aupres_d_un_pair() {
+    fn fetches_metadata_from_a_peer() {
         use std::sync::Arc;
         let root = std::env::temp_dir().join(format!("veldra-export-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -425,15 +427,15 @@ mod tests {
             crate::import::text::encode("https://prive.example/announce?passkey=abc")
         );
         let peers = Some(vec![([127, 0, 0, 1], port).into()]);
-        assert_eq!(other.export_with(&magnet, peers.clone()), Export::Recherche);
+        assert_eq!(other.export_with(&magnet, peers.clone()), Export::Search);
         let started = Instant::now();
         let torrent = loop {
             match other.export_with(&magnet, peers.clone()) {
-                Export::Recherche => {
+                Export::Search => {
                     assert!(started.elapsed() < Duration::from_secs(30), "trop long");
                     std::thread::sleep(Duration::from_millis(200));
                 }
-                Export::Pret { name, torrent } => {
+                Export::Ready { name, torrent } => {
                     assert_eq!(name, "Album");
                     break torrent;
                 }
@@ -452,13 +454,13 @@ mod tests {
         // Le PC qui partage l'a dans son moteur : réponse immédiate.
         assert!(matches!(
             seeder.export_torrent(&magnet),
-            Export::Pret { .. }
+            Export::Ready { .. }
         ));
         let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn info_seule() {
+    fn info_only() {
         let (full, hash) = sample(false);
         let meta = librqbit::torrent_from_bytes(&full).unwrap();
         let raw = info_torrent(meta.info.raw_bytes.as_ref());

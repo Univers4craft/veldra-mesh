@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::fiche::{MAX_DESCRIPTION, MAX_IMAGE_BYTES, MAX_TAG, MAX_TAGS, MAX_TITLE};
+use crate::listing::{MAX_DESCRIPTION, MAX_IMAGE_BYTES, MAX_TAG, MAX_TAGS, MAX_TITLE};
 
 pub const COMPLEMENT_VERSION: u32 = 1;
 const MAX_LANGUAGE: usize = 8;
@@ -19,7 +19,8 @@ const MAX_LANGUAGE: usize = 8;
 pub struct ComplementBody {
     pub version: u32,
     /// Identifiant de la fiche complétée (voir `Fiche::id`).
-    pub fiche: String,
+    #[serde(rename = "fiche")]
+    pub listing: String,
     /// Identifiant TMDB de l'œuvre.
     pub tmdb: u64,
     /// « movie » ou « tv ».
@@ -71,8 +72,8 @@ impl ComplementBody {
         }
         let len = |s: &str| s.chars().count();
         let hex = |s: &str| s.chars().all(|c| c.is_ascii_hexdigit());
-        let ok = self.fiche.len() == 32
-            && hex(&self.fiche)
+        let ok = self.listing.len() == 32
+            && hex(&self.listing)
             && self.tmdb > 0
             && matches!(self.kind.as_str(), "movie" | "tv")
             && len(&self.original_title) <= MAX_TITLE
@@ -140,7 +141,7 @@ mod tests {
     fn body(id: &Identity) -> ComplementBody {
         ComplementBody {
             version: COMPLEMENT_VERSION,
-            fiche: "0123456789abcdef0123456789abcdef".into(),
+            listing: "0123456789abcdef0123456789abcdef".into(),
             tmdb: 603,
             kind: "movie".into(),
             original_title: "The Matrix".into(),
@@ -156,7 +157,7 @@ mod tests {
     }
 
     #[test]
-    fn signe_et_verifie() {
+    fn signed_and_verified() {
         let id = Identity::generate();
         let c = body(&id).sign(&id).unwrap();
         assert_eq!(c.verify(), Ok(()));
@@ -166,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_une_modification() {
+    fn refuses_a_modification() {
         let id = Identity::generate();
         let mut c = body(&id).sign(&id).unwrap();
         c.body.overview = "Autre chose.".into();
@@ -177,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn bornes_respectees() {
+    fn bounds_respected() {
         let id = Identity::generate();
         let too_long = ComplementBody {
             overview: "x".repeat(MAX_DESCRIPTION + 1),
@@ -190,7 +191,7 @@ mod tests {
         };
         assert_eq!(big_image.validate(), Err(ComplementError::Image));
         let bad_target = ComplementBody {
-            fiche: "pas-un-identifiant".into(),
+            listing: "pas-un-identifiant".into(),
             ..body(&id)
         };
         assert_eq!(bad_target.validate(), Err(ComplementError::Invalid));

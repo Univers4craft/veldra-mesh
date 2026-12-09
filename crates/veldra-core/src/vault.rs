@@ -157,7 +157,7 @@ mod tests {
     };
 
     #[test]
-    fn parametres_demesures_refuses_avant_calcul() {
+    fn oversized_parameters_refused_before_computation() {
         let huge = KdfParams {
             memory_kib: 4 * 1024 * 1024,
             iterations: 1,
@@ -177,14 +177,14 @@ mod tests {
     }
 
     #[test]
-    fn chiffre_puis_dechiffre() {
+    fn encrypted_then_decrypted() {
         let secret = [7u8; 32];
         let sealed = seal(&secret, "un mot de passe", b"aad", FAST).unwrap();
         assert_eq!(*open(&sealed, "un mot de passe", b"aad").unwrap(), secret);
     }
 
     #[test]
-    fn refuse_un_mauvais_mot_de_passe_ou_des_donnees_modifiees() {
+    fn refuses_wrong_password_or_modified_data() {
         let sealed = seal(&[1u8; 32], "bon", b"aad", FAST).unwrap();
         assert!(matches!(
             open(&sealed, "mauvais", b"aad"),
@@ -197,7 +197,7 @@ mod tests {
     }
 
     #[test]
-    fn le_secret_n_apparait_pas_en_clair() {
+    fn secret_does_not_appear_in_clear() {
         let secret = [0xAB; 32];
         let sealed = seal(&secret, "x", b"", FAST).unwrap();
         assert!(!sealed.ciphertext.contains(&hex::encode(secret)));

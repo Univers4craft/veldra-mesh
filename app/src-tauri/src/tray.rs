@@ -41,7 +41,7 @@ pub fn requested() -> bool {
 pub fn launch() {
     match installed_app() {
         Some(exe) => spawn(exe, &[ARG]),
-        None => crate::journal::write("icône de la barre : veldra introuvable à côté du programme"),
+        None => crate::app_log::write("icône de la barre : veldra introuvable à côté du programme"),
     }
 }
 
@@ -54,12 +54,12 @@ pub fn hand_over(app: AppHandle) {
         for _ in 0..40 {
             std::thread::sleep(Duration::from_millis(250));
             if instance::claim(instance::TRAY_PORT).is_none() {
-                crate::journal::write("fenêtre fermée, icône de la barre lancée");
+                crate::app_log::write("fenêtre fermée, icône de la barre lancée");
                 app.exit(0);
                 return;
             }
         }
-        crate::journal::write("icône de la barre absente après 10 s : fenêtre gardée cachée");
+        crate::app_log::write("icône de la barre absente après 10 s : fenêtre gardée cachée");
     });
 }
 
@@ -75,16 +75,16 @@ pub(crate) fn spawn(exe: PathBuf, args: &[&str]) {
         Ok(mut child) => {
             std::thread::spawn(move || child.wait());
         }
-        Err(e) => crate::journal::write(&format!("lancement impossible : {e}")),
+        Err(e) => crate::app_log::write(&format!("lancement impossible : {e}")),
     }
 }
 
 pub fn run() {
     let Some(lock) = instance::claim(instance::TRAY_PORT) else {
-        crate::journal::write("icône de la barre déjà lancée");
+        crate::app_log::write("icône de la barre déjà lancée");
         return;
     };
-    crate::journal::write("icône de la barre : démarrage");
+    crate::app_log::write("icône de la barre : démarrage");
     let lang = Lang::detect();
     let mut context = crate::context();
     context.config_mut().app.windows.clear();
@@ -98,15 +98,15 @@ pub fn run() {
             // chargement. Pas d'icône possible, on s'arrête sans bruit.
             match catch_unwind(AssertUnwindSafe(|| create(&handle, lang))) {
                 Ok(Ok((tray, lines))) => {
-                    crate::journal::write("icône de la barre affichée");
+                    crate::app_log::write("icône de la barre affichée");
                     poll(handle, tray, lines, lock, lang)
                 }
                 Ok(Err(e)) => {
-                    crate::journal::write(&format!("icône de la barre impossible : {e}"));
+                    crate::app_log::write(&format!("icône de la barre impossible : {e}"));
                     std::process::exit(0)
                 }
                 Err(_) => {
-                    crate::journal::write(
+                    crate::app_log::write(
                         "icône de la barre impossible (pas de zone de notification)",
                     );
                     std::process::exit(0)
@@ -118,7 +118,7 @@ pub fn run() {
     let app = match built {
         Ok(app) => app,
         Err(e) => {
-            crate::journal::write(&format!("icône de la barre : démarrage impossible : {e}"));
+            crate::app_log::write(&format!("icône de la barre : démarrage impossible : {e}"));
             return;
         }
     };

@@ -8,7 +8,7 @@ use super::Catalogue;
 
 /// Une fiche d'une œuvre, avec le nom de son torrent.
 #[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct WorkFiche {
+pub struct WorkListing {
     pub id: String,
     pub title: String,
     /// Nom du torrent (minuscules), ou le titre à défaut.
@@ -23,7 +23,7 @@ const MAX_PER_WORK: u32 = 2000;
 
 impl Catalogue {
     /// Fiches d'une œuvre, les plus récentes d'abord.
-    pub fn work_fiches(&self, work: &str) -> rusqlite::Result<Vec<WorkFiche>> {
+    pub fn work_listings(&self, work: &str) -> rusqlite::Result<Vec<WorkListing>> {
         let mut stmt = self.db.prepare_cached(
             "SELECT f.id, f.title, coalesce(s.name, lower(f.title)), f.published_at,
                     f.size_bytes, f.has_image
@@ -35,7 +35,7 @@ impl Catalogue {
              LIMIT ?2",
         )?;
         let rows = stmt.query_map(rusqlite::params![work, MAX_PER_WORK], |r| {
-            Ok(WorkFiche {
+            Ok(WorkListing {
                 id: r.get(0)?,
                 title: r.get(1)?,
                 name: r.get(2)?,
@@ -75,15 +75,20 @@ impl Catalogue {
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use super::*;
 
-    pub fn serie(id: &Identity, title: &str, tmdb: &str, at: u64) -> veldra_core::fiche::Fiche {
-        FicheBody {
+    pub fn series(
+        id: &Identity,
+        title: &str,
+        tmdb: &str,
+        at: u64,
+    ) -> veldra_core::listing::Listing {
+        ListingBody {
             version: FORMAT_VERSION,
-            category: Category::Serie,
+            category: Category::Series,
             title: title.into(),
             year: Some(2021),
             description: String::new(),
@@ -109,16 +114,16 @@ mod tests {
     }
 
     #[test]
-    fn fiches_d_une_oeuvre_et_empreinte() {
+    fn listings_of_a_work_and_fingerprint() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
-        let a = serie(&id, "Lupin S01E01", "96677", 1);
+        let a = series(&id, "Lupin S01E01", "96677", 1);
         c.insert(&a, "src1").unwrap();
-        c.insert(&serie(&id, "Lupin S01E02", "96677", 2), "src1")
+        c.insert(&series(&id, "Lupin S01E02", "96677", 2), "src1")
             .unwrap();
-        c.insert(&serie(&id, "Autre S01E01", "1", 3), "src1")
+        c.insert(&series(&id, "Autre S01E01", "1", 3), "src1")
             .unwrap();
-        let list = c.work_fiches("tv:96677").unwrap();
+        let list = c.work_listings("tv:96677").unwrap();
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].name, "lupin s01e02.1080p.web");
         assert!(c.work_cover("tv:96677").unwrap().is_some());
@@ -133,16 +138,16 @@ mod tests {
     /// Une fausse fiche « Logiciel » publiée par un pair pour la même
     /// empreinte ne fait pas taire l'alerte des exécutables.
     #[test]
-    fn categorie_la_plus_stricte_pour_une_empreinte() {
+    fn strictest_category_for_a_fingerprint() {
         let c = Catalogue::in_memory().unwrap();
-        let film = serie(&Identity::generate(), "Piege S01E01", "1", 1);
-        let mut faux = film.body.clone();
-        faux.category = Category::Logiciel;
-        faux.title = "Faux logiciel".into();
+        let film = series(&Identity::generate(), "Piege S01E01", "1", 1);
+        let mut fake = film.body.clone();
+        fake.category = Category::Software;
+        fake.title = "Faux logiciel".into();
         let pair = Identity::generate();
-        faux.publisher = pair.public_key_hex();
-        let faux = faux.sign(&pair).unwrap();
-        c.insert(&faux, "pair").unwrap();
+        fake.publisher = pair.public_key_hex();
+        let fake = fake.sign(&pair).unwrap();
+        c.insert(&fake, "pair").unwrap();
         let hash = crate::catalogue::hashes::btih(film.body.magnet.as_deref().unwrap()).unwrap();
         assert_eq!(
             c.category_of_hash(&hash).unwrap().as_deref(),

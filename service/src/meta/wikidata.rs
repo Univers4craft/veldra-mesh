@@ -249,7 +249,7 @@ mod tests {
     };
 
     #[test]
-    fn genre_par_nature_propriete_ou_description() {
+    fn genre_by_nature_property_or_description() {
         let by_class = json!({ "claims": { "P31": [{ "mainsnak": { "datavalue": { "value": { "id": "Q7397" } } } }] } });
         let by_prop = json!({ "claims": { "P348": [{}] } });
         let by_words = json!({ "descriptions": { "fr": { "value": "Logiciel de retouche" } } });
@@ -263,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn resultats_proches() {
+    fn close_results() {
         let found = json!({ "search": [
             { "id": "Q1", "label": "Blender", "match": { "text": "Blender" } },
             { "id": "Q2", "label": "Blender Foundation" },
@@ -274,7 +274,7 @@ mod tests {
     }
 
     #[test]
-    fn annee_et_image() {
+    fn year_and_image() {
         let e = json!({ "claims": {
             "P571": [{ "mainsnak": { "datavalue": { "value": { "time": "+1995-01-02T00:00:00Z" } } } }],
             "P154": [{ "mainsnak": { "datavalue": { "value": "Blender logo no text.svg" } } }],

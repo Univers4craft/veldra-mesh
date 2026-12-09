@@ -93,15 +93,18 @@ pub struct Settings {
     pub shares: Vec<SharedFolder>,
     pub network: NetworkSettings,
     /// Veille des disques (relais seulement, Réglages › Serveur).
-    pub veille: crate::veille::Veille,
+    #[serde(rename = "veille")]
+    pub disk_sleep: crate::disk_sleep::DiskSleep,
     /// Mises à jour du serveur (relais seulement, Réglages › Serveur).
-    pub relais_maj: crate::relais_reglages::MajServeur,
+    #[serde(rename = "relais_maj")]
+    pub relay_update: crate::relay_settings::ServerUpdate,
     /// Ressources du serveur, pour les petits NAS (relais seulement).
-    pub ressources: crate::relais_reglages::Ressources,
+    #[serde(rename = "ressources")]
+    pub resources: crate::relay_settings::Resources,
     /// Page web du serveur (relais seulement). Absente : réglage de
     /// l'environnement (`VELDRA_PAGE_WEB`, image Docker).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub page_web: Option<crate::relais_reglages::PageWeb>,
+    pub page_web: Option<crate::relay_settings::PageWeb>,
 }
 
 impl Default for Settings {
@@ -127,9 +130,9 @@ impl Default for Settings {
             sources: CatalogueSources::default(),
             shares: Vec::new(),
             network: NetworkSettings::default(),
-            veille: crate::veille::Veille::default(),
-            relais_maj: crate::relais_reglages::MajServeur::default(),
-            ressources: crate::relais_reglages::Ressources::default(),
+            disk_sleep: crate::disk_sleep::DiskSleep::default(),
+            relay_update: crate::relay_settings::ServerUpdate::default(),
+            resources: crate::relay_settings::Resources::default(),
             page_web: None,
         }
     }
@@ -220,11 +223,9 @@ impl Settings {
         self.sources = self.sources.sanitized();
         self.shares = sanitize_shares(self.shares);
         self.network = self.network.sanitized();
-        self.veille = self.veille.sanitized();
-        self.ressources = self.ressources.sanitized();
-        self.page_web = self
-            .page_web
-            .map(crate::relais_reglages::PageWeb::sanitized);
+        self.disk_sleep = self.disk_sleep.sanitized();
+        self.resources = self.resources.sanitized();
+        self.page_web = self.page_web.map(crate::relay_settings::PageWeb::sanitized);
         if self.download_dir.as_os_str().is_empty() || !self.download_dir.is_absolute() {
             self.download_dir = default_download_dir();
         }
@@ -268,7 +269,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plafond_selon_le_disque() {
+    fn cap_depends_on_disk() {
         const GB: u64 = 1024 * 1024 * 1024;
         // Disque de 1 To avec 800 Go libres : 200 Go restent en réserve.
         assert_eq!(cache_ceiling_mb(800 * GB, 1000 * GB, 0), 600 * 1024);
@@ -279,7 +280,7 @@ mod tests {
     }
 
     #[test]
-    fn valeurs_hors_limites_corrigees() {
+    fn out_of_range_values_corrected() {
         let mut s = Settings {
             cache_limit_mb: u32::MAX,
             ..Settings::default()
@@ -300,14 +301,14 @@ mod tests {
     }
 
     #[test]
-    fn fichier_partiel_complete_par_defaut() {
+    fn partial_file_completed_by_default() {
         let s: Settings = serde_json::from_str(r#"{"cache_limit_mb": 500}"#).unwrap();
         assert_eq!(s.cache_limit_mb, 500);
         assert!(s.start_with_pc);
     }
 
     #[test]
-    fn ancien_fichier_sans_planning() {
+    fn old_file_without_schedule() {
         let s: Settings =
             serde_json::from_str(r#"{"download_limit_kib": 800, "upload_limit_kib": 100}"#)
                 .unwrap();
@@ -323,7 +324,7 @@ mod tests {
     }
 
     #[test]
-    fn limite_selon_l_heure() {
+    fn limit_depends_on_time() {
         let mut s = Settings {
             download_limit_kib: 0,
             upload_limit_kib: 500,
@@ -336,13 +337,13 @@ mod tests {
         let jour = s.limits_at(1, 10);
         assert_eq!((jour.download_limit_kib, jour.upload_limit_kib), (300, 50));
         assert!(jour.scheduled);
-        let nuit = s.limits_at(1, 2);
-        assert_eq!((nuit.download_limit_kib, nuit.upload_limit_kib), (0, 500));
-        assert!(!nuit.scheduled);
+        let night = s.limits_at(1, 2);
+        assert_eq!((night.download_limit_kib, night.upload_limit_kib), (0, 500));
+        assert!(!night.scheduled);
     }
 
     #[test]
-    fn planning_partiel_complete() {
+    fn partial_schedule_completed() {
         let s: Settings = serde_json::from_str(
             r#"{"speed_schedule": {"enabled": true, "hours": "11", "upload_limit_kib": 9999999}}"#,
         )
@@ -361,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn ancien_reglage_en_go_converti() {
+    fn old_gb_setting_converted() {
         let s: Settings = serde_json::from_str(r#"{"cache_limit_gb": 3}"#).unwrap();
         let s = s.sanitized();
         assert_eq!(s.cache_limit_mb, 3 * 1024);

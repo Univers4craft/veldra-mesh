@@ -45,7 +45,7 @@ impl Engine {
                     name,
                     error: None,
                     since: Instant::now(),
-                    relaunch: Some(super::entraide::Relaunch {
+                    relaunch: Some(super::mutual_aid::Relaunch {
                         output_folder: Some(settings.download_dir.to_string_lossy().into_owned()),
                         only_files: None,
                     }),
@@ -193,7 +193,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lit_l_adresse_du_fichier_torrent() {
+    fn reads_torrent_file_address() {
         let m = "magnet:?xt=urn:btih:ab&dn=X&xs=https%3A%2F%2Farchive.org%2Fdownload%2Fx%2Fx_archive.torrent";
         assert_eq!(
             torrent_url(m).as_deref(),
@@ -203,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn un_torrent_d_une_autre_empreinte_est_refuse() {
+    fn torrent_of_another_fingerprint_is_refused() {
         let torrent =
             b"d4:infod6:lengthi1e4:name1:x12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaaee";
         let hash = librqbit::torrent_from_bytes(&torrent[..])
@@ -217,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn une_adresse_locale_n_est_pas_telechargee() {
+    fn local_address_is_not_downloaded() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn les_trackers_du_reseau_local_sont_retires() {
+    fn local_network_trackers_are_removed() {
         let m = "magnet:?xt=urn:btih:ab&tr=udp%3A%2F%2F192.168.1.1%3A80&dn=X\
                  &tr=udp%3A%2F%2Ftracker.example.org%3A1337&tr=http%3A%2F%2Flocalhost%2Fa\
                  &tr=http%3A%2F%2F127.0.0.1%3A47811%2Fv1";

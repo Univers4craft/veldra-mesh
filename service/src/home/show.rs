@@ -175,7 +175,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn fiche_de_serie_lue() {
+    fn series_listing_read() {
         let d = json!({
             "overview": "Un gentleman cambrioleur.",
             "status": "Returning Series",

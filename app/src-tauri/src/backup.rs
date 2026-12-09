@@ -242,7 +242,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nom_de_fichier_propre() {
+    fn clean_file_name() {
         assert_eq!(safe_name("a/b..c"), "a-b--c");
         assert_eq!(
             with_extension(PathBuf::from("/tmp/x")),

@@ -101,7 +101,7 @@ mod tests {
     use ed25519_dalek::Verifier;
 
     #[test]
-    fn signe_et_verifie() {
+    fn signed_and_verified() {
         let id = Identity::generate();
         let sig = id.sign(b"fiche");
         assert!(id.public_key().verify(b"fiche", &sig).is_ok());
@@ -109,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn cle_de_service_persistante() {
+    fn persistent_service_key() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("cle");
         let a = load_or_create(&path).unwrap();
@@ -118,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn empreinte_de_huit_caracteres() {
+    fn eight_character_fingerprint() {
         assert_eq!(Identity::generate().fingerprint().len(), 8);
     }
 }

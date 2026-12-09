@@ -127,13 +127,13 @@ impl Catalogue {
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, Fiche, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, Listing, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use crate::catalogue::{Catalogue, SearchQuery};
 
-    fn fiche(id: &Identity, title: &str) -> Fiche {
-        FicheBody {
+    fn listing(id: &Identity, title: &str) -> Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category: Category::Film,
             title: title.into(),
@@ -164,12 +164,12 @@ mod tests {
     }
 
     #[test]
-    fn un_partageur_masque_disparait_et_n_est_plus_accepte() {
+    fn hidden_sharer_disappears_and_is_no_longer_accepted() {
         let c = Catalogue::in_memory().unwrap();
         let (spam, other) = (Identity::generate(), Identity::generate());
-        c.insert(&fiche(&spam, "Piège 1"), "pair").unwrap();
-        c.insert(&fiche(&spam, "Piège 2"), "pair").unwrap();
-        c.insert(&fiche(&other, "Bon film"), "pair").unwrap();
+        c.insert(&listing(&spam, "Piège 1"), "pair").unwrap();
+        c.insert(&listing(&spam, "Piège 2"), "pair").unwrap();
+        c.insert(&listing(&other, "Bon film"), "pair").unwrap();
         assert_eq!(total(&c), 3);
 
         let key = spam.public_key_hex();
@@ -178,7 +178,7 @@ mod tests {
         // Plus retransmises : seule la fiche de l'autre partageur part.
         assert_eq!(c.since(0, 10).unwrap().len(), 1);
         // Plus acceptées.
-        assert!(c.insert(&fiche(&spam, "Piège 3"), "pair").is_err());
+        assert!(c.insert(&listing(&spam, "Piège 3"), "pair").is_err());
         let list = c.masked_publishers().unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].publisher, key);
@@ -188,18 +188,18 @@ mod tests {
         // Retour en arrière : ses fiches sont de nouveau acceptées.
         assert!(c.unmask_publisher(&key).unwrap());
         assert!(c.masked_publishers().unwrap().is_empty());
-        c.insert(&fiche(&spam, "Piège 3"), "pair").unwrap();
+        c.insert(&listing(&spam, "Piège 3"), "pair").unwrap();
         assert_eq!(total(&c), 2);
     }
 
     #[test]
-    fn la_meme_cle_en_majuscules_ne_contourne_pas_le_masque() {
+    fn same_key_in_uppercase_does_not_bypass_the_mask() {
         let c = Catalogue::in_memory().unwrap();
         let spam = Identity::generate();
-        c.insert(&fiche(&spam, "Piège 1"), "pair").unwrap();
+        c.insert(&listing(&spam, "Piège 1"), "pair").unwrap();
         c.mask_publisher(&spam.public_key_hex(), "", 10).unwrap();
         // Même clé écrite en majuscules : signature valide, mais refusée.
-        let mut body = fiche(&spam, "Piège 2").body;
+        let mut body = listing(&spam, "Piège 2").body;
         body.publisher = spam.public_key_hex().to_ascii_uppercase();
         let upper = body.sign(&spam).unwrap();
         assert!(upper.verify().is_ok());
@@ -208,17 +208,17 @@ mod tests {
     }
 
     #[test]
-    fn ses_complements_partent_et_sont_refuses() {
+    fn its_supplements_leave_and_are_refused() {
         use veldra_core::complement::{ComplementBody, COMPLEMENT_VERSION};
         let c = Catalogue::in_memory().unwrap();
         let (spam, other) = (Identity::generate(), Identity::generate());
-        let target = fiche(&other, "Bon film");
+        let target = listing(&other, "Bon film");
         c.insert(&target, "pair").unwrap();
         let complement = |at: u64, upper: bool| {
             let key = spam.public_key_hex();
             ComplementBody {
                 version: COMPLEMENT_VERSION,
-                fiche: target.id(),
+                listing: target.id(),
                 tmdb: 603,
                 kind: "movie".into(),
                 original_title: "Piège".into(),
@@ -244,10 +244,10 @@ mod tests {
     }
 
     #[test]
-    fn ses_propres_fiches_ne_se_masquent_pas() {
+    fn own_listings_are_not_hidden() {
         let c = Catalogue::in_memory().unwrap();
         let me = Identity::generate();
-        c.insert(&fiche(&me, "Mon partage"), "moi").unwrap();
+        c.insert(&listing(&me, "Mon partage"), "moi").unwrap();
         assert!(c.mask_publisher(&me.public_key_hex(), "moi", 10).is_err());
         assert!(c.mask_publisher("pas une clé", "x", 10).is_err());
         assert_eq!(total(&c), 1);

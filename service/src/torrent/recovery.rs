@@ -376,7 +376,7 @@ pub(super) fn search_aside(engine: &Engine, aside: Vec<Aside>) {
                     name: "Récupération des informations…".into(),
                     error: None,
                     since: Instant::now(),
-                    relaunch: (!item.paused).then(|| super::entraide::Relaunch {
+                    relaunch: (!item.paused).then(|| super::mutual_aid::Relaunch {
                         output_folder: item.output_folder.clone(),
                         only_files: item.only_files.clone(),
                     }),
@@ -543,7 +543,7 @@ mod tests {
     /// démarrage du moteur, au lieu d'y rester orphelin et de recréer le
     /// fichier au démarrage d'après.
     #[test]
-    fn partage_dont_un_fichier_a_disparu_quitte_la_session() {
+    fn share_with_missing_file_leaves_the_session() {
         let dir = scratch("partage-illisible");
         let share = dir.join("Film X (2001)");
         std::fs::create_dir_all(&share).unwrap();
@@ -601,7 +601,7 @@ mod tests {
     }
 
     #[test]
-    fn session_illisible_mise_de_cote() {
+    fn unreadable_session_set_aside() {
         let dir = scratch("illisible");
         std::fs::write(dir.join(SESSION), b"{\"torrents\": {\"0\": ").unwrap();
         std::fs::write(dir.join("session.json.tmp"), b"x").unwrap();
@@ -613,7 +613,7 @@ mod tests {
     }
 
     #[test]
-    fn session_saine_gardee() {
+    fn healthy_session_kept() {
         let dir = scratch("saine");
         std::fs::write(dir.join(SESSION), b"{\"torrents\":{}}").unwrap();
         assert!(!prepare(&dir).rebuild);
@@ -622,7 +622,7 @@ mod tests {
     }
 
     #[test]
-    fn session_absente_avec_torrents() {
+    fn missing_session_with_torrents() {
         let dir = scratch("absente");
         assert!(!prepare(&dir).rebuild);
         std::fs::write(dir.join(format!("{HASH}.torrent")), b"d").unwrap();
@@ -645,7 +645,7 @@ mod tests {
     }
 
     #[test]
-    fn entree_sans_torrent_mise_de_cote() {
+    fn entry_without_torrent_set_aside() {
         let dir = scratch("sans-torrent");
         std::fs::write(dir.join(format!("{HASH}.torrent")), b"d4:infod").unwrap();
         // .torrent vide : le moteur le prendrait aussi pour un lien magnet.
@@ -680,7 +680,7 @@ mod tests {
     }
 
     #[test]
-    fn session_complete_intacte() {
+    fn complete_session_intact() {
         let dir = scratch("complete");
         std::fs::write(dir.join(format!("{HASH}.torrent")), b"d4:infod").unwrap();
         let raw = serde_json::to_vec(&serde_json::json!({"torrents": {"0": entry(HASH)}})).unwrap();

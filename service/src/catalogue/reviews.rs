@@ -348,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn avis_ranges_regroupes_et_bornes() {
+    fn reviews_sorted_grouped_and_bounded() {
         let c = Catalogue::in_memory().unwrap();
         testdata::seed(&c).unwrap();
         c.db.execute_batch("UPDATE fiches SET origin = 'archive'")

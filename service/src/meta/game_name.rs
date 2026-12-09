@@ -357,7 +357,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnait_un_jeu_publie_comme_logiciel() {
+    fn recognizes_a_game_published_as_software() {
         assert!(looks_like_game(
             "[ Torrent911.me ] Hogwarts Legacy CUSA12771 v1.03 (Fix 5.05 &amp; 6.72+) + DLC Pack"
         ));
@@ -377,7 +377,7 @@ mod tests {
     }
 
     #[test]
-    fn noms_de_torrents() {
+    fn torrent_names() {
         let cases = [
             ("Star.Trek.Bridge.Crew-CODEX", "Star Trek Bridge Crew"),
             ("Star Trek Online [FitGirl Repack]", "Star Trek Online"),
@@ -425,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn essais_successifs() {
+    fn successive_attempts() {
         assert_eq!(
             candidates("Cyberpunk 2077 Ultimate Edition [FitGirl Repack]"),
             ["Cyberpunk 2077 Ultimate Edition", "Cyberpunk 2077"]
@@ -440,7 +440,7 @@ mod tests {
     }
 
     #[test]
-    fn edition_et_groupe_colles() {
+    fn edition_and_group_glued() {
         assert_eq!(
             candidates("Sekiro.Shadows.Die.Twice.GOTY.Edition-Mephisto"),
             [
@@ -451,7 +451,7 @@ mod tests {
     }
 
     #[test]
-    fn chiffres_romains() {
+    fn roman_numerals() {
         assert_eq!(
             normalized("Star Trek: Armada II"),
             normalized("Star Trek Armada 2")

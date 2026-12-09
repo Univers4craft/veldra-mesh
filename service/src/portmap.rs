@@ -22,7 +22,7 @@ const DESCRIPTION: &str = "Veldra Mesh";
 fn ports(n: &NetworkSettings) -> [(PortMappingProtocol, u16); 3] {
     [
         (PortMappingProtocol::TCP, n.torrent_port),
-        (PortMappingProtocol::TCP, n.fiche_port),
+        (PortMappingProtocol::TCP, n.listing_port),
         (PortMappingProtocol::UDP, n.dht_port),
     ]
 }
@@ -31,10 +31,11 @@ fn ports(n: &NetworkSettings) -> [(PortMappingProtocol, u16); 3] {
 /// du relais. Ouverts si la box veut bien, sans faire échouer le reste.
 fn extra_ports(n: &NetworkSettings) -> [(PortMappingProtocol, u16); 2] {
     [
-        (PortMappingProtocol::UDP, n.fiche_port),
+        (PortMappingProtocol::UDP, n.listing_port),
         (
             PortMappingProtocol::UDP,
-            n.fiche_port.saturating_add(crate::quic::relay::QAD_OFFSET),
+            n.listing_port
+                .saturating_add(crate::quic::relay::QAD_OFFSET),
         ),
     ]
 }

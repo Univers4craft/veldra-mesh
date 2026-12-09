@@ -45,7 +45,7 @@ pub fn start(engine: Engine, settings: Arc<RwLock<Settings>>) {
         .name("superviseur".into())
         .spawn(move || loop {
             // Veille des disques, partage en pause : on ne relance rien.
-            if crate::veille::seed_paused() {
+            if crate::disk_sleep::seed_paused() {
                 thread::sleep(TICK);
                 continue;
             }
@@ -73,7 +73,7 @@ pub struct Limits {
 impl From<&Settings> for Limits {
     fn from(s: &Settings) -> Self {
         Self {
-            max_active: crate::ressources::max_active(s),
+            max_active: crate::resources::max_active(s),
             reserve_bytes: u64::from(s.disk_reserve_gb) * GB,
             free_bytes: disk::available(&s.download_dir),
             download_bps: u64::from(s.download_limit_kib) * 1024,
@@ -169,7 +169,7 @@ impl Plan {
         if let Some(budget) = self.budget.as_mut() {
             if remaining > *budget {
                 w.missing.insert(hash.to_owned(), remaining - *budget);
-                w.hold(hash, Hold::Disque);
+                w.hold(hash, Hold::Disk);
                 return if running {
                     Action::Hold
                 } else {

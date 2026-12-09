@@ -254,7 +254,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresse_de_scrape() {
+    fn scrape_address() {
         let s = |u: &str| scrape_url(&url::Url::parse(u).unwrap()).map(|u| u.to_string());
         assert_eq!(
             s("http://t.example/announce").as_deref(),
@@ -268,7 +268,7 @@ mod tests {
     }
 
     #[test]
-    fn lit_les_reponses() {
+    fn reads_the_responses() {
         let hash = [7u8; 20];
         let mut body = b"d5:filesd20:".to_vec();
         body.extend_from_slice(&hash);
@@ -301,7 +301,7 @@ mod tests {
     }
 
     #[test]
-    fn trackers_locaux_jamais_interroges() {
+    fn local_trackers_never_queried() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -327,7 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn socket_udp_utilisable() {
+    fn usable_udp_socket() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

@@ -165,7 +165,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn aller_retour() {
+    fn round_trip() {
         let raw =
             b"d8:announce14:http://t/a/key4:infod6:lengthi7e4:name1:x7:privatei1e6:source3:TRKee";
         assert_eq!(encode(&decode(raw).unwrap()), raw);
@@ -183,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn partie_info_recopiee_telle_quelle() {
+    fn info_part_copied_as_is() {
         // Clés de « info » dans le désordre : la réécrire changerait
         // l'empreinte du torrent.
         let info: &[u8] = b"d4:name1:x6:lengthi7e12:piece lengthi16384ee";

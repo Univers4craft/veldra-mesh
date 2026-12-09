@@ -196,7 +196,7 @@ mod tests {
     }
 
     #[test]
-    fn resultats_bien_formes() {
+    fn well_formed_results() {
         let found = Found {
             rows: vec![row()],
             total: 1,
@@ -229,7 +229,7 @@ mod tests {
     }
 
     #[test]
-    fn caps_et_erreur_bien_formes() {
+    fn caps_and_error_well_formed() {
         let caps = caps();
         let doc = roxmltree::Document::parse(&caps).unwrap();
         assert!(doc.descendants().any(|n| n.has_tag_name("tv-search")));

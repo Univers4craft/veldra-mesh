@@ -70,7 +70,7 @@ pub fn problem(f: &Facts) -> Option<&'static str> {
         return Some(classify_error(e));
     }
     match f.hold {
-        Some(Hold::Disque) => return Some("espace_disque"),
+        Some(Hold::Disk) => return Some("espace_disque"),
         Some(Hold::File) | Some(Hold::Web) => return None,
         None => {}
     }
@@ -166,7 +166,7 @@ mod tests {
     }
 
     #[test]
-    fn erreurs_systeme_reconnues() {
+    fn system_errors_recognized() {
         assert_eq!(
             classify_error("error writing: No space left on device (os error 28)"),
             "espace_disque"
@@ -193,13 +193,13 @@ mod tests {
     }
 
     #[test]
-    fn rien_avant_le_delai_de_grace() {
+    fn nothing_before_the_grace_period() {
         assert_eq!(problem(&live(2)), None);
         assert_eq!(problem(&live(6)), Some("aucun_pair"));
     }
 
     #[test]
-    fn pairs_vus_mais_injoignables() {
+    fn peers_seen_but_unreachable() {
         let mut f = live(6);
         f.seen = 4;
         assert_eq!(problem(&f), Some("pairs_injoignables"));
@@ -210,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn pairs_connectes_sans_donnees_verifiees() {
+    fn connected_peers_without_verified_data() {
         let mut f = live(20);
         f.seen = 3;
         f.connected = 2;
@@ -225,7 +225,7 @@ mod tests {
     /// Au démarrage, rien n'est encore reçu : ni « données vérifiées » avec
     /// zéro pair, ni avec des pairs connectés qui n'ont rien envoyé.
     #[test]
-    fn rien_recu_au_demarrage_n_est_pas_verifie() {
+    fn nothing_received_at_startup_is_not_verified() {
         let f = live(1);
         assert_eq!(availability(&f), "aucun");
         let mut f = live(1);
@@ -241,9 +241,9 @@ mod tests {
     }
 
     #[test]
-    fn attente_et_metadonnees() {
+    fn waiting_and_metadata() {
         let f = Facts {
-            hold: Some(Hold::Disque),
+            hold: Some(Hold::Disk),
             ..Facts::default()
         };
         assert_eq!(problem(&f), Some("espace_disque"));
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn termine_sans_probleme() {
+    fn finishes_without_problem() {
         let mut f = live(60);
         f.finished = true;
         assert_eq!(problem(&f), None);

@@ -251,7 +251,7 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
                 let name = detail
                     .as_ref()
                     .map(|d| {
-                        let b = &d.fiche.body;
+                        let b = &d.listing.body;
                         b.details
                             .get("torrent")
                             .cloned()
@@ -344,8 +344,8 @@ fn follows(home: &Home) -> serde_json::Value {
     let items: Vec<_> = list
         .iter()
         .map(|f| {
-            let fiches = cat.work_fiches(&f.work).unwrap_or_default();
-            let latest = fiches
+            let listings = cat.work_listings(&f.work).unwrap_or_default();
+            let latest = listings
                 .iter()
                 .filter_map(|x| super::episodes::parse(&x.name).map(|(s, e)| ((s, e), x)))
                 .max_by_key(|((s, e), _)| (*s, e.unwrap_or(0)))
@@ -353,7 +353,7 @@ fn follows(home: &Home) -> serde_json::Value {
             json!({
                 "work": f.work, "title": f.title, "cover": f.cover,
                 "quality": f.quality, "auto": f.auto, "fresh": f.fresh,
-                "torrents": fiches.len(), "latest": latest, "show": f.show,
+                "torrents": listings.len(), "latest": latest, "show": f.show,
             })
         })
         .collect();
@@ -385,9 +385,9 @@ fn seasons_report(home: &Home) -> serde_json::Value {
         .all()
         .iter()
         .map(|f| {
-            let fiches = cat.work_fiches(&f.work).unwrap_or_default();
+            let listings = cat.work_listings(&f.work).unwrap_or_default();
             let have = owned.get(&f.work).cloned().unwrap_or_default();
-            seasons::report(f, &fiches, &have)
+            seasons::report(f, &listings, &have)
         })
         .collect();
     json!(list)
@@ -421,7 +421,7 @@ fn decode(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn decodage_de_la_recherche() {
+    fn search_decoding() {
         assert_eq!(super::decode("la+casa%20de%20papel"), "la casa de papel");
         assert_eq!(super::decode("caf%C3%A9"), "café");
         assert_eq!(super::decode("100%"), "100%");

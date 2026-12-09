@@ -75,7 +75,7 @@ fn detect() -> FirewallState {
 fn ufw_script(n: &NetworkSettings) -> String {
     let mut rules = vec![
         format!("ufw allow {}/tcp comment 'Veldra Mesh'", n.torrent_port),
-        format!("ufw allow {}/tcp comment 'Veldra Mesh'", n.fiche_port),
+        format!("ufw allow {}/tcp comment 'Veldra Mesh'", n.listing_port),
         format!("ufw allow {}/udp comment 'Veldra Mesh'", n.dht_port),
         // Envoi sur la télé : la télé lit la vidéo sur ce port, et les
         // réponses de recherche des télés (SSDP) viennent du port 1900.
@@ -142,7 +142,7 @@ fn firewalld_script(n: &NetworkSettings) -> String {
     format!(
         "firewall-cmd --permanent --add-port={}/tcp --add-port={}/tcp --add-port={}/udp --add-port={}/tcp{box_rule}{tv_rules}{torznab_rules} && firewall-cmd --reload",
         n.torrent_port,
-        n.fiche_port,
+        n.listing_port,
         n.dht_port,
         veldra_core::network::CAST_PORT
     )
@@ -225,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    fn regles_avec_les_ports_des_reglages() {
+    fn rules_with_ports_from_settings() {
         let n = NetworkSettings {
             torrent_port: 50_001,
             ..Default::default()

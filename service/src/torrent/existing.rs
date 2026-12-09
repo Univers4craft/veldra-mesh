@@ -192,7 +192,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trouve_le_torrent_du_dossier() {
+    fn finds_the_folder_torrent() {
         let root = std::env::temp_dir().join(format!("veldra-guess-{}", std::process::id()));
         let dir = root.join("Mon film");
         std::fs::create_dir_all(&dir).unwrap();
@@ -226,7 +226,7 @@ mod moteur {
     /// télécharger, partagé sans son tracker avec la même empreinte. Le même
     /// torrent marqué privé est refusé.
     #[test]
-    fn partage_un_torrent_public_et_refuse_un_prive() {
+    fn shares_public_torrent_and_refuses_private() {
         let root = std::env::temp_dir().join(format!("veldra-seed-{}", std::process::id()));
         let dir = root.join("Mon film (2002)");
         std::fs::create_dir_all(dir.join("Sub")).unwrap();

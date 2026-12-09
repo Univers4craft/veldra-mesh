@@ -16,7 +16,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tiny_http::{Header, Response, Server};
 use veldra_core::complement::Complement;
-use veldra_core::fiche::Fiche;
+use veldra_core::listing::Listing;
 use veldra_core::review::Review;
 use veldra_core::settings::Settings;
 
@@ -84,14 +84,16 @@ pub type PeerList = Arc<RwLock<Vec<SocketAddrV4>>>;
 
 #[derive(Serialize, Deserialize)]
 struct Page {
-    fiches: Vec<Fiche>,
+    #[serde(rename = "fiches")]
+    listings: Vec<Listing>,
     /// Curseur à redemander pour la suite.
     next: i64,
     more: bool,
     /// Tampons de preuve de travail des clés de la page (voir `quotas`).
     /// Absent chez les versions d'avant : la clé a alors le petit quota.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    cles: BTreeMap<String, u64>,
+    #[serde(rename = "cles")]
+    keys: BTreeMap<String, u64>,
 }
 
 /// Page de compléments TMDB (voir `veldra_core::complement`).
@@ -105,7 +107,8 @@ struct ComplementPage {
 /// Page d'avis (`GET /v1/avis?apres=`), retraits compris.
 #[derive(Serialize, Deserialize)]
 struct ReviewPage {
-    avis: Vec<Review>,
+    #[serde(rename = "avis")]
+    reviews: Vec<Review>,
     next: i64,
     more: bool,
 }
@@ -123,7 +126,7 @@ pub fn start(
     messaging: Arc<Messaging>,
     updater: Arc<crate::update::Updater>,
     creator_mail: Arc<crate::creator_mail::CreatorMail>,
-    boutique: Arc<crate::boutique::Boutique>,
+    shop: Arc<crate::shop::Shop>,
 ) -> Option<std::net::SocketAddr> {
     // Le serveur n'écoute que sur ce PC : la porte d'entrée du port public
     // (`quic::front`) et les flux Iroh lui passent les requêtes.
@@ -146,7 +149,7 @@ pub fn start(
                     messaging.clone(),
                     updater.clone(),
                     creator_mail.clone(),
-                    boutique.clone(),
+                    shop.clone(),
                 );
                 let _ = std::thread::Builder::new()
                     .name(format!("fiches-publiques-{i}"))
@@ -155,7 +158,7 @@ pub fn start(
         }
         Err(e) => eprintln!("serveur de fiches impossible : {e}"),
     }
-    rt.spawn(pull_loop(catalogue, settings, peers, proposals, boutique));
+    rt.spawn(pull_loop(catalogue, settings, peers, proposals, shop));
     internal
 }
 
@@ -205,15 +208,15 @@ fn serve(
     messaging: Arc<Messaging>,
     updater: Arc<crate::update::Updater>,
     creator_mail: Arc<crate::creator_mail::CreatorMail>,
-    boutique: Arc<crate::boutique::Boutique>,
+    shop: Arc<crate::shop::Shop>,
 ) {
     let json = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
     // Un relais se signale (anonymement) pour figurer dans le Maillage des autres.
-    let own = crate::relais::active().then(|| crate::relais_vus::own_id(messaging.node_hex()));
+    let own = crate::relay::active().then(|| crate::seen_relays::own_id(messaging.node_hex()));
     if let Some(id) = &own {
-        crate::relais_vus::set_own(id.clone());
+        crate::seen_relays::set_own(id.clone());
     }
-    let relay = own.and_then(|id| Header::from_bytes(crate::relais_vus::HEADER, id).ok());
+    let relay = own.and_then(|id| Header::from_bytes(crate::seen_relays::HEADER, id).ok());
     while let Ok(request) = next_request(&server) {
         let direct = match crate::quic::front::origin(request.remote_addr()) {
             Some(crate::quic::front::Origin::Direct(from)) => Some(from),
@@ -226,9 +229,9 @@ fn serve(
             let header = request
                 .headers()
                 .iter()
-                .find(|h| h.field.equiv(crate::relais_vus::HEADER));
+                .find(|h| h.field.equiv(crate::seen_relays::HEADER));
             if let (Some(h), Some(from)) = (header, direct) {
-                crate::relais_vus::seen(h.value.as_str(), from.ip(), crate::import::text::now());
+                crate::seen_relays::seen(h.value.as_str(), from.ip(), crate::import::text::now());
             }
         }
         let Some(request) = crate::quic::handle(request) else {
@@ -240,17 +243,16 @@ fn serve(
         let Some(request) = crate::creator_mail::handle(&creator_mail, request) else {
             continue;
         };
-        let Some(request) = crate::boutique::public::handle(&boutique, request, enabled(&settings))
-        else {
+        let Some(request) = crate::shop::public::handle(&shop, request, enabled(&settings)) else {
             continue;
         };
-        let Some(request) = crate::recherche::handle(request, enabled(&settings)) else {
+        let Some(request) = crate::peer_search::handle(request, enabled(&settings)) else {
             continue;
         };
-        let Some(request) = crate::sante::handle(request, enabled(&settings)) else {
+        let Some(request) = crate::health::handle(request, enabled(&settings)) else {
             continue;
         };
-        let Some(request) = crate::partageurs::handle(request, enabled(&settings)) else {
+        let Some(request) = crate::sharers::handle(request, enabled(&settings)) else {
             continue;
         };
         let Some(mut request) = crate::home::public::handle(request, enabled(&settings)) else {
@@ -304,7 +306,7 @@ fn serve(
             let list: Vec<(i64, Review)> = list.into_iter().take(PAGE as usize).collect();
             let page = ReviewPage {
                 next: list.last().map(|(row, _)| *row).unwrap_or(since),
-                avis: list.into_iter().map(|(_, r)| r).collect(),
+                reviews: list.into_iter().map(|(_, r)| r).collect(),
                 more,
             };
             let body = serde_json::to_string(&page).unwrap_or_default();
@@ -317,28 +319,29 @@ fn serve(
             .and_then(|v| v.parse::<i64>().ok());
         let response = match since {
             Some(since) if enabled(&settings) => {
-                let (fiches, cles) = catalogue
+                let (listings, keys) = catalogue
                     .lock()
                     .ok()
                     .map(|c| {
-                        let fiches = c.since(since, PAGE + 1).unwrap_or_default();
-                        let cles = c.key_works_for(
-                            fiches
+                        let listings = c.since(since, PAGE + 1).unwrap_or_default();
+                        let keys = c.key_works_for(
+                            listings
                                 .iter()
                                 .take(PAGE as usize)
                                 .map(|(_, f)| f.body.publisher.as_str()),
                         );
-                        (fiches, cles)
+                        (listings, keys)
                     })
                     .unwrap_or_default();
-                let more = fiches.len() > PAGE as usize;
-                let fiches: Vec<(i64, Fiche)> = fiches.into_iter().take(PAGE as usize).collect();
-                let next = fiches.last().map(|(row, _)| *row).unwrap_or(since);
+                let more = listings.len() > PAGE as usize;
+                let listings: Vec<(i64, Listing)> =
+                    listings.into_iter().take(PAGE as usize).collect();
+                let next = listings.last().map(|(row, _)| *row).unwrap_or(since);
                 let page = Page {
-                    fiches: fiches.into_iter().map(|(_, f)| f).collect(),
+                    listings: listings.into_iter().map(|(_, f)| f).collect(),
                     next,
                     more,
-                    cles,
+                    keys,
                 };
                 let mut response =
                     Response::from_string(serde_json::to_string(&page).unwrap_or_default())
@@ -361,7 +364,7 @@ async fn pull_loop(
     settings: Arc<RwLock<Settings>>,
     peers: PeerList,
     proposals: Arc<Proposals>,
-    boutique: Arc<crate::boutique::Boutique>,
+    shop: Arc<crate::shop::Shop>,
 ) {
     let Ok(client) = crate::safe_http::peer_client(Duration::from_secs(20), Duration::from_secs(5))
     else {
@@ -371,10 +374,10 @@ async fn pull_loop(
     let mut seen: HashMap<SocketAddrV4, (i64, i64, i64)> = HashMap::new();
     let daily = daily();
     plan_pull(FIRST_PULL_AFTER);
-    crate::veille::pause(FIRST_PULL_AFTER).await;
+    crate::disk_sleep::pause(FIRST_PULL_AFTER).await;
     loop {
         // Veille des disques : relevé seulement pendant les séances.
-        let busy = crate::veille::busy();
+        let busy = crate::disk_sleep::busy();
         if enabled(&settings) {
             // Tampons de nos propres clés, avant d'en servir les fiches.
             let own = catalogue.clone();
@@ -384,7 +387,7 @@ async fn pull_loop(
             for peer in list.into_iter().take(MAX_PEERS) {
                 let (since, since_c, since_r) = seen.get(&peer).copied().unwrap_or((0, 0, 0));
                 let (client, catalogue) = (client.clone(), catalogue.clone());
-                let (proposals, boutique) = (proposals.clone(), boutique.clone());
+                let (proposals, shop) = (proposals.clone(), shop.clone());
                 let daily = daily.clone();
                 tasks.spawn(async move {
                     let last = pull(&client, &catalogue, &daily, peer, since).await;
@@ -396,7 +399,7 @@ async fn pull_loop(
                     {
                         proposals.receive(list);
                     }
-                    boutique.pull_peer(&client, peer).await;
+                    shop.pull_peer(&client, peer).await;
                     crate::home::public::pull(&client, peer).await;
                     (peer, (last, last_c, last_r))
                 });
@@ -409,11 +412,11 @@ async fn pull_loop(
             if let Ok(cat) = catalogue.lock() {
                 let _ = cat.refresh_reputation(crate::import::text::now());
             }
-            boutique.after_pull();
+            shop.after_pull();
         }
         drop(busy);
         plan_pull(PULL_EVERY);
-        crate::veille::pause(PULL_EVERY).await;
+        crate::disk_sleep::pause(PULL_EVERY).await;
     }
 }
 
@@ -491,11 +494,11 @@ async fn pull_reviews(
         let Ok(cat) = catalogue.lock() else {
             return since;
         };
-        for r in &page.avis {
+        for r in &page.reviews {
             let _ = cat.insert_review(r, now, false);
         }
         drop(cat);
-        if !page.more || page.avis.is_empty() {
+        if !page.more || page.reviews.is_empty() {
             break;
         }
     }
@@ -517,13 +520,13 @@ async fn pull(
             break;
         };
         if let Some(id) = relay {
-            crate::relais_vus::seen(&id, IpAddr::V4(*peer.ip()), crate::import::text::now());
+            crate::seen_relays::seen(&id, IpAddr::V4(*peer.ip()), crate::import::text::now());
         }
         since = since.max(page.next);
-        if admit(catalogue, daily, &page.fiches, &page.cles).is_err() {
+        if admit(catalogue, daily, &page.listings, &page.keys).is_err() {
             return since;
         }
-        if !page.more || page.fiches.is_empty() {
+        if !page.more || page.listings.is_empty() {
             break;
         }
     }
@@ -543,30 +546,30 @@ pub(crate) fn daily() -> Arc<Daily> {
 pub(crate) fn admit(
     catalogue: &Mutex<Catalogue>,
     daily: &Daily,
-    fiches: &[Fiche],
-    cles: &BTreeMap<String, u64>,
+    listings: &[Listing],
+    keys: &BTreeMap<String, u64>,
 ) -> Result<usize, ()> {
     if let Ok(cat) = catalogue.lock() {
         // Seulement les tampons des clés reçues : un pair ne peut pas faire
         // écrire des milliers de lignes avec une seule réponse.
-        for (publisher, nonce) in cles {
-            if fiches.iter().any(|f| &f.body.publisher == publisher) {
+        for (publisher, nonce) in keys {
+            if listings.iter().any(|f| &f.body.publisher == publisher) {
                 let _ = cat.record_key_work(publisher, *nonce);
             }
         }
     }
     let now = crate::import::text::now();
     let mut added = 0;
-    for fiche in fiches {
+    for listing in listings {
         let cat = catalogue.lock().map_err(|_| ())?;
-        let known = source_key(fiche).is_some_and(|k| cat.has_source(&k).unwrap_or(true))
-            || cat.contains(&fiche.id()).unwrap_or(true);
-        let publisher = &fiche.body.publisher;
+        let known = source_key(listing).is_some_and(|k| cat.has_source(&k).unwrap_or(true))
+            || cat.contains(&listing.id()).unwrap_or(true);
+        let publisher = &listing.body.publisher;
         if !known && daily.admits(&cat, publisher, now) {
             // `insert` vérifie la signature et rejette toute fiche invalide.
-            if cat.insert(fiche, ORIGIN).is_ok() {
+            if cat.insert(listing, ORIGIN).is_ok() {
                 daily.accepted(publisher, now);
-                crate::arrivals::new_fiche();
+                crate::arrivals::new_listing();
                 added += 1;
             }
         }
@@ -577,13 +580,13 @@ pub(crate) fn admit(
 /// Une page de fiches, avec l'identifiant de relais du pair s'il en est un.
 async fn fetch_page(client: &reqwest::Client, url: &str) -> anyhow::Result<(Page, Option<String>)> {
     let mut request = client.get(url);
-    if let Some(id) = crate::relais_vus::own() {
-        request = request.header(crate::relais_vus::HEADER, id);
+    if let Some(id) = crate::seen_relays::own() {
+        request = request.header(crate::seen_relays::HEADER, id);
     }
     let mut resp = request.send().await?.error_for_status()?;
     let relay = resp
         .headers()
-        .get(crate::relais_vus::HEADER)
+        .get(crate::seen_relays::HEADER)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
     let mut raw = Vec::new();
@@ -623,7 +626,7 @@ mod tests {
         let messaging = Messaging::in_memory();
         let updater = crate::update::Updater::in_dir(tempfile::tempdir().unwrap().keep());
         let mail = crate::creator_mail::CreatorMail::in_memory();
-        let boutique = crate::boutique::Boutique::new(
+        let shop = crate::shop::Shop::new(
             tempfile::tempdir().unwrap().keep(),
             veldra_core::Identity::generate(),
             PeerList::default(),
@@ -640,7 +643,7 @@ mod tests {
                 messaging,
                 updater,
                 mail,
-                boutique,
+                shop,
             )
         });
         addr
@@ -654,7 +657,7 @@ mod tests {
     }
 
     #[test]
-    fn une_cle_sans_tampon_est_tenue_au_petit_quota() {
+    fn key_without_stamp_is_held_to_small_quota() {
         let a = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
         crate::testdata::seed(&a.lock().unwrap()).unwrap();
         let b = Mutex::new(Catalogue::in_memory().unwrap());
@@ -667,14 +670,14 @@ mod tests {
         let n = b.lock().unwrap().since(0, 1000).unwrap().len() as u64;
         assert_eq!(n, crate::quotas::daily(0));
         // Le lendemain, la clé reprend jusqu'à son quota total, pas au-delà.
-        let demain = Daily::default();
-        rt.block_on(pull(&client, &b, &demain, addr, 0));
+        let tomorrow = Daily::default();
+        rt.block_on(pull(&client, &b, &tomorrow, addr, 0));
         let n = b.lock().unwrap().since(0, 1000).unwrap().len() as u64;
         assert_eq!(n, crate::quotas::total(0));
     }
 
     #[test]
-    fn un_pair_recoit_les_fiches_d_un_autre() {
+    fn peer_receives_listings_from_another() {
         let a = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
         crate::testdata::seed(&a.lock().unwrap()).unwrap();
         // Le pair calcule le tampon de sa clé et le joint à ses pages.
@@ -695,7 +698,7 @@ mod tests {
     }
 
     #[test]
-    fn un_pair_recoit_les_avis_d_un_autre() {
+    fn peer_receives_reviews_from_another() {
         use veldra_core::review::{ReviewBody, REVIEW_VERSION};
         let a = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
         crate::testdata::seed(&a.lock().unwrap()).unwrap();

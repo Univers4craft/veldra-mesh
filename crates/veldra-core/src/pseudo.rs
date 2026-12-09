@@ -88,14 +88,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accepte_les_pseudos_valides() {
+    fn accepts_valid_pseudos() {
         for p in ["alice", "Al_ice", "élodie.42", "a-b"] {
             assert_eq!(validate(p), Ok(()), "{p}");
         }
     }
 
     #[test]
-    fn refuse_les_pseudos_invalides() {
+    fn refuses_invalid_pseudos() {
         assert_eq!(validate("ab"), Err(PseudoError::Length));
         assert_eq!(validate(&"a".repeat(25)), Err(PseudoError::Length));
         assert_eq!(validate("dam ien"), Err(PseudoError::Characters));
@@ -105,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn les_sosies_ont_la_meme_forme() {
+    fn lookalikes_have_the_same_form() {
         let base = normalize("alice");
         for p in ["Alice", "ALICE", "Al1ce", "al_ice", "Àlïce", "аlice"] {
             assert_eq!(normalize(p), base, "{p}");

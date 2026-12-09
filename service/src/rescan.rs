@@ -171,7 +171,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn clos_apres_un_passage_complet() {
+    fn closed_after_a_full_pass() {
         let p = RescanProgress {
             started_at: 1_000,
             total: 10,

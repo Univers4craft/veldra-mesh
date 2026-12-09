@@ -95,7 +95,7 @@ mod tests {
     const NOW: u64 = 1_800_000_000;
 
     #[test]
-    fn ordre_doublons_et_age() {
+    fn order_duplicates_and_age() {
         let alice = Identity::generate();
         let msg = |t: &str, at: u64| ChatMessage::new(&alice, "alice", "fr", t, None, at).unwrap();
         let mut rooms = Rooms::default();

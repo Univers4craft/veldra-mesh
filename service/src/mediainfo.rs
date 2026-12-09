@@ -351,7 +351,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn lit_un_nom_de_release() {
+    fn reads_a_release_name() {
         let d = from_release("28.Days.Later.2002.MULTi.1080p.BluRay.x265");
         assert_eq!(d["resolution"], "1080p");
         assert_eq!(d["source"], "Blu-ray");

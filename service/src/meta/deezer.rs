@@ -192,7 +192,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_l_album_et_l_artiste() {
+    fn picks_the_album_and_the_artist() {
         let json: Value = serde_json::from_str(
             r#"{"data":[
                 {"id":1,"title":"Polaris Tour","artist":{"name":"Emilie Simon"}},

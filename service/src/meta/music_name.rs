@@ -116,7 +116,7 @@ mod tests {
     use crate::meta::clean;
 
     #[test]
-    fn noms_d_albums() {
+    fn album_names() {
         let cases = [
             (
                 "[ OxTorrent.com ] Bob Marley - The Very Best Of (2009) By LamaPower",

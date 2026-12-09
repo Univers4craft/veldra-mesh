@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
-use veldra_core::fiche::{Category, MAX_IMAGE_BYTES};
 use veldra_core::keychain::Keychain;
+use veldra_core::listing::{Category, MAX_IMAGE_BYTES};
 use veldra_core::secrets::ApiKey;
 
 use crate::import::text::encode;
@@ -205,14 +205,14 @@ impl Tmdb {
         raw_title: &str,
         year: Option<u16>,
     ) -> anyhow::Result<Option<Found>> {
-        if !matches!(category, Category::Film | Category::Serie) {
+        if !matches!(category, Category::Film | Category::Series) {
             return Ok(None);
         }
         let release = release_name::parse(raw_title);
         if release.title.is_empty() || release.not_video {
             return Ok(None);
         }
-        let series = release.series || category == Category::Serie;
+        let series = release.series || category == Category::Series;
         // L'année du nom de fichier d'abord. Pour une série, celle de la
         // fiche est souvent celle d'une saison, ou une ancienne erreur : on
         // ne s'en sert pas.
@@ -645,7 +645,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn titre_et_annee_d_un_nom() {
+    fn title_and_year_of_a_name() {
         assert_eq!(
             guess("22 Jump Street (2014)"),
             ("22 Jump Street".into(), Some(2014))
@@ -662,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn choisit_un_resultat_sur() {
+    fn picks_a_sure_result() {
         let r = json!({ "results": [
             { "title": "Autre chose", "release_date": "2014-06-04" },
             { "title": "22 Jump Street", "release_date": "2014-06-04", "id": 187017 }
@@ -682,7 +682,7 @@ mod tests {
     }
 
     #[test]
-    fn reconnait_accents_articles_et_sous_titres() {
+    fn recognizes_accents_articles_and_subtitles() {
         let r = json!({ "results": [{
             "title": "Le Fabuleux Destin d'Amélie Poulain", "release_date": "2001-04-25", "id": 194
         }]});
@@ -704,7 +704,7 @@ mod tests {
     }
 
     #[test]
-    fn titre_original_et_langue() {
+    fn original_title_and_language() {
         let d = json!({ "original_title": "Le Fabuleux Destin d'Amélie Poulain",
                         "original_language": "fr", "release_date": "2001-04-25" });
         let f = parse_details(&d);
@@ -731,7 +731,7 @@ mod tests {
     }
 
     #[test]
-    fn score_des_cas_reels() {
+    fn score_of_real_cases() {
         // Remake : l'année départage.
         let crow = || {
             vec![
@@ -832,7 +832,7 @@ mod tests {
     }
 
     #[test]
-    fn score_des_echecs_constates() {
+    fn score_of_observed_failures() {
         // Copie obscure au même titre et à la même année : la plus connue.
         let r = vec![
             movie(20, "L'Astronaute", "2025-04-01", 3.5),
@@ -881,7 +881,7 @@ mod tests {
     }
 
     #[test]
-    fn departage_les_homonymes() {
+    fn breaks_ties_between_homonyms() {
         let old = show(1, "The Equalizer", "1985-09-18", 20.0);
         let new = show(2, "The Equalizer", "2021-02-07", 25.0);
         let tied = [&old, &new];
@@ -911,7 +911,7 @@ mod tests {
     }
 
     #[test]
-    fn cascade_de_recherches() {
+    fn search_cascade() {
         let c = cascade("Furiosa - A Mad Max Saga", Some(2024), false, false);
         let first = &c[0];
         assert_eq!(
@@ -938,7 +938,7 @@ mod live {
 
     #[test]
     #[ignore]
-    fn cas_reels_en_ligne() {
+    fn real_cases_online() {
         let Some(tmdb) = Tmdb::from_keychain() else {
             eprintln!("pas de clé TMDB");
             return;
@@ -991,7 +991,7 @@ mod live_recheck {
     /// avec la recherche actuelle. `VELDRA_RECHECK=chemin`.
     #[test]
     #[ignore]
-    fn compare_anciens_resultats() {
+    fn compares_old_results() {
         let Ok(path) = std::env::var("VELDRA_RECHECK") else {
             return;
         };
@@ -1037,7 +1037,7 @@ mod live_diag {
 
     #[test]
     #[ignore]
-    fn diagnostic_en_ligne() {
+    fn online_diagnostic() {
         let (Some(tmdb), Ok(path)) = (Tmdb::from_keychain(), std::env::var("VELDRA_DIAG")) else {
             eprintln!("clé TMDB ou VELDRA_DIAG manquant");
             return;
@@ -1050,7 +1050,7 @@ mod live_diag {
         for line in text.lines().filter(|l| !l.trim().is_empty()) {
             let (cat, raw) = line.split_once('\t').unwrap_or(("film", line));
             let cat = if cat == "serie" {
-                Category::Serie
+                Category::Series
             } else {
                 Category::Film
             };
@@ -1073,7 +1073,7 @@ mod live_diag {
                     continue;
                 }
             }
-            let series = r.series || cat == Category::Serie;
+            let series = r.series || cat == Category::Series;
             let year = r.year;
             for a in cascade(&r.title, year, series, r.series)
                 .into_iter()
