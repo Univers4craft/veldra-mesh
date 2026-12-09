@@ -40,6 +40,7 @@ mod meta;
 mod nfo;
 mod node;
 mod pageweb;
+mod partageurs;
 mod peers;
 mod pick;
 mod portmap;
@@ -376,6 +377,7 @@ fn run() -> std::io::Result<()> {
         found_for_api.clone(),
         dht.clone(),
     );
+    partageurs::start(&rt, engine.clone(), settings.clone(), found_for_api.clone());
     let pseudos = pseudos::Pseudos::start(dht.clone(), data.join("pseudos.json"));
     wants::start(
         dht,

@@ -250,6 +250,9 @@ fn serve(
         let Some(request) = crate::sante::handle(request, enabled(&settings)) else {
             continue;
         };
+        let Some(request) = crate::partageurs::handle(request, enabled(&settings)) else {
+            continue;
+        };
         let Some(mut request) = crate::home::public::handle(request, enabled(&settings)) else {
             continue;
         };

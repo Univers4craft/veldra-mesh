@@ -94,6 +94,7 @@
 .download-search__text { display: grid; gap: 2px; min-width: 0; }
 .download-search__text strong { font-size: 0.9rem; }
 .download-search__text p { margin: 0; font-size: 0.82rem; color: var(--color-text-muted); }
+.download-search__text .download-search__entraide { color: var(--color-text); }
 .download-search__radar { position: relative; flex: none; width: 40px; height: 40px; }
 .download-search__radar span { position: absolute; inset: 0; border-radius: var(--radius-full); border: 2px solid var(--color-primary); opacity: 0; animation: dl-search-wave 2.4s var(--easing) infinite; }
 .download-search__radar span:nth-child(2) { animation-delay: 0.8s; }

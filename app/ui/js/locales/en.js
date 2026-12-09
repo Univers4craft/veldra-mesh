@@ -951,6 +951,8 @@ export const en = {
     'dl.search.pairs': 'Looking for people sharing this file…',
     'dl.search.connexion': '{n} peer(s) found, connecting…',
     'dl.search.wait': "Please wait: finding the first sources can take a few minutes. The download will start on its own, and you can keep using Veldra meanwhile.",
+    'dl.search.entraideNon': "Asked {n} connected Veldra user(s): none is sharing it right now. Trying again in 15 minutes.",
+    'dl.search.entraideOui': "{n} connected Veldra user(s) sharing it: connecting directly…",
     'dl.avail.verifie': '{n} peer(s) connected, data received and verified',
     'dl.avail.connectes': '{n} peer(s) connected, nothing verified for a while',
     'dl.avail.vus': '{seen} peer(s) seen, none connected',

@@ -234,6 +234,10 @@ pub(super) fn search_aside(engine: &Engine, aside: Vec<Aside>) {
                     name: "Récupération des informations…".into(),
                     error: None,
                     since: Instant::now(),
+                    relaunch: (!item.paused).then(|| super::entraide::Relaunch {
+                        output_folder: item.output_folder.clone(),
+                        only_files: item.only_files.clone(),
+                    }),
                 },
             );
         // Le .torrent est peut-être revenu, ou dans un dossier de

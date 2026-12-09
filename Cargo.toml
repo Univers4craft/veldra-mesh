@@ -25,3 +25,5 @@ librqbit-dualstack-sockets = { path = "vendor/librqbit-dualstack-sockets" }
 mainline = { path = "vendor/mainline" }
 # Sockets d'Iroh liés à la carte du VPN, recréations comprises (idem).
 netwatch = { path = "vendor/netwatch" }
+# Ajout de pairs à un torrent en cours (voir vendor/README.md).
+librqbit = { path = "vendor/librqbit" }

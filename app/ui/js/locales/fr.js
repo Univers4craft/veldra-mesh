@@ -872,6 +872,8 @@ export const fr = {
     'dl.search.pairs': 'Recherche des personnes qui partagent ce fichier…',
     'dl.search.connexion': '{n} personne(s) trouvée(s), connexion en cours…',
     'dl.search.wait': "Veuillez patienter : trouver les premières sources peut prendre quelques minutes. Le téléchargement démarrera tout seul, vous pouvez continuer à utiliser Veldra.",
+    'dl.search.entraideNon': "Demandé à {n} utilisateur(s) de Veldra connecté(s) : aucun ne le partage en ce moment. Nouvel essai dans 15 minutes.",
+    'dl.search.entraideOui': "{n} utilisateur(s) de Veldra connecté(s) le partage(nt) : connexion directe en cours…",
     'dl.avail.verifie': '{n} pair(s) connecté(s), données reçues et vérifiées',
     'dl.avail.connectes': "{n} pair(s) connecté(s), rien de vérifié depuis un moment",
     'dl.avail.vus': '{seen} pair(s) vu(s), aucun connecté',

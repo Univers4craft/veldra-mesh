@@ -152,6 +152,39 @@ pub fn provenance_of_peer(peer: SocketAddrV4) -> String {
     }
 }
 
+/// Adresse IP par laquelle on joint vraiment ce pair Iroh : celle d'un
+/// chemin direct de la connexion (validé par QUIC, donc pas une adresse
+/// que le pair aurait choisie). Aucune si la connexion passe par un relais.
+pub fn seen_ip(id: &str) -> Option<std::net::IpAddr> {
+    let st = QUIC.get()?.state.lock().ok()?;
+    let conn = st.conns.get(id)?;
+    let paths = conn.paths();
+    let mut direct: Vec<_> = paths.iter().filter(|p| p.is_ip()).collect();
+    direct.sort_by_key(|p| !p.is_selected());
+    direct.into_iter().find_map(|p| match p.remote_addr() {
+        iroh::TransportAddr::Ip(a) => Some(a.ip().to_canonical()),
+        _ => None,
+    })
+}
+
+/// Adresse IP réelle d'un pair de la liste : la sienne pour la voie HTTP,
+/// celle du chemin direct Iroh pour un alias.
+pub fn ip_of_peer(peer: SocketAddrV4) -> Option<std::net::IpAddr> {
+    let id = aliases().read().ok()?.by_addr.get(&peer).cloned();
+    match id {
+        Some(id) => seen_ip(&id),
+        None => Some(std::net::IpAddr::V4(*peer.ip())),
+    }
+}
+
+/// Adresse IP réelle d'où vient une requête reçue.
+pub fn ip_of_origin(remote: Option<&SocketAddr>) -> Option<std::net::IpAddr> {
+    match front::origin(remote)? {
+        Origin::Direct(a) => Some(a.ip().to_canonical()),
+        Origin::Iroh(id) => seen_ip(&hex::encode(id)),
+    }
+}
+
 static QUIC: OnceLock<Arc<Quic>> = OnceLock::new();
 
 pub struct Quic {

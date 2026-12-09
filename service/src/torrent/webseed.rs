@@ -802,6 +802,7 @@ impl Engine {
                     name: h.name().unwrap_or_else(|| hash.clone()),
                     error: None,
                     since: Instant::now(),
+                    relaunch: None,
                 },
             );
         }

@@ -2316,6 +2316,8 @@ export const it = {
     'dl.search.pairs': 'Ricerca di chi condivide questo file…',
     'dl.search.connexion': '{n} peer trovati, connessione in corso…',
     'dl.search.wait': 'Attendi: trovare le prime fonti può richiedere qualche minuto. Il download partirà da solo e nel frattempo puoi continuare a usare Veldra.',
+    'dl.search.entraideNon': 'Chiesto a {n} utenti Veldra connessi: nessuno lo condivide in questo momento. Nuovo tentativo tra 15 minuti.',
+    'dl.search.entraideOui': '{n} utenti Veldra connessi lo condividono: connessione diretta in corso…',
     'chat.on': 'Chat attiva',
     'chat.off': 'Chat disattivata',
     'chat.toggle': 'Attiva o disattiva la chat',

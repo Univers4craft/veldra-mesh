@@ -45,6 +45,10 @@ impl Engine {
                     name,
                     error: None,
                     since: Instant::now(),
+                    relaunch: Some(super::entraide::Relaunch {
+                        output_folder: Some(settings.download_dir.to_string_lossy().into_owned()),
+                        only_files: None,
+                    }),
                 },
             );
         }

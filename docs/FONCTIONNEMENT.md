@@ -239,6 +239,18 @@ Chaque service consulte ces adresses pour ses propres partages et prévient son
 utilisateur (« quelqu'un attend ce fichier ») ; le téléchargement reprend seul dès
 qu'un partageur est en ligne.
 
+Entraide entre Veldra (`service/src/partageurs.rs`) : un téléchargement sans aucun
+pair depuis 2 minutes est demandé aux Veldra connectés (`GET /v1/partage?hash=&port=`
+sur le serveur de fiches, par Iroh ou la voie HTTP), un torrent par minute et 15
+minutes entre deux demandes pour le même. Un Veldra répond `{"port": …}` seulement
+s'il fait tourner ce torrent (pas en pause, morceaux vérifiés, pas privé), sinon 404 ;
+quotas de 60 demandes par heure et par demandeur, 1200 en tout. Le demandeur branche
+l'adresse IP réelle du partageur (chemin direct Iroh validé, ou adresse HTTP) et ce
+port sur le téléchargement (`TorrentStateLive::add_peer`, voir vendor/README.md) ;
+un lien magnet encore sans métadonnées repart avec ce pair. Le partageur se connecte
+aussi au demandeur, à l'adresse d'où vient la demande seulement, une fois par 10
+minutes et par torrent.
+
 ### Fiche et NFO
 
 La fiche s'affiche en « tableau de bord » : à gauche l'affiche et les actions,

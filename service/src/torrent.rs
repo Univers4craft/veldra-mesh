@@ -25,6 +25,7 @@ pub mod disk;
 pub mod duree;
 #[cfg(test)]
 mod endurance;
+pub mod entraide;
 pub mod executables;
 pub mod existing;
 pub mod export;
@@ -82,6 +83,10 @@ struct Pending {
     name: String,
     error: Option<String>,
     since: Instant,
+    /// Réglages de l'ajout en cours, pour relancer la recherche des
+    /// métadonnées avec un partageur trouvé (voir `entraide`). Absent :
+    /// rien à relancer.
+    relaunch: Option<entraide::Relaunch>,
 }
 
 /// Torrent créé pour un dossier partagé.
@@ -248,17 +253,22 @@ impl Engine {
                 }
             }
         }
+        for t in &mut items {
+            t.entraide = crate::partageurs::etat(&t.id);
+        }
         let pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
         for (hash, p) in pending.iter() {
             if items.iter().any(|t| &t.id == hash) {
                 continue;
             }
-            items.push(info::pending(
+            let mut item = info::pending(
                 hash,
                 &p.name,
                 p.error.as_deref(),
                 now.duration_since(p.since),
-            ));
+            );
+            item.entraide = crate::partageurs::etat(hash);
+            items.push(item);
         }
         items
     }

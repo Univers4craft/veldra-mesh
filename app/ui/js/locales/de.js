@@ -2316,6 +2316,8 @@ export const de = {
     'dl.search.pairs': 'Suche nach Leuten, die diese Datei teilen…',
     'dl.search.connexion': '{n} Peer(s) gefunden, verbinde…',
     'dl.search.wait': 'Bitte warten: Das Finden der ersten Quellen kann ein paar Minuten dauern. Der Download startet von selbst, und du kannst Veldra währenddessen weiter nutzen.',
+    'dl.search.entraideNon': '{n} verbundene Veldra-Nutzer gefragt: Niemand teilt die Datei gerade. Neuer Versuch in 15 Minuten.',
+    'dl.search.entraideOui': '{n} verbundene(r) Veldra-Nutzer teilt/teilen die Datei: direkte Verbindung wird aufgebaut…',
     'chat.on': 'Chat an',
     'chat.off': 'Chat aus',
     'chat.toggle': 'Chat ein- oder ausschalten',
