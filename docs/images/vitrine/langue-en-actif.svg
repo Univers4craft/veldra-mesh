@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="76" viewBox="0 0 300 76" role="img" aria-label="English"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4f7cff"/><stop offset="1" stop-color="#2fb5e8"/></linearGradient></defs><rect width="300" height="76" rx="16" fill="url(#g)"/><g transform="translate(24,24)"><clipPath id="cg"><rect width="42" height="28" rx="4"/></clipPath><g clip-path="url(#cg)">
+<rect width="42" height="28" fill="#012169"/>
+<path d="M0 0L42 28M42 0L0 28" stroke="#fff" stroke-width="5.6"/>
+<path d="M0 0L42 28M42 0L0 28" stroke="#C8102E" stroke-width="2"/>
+<path d="M21 0V28M0 14H42" stroke="#fff" stroke-width="9"/>
+<path d="M21 0V28M0 14H42" stroke="#C8102E" stroke-width="5.4"/></g><rect width="42" height="28" rx="4" fill="none" stroke="#0003"/></g>
+<text x="84" y="38" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#fff">English</text>
+<text x="84" y="60" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14" fill="#e8f0ff">You're reading this page</text></svg>

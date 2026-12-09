@@ -566,6 +566,8 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Veldra Mesh ${{ steps.nom.outputs.tag }}
           body: |
+            **🇫🇷 Français** · [🇬🇧 English below](#-install-veldra-mesh)
+
             ## Installer Veldra Mesh
 
             **Windows** (10 ou 11) : téléchargez `Veldra-Mesh-…-Windows-installateur.exe` (64 bits, la plupart des PC) et lancez-le. Pas besoin de droits administrateur ; Veldra Mesh apparaît dans le menu Démarrer et vous propose ses mises à jour.
@@ -588,3 +590,30 @@ jobs:
 
             Les paquets .deb, .rpm et AppImage se mettent à jour en téléchargeant la nouvelle version ici.
             Les fichiers `maj-…` servent aux mises à jour : `maj-signee.json` est la fiche de version signée (empreinte SHA-256 de chaque binaire) ; ces binaires sont recompilables à l'identique (voir docs/MISES-A-JOUR.md). Inutile de les télécharger.
+
+            ---
+
+            ## 🇬🇧 Install Veldra Mesh
+
+            File names are in French: *installateur* = installer, *32bits* = 32-bit.
+
+            **Windows** (10 or 11): download `Veldra-Mesh-…-Windows-installateur.exe` (64-bit, most PCs) and run it. No administrator rights needed; Veldra Mesh appears in the Start menu and offers its own updates.
+            - 32-bit Windows: `Veldra-Mesh-…-Windows-32bits-installateur.exe`
+            - ARM PCs (Snapdragon, Surface Pro X…): `Veldra-Mesh-…-Windows-ARM64-installateur.exe`
+
+            **Portable Windows** (no install, e.g. on a USB stick): unzip `Veldra-Mesh-…-Windows-portable.zip` (or `-32bits-portable`, `-ARM64-portable`) and run `veldra.exe`. Your data stays in the `donnees` folder next to it.
+
+            Not sure? Settings › System › About › "System type". The installer also checks your PC and points to the right build.
+
+            **Linux**, your choice:
+            - **Any distribution, with automatic updates**: extract `veldra-mesh-…-linux-x86_64.tar.gz` and run `./installer.sh` in the folder. Veldra Mesh appears in the applications menu.
+            - **Debian, Ubuntu, Mint, Pop!_OS**: `sudo apt install ./veldra-mesh_…_amd64.deb`
+            - **Fedora, openSUSE, RHEL**: `sudo dnf install ./veldra-mesh-….x86_64.rpm`
+            - **AppImage**: make the file executable (`chmod +x`) and run it.
+            - **Portable**: extract `veldra-mesh-…-linux-x86_64-portable.tar.gz` and run `./veldra`; data stays in the `donnees` folder next to it.
+
+            **macOS** (11 Big Sur or later): download `Veldra-Mesh-…-macOS-AppleSilicon.dmg` (M1, M2, M3, M4… Macs) or `Veldra-Mesh-…-macOS-Intel.dmg` (Intel Macs), open it and drag Veldra Mesh to Applications. Not sure? Apple menu › "About This Mac" › "Chip" or "Processor".
+            The app is not notarized by Apple: on first launch, macOS refuses to open it. Open System Settings › Privacy & Security, then "Open Anyway" at the bottom (macOS 14 and earlier: right-click the app › Open). After that it updates itself.
+
+            The .deb, .rpm and AppImage packages update by downloading the new version here.
+            The `maj-…` files are used for updates: `maj-signee.json` is the signed release manifest (SHA-256 of each binary); these binaries can be rebuilt identically (see docs/MISES-A-JOUR.md). No need to download them.

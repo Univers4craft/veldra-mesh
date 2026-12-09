@@ -1,0 +1,55 @@
+name: "🐞 Bug / Problème"
+description: "Quelque chose ne marche pas · Something doesn't work"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps de signaler ce problème ! Vous pouvez écrire **en français ou en anglais**.
+        Thanks for reporting this! You can write **in English or French**.
+
+        ⚠️ Une faille de sécurité ? Ne la publiez pas ici : [Signaler une vulnérabilité](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/new).
+        A security issue? Don't post it here: [Report a vulnerability](https://github.com/Veldra-opensource/veldra-mesh/security/advisories/new).
+  - type: textarea
+    id: probleme
+    attributes:
+      label: "Ce qui se passe · What happens"
+      description: "Ce que vous faisiez, ce que vous attendiez, ce qui s'est passé · What you were doing, what you expected, what happened"
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: "Pour reproduire · Steps to reproduce"
+      placeholder: "1. …\n2. …\n3. …"
+  - type: input
+    id: version
+    attributes:
+      label: "Version de Veldra Mesh · Veldra Mesh version"
+      description: "Réglages › À propos · Settings › About"
+      placeholder: "0.3.14"
+    validations:
+      required: true
+  - type: dropdown
+    id: systeme
+    attributes:
+      label: "Système · System"
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (.deb)
+        - Linux (.rpm)
+        - Linux (AppImage)
+        - Linux (installer.sh / tar.gz)
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - NAS / Docker
+        - "Autre · Other"
+    validations:
+      required: true
+  - type: textarea
+    id: journal
+    attributes:
+      label: "Journal (facultatif) · Log (optional)"
+      description: "Windows : %APPDATA%\\org.veldra.app\\journal-veldra.txt. Retirez vos adresses IP et pseudos si besoin · Remove your IP addresses and nicknames if needed."
+      render: text

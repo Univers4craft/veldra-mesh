@@ -1,0 +1,20 @@
+name: "💡 Idée / Suggestion"
+description: "Proposer une fonction ou une amélioration · Suggest a feature or improvement"
+labels: ["idée"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Les idées retenues rejoignent la [feuille de route](https://github.com/users/Veldra-opensource/projects/1). Écrivez **en français ou en anglais**.
+        Ideas we keep join the [roadmap](https://github.com/users/Veldra-opensource/projects/1). Write **in English or French**.
+  - type: textarea
+    id: besoin
+    attributes:
+      label: "Le besoin · The need"
+      description: "Ce que vous voulez pouvoir faire, et pourquoi · What you want to be able to do, and why"
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: "Une idée de solution (facultatif) · A possible solution (optional)"

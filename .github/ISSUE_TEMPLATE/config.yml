@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "🔒 Faille de sécurité · Security vulnerability"
+    url: https://github.com/Veldra-opensource/veldra-mesh/security/advisories/new
+    about: "En privé, jamais dans une issue publique · Privately, never in a public issue"
+  - name: "🗺️ Feuille de route · Roadmap"
+    url: https://github.com/users/Veldra-opensource/projects/1
+    about: "Ce qui est prévu, en cours et fait · What's planned, in progress and done"

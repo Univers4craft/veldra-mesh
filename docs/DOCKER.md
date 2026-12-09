@@ -1,6 +1,10 @@
 # Veldra Mesh sur un NAS ou un serveur maison (Docker)
 
-*[English version below](#english).*
+<div align="center">
+
+<a href="#veldra-mesh-sur-un-nas-ou-un-serveur-maison-docker"><img src="images/vitrine/langue-fr-actif.svg" alt="Français" height="56"></a>&nbsp;&nbsp;<a href="#english"><img src="images/vitrine/langue-en.svg" alt="English version below" height="56"></a>
+
+</div>
 
 L'image Docker fait tourner le service `veldrad` seul, sans fenêtre, sur un NAS
 (Synology, QNAP…) ou n'importe quelle machine avec Docker. Il reste allumé
@@ -8,7 +12,7 @@ L'image Docker fait tourner le service `veldrad` seul, sans fenêtre, sur un NAS
 les fiches du réseau (comme un [relais](RELAIS.md)) et relaie les autres Veldra
 quand vos PC sont éteints.
 
-Il n'a aucune interface web. L'application de bureau s'y connecte dans
+Il se pilote depuis l'application de bureau (et, si vous l'allumez, depuis sa page web, avec le même compte). L'application s'y connecte dans
 **Réglages › Serveur** (onglet **Docker** ou **NAS**), sur le réseau local, avec le jeton du
 conteneur : état, place gardée pour les fiches, sources, ports, dossiers
 partagés, journal, redémarrage.
@@ -296,6 +300,12 @@ remplace pas tout seul, et « Démarrer », « Arrêter », « Mettre à jour »
 ---
 
 ## English
+
+<div align="center">
+
+<a href="#veldra-mesh-sur-un-nas-ou-un-serveur-maison-docker"><img src="images/vitrine/langue-fr.svg" alt="Version française plus haut" height="56"></a>&nbsp;&nbsp;<a href="#english"><img src="images/vitrine/langue-en-actif.svg" alt="English" height="56"></a>
+
+</div>
 
 The Docker image runs the `veldrad` service on its own, without a window, on a
 NAS (Synology, QNAP…) or any machine with Docker, so that you can share
