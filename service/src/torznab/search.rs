@@ -186,14 +186,14 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
         ep: ask.ep,
         need: (ask.offset + ask.limit) as usize,
     };
-    let (mut ids, mut exact) = collect(ctx, &plan)?;
+    let (mut ids, mut exact) = gather(ctx, &plan)?;
     // Peu de résultats ici : on demande aux autres Veldra, puis on relit.
     if ids.len() < FEW && ask.offset == 0 && text.chars().count() >= 2 {
         let category = (wanted.len() == 1).then(|| wanted[0]);
         let outcome =
             crate::recherche::ask(&ctx.peers, &ctx.catalogue, &ctx.settings, &text, category);
         if outcome.added > 0 {
-            (ids, exact) = collect(ctx, &plan)?;
+            (ids, exact) = gather(ctx, &plan)?;
         }
     }
     let total = exact.unwrap_or(ids.len() as u32);
@@ -210,6 +210,66 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
     Ok(Found { rows, total })
 }
 
+/// `collect`, élargi quand il trouve peu : Radarr envoie l'identifiant TMDB
+/// avec le titre, mais beaucoup de fiches n'en ont pas (ou un faux) ; et le
+/// titre peut s'écrire « Frozen II » comme « Frozen 2 ». Les fiches de
+/// l'œuvre passent d'abord, puis celles du titre, puis celles de la variante.
+fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), String> {
+    let (mut ids, mut exact) = collect(ctx, plan)?;
+    if ids.len() >= FEW || plan.text.is_empty() {
+        return Ok((ids, exact));
+    }
+    let variant = numeral_variant(plan.text);
+    let mut wider: Vec<Plan> = Vec::new();
+    if plan.work.is_some() {
+        wider.push(Plan {
+            work: None,
+            ..*plan
+        });
+    }
+    if let Some(v) = variant.as_deref() {
+        wider.push(Plan {
+            text: v,
+            work: None,
+            ..*plan
+        });
+    }
+    for p in &wider {
+        if ids.len() >= plan.need {
+            break;
+        }
+        let (more, _) = collect(ctx, p)?;
+        let mut seen: HashSet<String> = ids.iter().cloned().collect();
+        ids.extend(more.into_iter().filter(|id| seen.insert(id.clone())));
+        exact = None;
+    }
+    Ok((ids, exact))
+}
+
+/// Chiffres romains et arabes échangés (« Frozen II » ↔ « Frozen 2 ») ;
+/// rien s'il n'y a aucun nombre de 2 à 10 dans la question.
+fn numeral_variant(text: &str) -> Option<String> {
+    const ROMAN: [&str; 9] = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+    let mut changed = false;
+    let words: Vec<String> = text
+        .split_whitespace()
+        .map(|w| {
+            let up = w.to_ascii_uppercase();
+            if let Some(i) = ROMAN.iter().position(|r| *r == up) {
+                changed = true;
+                (i + 2).to_string()
+            } else if let Some(r) = w.parse::<usize>().ok().filter(|n| (2..=10).contains(n)) {
+                changed = true;
+                ROMAN[r - 2].to_owned()
+            } else {
+                w.to_owned()
+            }
+        })
+        .collect();
+    changed.then(|| words.join(" "))
+}
+
+#[derive(Clone, Copy)]
 struct Plan<'a> {
     text: &'a str,
     year: Option<u16>,
@@ -374,6 +434,37 @@ mod tests {
         assert_eq!(names("t=search&q=zorglub&limit=1&offset=1").len(), 1);
         let found = run(&ctx, &Ask::parse("t=search&q=zorglub&limit=1")).unwrap();
         assert_eq!(found.total, 4);
+        // Fiche sans identifiant TMDB : Radarr l'envoie avec le titre.
+        assert_eq!(names("t=movie&q=zorglub&tmdbid=438631"), vec!["Zorglub"]);
+        // « Frozen II » trouve « Frozen 2 », et l'inverse.
+        add_for_tests(
+            &ctx.catalogue.lock().unwrap(),
+            Some(Category::Film),
+            "Frozen 2",
+            None,
+            'e',
+            now - 4,
+        );
+        add_for_tests(
+            &ctx.catalogue.lock().unwrap(),
+            Some(Category::Film),
+            "Rocky IV",
+            None,
+            'f',
+            now - 3,
+        );
+        assert_eq!(names("t=movie&q=Frozen II"), vec!["Frozen 2"]);
+        assert_eq!(names("t=search&q=rocky 4"), vec!["Rocky IV"]);
+    }
+
+    #[test]
+    fn chiffres_romains() {
+        assert_eq!(numeral_variant("Frozen II").as_deref(), Some("Frozen 2"));
+        assert_eq!(numeral_variant("frozen 2").as_deref(), Some("frozen II"));
+        assert_eq!(numeral_variant("Rocky iv").as_deref(), Some("Rocky 4"));
+        assert_eq!(numeral_variant("Dune"), None);
+        assert_eq!(numeral_variant("Apollo 13"), None);
+        assert_eq!(numeral_variant("I am Legend"), None);
     }
 
     #[test]
