@@ -1,9 +1,5 @@
 <div align="center">
 
-<a href="ORGANISATION.md"><img src="images/vitrine/langue-fr.svg" alt="Lire cette page en français" height="64"></a>&nbsp;&nbsp;&nbsp;<a href="ORGANISATION.en.md"><img src="images/vitrine/langue-en-actif.svg" alt="English (current page)" height="64"></a>
-
-### 🇫🇷 Vous parlez français ? **[Cette page est en français ici → ORGANISATION.md](ORGANISATION.md)**
-
 # How we work on Veldra Mesh
 
 **Test first, publish second.** Nothing reaches GitHub before it has been
@@ -31,6 +27,12 @@ flowchart LR
    **`dev`** branch, which gathers the week's work.
 3. **One clean PR on GitHub**, only when everything is green. `main` only gets
    what is ready to ship. **No trial branch ever goes to GitHub.**
+
+## Language
+
+Code, comments, commit messages and technical docs are in English. The user
+interface is translated. The README exists in English
+([README.md](../README.md)) and in French ([README.fr.md](../README.fr.md)).
 
 ## One issue per task
 
@@ -127,8 +129,3 @@ These checks publish nothing on the mesh. Script:
 Pull requests from contributors are still welcome on GitHub: they are taken
 into `dev`, tested on our machines with the rest of the batch, then published
 with the week's PR (your name stays on your commits).
-
-<div align="center">
-<br>
-<a href="ORGANISATION.md"><img src="images/vitrine/langue-fr.svg" alt="Français" height="48"></a>&nbsp;&nbsp;<a href="ORGANISATION.en.md"><img src="images/vitrine/langue-en-actif.svg" alt="English" height="48"></a>
-</div>
