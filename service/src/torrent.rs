@@ -583,6 +583,10 @@ fn options_normal(
             ..Default::default()
         }),
         fastresume: true,
+        // Tests : sans découverte locale (LSD), un moteur ne trouve pas tout
+        // seul les autres moteurs du test par le réseau de la maison, ce qui
+        // faussait « sans le pair donné, rien n'arrive » (entraide).
+        disable_local_service_discovery: cfg!(test),
         default_storage_factory: Some(
             readonly::Factory {
                 shares: folders.clone(),
