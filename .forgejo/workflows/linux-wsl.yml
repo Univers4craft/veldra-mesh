@@ -1,7 +1,8 @@
 # Tests Linux supplémentaires, sur de vraies distributions (Debian 13 et
 # Ubuntu 24.04 dans WSL2 sur la machine de test Windows) : tests du cœur et du
 # service sous Debian, compilation de l'application de bureau Linux sous Ubuntu.
-# À chaque push sur dev seulement (la machine de test a peu de mémoire), ou à
+# À chaque push sur dev seulement (la machine de test a 8 Go de mémoire : WSL
+# est limité à 2,5 Go, 2 compilations en parallèle, un job à la fois), ou à
 # la main. Voir docs/ORGANISATION.md.
 name: Linux (WSL)
 on:
@@ -15,7 +16,7 @@ jobs:
     timeout-minutes: 120
     env:
       CARGO_TARGET_DIR: /home/ci/target-veldra
-      CARGO_BUILD_JOBS: "4"
+      CARGO_BUILD_JOBS: "2"
     steps:
       - name: Récupérer le code
         env:
@@ -31,11 +32,13 @@ jobs:
         run: cd code && cargo test --locked -p veldra-core -p veldrad --no-fail-fast
 
   ubuntu:
+    # Après Debian : les deux distributions partagent la mémoire de WSL.
+    needs: debian
     runs-on: wsl-ubuntu
     timeout-minutes: 120
     env:
       CARGO_TARGET_DIR: /home/ci/target-veldra
-      CARGO_BUILD_JOBS: "4"
+      CARGO_BUILD_JOBS: "2"
     steps:
       - name: Récupérer le code
         env:
