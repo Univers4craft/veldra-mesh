@@ -527,7 +527,7 @@ fn score(r: &Value, wanted: &str, year: Option<u16>, kind: &str) -> i32 {
     title + years + bonus
 }
 
-fn normalize(s: &str) -> String {
+pub(crate) fn normalize(s: &str) -> String {
     // Apostrophe du possessif collée (« Grey's » → « greys »), élision
     // séparée (« d'Amélie » → « d amelie », « L'Âme » → « l ame »), autre
     // ponctuation = espace (« Monte-Cristo » → « monte cristo »), accents

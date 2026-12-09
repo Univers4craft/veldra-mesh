@@ -22,6 +22,7 @@
 //!   « Chercher chez les autres Veldra »).
 
 mod search;
+mod titles;
 mod xml;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddrV4};
