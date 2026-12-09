@@ -16,6 +16,10 @@ on:
   push:
   workflow_dispatch:
 
+env:
+  # Minimum line coverage of veldra-core + veldrad (cargo llvm-cov). Only goes up.
+  COVERAGE_MIN: 60
+
 jobs:
   linux:
     runs-on: linux
@@ -43,6 +47,56 @@ jobs:
       - name: cargo test (veldra-core + veldrad)
         if: steps.tri.outputs.tester != 'non'
         run: cargo test --locked -p veldra-core -p veldrad --no-fail-fast
+
+  # Commit messages follow Conventional Commits (CONTRIBUTING.md).
+  commits:
+    runs-on: linux
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the branch and dev
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          git config --global --add safe.directory '*'
+          git init -q .
+          url="${{ forgejo.server_url }}/${{ forgejo.repository }}.git"
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q "$url" \
+            "+refs/heads/dev:refs/remotes/origin/dev" "${{ forgejo.ref }}"
+          git checkout -q --force FETCH_HEAD
+      - name: Check commit messages
+        run: |
+          sh tools/ci/check-commits.sh origin/dev
+
+  # Line coverage, fails under COVERAGE_MIN.
+  coverage:
+    runs-on: linux
+    timeout-minutes: 120
+    steps:
+      - name: Fetch the code
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          git config --global --add safe.directory '*'
+          git init -q .
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
+            "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          git checkout -q --force FETCH_HEAD
+      - name: cargo llvm-cov (veldra-core + veldrad)
+        run: |
+          set -eu
+          rustup component add llvm-tools-preview
+          # Prebuilt cargo-llvm-cov, kept in the cached target volume.
+          bin=/ci-target/tools/bin
+          if [ ! -x "$bin/cargo-llvm-cov" ]; then
+            mkdir -p "$bin"
+            curl -LsSf https://github.com/taiki-e/cargo-llvm-cov/releases/latest/download/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz \
+              | tar xzf - -C "$bin"
+          fi
+          export PATH="$bin:$PATH" CARGO_TARGET_DIR=/ci-target/coverage
+          cargo llvm-cov --locked -p veldra-core -p veldrad --no-fail-fast \
+            --summary-only --fail-under-lines "$COVERAGE_MIN"
 
   windows:
     runs-on: windows

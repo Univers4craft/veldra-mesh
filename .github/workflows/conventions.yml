@@ -1,0 +1,42 @@
+# Checks for pull requests from contributors (CONTRIBUTING.md):
+# commit messages follow Conventional Commits, and line coverage of
+# veldra-core + veldrad stays above the threshold.
+# The maintainers' own batch is also tested on Linux and Windows machines
+# before it reaches GitHub (docs/HOW-WE-WORK.md).
+name: Conventions
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Keep in step with .forgejo/workflows/tests.yml. Only goes up.
+  COVERAGE_MIN: 60
+
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check commit messages
+        run: sh tools/ci/check-commits.sh "${{ github.event.pull_request.base.sha }}"
+
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev libdbus-1-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: cargo llvm-cov (veldra-core + veldrad)
+        run: |
+          cargo llvm-cov --locked -p veldra-core -p veldrad --no-fail-fast \
+            --summary-only --fail-under-lines "$COVERAGE_MIN"
