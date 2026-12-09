@@ -118,6 +118,9 @@ impl Engine {
         disk::raise_open_files_limit();
         let dir = settings.download_dir.clone();
         let prepared = recovery::prepare(&torrents_dir);
+        // Partage dont un fichier a disparu : son torrent ne doit pas rester
+        // orphelin dans la session (il recréerait le fichier, voir là).
+        recovery::forget_unreadable_shares(&torrents_dir, &shares);
         // Les téléchargements mis de côté sont recherchés après : on garde
         // leurs restes.
         let keep: HashSet<String> = shares

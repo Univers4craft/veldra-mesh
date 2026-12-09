@@ -40,6 +40,15 @@
       Abort "Installateur ARM64 sur un PC non ARM."
     ${EndIf}
   !endif
+  ; Le service (veldrad.exe) tourne à part de la fenêtre : l'installateur ne
+  ; ferme que veldra.exe. Resté ouvert, veldrad.exe ne pouvait pas être
+  ; remplacé ; en installation silencieuse (/S), l'erreur passait inaperçue :
+  ; Windows affichait la nouvelle version, mais l'ancien service restait en
+  ; place. On l'arrête donc avant de copier les fichiers (installation par
+  ; utilisateur : seuls les processus de ce compte sont touchés).
+  nsExec::Exec 'taskkill /F /IM veldrad.exe'
+  Pop $0
+  Sleep 1000
   Pop $1
   Pop $0
 !macroend
