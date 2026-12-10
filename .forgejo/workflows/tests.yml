@@ -51,7 +51,9 @@ jobs:
       RUSTC_WRAPPER: C:\ci\outils\sccache\sccache.exe
       SCCACHE_DIR: C:\ci\cache\sccache
       SCCACHE_CACHE_SIZE: 20G
-      CARGO_INCREMENTAL: "0"
+      # Compilation incrémentale gardée : avec le dossier target conservé,
+      # c'est elle qui rend rapide la recompilation du crate modifié (sccache
+      # sert alors aux dépendances et aux autres dossiers de la machine).
       CARGO_BUILD_JOBS: "4"
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
