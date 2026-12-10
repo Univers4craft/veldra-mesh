@@ -16,6 +16,8 @@ On release, that block becomes the version heading.
 - 🇬🇧 Shares: a file deleted from a shared folder (e.g. `createNFO.bat`) is no longer recreated, filled with zeros, on the next start; the Windows installer also stops the service before updating (#184).
 - 🇫🇷 Sécurité : SQLite embarqué mis à jour (rusqlite 0.41, SQLite 3.54) contre une lecture de mémoire non initialisée avec un fichier -wal piégé (RUSTSEC-2026-0459) ; p521 mis à jour (fuite possible de clé privée, utilisé par le SSH du serveur) (#192).
 - 🇬🇧 Security: bundled SQLite updated (rusqlite 0.41, SQLite 3.54) against an uninitialised memory read with a crafted -wal file (RUSTSEC-2026-0459); p521 updated (possible private key leak, used by the server's SSH) (#192).
+- 🇫🇷 Sécurité : un plugin ne peut plus atteindre le prototype de son espace de stockage (clé `__proto__` ou `constructor`) ; le guide Docker échappe les barres obliques inverses des chemins dans le `compose.yaml` généré (alertes CodeQL).
+- 🇬🇧 Security: a plugin can no longer reach the prototype of its storage (`__proto__` or `constructor` key); the Docker guide escapes backslashes of paths in the generated `compose.yaml` (CodeQL alerts).
 
 ### Projet · Project
 - 🇫🇷 Sécurité : contrôles automatiques à chaque push (cargo audit, cargo deny, clippy strict, CodeQL, hadolint, trivy) et fuzzing des entrées réseau ; serde_json mis à jour (3 failles RustSec) ([docs/SECURITE.md](docs/SECURITE.md)).

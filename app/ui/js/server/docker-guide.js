@@ -80,7 +80,7 @@ export function shareName(path, taken) {
 export function composeFile({ base, puid, pgid, folders, token }) {
     const taken = new Set();
     const shares = folders.map((path) => ({ path, name: shareName(path, taken) }));
-    const quote = (s) => (/[\s#"']/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s);
+    const quote = (s) => (/[\s#"'\\]/.test(s) ? `"${s.replace(/[\\"]/g, (c) => `\\${c}`)}"` : s);
     const dir = base === '.' ? '.' : base;
     const lines = [
         'services:',
