@@ -1,0 +1,31 @@
+# Recopie le suivi de GitHub (issues, étiquettes, jalons, PR fusionnées) dans
+# ce Forgejo et tient à jour la page de wiki « Feuille de route » (Idées /
+# Prévu / En cours / Fait). Toutes les 30 minutes, ou à la main.
+# Travail léger : runner Linux, pas la machine de test.
+name: Suivi
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  synchro:
+    runs-on: linux
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le script
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          git config --global --add safe.directory '*'
+          rm -rf suivi && git init -q suivi && cd suivi
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
+            "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.sha }}"
+          git checkout -q FETCH_HEAD -- outils/circuit/synchro-suivi.py
+      - name: Synchroniser GitHub → Forgejo
+        env:
+          FORGEJO_URL: ${{ forgejo.server_url }}
+          FORGEJO_DEPOT: ${{ forgejo.repository }}
+          FORGEJO_JETON: ${{ forgejo.token }}
+        run: python3 suivi/outils/circuit/synchro-suivi.py

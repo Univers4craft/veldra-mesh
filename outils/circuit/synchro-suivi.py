@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Recopie le suivi de GitHub vers le Forgejo de travail.
+
+Ce qui est recopié : étiquettes, jalons, issues (ouvertes et fermées, avec
+leur état et leurs étiquettes), et une page de wiki « Feuille de route » en
+quatre colonnes (Idées / Prévu / En cours / Fait) avec l'historique des PR
+fusionnées. GitHub reste la référence : ce script ne fait que recopier.
+
+Le statut d'une issue vient de ses étiquettes GitHub (idée, prévu, en cours,
+fait). Une issue fermée est « Fait ». Une issue ouverte sans statut est
+« Prévu ». Un fichier facultatif, ~/.config/veldra-circuit/suivi.json
+({"en_cours": [186, 188]}), force « En cours » pour les chantiers dont
+l'étiquette n'a pas pu être posée sur GitHub.
+
+Lancé toutes les 30 minutes par .forgejo/workflows/suivi.yml (variables
+FORGEJO_URL, FORGEJO_DEPOT, FORGEJO_JETON). À la main, il lit
+~/.config/veldra-circuit/env (FORGEJO_JETON_FICHIER + FORGEJO_JETON_CLE).
+GitHub (dépôt public, GITHUB_DEPOT, par défaut Veldra-opensource/veldra-mesh)
+est lu sans compte ; GITHUB_TOKEN facultatif.
+
+Usage : synchro-suivi.py [--essai]
+"""
+import base64
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CONF = os.path.expanduser("~/.config/veldra-circuit")
+MARQUE = "<!-- github:{} -->"
+STATUTS = [("idée", "Idées"), ("prévu", "Prévu"), ("en cours", "En cours"), ("fait", "Fait")]
+ESSAI = "--essai" in sys.argv
+
+
+def lire_env():
+    env = {k: v for k, v in os.environ.items() if k.startswith("FORGEJO_")}
+    if "FORGEJO_JETON" in env:
+        return env
+    with open(os.path.join(CONF, "env"), encoding="utf-8") as f:
+        for ligne in f:
+            ligne = ligne.strip()
+            if ligne and not ligne.startswith("#") and "=" in ligne:
+                k, v = ligne.split("=", 1)
+                env[k.strip()] = v.strip().strip('"')
+    return env
+
+
+ENV = lire_env()
+BASE = ENV["FORGEJO_URL"].rstrip("/")
+DEPOT = ENV["FORGEJO_DEPOT"]
+GITHUB = os.environ.get("GITHUB_DEPOT", "Veldra-opensource/veldra-mesh")
+
+
+def lire_jeton():
+    if ENV.get("FORGEJO_JETON"):
+        return ENV["FORGEJO_JETON"]
+    chemin = os.path.expanduser(ENV["FORGEJO_JETON_FICHIER"])
+    if not os.path.isabs(chemin):
+        chemin = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "..", chemin)
+    with open(chemin, encoding="utf-8") as f:
+        for ligne in f:
+            if ENV["FORGEJO_JETON_CLE"].lower() in ligne.lower():
+                return re.sub(r".*[:=] *", "", ligne.strip())
+    raise SystemExit("jeton Forgejo introuvable")
+
+
+JETON = lire_jeton()
+
+
+def fj(methode, chemin, donnees=None):
+    url = f"{BASE}/api/v1{chemin}"
+    if ESSAI and methode != "GET":
+        print(f"[essai] {methode} {chemin}")
+        return {}
+    corps = json.dumps(donnees).encode() if donnees is not None else None
+    req = urllib.request.Request(url, data=corps, method=methode, headers={
+        "Authorization": f"token {JETON}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            texte = r.read()
+            return json.loads(texte) if texte else {}
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and methode == "GET":
+            return None
+        raise SystemExit(f"Forgejo {methode} {chemin} : {e.code} {e.read()[:300]!r}")
+
+
+def fj_tout(chemin):
+    page, tout = 1, []
+    sep = "&" if "?" in chemin else "?"
+    while True:
+        lot = fj("GET", f"{chemin}{sep}limit=50&page={page}") or []
+        tout += lot
+        if len(lot) < 50:
+            return tout
+        page += 1
+
+
+def gh(chemin):
+    """Lit toutes les pages d'une liste de l'API GitHub."""
+    tout, url = [], f"https://api.github.com/{chemin}"
+    entetes = {"Accept": "application/vnd.github+json", "User-Agent": "veldra-synchro-suivi"}
+    if os.environ.get("GITHUB_TOKEN"):
+        entetes["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
+    while url:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=entetes), timeout=30) as r:
+            tout += json.loads(r.read())
+            suivant = re.search(r'<([^>]+)>; rel="next"', r.headers.get("Link") or "")
+            url = suivant.group(1) if suivant else None
+    return tout
+
+
+def synchro_etiquettes():
+    locales = {e["name"]: e for e in fj_tout(f"/repos/{DEPOT}/labels")}
+    for e in gh(f"repos/{GITHUB}/labels?per_page=100"):
+        voulu = {"name": e["name"], "color": "#" + e["color"], "description": e.get("description") or ""}
+        loc = locales.get(e["name"])
+        if not loc:
+            locales[e["name"]] = fj("POST", f"/repos/{DEPOT}/labels", voulu) or {"id": None, **voulu}
+            print(f"étiquette créée : {e['name']}")
+        elif loc["color"].lstrip("#").lower() != e["color"].lower() or (loc.get("description") or "") != voulu["description"]:
+            fj("PATCH", f"/repos/{DEPOT}/labels/{loc['id']}", voulu)
+    return {n: e.get("id") for n, e in locales.items()}
+
+
+def synchro_jalons():
+    locaux = {m["title"]: m for m in fj_tout(f"/repos/{DEPOT}/milestones?state=all")}
+    for m in gh(f"repos/{GITHUB}/milestones?state=all&per_page=100"):
+        voulu = {"title": m["title"], "description": m.get("description") or "", "state": m["state"],
+                 "due_on": m.get("due_on")}
+        loc = locaux.get(m["title"])
+        if not loc:
+            locaux[m["title"]] = fj("POST", f"/repos/{DEPOT}/milestones", voulu) or {"id": None}
+            print(f"jalon créé : {m['title']}")
+        elif loc.get("state") != m["state"] or (loc.get("description") or "") != voulu["description"]:
+            fj("PATCH", f"/repos/{DEPOT}/milestones/{loc['id']}", voulu)
+    return {t: m.get("id") for t, m in locaux.items()}
+
+
+def statut(issue, forces):
+    if issue["state"] == "closed":
+        return "Fait"
+    noms = {l["name"] for l in issue["labels"]}
+    if issue["number"] in forces:
+        return "En cours"
+    for etiquette, colonne in reversed(STATUTS):
+        if etiquette in noms:
+            return colonne
+    return "Prévu"
+
+
+def synchro_issues(etiquettes, jalons, forces):
+    locales = {}
+    for i in fj_tout(f"/repos/{DEPOT}/issues?state=all&type=issues"):
+        corps = i.get("body") or ""
+        if "<!-- github:" in corps:
+            num = int(corps.split("<!-- github:", 1)[1].split(" ", 1)[0])
+            locales[num] = i
+    resultat = []
+    for i in sorted(gh(f"repos/{GITHUB}/issues?state=all&per_page=100"), key=lambda x: x["number"]):
+        if "pull_request" in i:
+            continue
+        num = i["number"]
+        titre = f"[GH#{num}] {i['title']}"
+        corps = (f"Issue GitHub : {i['html_url']} (recopiée automatiquement, "
+                 f"à modifier sur GitHub)\n\n---\n\n{i.get('body') or ''}\n\n{MARQUE.format(num)}")
+        ids = sorted(etiquettes[l["name"]] for l in i["labels"] if etiquettes.get(l["name"]))
+        jalon = jalons.get(i["milestone"]["title"]) if i.get("milestone") else None
+        loc = locales.get(num)
+        if not loc:
+            loc = fj("POST", f"/repos/{DEPOT}/issues",
+                     {"title": titre, "body": corps, "labels": ids, "milestone": jalon}) or {}
+            print(f"issue recopiée : #{num} {i['title']}")
+            if loc and i["state"] == "closed":
+                fj("PATCH", f"/repos/{DEPOT}/issues/{loc['number']}", {"state": "closed"})
+        else:
+            maj = {}
+            if loc["title"] != titre:
+                maj["title"] = titre
+            if (loc.get("body") or "") != corps:
+                maj["body"] = corps
+            if loc["state"] != i["state"]:
+                maj["state"] = i["state"]
+            if (loc.get("milestone") or {}).get("id") != jalon:
+                maj["milestone"] = jalon or 0
+            if maj:
+                fj("PATCH", f"/repos/{DEPOT}/issues/{loc['number']}", maj)
+                print(f"issue mise à jour : #{num} ({', '.join(maj)})")
+            if sorted(l["id"] for l in loc.get("labels") or []) != ids:
+                fj("PUT", f"/repos/{DEPOT}/issues/{loc['number']}/labels", {"labels": ids})
+        resultat.append((i, loc.get("number"), statut(i, forces)))
+    return resultat
+
+
+def page_feuille_de_route(issues, prs):
+    lignes = ["# Feuille de route", "",
+              "Recopiée automatiquement depuis GitHub (outils/circuit/synchro-suivi.py). "
+              "Pour changer quelque chose, modifier l'issue sur GitHub.", ""]
+    for _, colonne in STATUTS:
+        lot = [x for x in issues if x[2] == colonne]
+        if colonne == "Fait":
+            lot = sorted(lot, key=lambda x: x[0].get("closed_at") or "", reverse=True)[:40]
+        lignes += [f"## {colonne} ({len([x for x in issues if x[2] == colonne])})", ""]
+        if not lot:
+            lignes += ["_Rien pour l'instant._", ""]
+            continue
+        for i, local, _ in lot:
+            noms = ", ".join(l["name"] for l in i["labels"]
+                             if l["name"] not in ("idée", "prévu", "en cours", "fait", "feuille de route"))
+            lien_local = f"[#{local}](../issues/{local})" if local else ""
+            lignes.append(f"- {lien_local} {i['title']} · [GitHub #{i['number']}]({i['html_url']})"
+                          + (f" · _{noms}_" if noms else ""))
+        lignes.append("")
+    lignes += ["## Dernières PR fusionnées sur GitHub", ""]
+    for p in prs[:40]:
+        lignes.append(f"- {p['mergedAt'][:10]} · [#{p['number']}]({p['url']}) {p['title']}")
+    return "\n".join(lignes) + "\n"
+
+
+def ecrire_wiki(titre, contenu):
+    b64 = base64.b64encode(contenu.encode()).decode()
+    nom = urllib.parse.quote(titre.replace(" ", "-"))
+    actuelle = fj("GET", f"/repos/{DEPOT}/wiki/page/{nom}")
+    if actuelle is None:
+        fj("POST", f"/repos/{DEPOT}/wiki/new",
+           {"title": titre, "content_base64": b64, "message": "Feuille de route (synchro GitHub)"})
+        print(f"page de wiki créée : {titre}")
+    elif base64.b64decode(actuelle.get("content_base64") or "").decode() != contenu:
+        fj("PATCH", f"/repos/{DEPOT}/wiki/page/{nom}",
+           {"title": titre, "content_base64": b64, "message": "Feuille de route (synchro GitHub)"})
+        print(f"page de wiki mise à jour : {titre}")
+
+
+def main():
+    forces = set()
+    chemin = os.path.join(CONF, "suivi.json")
+    if os.path.exists(chemin):
+        with open(chemin, encoding="utf-8") as f:
+            forces = set(json.load(f).get("en_cours", []))
+    fj("PATCH", f"/repos/{DEPOT}", {"has_issues": True, "has_wiki": True})
+    etiquettes = synchro_etiquettes()
+    jalons = synchro_jalons()
+    issues = synchro_issues(etiquettes, jalons, forces)
+    with urllib.request.urlopen(urllib.request.Request(
+            f"https://api.github.com/repos/{GITHUB}/pulls?state=closed&sort=updated&direction=desc&per_page=100",
+            headers={"User-Agent": "veldra-synchro-suivi"}), timeout=30) as r:
+        prs = [{"number": p["number"], "title": p["title"], "url": p["html_url"], "mergedAt": p["merged_at"]}
+               for p in json.loads(r.read()) if p.get("merged_at")]
+    prs.sort(key=lambda p: p["mergedAt"], reverse=True)
+    contenu = page_feuille_de_route(issues, prs)
+    ecrire_wiki("Feuille de route", contenu)
+    ecrire_wiki("Home", "# Veldra Mesh : dépôt de travail\n\n"
+                "- [Feuille de route](Feuille-de-route) : idées, prévu, en cours, fait (recopiée de GitHub)\n"
+                "- Organisation : docs/ORGANISATION.md dans le code\n")
+    print(f"Synchro terminée : {len(issues)} issues, {len(prs)} PR fusionnées.")
+
+
+if __name__ == "__main__":
+    main()
