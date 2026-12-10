@@ -62,8 +62,8 @@ jobs:
           git init -q .
           url="${{ forgejo.server_url }}/${{ forgejo.repository }}.git"
           git -c http.extraHeader="Authorization: token $JETON" fetch -q "$url" \
-            "+refs/heads/dev:refs/remotes/origin/dev" "${{ forgejo.ref }}"
-          git checkout -q --force FETCH_HEAD
+            "+refs/heads/dev:refs/remotes/origin/dev" "+${{ forgejo.ref }}:refs/remotes/origin/tested"
+          git checkout -q --force origin/tested
       - name: Check commit messages
         run: |
           sh tools/ci/check-commits.sh origin/dev
