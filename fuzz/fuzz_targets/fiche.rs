@@ -4,16 +4,16 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use veldra_core::fiche::Fiche;
+use veldra_core::listing::Listing;
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(fiche) = serde_json::from_slice::<Fiche>(data) else {
+    let Ok(fiche) = serde_json::from_slice::<Listing>(data) else {
         return;
     };
     let _ = fiche.id();
     let _ = veldra_core::genres::genres_of(&fiche.body);
     if fiche.verify().is_ok() {
-        let again: Fiche = serde_json::from_slice(&serde_json::to_vec(&fiche).unwrap()).unwrap();
+        let again: Listing = serde_json::from_slice(&serde_json::to_vec(&fiche).unwrap()).unwrap();
         assert!(again.verify().is_ok(), "fiche valide refusée après aller-retour");
     }
 });

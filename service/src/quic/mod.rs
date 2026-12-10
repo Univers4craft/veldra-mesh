@@ -397,7 +397,7 @@ impl Quic {
             .lock()
             .map(|s| s.dir.listing(me.clone(), now()))
             .unwrap_or(DirectoryPage {
-                me: me,
+                me,
                 peers: Vec::new(),
                 relays: Vec::new(),
             })

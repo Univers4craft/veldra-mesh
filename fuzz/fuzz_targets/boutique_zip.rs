@@ -3,7 +3,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use veldra_core::boutique::{plugin, sniff, zip};
+use veldra_core::shop::{plugin, sniff, zip};
 
 fuzz_target!(|data: &[u8]| {
     let _ = sniff(data);
