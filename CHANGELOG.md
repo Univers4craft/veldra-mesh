@@ -8,6 +8,8 @@ On release, that block becomes the version heading.
 ## Non publié · Unreleased
 
 ### Corrections · Fixes
+- 🇫🇷 Torznab : Prowlarr accepte maintenant Veldra Mesh comme indexeur ; une recherche sans mot renvoie les dernières fiches, comme un flux RSS (#209).
+- 🇬🇧 Torznab: Prowlarr now accepts Veldra Mesh as an indexer; a search with no words returns the latest listings, like an RSS feed (#209).
 - 🇫🇷 Catalogue : la recherche par années triée par titre est instantanée sur un gros catalogue (2,3 s → quelques ms sur 100 000 fiches) (#200).
 - 🇬🇧 Catalogue: searching by years sorted by title is instant on a big catalogue (2.3 s → a few ms on 100,000 listings) (#200).
 - 🇫🇷 Interface : le chat, la carte « Sources du catalogue » et les choix UPnP / source des mises à jour ne sont plus écrasés à côté du panneau de droite ; sur la page web d'un serveur, Torznab s'affiche après la connexion au lieu de « Session expirée » (#205, #206).

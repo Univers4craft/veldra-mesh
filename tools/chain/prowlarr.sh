@@ -91,7 +91,7 @@ else
 fi
 
 r="$(pr POST /indexer "$good")"
-ID="$(echo "$r" | body | jq -r .id)"
+ID="$(echo "$r" | body | jq -r '.id? // empty' 2>/dev/null)"
 if [ "$(echo "$r" | code)" = 201 ] || [ "$(echo "$r" | code)" = 200 ]; then
     ok "indexer saved (id $ID)"
     r="$(pr GET "/search?query=lumi%C3%A8re&type=search&indexerIds=$ID&limit=100")"

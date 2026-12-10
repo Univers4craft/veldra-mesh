@@ -233,6 +233,13 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
 /// Reine des Neiges 2"). Order: listings of the work, of the requested title, of
 /// its variants, then of the work's TMDB titles and their variants.
 fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), String> {
+    // Nothing to look for (no title, work or IMDb id): the latest listings,
+    // like the RSS feed of any Torznab indexer. Prowlarr's connection test
+    // sends exactly this and refuses an indexer that returns nothing.
+    if plan.text.is_empty() && plan.work.is_none() && plan.imdb.is_none() {
+        let latest = collect(ctx, plan)?;
+        return Ok((latest.ids, latest.exact));
+    }
     // Without title or work (IMDb alone), the whole catalogue would answer.
     let first = if plan.text.is_empty() && plan.work.is_none() {
         Collected::default()
@@ -539,6 +546,14 @@ mod tests {
         assert_eq!(names("t=search&q=zorglub&limit=1&offset=1").len(), 1);
         let found = run(&ctx, &Ask::parse("t=search&q=zorglub&limit=1")).unwrap();
         assert_eq!(found.total, 4);
+        // Nothing asked (Prowlarr's connection test, RSS feeds): the latest
+        // listings, newest first, in the requested categories.
+        let latest = names("t=search");
+        assert!(latest.len() >= 4);
+        assert_eq!(latest[0], "Zorglub");
+        assert_eq!(names("t=search&limit=2").len(), 2);
+        assert_eq!(names("t=search&cat=5000")[0], "Zorglub.S02E01.720p");
+        assert!(names("t=search&cat=6000").is_empty());
         // Listing without a TMDB identifier: Radarr sends it with the title.
         assert_eq!(names("t=movie&q=zorglub&tmdbid=438631"), vec!["Zorglub"]);
         // "Frozen II" finds "Frozen 2", and the reverse.
