@@ -77,8 +77,15 @@ async function openView(page, view) {
     return true;
 }
 
+// The pointer is parked in a corner (no hover effect left on a menu entry)
+// and passing notices are hidden: both change from one run to the next.
 async function shot(page, name) {
-    await expect(page).toHaveScreenshot(`${name}.png`, { mask: moving(page) });
+    const { width, height } = page.viewportSize();
+    await page.mouse.move(width - 4, height - 4);
+    await page.waitForTimeout(200);
+    await expect(page).toHaveScreenshot(`${name}.png`, {
+        mask: [...moving(page), page.locator('[data-toasts]')],
+    });
 }
 
 test('visual: every main page, light and dark, wide and narrow', async ({ page }) => {
@@ -152,7 +159,7 @@ test('sign in, search, listing, language', async ({ page }) => {
         await signIn(page);
         await expect(page.locator('a[data-view-link="catalogue"]')).toContainText('Catalogue');
         await page.waitForTimeout(1500);
-        await expect(page).toHaveScreenshot('1-accueil.png', { mask: moving(page) });
+        await shot(page, '1-accueil');
     });
 
     await test.step('search', async () => {
@@ -163,7 +170,7 @@ test('sign in, search, listing, language', async ({ page }) => {
         expect(await cards.count()).toBeGreaterThan(5);
         await expect(cards.first().locator('.poster-card__title')).toContainText('lumière');
         await page.waitForTimeout(1000);
-        await expect(page).toHaveScreenshot('2-recherche.png', { mask: moving(page) });
+        await shot(page, '2-recherche');
     });
 
     await test.step('open a listing', async () => {
@@ -174,7 +181,7 @@ test('sign in, search, listing, language', async ({ page }) => {
         await expect(dialog).toBeVisible({ timeout: 30_000 });
         await expect(dialog.locator('[data-listing-body]')).toContainText(title);
         await page.waitForTimeout(1000);
-        await expect(page).toHaveScreenshot('3-fiche.png', { mask: moving(page) });
+        await shot(page, '3-fiche');
         await dialog.locator('[data-close]').first().click();
         await expect(dialog).toBeHidden();
     });
@@ -192,7 +199,7 @@ test('sign in, search, listing, language', async ({ page }) => {
         await expect(page.locator('a[data-view-link="accueil"]')).toContainText('Home', { timeout: 30_000 });
         await expect(page.locator('a[data-view-link="partages"]')).toContainText('My shares');
         await page.waitForTimeout(1500);
-        await expect(page).toHaveScreenshot('4-anglais.png', { mask: moving(page) });
+        await shot(page, '4-anglais');
     });
 
     expect(errors, 'script errors in the console').toEqual([]);
