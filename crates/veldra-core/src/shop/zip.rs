@@ -75,7 +75,7 @@ impl<'a> Archive<'a> {
         }
         if dir_start
             .checked_add(dir_size)
-            .map_or(true, |end| end > eocd)
+            .is_none_or(|end| end > eocd)
         {
             return Err(BAD);
         }

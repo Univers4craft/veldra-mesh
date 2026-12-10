@@ -89,7 +89,7 @@ fn best(json: &Value, title: &str) -> Option<(String, f64)> {
     json["items"]
         .as_array()?
         .iter()
-        .filter(|i| i["type"].as_str().map_or(true, |t| t == "app"))
+        .filter(|i| i["type"].as_str().is_none_or(|t| t == "app"))
         .filter_map(|i| {
             let name = i["name"].as_str()?;
             // Soundtrack, artbook, bonus content: not the game itself.

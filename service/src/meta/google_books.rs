@@ -63,7 +63,7 @@ fn best(json: &Value, title: &str) -> Option<Info> {
     };
     let mut best: Option<&Value> = None;
     for item in candidates {
-        if best.map_or(true, |b| rank(&item) > rank(&b)) {
+        if best.is_none_or(|b| rank(&item) > rank(&b)) {
             best = Some(item);
         }
     }

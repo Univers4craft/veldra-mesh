@@ -673,7 +673,7 @@ fn active_origins(s: &CatalogueSources) -> Vec<String> {
 
 /// True if no read took place or if the last one dates from `secs`.
 fn due(last: Option<u64>, secs: u64) -> bool {
-    last.map_or(true, |t| text::now().saturating_sub(t) >= secs)
+    last.is_none_or(|t| text::now().saturating_sub(t) >= secs)
 }
 
 fn last_run_file() -> std::path::PathBuf {

@@ -42,7 +42,7 @@ fn best(json: &Value, artist: Option<&str>, album: &str) -> Option<Info> {
     json["results"].as_array()?.iter().find_map(|r| {
         let title = r["collectionName"].as_str()?;
         let credit = r["artistName"].as_str().unwrap_or_default();
-        if !artist.map_or(true, |a| artist_close(a, credit))
+        if !artist.is_none_or(|a| artist_close(a, credit))
             || similarity(album, &bare_album(title)) < 0.7
         {
             return None;

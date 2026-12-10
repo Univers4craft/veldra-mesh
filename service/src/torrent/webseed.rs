@@ -122,10 +122,7 @@ pub fn layout(torrent: &[u8]) -> anyhow::Result<Option<Layout>> {
         .ok_or_else(|| anyhow::anyhow!("taille des morceaux absente"))?;
     let pieces = bytes("pieces").ok_or_else(|| anyhow::anyhow!("empreintes absentes"))?;
     anyhow::ensure!(pieces.len() % 20 == 0, "empreintes illisibles");
-    let hashes: Vec<[u8; 20]> = pieces
-        .chunks_exact(20)
-        .map(|c| c.try_into().expect("20 bytes"))
-        .collect();
+    let hashes: Vec<[u8; 20]> = pieces.as_chunks::<20>().0.to_vec();
 
     let mut files = Vec::new();
     let mut offset = 0u64;

@@ -162,7 +162,7 @@ impl ChatMessage {
     pub fn is_valid(&self, now: u64) -> bool {
         is_id(&self.id)
             && room_accepts(&self.room, self.attachment.as_ref())
-            && self.reply_to.as_deref().map_or(true, is_id)
+            && self.reply_to.as_deref().is_none_or(is_id)
             && crate::pseudo::validate(&self.pseudo).is_ok()
             && text_ok(&self.text, self.attachment.as_ref())
             && self.sent_at <= now + CLOCK_SKEW
@@ -274,7 +274,7 @@ impl DirectMessage {
         let m: Self = serde_json::from_slice(&plain).ok()?;
         let ok = (m.to == me || m.from == me)
             && is_id(&m.id)
-            && m.reply_to.as_deref().map_or(true, is_id)
+            && m.reply_to.as_deref().is_none_or(is_id)
             && text_ok(&m.text, m.attachment.as_ref())
             && verify_hex(&m.from, &m.signed_bytes(), &m.sig);
         ok.then_some(m)
@@ -331,7 +331,7 @@ fn clean_text(text: &str, attachment: Option<&Attachment>) -> Result<String, Mes
 fn text_ok(text: &str, attachment: Option<&Attachment>) -> bool {
     (attachment.is_some() || !text.trim().is_empty())
         && text.chars().count() <= MAX_TEXT
-        && attachment.map_or(true, Attachment::is_valid)
+        && attachment.is_none_or(Attachment::is_valid)
 }
 
 /// Signed bytes: a prefix specific to each kind of message (a

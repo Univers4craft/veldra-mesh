@@ -102,7 +102,7 @@ fn best(json: &Value, artist: Option<&str>, album: &str) -> Option<Info> {
     json["release-groups"].as_array()?.iter().find_map(|g| {
         let title = g["title"].as_str()?;
         let credit = g["artist-credit"][0]["name"].as_str().unwrap_or_default();
-        let artist_ok = artist.map_or(true, |a| similarity(a, credit) >= 0.6);
+        let artist_ok = artist.is_none_or(|a| similarity(a, credit) >= 0.6);
         if g["score"].as_u64().unwrap_or(0) < 90 || similarity(album, title) < 0.7 || !artist_ok {
             return None;
         }

@@ -120,7 +120,8 @@ pub struct Match {
 }
 
 /// Analyzes `dir`: its works, their type and their neighboring .torrent. `None` if
-/// the folder is unreadable.
+/// the folder is unreadable. Only the tests use it.
+#[cfg(test)]
 pub fn analyse(dir: &Path) -> Option<Analysis> {
     let start = Instant::now();
     let mut items = items(dir)?;

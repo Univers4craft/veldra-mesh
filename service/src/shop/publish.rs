@@ -145,7 +145,7 @@ impl Shop {
                 store.software.insert(item.body.id.clone(), mine);
                 None
             } else {
-                let auto = store.installed.get(&item.body.id).map_or(true, |i| i.auto);
+                let auto = store.installed.get(&item.body.id).is_none_or(|i| i.auto);
                 let old = store
                     .installed
                     .insert(item.body.id.clone(), Installed::of(&item, auto));

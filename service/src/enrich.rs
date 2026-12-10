@@ -215,7 +215,7 @@ async fn recheck_folders(
                 continue;
             };
             let cat = lock(catalogue)?;
-            if found.as_ref().map_or(true, |f| f.id != old) {
+            if found.as_ref().is_none_or(|f| f.id != old) {
                 let mut body = strip_tmdb(listing.body.clone(), &raw);
                 if let Some(found) = &found {
                     apply(&mut body, found);
