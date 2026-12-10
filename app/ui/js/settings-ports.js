@@ -1,16 +1,16 @@
-/** Réglages > Réseau : ouverture des ports. */
+/** Settings > Network: opening the ports. */
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { errorMessage, toast } from './ui.js';
 import { PORT_MAX, PORT_MIN, parsePort } from './port-field.js';
 
 /**
- * Ouverture des ports : automatique (UPnP) ou manuelle. Un changement de
- * port ne s'applique qu'au redémarrage du service, proposé aussitôt.
+ * Opening the ports: automatic (UPnP) or manual. A port
+ * change only applies when the service restarts, offered right away.
  */
 export function bindPorts(form, save, settings) {
     const f = form.elements;
-    let running = null; // ports (et mot de réseau) du service en cours
+    let running = null; // ports (and network word) of the running service
     const portsOf = (n) => [n.torrent_port, n.fiche_port, n.dht_port, n.rendezvous_key].join();
 
     const show = (n) => {
@@ -24,9 +24,9 @@ export function bindPorts(form, save, settings) {
     const PORT_FIELDS = ['torrent_port', 'fiche_port', 'dht_port'];
     const error = form.querySelector('[data-ports-error]');
     /**
-     * Ports lus dans les champs, ou null (champ fautif signalé) si l'un est
-     * invalide. `tidy` réécrit le champ nettoyé ; pas pendant la frappe :
-     * changer la valeur par script empêcherait l'événement « change ».
+     * Ports read from the fields, or null (faulty field flagged) if one is
+     * invalid. `tidy` rewrites the cleaned field; not while typing:
+     * changing the value by script would prevent the "change" event.
      */
     const readPorts = (tidy) => {
         const ports = {};
@@ -35,7 +35,7 @@ export function bindPorts(form, save, settings) {
             const port = parsePort(f[name].value);
             f[name].setAttribute('aria-invalid', String(port === null));
             if (port === null) bad ??= f[name];
-            else if (tidy) f[name].value = String(port); // « 47 813⏎ » collé devient « 47813 »
+            else if (tidy) f[name].value = String(port); // "47 813⏎" pasted becomes "47813"
             ports[name] = port;
         }
         error.hidden = !bad;
@@ -49,7 +49,7 @@ export function bindPorts(form, save, settings) {
     }
 
     form.addEventListener('change', async () => {
-        // Port vide ou invalide : rien n'est envoyé tant qu'il n'est pas corrigé.
+        // Empty or invalid port: nothing is sent until it is fixed.
         const ports = readPorts(true);
         if (!ports) return;
         await save({
@@ -64,18 +64,18 @@ export function bindPorts(form, save, settings) {
     });
     form.addEventListener('submit', (event) => event.preventDefault());
 
-    // Pare-feu détecté sur ce PC : « ufw », « firewalld », « windows »,
-    // « aucun », ou null tant qu'on ne sait pas.
+    // Firewall detected on this PC: "ufw", "firewalld", "windows",
+    // "none", or null while unknown.
     let firewallKind = null;
 
-    /** Consigne pour le pare-feu de ce PC, selon le système : jamais de commande ufw sous Windows. */
+    /** Instruction for this PC's firewall, depending on the system: never a ufw command on Windows. */
     const showFirewallHint = (n) => {
         const text = form.querySelector('[data-ports-firewall]');
         const command = form.querySelector('[data-ports-command]');
         const hint = FIREWALL_HINTS[firewallKind] ?? FIREWALL_HINTS.inconnu;
         text.hidden = !hint.key;
         if (hint.key) {
-            text.dataset.i18n = hint.key; // gardée si la langue change
+            text.dataset.i18n = hint.key; // kept if the language changes
             text.textContent = t(hint.key);
         }
         command.hidden = !hint.command;
@@ -86,7 +86,7 @@ export function bindPorts(form, save, settings) {
     const showFirewall = async () => {
         try {
             const state = await api.firewallState();
-            // Page web du serveur : pas de pare-feu de « ce PC » à régler.
+            // Server web page: no "this PC" firewall to configure.
             firewallKind = state.kind ?? null;
             firewall.hidden = !state.kind || state.kind === 'aucun';
             if (state.kind) form.querySelector('[data-firewall-text]').textContent = t(`set.firewallKind.${state.kind}`);
@@ -124,7 +124,7 @@ export function bindPorts(form, save, settings) {
     });
 
     return {
-        /** `initial` : réglages lus à l'ouverture, donc ceux du service en cours. */
+        /** `initial`: settings read on opening, so those of the running service. */
         fill(s, initial = false) {
             if (!s) return;
             if (initial && running === null) running = portsOf(s.network);
@@ -142,9 +142,9 @@ export function bindPorts(form, save, settings) {
 }
 
 /**
- * Pare-feu de ce PC, en mode manuel : une phrase et, sous Linux, la commande
- * à taper. Windows a le bouton « Autoriser dans le pare-feu » ; sans pare-feu
- * actif, rien à faire.
+ * This PC's firewall, in manual mode: a sentence and, on Linux, the command
+ * to type. Windows has the "Allow in the firewall" button; without an active
+ * firewall, nothing to do.
  */
 const FIREWALL_HINTS = {
     ufw: {

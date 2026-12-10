@@ -1,5 +1,5 @@
-/* Fiche détaillée du catalogue. */
-/* Blocs communs (js/fiche-parts.js) */
+/* Catalogue listing details. */
+/* Shared blocks (js/listing-parts.js) */
 .fp-muted { color: var(--color-text-muted); }
 .fp-ok { color: var(--color-success); }
 .fp-bad { color: var(--color-danger); }
@@ -64,14 +64,14 @@
 
 
 
-/* Mise en page « tableau de bord » (js/catalogue.js, ficheView) */
+/* "Dashboard" layout (js/catalogue.js, listingView) */
 .modal--listing { width: min(1280px, calc(100vw - 2 * var(--space-6))); }
 .modal--listing .modal__body { padding: var(--space-5); background: var(--color-background); }
 .fb-head { display: flex; justify-content: space-between; align-items: end; gap: var(--space-4); flex-wrap: wrap; padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-border); }
 .fb-title { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.01em; }
 .fb-head__tags { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .fb-cols { display: grid; grid-template-columns: 210px minmax(0, 1fr) 330px; gap: var(--space-4); align-items: start; }
-/* minmax(0, 1fr) : sans cela, la piste implicite prend la largeur min-content
+/* minmax(0, 1fr): without it, the implicit track takes the min-content width
    du contenu le plus large (nom de torrent sans espace) et les cartes de la
    colonne centrale débordent sous la colonne de droite. */
 .fb-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; min-width: 0; }
@@ -111,7 +111,7 @@
 .fp-recheck__note--ok { color: var(--color-success); }
 .fp-recheck__note--bad { color: var(--color-text-muted); }
 
-/* Bouton Télécharger + flèche « Où télécharger » */
+/* Download button + "Where to download" arrow */
 .dl-split { display: flex; width: 100%; }
 .dl-split__main { flex: 1; min-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
 .dl-split__label { display: grid; justify-items: start; line-height: 1.15; min-width: 0; }

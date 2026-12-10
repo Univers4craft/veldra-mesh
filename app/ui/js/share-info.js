@@ -1,14 +1,14 @@
 /**
- * Mes partages : résumé technique d'un partage (qualité, audio, langues…)
- * et fenêtre « Infos » avec tout ce que sa fiche publie, NFO compris.
- * Le NFO vient du .nfo trouvé dans le dossier partagé (voir service/src/nfo.rs).
+ * My shares: technical summary of a share (quality, audio, languages…)
+ * and "Info" window with everything its listing publishes, NFO included.
+ * The NFO comes from the .nfo found in the shared folder (see service/src/nfo.rs).
  */
 import { t } from './i18n.js';
 import { bindDialog, el, formatBytes, icon } from './ui.js';
 
 const TECH = ['resolution', 'codec', 'hdr', 'source', 'audio', 'langues', 'sous_titres', 'duree', 'debit', 'format', 'pistes', 'pages'];
 
-/** NFO recollé depuis les détails « nfo.1 », « nfo.2 »… */
+/** NFO reassembled from the "nfo.1", "nfo.2"… details. */
 export function nfoOf(media) {
     if (!media) return null;
     const parts = Object.keys(media)
@@ -19,7 +19,7 @@ export function nfoOf(media) {
     return parts.length ? parts.join('') : null;
 }
 
-/** « 1080p · HEVC 10 bits · AAC 5.1 · FR, EN » pour la ligne d'un partage. */
+/** "1080p · HEVC 10-bit · AAC 5.1 · FR, EN" for a share's row. */
 export function techSummary(state) {
     const m = state?.media ?? {};
     return ['resolution', 'codec', 'hdr', 'audio', 'langues'].map((k) => m[k]).filter(Boolean).join(' · ');
@@ -39,7 +39,7 @@ function ensureDialog() {
     return dialog;
 }
 
-/** Ouvre la fenêtre d'infos d'un partage. */
+/** Opens the info window of a share. */
 export function openShareInfo(share, state, name) {
     const d = ensureDialog();
     d.querySelector('.modal__title').textContent = name;

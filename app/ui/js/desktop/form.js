@@ -1,14 +1,14 @@
 /**
- * Briques communes aux fenêtres Personnaliser et Réglages du bureau : volets
- * avec navigation à gauche, groupes, cartes de réglages, interrupteurs,
- * choix segmentés et listes de cases à cocher.
+ * Building blocks shared by the Customize and Desktop Settings windows: panes
+ * with navigation on the left, groups, setting cards, switches,
+ * segmented choices and checkbox lists.
  */
 import { el, icon } from '../ui.js';
 
 /**
- * Remplit `body` de volets. `panes` : [{ id, icon, label, build }], où
- * `build()` renvoie le contenu du volet. Renvoie `redraw()`, qui reconstruit
- * le volet affiché.
+ * Fills `body` with panes. `panes`: [{ id, icon, label, build }], where
+ * `build()` returns the pane content. Returns `redraw()`, which rebuilds
+ * the displayed pane.
  */
 export function createPanes(body, panes, label) {
     let current = panes[0].id;
@@ -41,7 +41,7 @@ export function hint(text) {
     return el('p', { class: 'os-hint', text });
 }
 
-/** Libellé d'une ligne, avec une explication facultative dessous. */
+/** Label of a row, with an optional explanation below. */
 export function rowText(label, help) {
     return el('span', { class: 'os-row__text' },
         el('span', { class: 'os-row__label', text: label }),
@@ -59,7 +59,7 @@ export function switchRow(label, on, set, help) {
     return el('label', { class: 'switch os-row' }, rowText(label, help), box);
 }
 
-/** Choix exclusif. `options` : [[valeur, libellé]]. */
+/** Exclusive choice. `options`: [[value, label]]. */
 export function segment(options, current, set, label) {
     return el('div', { class: 'os-segment', role: 'group', 'aria-label': label },
         ...options.map(([value, text]) => el('button', {
@@ -68,7 +68,7 @@ export function segment(options, current, set, label) {
         })));
 }
 
-/** Cases à cocher. `items` : [[id, libellé]] ; `set(id, coché)`. */
+/** Checkboxes. `items`: [[id, label]]; `set(id, checked)`. */
 export function checks(items, isOn, set) {
     return el('div', { class: 'os-checks' }, ...items.map(([id, label]) => {
         const box = el('input', { type: 'checkbox' });
@@ -78,7 +78,7 @@ export function checks(items, isOn, set) {
     }));
 }
 
-/** `list` avec ou sans `id`, sans doublon. */
+/** `list` with or without `id`, without duplicates. */
 export function toggleIn(list, id, on) {
     const rest = list.filter((x) => x !== id);
     return on ? [...rest, id] : rest;

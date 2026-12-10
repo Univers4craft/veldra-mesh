@@ -1,4 +1,4 @@
-/* Ajouter un partage : choix des éléments d'un dossier, groupés par type,
+/* Add a share: choice of a folder's items, grouped by type,
    et association des .torrent existants (js/shares-pick.js). */
 
 .share-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -50,7 +50,7 @@
 .pick__row[data-checked="false"] .pick__title { color: var(--color-text-muted); }
 .pick__empty { padding: var(--space-4); color: var(--color-text-muted); text-align: center; }
 
-/* .torrent existants */
+/* Existing .torrent files */
 .pick-torrents { display: grid; gap: var(--space-3); }
 .pick-torrents__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .pick-torrents__list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -64,9 +64,9 @@
 .pick-torrent__match strong { color: var(--color-text); font-weight: 500; }
 .pick-torrent__select { min-height: 30px; max-width: 340px; padding-block: 0; font-size: 0.8rem; }
 
-/* La fenêtre garde son en-tête et son pied visibles : seul le corps défile. */
+/* The window keeps its header and footer visible: only the body scrolls. */
 .modal--pick[open] { display: flex; flex-direction: column; }
-/* `flex: 1` (base 0) écrase le formulaire à 0 px sous WebKitGTK quand la boîte a une hauteur auto : base auto. */
+/* `flex: 1` (basis 0) squashes the form to 0 px under WebKitGTK when the box has an auto height: basis auto. */
 .modal--pick > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .modal--pick .modal__body { flex: 1 1 auto; min-height: 0; }
 .modal__foot-note { margin-right: auto; align-self: center; }

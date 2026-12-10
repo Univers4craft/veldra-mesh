@@ -11,7 +11,7 @@
     animation: fade var(--duration-base) var(--easing);
 }
 
-/* Halos lumineux qui dérivent lentement derrière l'écran de connexion. */
+/* Glowing halos that drift slowly behind the login screen. */
 .auth::before,
 .auth::after {
     content: "";
@@ -55,7 +55,7 @@
 [data-motion="off"] .auth::before,
 [data-motion="off"] .auth::after { animation: none; }
 
-/* Onglet à part « Région et langue », au-dessus de Connexion / Créer un compte. */
+/* Separate tab "Region and language", above Sign in / Create an account. */
 .region-tab {
     display: flex;
     align-items: center;

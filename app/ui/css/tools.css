@@ -1,4 +1,4 @@
-/* Outils torrent et guide du partage légal (applications du bureau). */
+/* Torrent tools and legal sharing guide (desktop apps). */
 .tool { display: grid; gap: var(--space-3); align-content: start; }
 .tool-out { display: grid; gap: var(--space-2); }
 .tool-out:empty { display: none; }

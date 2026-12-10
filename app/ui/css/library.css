@@ -1,4 +1,4 @@
-/* Réglages › Téléchargements › rangement façon Plex / Jellyfin (library.js). */
+/* Settings › Downloads › Plex / Jellyfin-style organization (library.js). */
 .library { display: grid; gap: var(--space-3); }
 .library__body { display: grid; gap: var(--space-3); }
 .library__body[hidden] { display: none; }

@@ -1,7 +1,7 @@
 /**
- * Réglages › Serveur › Vue d'ensemble : les chiffres du relais (pairs,
- * fiches, joignable, mémoire, disque), un résumé de chaque réglage
- * important (un clic ouvre son onglet) et la fin du journal.
+ * Settings › Server › Overview: the relay's figures (peers,
+ * listings, reachable, memory, disk), a summary of each important
+ * setting (a click opens its tab) and the end of the log.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -62,7 +62,7 @@ export function relayOverview({ onTab }) {
         return new Date(secs * 1000).toLocaleTimeString(document.documentElement.lang || [], { hour: '2-digit', minute: '2-digit' });
     }
 
-    /** `state` : état du relais installé ; `conn` : connexion pilotée. */
+    /** `state`: state of the installed relay; `conn`: controlled connection. */
     async function show(state, conn, { reload = false } = {}) {
         const st = state.status;
         const c = state.config ?? {};
@@ -85,23 +85,23 @@ export function relayOverview({ onTab }) {
         if (reload || prefs === null) await loadExtras();
         const docker = conn?.kind === 'direct';
         const items = [];
-        // Page web.
+        // Web page.
         if (state.page_web) items.push(item('globe', 'blue', t('srv.sum.webOn'), t(`srv.web.way.${state.page_web_acces || 'reseau'}`), 'acces'));
         else items.push(item('globe', 'muted', t('srv.sum.webOff'), t('srv.sum.webOffHelp'), 'acces'));
-        // Mises à jour.
+        // Updates.
         const m = state.maj;
         const auto = c.maj?.auto !== false;
         if (m?.pending || (m?.serveur && m.serveur.build > m.build)) items.push(item('download', 'warn', t('srv.sum.updateReady'), t('srv.update.ready'), 'maj'));
         else items.push(item('package', auto ? 'teal' : 'muted', t(auto ? 'srv.sum.updateAuto' : 'srv.sum.updateManual'), auto ? t(c.maj?.nuit === false ? 'srv.update.asap' : 'srv.update.night') : t('srv.sum.updateManualHelp'), 'maj'));
-        // Veille des disques.
+        // Disk sleep.
         if (c.veille?.active) {
             const v = state.veille;
             items.push(item('clock', 'violet', t('srv.sum.diskSleepOn', { n: c.veille.every_hours }), v?.next_at ? t('srv.diskSleep.next', { time: time(v.next_at) }) : t('srv.diskSleep.title'), 'ressources'));
         } else items.push(item('clock', 'muted', t('srv.sum.diskSleepOff'), t('srv.sum.diskSleepOffHelp'), 'ressources'));
-        // Alertes.
+        // Alerts.
         const on = prefs ? ['hors_ligne', 'disque', 'maj'].filter((k) => prefs[k] !== false).length : null;
         items.push(item('bell', on ? 'orange' : 'muted', on === null ? t('srv.alert.title') : t('srv.sum.alerts', { n: on }), t('srv.sum.alertsHelp'), 'securite'));
-        // Clé du serveur.
+        // Server key.
         items.push(keyInfo?.copie
             ? item('key', 'blue', t('srv.sum.keyOk'), keyInfo.fingerprint || '', 'securite')
             : item('key', 'warn', t('srv.sum.keyNo'), t('srv.sum.keyNoHelp'), 'securite'));

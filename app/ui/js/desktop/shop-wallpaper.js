@@ -1,7 +1,7 @@
 /**
- * Fonds de la Boutique sur le bureau (préférence `wallpaper: "boutique:<id>"`) :
- * une image ou un GIF en fond CSS, une vidéo muette en boucle, ou une scène
- * animée intégrée avec la palette de son auteur.
+ * Shop backgrounds on the desktop (preference `wallpaper: "boutique:<id>"`):
+ * an image or GIF as a CSS background, a muted looping video, or a built-in
+ * animated scene with its author's palette.
  */
 import { api } from '../api.js';
 import { el } from '../ui.js';
@@ -14,7 +14,7 @@ export function isShop(value) {
     return typeof value === 'string' && value.startsWith(PREFIX);
 }
 
-/** Les fonds installés (pour Personnaliser). */
+/** The installed backgrounds (for Customize). */
 export async function installedWallpapers() {
     try {
         return await api.shopInstalled();
@@ -24,9 +24,9 @@ export async function installedWallpapers() {
 }
 
 /**
- * Pilote le fond de la Boutique dans `root` (l'élément `.os`), devant
- * `before` (le canvas des fonds animés intégrés). `set(value)` renvoie une
- * promesse résolue à `true` si le fond a pu être affiché.
+ * Drives the Shop background in `root` (the `.os` element), in front of
+ * `before` (the canvas of the built-in animated backgrounds). `set(value)` returns a
+ * promise resolved to `true` if the background could be displayed.
  */
 export function createShopWallpaper(root, before, isVisible) {
     let current = null;

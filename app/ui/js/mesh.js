@@ -1,13 +1,13 @@
 /**
- * Page « Maillage » : la toile animée des Veldra connectés en ce moment.
- * Rien d'identifiant n'est affiché : chaque personne n'est qu'un point.
- * Les relais (Veldra installés sur un serveur, sans personne derrière) sont
- * des losanges, identifiés seulement par un numéro anonyme.
- * Un Veldra joint seulement par un relais Iroh (box fermée, CGNAT) est un
- * anneau : il est bien là, mais on ne le joint pas en direct.
- * Les liens relient chaque point à ses voisins les plus proches au sens de la
- * DHT (distance XOR des identifiants), comme le réseau le fait lui-même.
- * Disposition par d3-force (licence ISC) ; dessin sur un canvas.
+ * "Mesh" page: the animated web of the Veldra connected right now.
+ * Nothing identifying is displayed: each person is just a dot.
+ * Relays (Veldra installed on a server, with nobody behind them) are
+ * diamonds, identified only by an anonymous number.
+ * A Veldra reached only through an Iroh relay (closed box, CGNAT) is a
+ * ring: it is there, but it cannot be reached directly.
+ * Links connect each dot to its nearest neighbors in the sense of the
+ * DHT (XOR distance of the identifiers), as the network itself does.
+ * Layout by d3-force (ISC license); drawing on a canvas.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -63,8 +63,8 @@ export function initMesh() {
     }
 
     /**
-     * Les k voisins XOR les plus proches de chaque point, plus un anneau dans
-     * l'ordre des identifiants pour que la toile reste d'un seul tenant.
+     * The k nearest XOR neighbors of each dot, plus a ring in
+     * the order of the identifiers so that the web stays in one piece.
      */
     function weave(list) {
         const k = list.length > 300 ? 1 : 2;
@@ -115,8 +115,8 @@ export function initMesh() {
             sim.force('link').links(links);
             sim.alpha(0.6);
         }
-        // Même nombre que « Veldra en ligne » (en-tête, Réseau) : les personnes
-        // d'autres PC plus soi-même ; les relais (serveurs) à part.
+        // Same number as "Veldra online" (header, Network): people
+        // from other PCs plus yourself; relays (servers) apart.
         const relayCount = nodes.filter((n) => n.relay).length;
         const people = 1 + nodes.filter((n) => !n.me && !n.relay && !n.local).length;
         count.textContent = relayCount ? t('mesh.countRelays', { n: people, relays: relayCount }) : String(people);
@@ -130,12 +130,12 @@ export function initMesh() {
             const ids = people.map((p) => p.user);
             const behind = new Set(people.filter((p) => p.relayed).map((p) => p.user));
             const local = new Set(people.filter((p) => p.local).map((p) => p.user));
-            // Relais : identifiants anonymes à part (préfixés pour ne jamais croiser un utilisateur).
+            // Relays: anonymous identifiers kept apart (prefixed so they never collide with a user).
             const relays = ((await api.meshRelays().catch(() => null))?.relais ?? []).map((id) => `r${id}`);
             readColors();
             update([me, ...new Set(ids), ...relays], me, new Set(relays), behind, local);
         } catch {
-            /* service indisponible : nouvel essai au prochain tour */
+            /* service unavailable: retry on the next tick */
         }
     }
 

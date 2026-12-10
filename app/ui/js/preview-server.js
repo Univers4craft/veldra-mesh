@@ -1,13 +1,13 @@
 /**
- * Faux service de l'aperçu : Réglages › Serveur (relais en mémoire).
+ * Fake preview service: Settings › Server (in-memory relay).
  */
 const GB = 1024 ** 3;
 const NOW = Math.floor(Date.now() / 1000);
 const params = new URLSearchParams(location.search);
-// `?serveur=vide` : aucune connexion ; `?serveur=docker` : le NAS est piloté ;
-// `?serveur=nouveau` : le VPS est joint mais le relais n'y est pas installé.
+// `?serveur=vide`: no connection; `?serveur=docker`: the NAS is controlled;
+// `?serveur=nouveau`: the VPS is reached but the relay is not installed there.
 const scenario = params.get('serveur');
-/** Connexions enregistrées de l'aperçu : un VPS, un NAS, un Raspberry. */
+/** Saved connections of the preview: a VPS, a NAS, a Raspberry. */
 let connections = scenario === 'vide' ? [] : [
     { id: 'c1', name: 'VPS OVH', type: 'linux', kind: 'ssh', host: '51.38.120.7', port: 22, username: 'damien', auth: 'password', has_secret: true, last_ok: NOW - 2 * 3600, installed: scenario !== 'nouveau', fingerprint: 'SHA256:3pW8m0bVq0dS6g9Jx1n4oX2kq3m7Yt9b0uFQ0sJ8r2c' },
     { id: 'c2', name: 'NAS du salon', type: 'nas', kind: 'direct', host: '192.168.1.20', port: 47820, username: '', auth: 'password', has_secret: true, last_ok: NOW - 3 * 86400, installed: true },
@@ -19,7 +19,7 @@ const activeConn = () => connections.find((c) => c.id === activeId) ?? null;
 let server = activeConn();
 const listJson = () => ({ connections: connections.map((c) => ({ ...c })), active: activeId, job });
 let installed = Boolean(server?.installed);
-// `?pageweb=public|reseau|tunnel` : page web déjà allumée avec cet accès.
+// `?pageweb=public|reseau|tunnel`: web page already on with this access.
 const webScenario = params.get('pageweb');
 let web = webScenario ? { active: true, acces: webScenario } : null;
 let active = true;

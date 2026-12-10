@@ -1,14 +1,14 @@
 /**
- * Réglages › Serveur : les serveurs enregistrés (serveurs Linux par SSH,
- * conteneurs Docker et NAS en connexion directe) et le pilotage du relais
- * Veldra Mesh de celui qu'on a choisi.
+ * Settings › Server: the saved servers (Linux servers over SSH,
+ * Docker containers and NAS in direct connection) and the control of the
+ * Veldra Mesh relay of the chosen one.
  *
- * En haut, la barre des serveurs (un clic pilote ce serveur) ; puis le
- * bandeau d'état du serveur piloté et ses onglets : Vue d'ensemble, Partage
- * et sources, Ressources et veille, Accès à distance (page web, Torznab),
- * Mises à jour, Sécurité, Journal. Les réglages du relais, rangés dans
- * plusieurs onglets, partent ensemble par la barre « Appliquer au serveur ».
- * La page relit l'état toute seule tant qu'elle est affichée.
+ * At the top, the server bar (a click controls that server); then the
+ * status banner of the controlled server and its tabs: Overview, Sharing
+ * and sources, Resources and sleep, Remote access (web page, Torznab),
+ * Updates, Security, Log. The relay settings, arranged in
+ * several tabs, go out together through the "Apply to the server" bar.
+ * The page rereads the state on its own while it is displayed.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -38,7 +38,7 @@ const TABS = [
     ['securite', 'shield', 'srv.tab.security'],
     ['journal', 'cat-logiciel', 'srv.tab.log'],
 ];
-/** Onglets utiles avant l'installation du relais, ou serveur injoignable. */
+/** Tabs useful before the relay is installed, or when the server is unreachable. */
 const BARE_TABS = new Set(['vue', 'securite']);
 
 function storedTab() {
@@ -50,7 +50,7 @@ function storedTab() {
     }
 }
 
-/** Carte : titre (avec icône), texte d'introduction, puis le contenu. */
+/** Card: title (with icon), intro text, then the content. */
 function card(iconName, title, lead, ...children) {
     return el('section', { class: 'srv-card' },
         el('div', { class: 'srv-card__head' },
@@ -59,7 +59,7 @@ function card(iconName, title, lead, ...children) {
         ...children);
 }
 
-/** Bloc existant (titre et texte déjà dedans) présenté comme une carte. */
+/** Existing block (title and text already inside) presented as a card. */
 function wrap(root) {
     return el('section', { class: 'srv-card srv-card--block' }, root);
 }
@@ -73,7 +73,7 @@ export function initServer() {
     let timer = null;
     let visible = false;
     let tab = storedTab();
-    /** La liste des serveurs a été lue au moins une fois. */
+    /** The server list has been read at least once. */
     let loaded = false;
 
     const editor = connectionEditor({
@@ -122,7 +122,7 @@ export function initServer() {
         onForgotten: (list) => { current = null; state = null; connections.show(list); refresh(); },
     });
 
-    // Installation pas encore faite, ou serveur injoignable : un mot dans la vue d'ensemble.
+    // Installation not done yet, or server unreachable: a word in the overview.
     const bareNote = el('p', { class: 'srv-card__lead' });
     const bare = el('section', { class: 'srv-card srv-card--note', hidden: true }, bareNote);
 
@@ -165,7 +165,7 @@ export function initServer() {
     const tabBar = el('div', { class: 'srv-tabbar', role: 'tablist' }, ...Object.values(tabButtons));
     for (const [k, b] of Object.entries(tabButtons)) b.addEventListener('click', () => selectTab(k));
 
-    // Barre des modifications pas encore envoyées au serveur.
+    // Bar of the modifications not yet sent to the server.
     const dirtyText = el('strong');
     const dirtyCancel = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('srv.cancel') });
     const dirtyApply = el('button', { class: 'btn btn--primary btn--sm', type: 'button', text: t('srv.applyServer') });
@@ -194,7 +194,7 @@ export function initServer() {
 
     function selectTab(k) {
         tab = k;
-        try { localStorage.setItem(TAB_KEY, k); } catch { /* sans stockage */ }
+        try { localStorage.setItem(TAB_KEY, k); } catch { /* no storage */ }
         drawTabs();
         if (k === 'journal') loadLog();
         section.scrollIntoView({ block: 'start' });

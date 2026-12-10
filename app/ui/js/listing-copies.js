@@ -1,8 +1,8 @@
 /**
- * Fiche : « Même fichier publié N fois ». Les copies (même nom de torrent,
- * même taille) viennent de partageurs différents ; le catalogue n'en montre
- * qu'une carte, celle de la copie la mieux partagée, avec « ×N ». Ici, on
- * les voit toutes et on peut passer à une autre.
+ * Listing: "Same file published N times". The copies (same torrent name,
+ * same size) come from different sharers; the catalogue only shows
+ * one card, that of the best-shared copy, with "×N". Here, we
+ * see them all and can switch to another one.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -39,6 +39,6 @@ export function listingCopies(f) {
                         }));
             })),
             el('p', { class: 'muted listing-copies__note', text: t('copies.note') }));
-    }).catch(() => { /* bloc facultatif : la fiche reste complète sans lui */ });
+    }).catch(() => { /* optional block: the listing stays complete without it */ });
     return box;
 }

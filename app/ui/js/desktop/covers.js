@@ -1,24 +1,24 @@
 /**
- * Petits outils des applis Suivi de séries, Saisons à compléter et Demandes :
- * affiche d'une fiche (chargée après coup) et téléchargement d'une fiche.
+ * Small tools of the Series tracking, Seasons to complete and Requests apps:
+ * poster of a listing (loaded afterwards) and download of a listing.
  */
 import { api } from '../api.js';
 import { poster } from '../catalogue-cards.js';
 import { t } from '../i18n.js';
 import { el, errorMessage, toast } from '../ui.js';
 
-/** Affiche de la fiche `id` (générée tant que l'image n'est pas arrivée). */
+/** Poster of listing `id` (generated until the image has arrived). */
 export function cover(id, category, title, extraClass = '') {
     const box = el('span', { class: `cover ${extraClass}` }, poster(category, title, null));
     if (id) {
         api.catalogueImage(id)
             .then((r) => { if (r.image_hex) box.replaceChildren(poster(category, title, r.image_hex)); })
-            .catch(() => { /* affiche générée gardée */ });
+            .catch(() => { /* generated poster kept */ });
     }
     return box;
 }
 
-/** Affiche faite d'une image en hexadécimal (petite affiche TMDB d'une demande). */
+/** Poster made from a hexadecimal image (small TMDB poster of a request). */
 export function hexCover(hex, category, title, extraClass = '') {
     return el('span', { class: `cover ${extraClass}` }, poster(category, title, hex ?? null));
 }
@@ -27,7 +27,7 @@ export function openListing(id) {
     document.dispatchEvent(new CustomEvent('fiche:open', { detail: id }));
 }
 
-/** Lance le téléchargement d'une fiche ; vrai si c'est parti. */
+/** Starts the download of a listing; true if it started. */
 export async function downloadListing(id, quiet = false) {
     try {
         const f = await api.catalogueListing(id);

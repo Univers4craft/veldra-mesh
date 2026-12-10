@@ -1,14 +1,14 @@
 /**
- * Trackers d'un torrent (téléchargement ou partage) : ceux du torrent, ceux
- * ajoutés à la main, l'ajout et le retrait, et « Vérifier » qui demande à
- * chaque tracker combien de partageurs il connaît. Les trackers ajoutés
- * restent sur ce PC : ni le torrent publié ni la fiche ne changent.
+ * Trackers of a torrent (download or share): those of the torrent, those
+ * added by hand, adding and removing, and "Check" which asks each
+ * tracker how many sharers it knows. The added trackers
+ * stay on this PC: neither the published torrent nor the listing change.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { el, errorMessage, icon, setLoading, toast } from './ui.js';
 
-/** Panneau autonome : il charge la liste et se redessine tout seul. */
+/** Standalone panel: it loads the list and redraws on its own. */
 export function trackersPanel(id) {
     const list = el('ul', { class: 'tracker-list' });
     const input = el('textarea', {
@@ -88,7 +88,7 @@ export function trackersPanel(id) {
     return root;
 }
 
-/** Fenêtre « Trackers » d'un partage (Mes partages). */
+/** "Trackers" window of a share (My shares). */
 export function openTrackersDialog(id, title) {
     const dialog = el('dialog', { class: 'modal', 'aria-label': t('trk.title') },
         el('div', { class: 'modal__head' },

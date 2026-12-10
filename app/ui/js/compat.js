@@ -1,9 +1,9 @@
 /**
- * Vidéos rendues lisibles : avant de lire une vidéo reçue en entier, on
- * demande au service si le lecteur intégré sait la lire. Sinon, il en
- * prépare une copie MP4 (H.264 + AAC) avec FFmpeg : on montre la
- * progression, puis on lit la copie. FFmpeg absent : installation en un
- * clic. Le fichier téléchargé n'est jamais modifié.
+ * Videos made playable: before playing a fully received video, we
+ * ask the service whether the embedded player can play it. If not, it
+ * prepares an MP4 copy (H.264 + AAC) with FFmpeg: we show the
+ * progress, then play the copy. FFmpeg missing: one-click
+ * installation. The downloaded file is never modified.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
@@ -12,13 +12,13 @@ import { el, errorMessage, formatBytes, icon } from './ui.js';
 const POLL_MS = 1000;
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-/** Langue du son préférée : celle de l'interface. */
+/** Preferred sound language: that of the interface. */
 export const soundLang = () => (locale() || 'fr').slice(0, 2).toLowerCase();
 
 /**
- * Adresse à lire pour ce fichier : l'original s'il est lisible, sinon la
- * copie préparée. Affiche l'avancement dans `box` ; `alive()` devient faux
- * si la visionneuse est fermée. Renvoie `null` si l'on abandonne.
+ * Address to play for this file: the original if it is playable, otherwise the
+ * prepared copy. Shows progress in `box`; `alive()` becomes false
+ * if the viewer is closed. Returns `null` if abandoned.
  */
 export async function playableUrl(torrentId, file, box, alive) {
     const lang = soundLang();
@@ -26,7 +26,7 @@ export async function playableUrl(torrentId, file, box, alive) {
     try {
         s = await api.compatStatus(torrentId, file.index, lang);
     } catch {
-        return api.mediaUrl(torrentId, file.index); // service ancien ou fichier illisible : on essaie
+        return api.mediaUrl(torrentId, file.index); // old service or unreadable file: we try
     }
     while (alive()) {
         if (['direct', 'pas_fini'].includes(s.state)) return api.mediaUrl(torrentId, file.index);
@@ -59,7 +59,7 @@ function showProgress(box, s) {
         el('span', { class: 'muted', text: s.state === 'en_cours' ? `${percent} %` : t('compat.starting') })));
 }
 
-/** Propose d'installer FFmpeg ; renvoie vrai une fois installé. */
+/** Offers to install FFmpeg; returns true once installed. */
 function offerFfmpeg(box, alive) {
     return new Promise((resolve) => {
         const status = el('span', { class: 'muted' });

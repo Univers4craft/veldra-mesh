@@ -1,16 +1,16 @@
 /**
- * Réglages › Serveur › Partage › Ports : un bouton ouvre les ports du relais
- * dans le pare-feu du serveur (ufw ou firewalld), par SSH. Les ports pour
- * tous : fiches (TCP et UDP, avec celui d'Iroh), torrents, DHT, et la page
- * web si elle est publique. Pour le réseau local et Tailscale seulement :
- * la page web en accès « réseau », et Torznab s'il accepte le réseau privé.
- * Un NAS ou une machine Docker se règle sur la machine elle-même.
+ * Settings › Server › Sharing › Ports: a button opens the relay's ports
+ * in the server firewall (ufw or firewalld), over SSH. The ports for
+ * everyone: listings (TCP and UDP, with Iroh's), torrents, DHT, and the web
+ * page if it is public. For the local network and Tailscale only:
+ * the web page in "network" access, and Torznab if it accepts the private network.
+ * A NAS or a Docker machine is configured on the machine itself.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { el, errorMessage, icon, setLoading, toast } from '../ui.js';
 
-/** Ports à ouvrir d'après l'état du relais. */
+/** Ports to open based on the relay state. */
 export function firewallPorts(state) {
     const c = state?.config ?? {};
     const tcp = [c.fiche_port, c.torrent_port].filter(Boolean);
@@ -51,7 +51,7 @@ export function relayFirewall() {
         }
     });
 
-    /** `c` : connexion pilotée ; `state` : état du relais. */
+    /** `c`: controlled connection; `state`: relay state. */
     function show(c, state) {
         const ssh = c?.kind === 'ssh';
         sshBox.hidden = !ssh;

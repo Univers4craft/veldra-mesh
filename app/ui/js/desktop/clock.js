@@ -1,6 +1,6 @@
 /**
- * Horloge du bureau : heures du monde, chronomètre avec tours et minuteur
- * (alerte sonore et message à la fin). S'arrête quand la fenêtre se ferme.
+ * Desktop clock: world times, stopwatch with laps and timer
+ * (sound alert and message at the end). Stops when the window closes.
  */
 import { locale, t } from '../i18n.js';
 import { el, toast } from '../ui.js';
@@ -78,7 +78,7 @@ export function buildClock(body) {
         root.replaceChildren(tabBar(), view);
     }
 
-    // Seul l'affichage du temps est rafraîchi, pour ne pas gêner la saisie.
+    // Only the time display is refreshed, so as not to disturb typing.
     const loop = setInterval(() => {
         if (!body.isConnected) {
             clearInterval(loop);
@@ -112,7 +112,7 @@ function duration(ms, tenths) {
     return tenths ? `${main}.${Math.floor(ms / 100) % 10}` : main;
 }
 
-/** Trois bips courts. */
+/** Three short beeps. */
 function ring() {
     try {
         const ctx = new AudioContext();
@@ -128,6 +128,6 @@ function ring() {
         });
         setTimeout(() => ctx.close(), 1500);
     } catch {
-        /* pas de son disponible : le message suffit */
+        /* no sound available: the message is enough */
     }
 }

@@ -1,8 +1,8 @@
 /**
- * Réglages > Sources du catalogue : Archive.org, les autres utilisateurs de
- * Veldra Mesh et les sources personnelles (collection Archive.org ou flux
- * RSS). Les listes vivent dans les réglages ; le service les vérifie et
- * relance l'import quand elles changent.
+ * Settings > Catalogue sources: Archive.org, the other users of
+ * Veldra Mesh and personal sources (Archive.org collection or RSS
+ * feed). The lists live in the settings; the service checks them and
+ * restarts the import when they change.
  */
 import { api } from './api.js';
 import { fillCategories } from './catalogue.js';
@@ -42,7 +42,7 @@ export function initSources(section, save) {
         section.querySelector('[data-source-folder-help]').hidden = !folder;
         section.querySelector('[data-source-share]').hidden = folder;
         if (folder) form.elements.shared.checked = false;
-        // « Automatique » n'existe que pour un dossier de .torrent.
+        // "Automatic" only exists for a .torrent folder.
         const chosen = form.elements.category.value;
         fillSourceCategories(form.elements.category, folder, folder ? 'auto' : chosen === 'auto' ? 'film' : chosen);
     };
@@ -82,7 +82,7 @@ export function initSources(section, save) {
         if (saved) form.reset();
     });
 
-    /** Ajoute une source ; `shared` la propose aux autres si l'adresse le permet. */
+    /** Adds a source; `shared` offers it to others if the address allows. */
     async function addSource(fields, shared = false) {
         const state = await api.authState().catch(() => ({}));
         const source = {
@@ -105,7 +105,7 @@ export function initSources(section, save) {
         kind: p.kind, name: p.name, value: p.value, category: p.category, adult: Boolean(p.adult),
     }));
 
-    // Contenu X affiché : ajout d'une source X (formulaire prérempli).
+    // X content displayed: adding an X source (prefilled form).
     section.querySelector('[data-source-x-add]').addEventListener('click', () => {
         form.reset();
         setTimeout(() => {
@@ -127,7 +127,7 @@ export function initSources(section, save) {
 
     function render() {
         if (!current) return;
-        // Contenu X masqué : ses sources disparaissent (gardées pour le jour où il est réaffiché).
+        // X content hidden: its sources disappear (kept for the day it is shown again).
         const hideX = current.hide_adult !== false;
         const custom = current.sources.custom.filter((s) => !(hideX && s.adult));
         section.querySelector('[data-source-x]').hidden = hideX;
@@ -163,7 +163,7 @@ export function initSources(section, save) {
         const kind = t({ rss: 'set.kindRss', dossier: 'set.kindFolder' }[source.kind] ?? 'set.kindArchive');
         const meta = [kind, !folder && t(`category.${source.category}`), (folder && counts[source.id] == null ? t('set.counting') : t('set.listingCount', { n: counts[source.id] ?? 0 })),
             source.shared && t('set.sharedTag'), source.adult && t('set.adultTag')].filter(Boolean).join(' · ');
-        // Un dossier peut changer de catégorie (ses fiches sont alors refaites).
+        // A folder can change category (its listings are then redone).
         const category = folder && el('select', { class: 'input select source__category', 'aria-label': t('set.sourceCategory') });
         if (category) {
             fillSourceCategories(category, true, source.category);
@@ -173,7 +173,7 @@ export function initSources(section, save) {
                 watch();
             });
         }
-        // Dossier de .torrent : relecture de tous ses fichiers, tout de suite.
+        // .torrent folder: reread all its files, right away.
         const rescan = folder && source.enabled && el('button', {
             class: 'btn btn--ghost btn--sm', type: 'button', title: t('set.rescanHelp'),
             onclick: async () => {
@@ -195,7 +195,7 @@ export function initSources(section, save) {
             el('span', { class: 'source__actions' }, rescan, category, el('label', { class: 'switch' }, toggle), remove));
     }
 
-    /** Suit l'import en cours jusqu'à sa fin. */
+    /** Follows the import in progress until its end. */
     function watch() {
         clearTimeout(timer);
         timer = setTimeout(refresh, 1500);
@@ -241,7 +241,7 @@ function importText(s) {
     return '';
 }
 
-/** Catégories d'une source ; `withAuto` ajoute « Automatique » en tête. */
+/** Categories of a source; `withAuto` adds "Automatic" at the top. */
 function fillSourceCategories(select, withAuto, selected = 'film') {
     fillCategories(select, selected);
     if (withAuto) select.prepend(new Option(t('category.auto'), 'auto', selected === 'auto', selected === 'auto'));

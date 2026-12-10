@@ -1,9 +1,9 @@
 /**
- * Application « Réglages » du bureau : son fonctionnement (grille et
- * rangement des icônes, ouverture au clic simple ou double, barre des
- * tâches, applications ouvertes au démarrage, icônes affichées, mises à
- * jour des fonds de la Boutique, remise à zéro). L'apparence est dans
- * Personnaliser (customize.js).
+ * Desktop "Settings" app: how it works (grid and
+ * icon arrangement, opening on single or double click, taskbar,
+ * apps opened at startup, displayed icons, Shop
+ * background updates, reset). The appearance is in
+ * Customize (customize.js).
  */
 import { t } from '../i18n.js';
 import { el, toast } from '../ui.js';
@@ -12,8 +12,8 @@ import { card, checks, createPanes, group, hint, row, rowText, segment, switchRo
 import { isAvailable } from './state.js';
 
 /**
- * Remplit `body`. `desk` : { state, change(patch, source), watch(body, redraw),
- * arrange() } (voir home.js).
+ * Fills `body`. `desk`: { state, change(patch, source), watch(body, redraw),
+ * arrange() } (see home.js).
  */
 export function buildSettings(body, desk) {
     const { state } = desk;

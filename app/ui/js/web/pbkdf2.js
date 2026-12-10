@@ -1,7 +1,7 @@
 /**
- * PBKDF2-HMAC-SHA256 en JavaScript simple, pour la page web du serveur :
- * servie en HTTP sur le réseau local, elle n'a pas WebCrypto (réservé aux
- * pages sécurisées). Même calcul que `veldra_core::compte_web`.
+ * PBKDF2-HMAC-SHA256 in plain JavaScript, for the server's web page:
+ * served over HTTP on the local network, it has no WebCrypto (reserved for
+ * secure pages). Same computation as `veldra_core::web_account`.
  */
 const K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -16,7 +16,7 @@ const K = new Uint32Array([
 const INIT = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
 const W = new Uint32Array(64);
 
-/** Une compression : `h` (8 mots) mis à jour avec le bloc `w16` (16 mots). */
+/** One compression: `h` (8 words) updated with block `w16` (16 words). */
 function compress(h, w16) {
     for (let i = 0; i < 16; i += 1) W[i] = w16[i];
     for (let i = 16; i < 64; i += 1) {
@@ -38,7 +38,7 @@ function compress(h, w16) {
     h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
 }
 
-/** SHA-256 d'octets quelconques, en partant de l'état `start` déjà nourri de `done` octets. */
+/** SHA-256 of arbitrary bytes, starting from the `start` state already fed with `done` bytes. */
 function sha256(bytes, start = INIT, done = 0) {
     const h = start.slice();
     const total = done + bytes.length;
@@ -64,7 +64,7 @@ const toBytes = (words) => {
     return out;
 };
 
-/** États SHA-256 après le bloc ipad et le bloc opad de la clé. */
+/** SHA-256 states after the ipad block and the opad block of the key. */
 function pads(key) {
     let k = key;
     if (k.length > 64) k = toBytes(sha256(k));
@@ -87,8 +87,8 @@ export function hmac(key, message) {
 }
 
 /**
- * PBKDF2 (32 octets). Les itérations ne font que des messages de 32
- * octets : un seul bloc rempli d'avance, deux compressions par tour.
+ * PBKDF2 (32 bytes). The iterations only handle 32-byte
+ * messages: a single block filled in advance, two compressions per round.
  */
 export async function pbkdf2(password, salt, iterations, onProgress) {
     const [inner, outer] = pads(password);
@@ -97,7 +97,7 @@ export async function pbkdf2(password, salt, iterations, onProgress) {
     first[salt.length + 3] = 1;
     const u0 = sha256(toBytes(sha256(first, inner, 64)), outer, 64);
     const out = u0.slice();
-    // Bloc d'un message de 32 octets après 64 octets déjà hachés : 96 octets en tout.
+    // Block of a 32-byte message after 64 bytes already hashed: 96 bytes in total.
     const block = new Uint32Array(16);
     block[8] = 0x80000000;
     block[15] = 96 * 8;

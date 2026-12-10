@@ -1,8 +1,8 @@
 /**
- * Réglages › Serveur : alertes. Ce PC relit l'état du serveur toutes les
- * 5 à 10 minutes et prévient (notifications de l'accueil et du système)
- * quand il ne répond plus depuis 15 minutes, quand il manque de place, ou
- * quand une mise à jour du serveur s'est installée ou a échoué.
+ * Settings › Server: alerts. This PC rereads the server state every
+ * 5 to 10 minutes and notifies (Home and system notifications)
+ * when it has not answered for 15 minutes, when it is running out of space, or
+ * when a server update was installed or failed.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -41,11 +41,11 @@ export function relayAlerts() {
             for (const k of KEYS) inputs[k].checked = prefs[k] !== false;
             loaded = true;
         } catch {
-            /* réessayé au prochain affichage */
+            /* retried on the next display */
         }
     }
 
-    /** `state` : état du relais ; caché tant que le serveur n'est pas installé. */
+    /** `state`: relay state; hidden as long as the server is not installed. */
     function show(state) {
         root.hidden = !state?.installed;
         if (!root.hidden && !loaded) load();

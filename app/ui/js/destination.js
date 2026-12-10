@@ -1,9 +1,9 @@
 /**
- * « Où télécharger » : le bouton Télécharger d'une fiche envoie le torrent
- * dans Veldra Mesh (défaut), dans un logiciel torrent de ce PC (par son
- * interface web, ou en ouvrant le lien magnet avec le logiciel du système),
- * sur la seedbox, ou demande à chaque fois. La flèche à côté du bouton
- * permet toujours de choisir un autre endroit pour un torrent.
+ * "Where to download": the Download button of a listing sends the torrent
+ * to Veldra Mesh (default), to a torrent app on this PC (through its
+ * web interface, or by opening the magnet link with the system software),
+ * to the seedbox, or asks each time. The arrow next to the button
+ * always lets you pick another place for a torrent.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -12,7 +12,7 @@ import { openSeedboxDialog, seedboxConfig, sendMagnet } from './seedbox.js';
 import { el, errorMessage, icon, setLoading, toast } from './ui.js';
 
 export const SOFTWARE = { qbittorrent: 'qBittorrent', deluge: 'Deluge', transmission: 'Transmission', utorrent: 'µTorrent / BitTorrent', autre: null };
-/** Logiciels dont Veldra Mesh sait parler à l'interface web. */
+/** Software whose web interface Veldra Mesh can talk to. */
 const WEBUI = new Set(['qbittorrent', 'deluge', 'transmission']);
 
 let config = { mode: 'veldra', client: null };
@@ -22,7 +22,7 @@ reload();
 const softwareName = (c) => SOFTWARE[c?.software] ?? t('dest.yourSoftware');
 const seedboxHost = (s) => { try { return new URL(s.url).host; } catch { return s.url; } };
 
-/** Endroits proposés dans le menu, dans l'ordre. */
+/** Places offered in the menu, in order. */
 function targets() {
     const list = [{ id: 'veldra', icon: 'logo', label: t('dest.menuVeldra') }];
     const c = config.client;
@@ -39,7 +39,7 @@ function targets() {
 
 const seedboxKind = (k) => ({ qbittorrent: 'qBittorrent', transmission: 'Transmission', deluge: 'Deluge', rtorrent: 'rTorrent' })[k] ?? k;
 
-/** Endroit par défaut d'un clic sur Télécharger, ou null pour demander. */
+/** Default place for a click on Download, or null to ask. */
 function defaultTarget() {
     if (config.mode === 'client') return config.client?.how === 'webui' ? 'client' : 'systeme';
     if (config.mode === 'seedbox') return seedboxConfig().configured ? 'seedbox' : 'veldra';
@@ -47,7 +47,7 @@ function defaultTarget() {
     return 'veldra';
 }
 
-/** Envoie le torrent de la fiche à l'endroit choisi. */
+/** Sends the listing's torrent to the chosen place. */
 async function send(target, fiche, button) {
     setLoading(button, true);
     try {
@@ -91,7 +91,7 @@ function menu(anchor, fiche, main) {
     ]);
 }
 
-/** Bouton Télécharger d'une fiche, avec sa flèche pour choisir un autre endroit. */
+/** Download button of a listing, with its arrow to pick another place. */
 export function downloadButton(fiche) {
     const target = defaultTarget();
     const sub = target === 'client' ? softwareName(config.client)
@@ -118,7 +118,7 @@ export function downloadButton(fiche) {
     return el('div', { class: 'dl-split' }, main, caret);
 }
 
-/** Réglages › Téléchargements › Où télécharger. */
+/** Settings › Downloads › Where to download. */
 export function initDestination(view) {
     const box = view.querySelector('[data-dest]');
     if (!box) return;

@@ -1,11 +1,11 @@
 /**
- * Traductions de l'interface.
+ * Interface translations.
  *
- * Le français écrit dans index.html sert de texte de référence ; les éléments
- * portent une clé (`data-i18n`, `data-i18n-placeholder`, `data-i18n-title`)
- * que les autres langues remplacent. Les textes produits en JavaScript passent
- * par `t()`. Une langue pas encore traduite s'affiche en anglais, comme
- * une clé absente d'es.js, de.js, it.js ou pt.js.
+ * The French written in index.html serves as the reference text; the elements
+ * carry a key (`data-i18n`, `data-i18n-placeholder`, `data-i18n-title`)
+ * that the other languages replace. Texts produced in JavaScript go
+ * through `t()`. A language not yet translated is displayed in English, like
+ * a key missing from es.js, de.js, it.js or pt.js.
  */
 import { fr as frBase } from './locales/fr.js';
 import { en as enBase } from './locales/en.js';
@@ -25,11 +25,11 @@ import { it as itBase } from './locales/it.js';
 import { pt as ptBase } from './locales/pt.js';
 import { TRANSLATED, chatRoom } from './languages.js';
 
-// Accueil, suivi de séries et demandes : textes rangés à part.
+// Home, series tracking and requests: texts stored separately.
 const fr = { ...frBase, ...frHome, ...frServer, ...frTorznab, ...frDestination, ...frWiki };
 const en = { ...enBase, ...enHome, ...enServer, ...enTorznab, ...enDestination, ...enWiki };
-// Espagnol, allemand, italien, portugais : une clé pas encore traduite
-// s'affiche en anglais.
+// Spanish, German, Italian, Portuguese: a key not yet translated
+// is displayed in English.
 const DICTIONARIES = {
     fr,
     en,
@@ -52,10 +52,10 @@ export function setLocale(code) {
 
 export const locale = () => current;
 
-/** Langue des articles du wiki : 'fr', sinon 'en' (le wiki n'existe qu'en français et en anglais). */
+/** Language of the wiki articles: 'fr', otherwise 'en' (the wiki only exists in French and English). */
 export const uiLanguage = () => (dict === fr ? 'fr' : 'en');
 
-/** Texte traduit ; `{nom}` est remplacé par `vars.nom`. */
+/** Translated text; `{name}` is replaced by `vars.name`. */
 export function t(key, vars = {}) {
     const text = dict[key] ?? fr[key] ?? key;
     return text.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));

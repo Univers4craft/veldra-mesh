@@ -1,4 +1,4 @@
-/** Textes français : Réglages › Serveur (relais Veldra Mesh sur un serveur). */
+/** French texts: Settings › Server (Veldra Mesh relay on a server). */
 export const frServer = {
     'srv.title': "Serveur",
     'srv.text': "Un relais Veldra Mesh allumé jour et nuit, sur un serveur Linux (Debian, Ubuntu…), dans Docker ou sur un NAS (Synology, QNAP, Unraid…). Il garde les fiches du réseau et partage quand vos PC sont éteints. Il se pilote d'ici, et depuis sa page web avec le même compte.",

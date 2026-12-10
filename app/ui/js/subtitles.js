@@ -1,11 +1,11 @@
 /**
- * Sous-titres de la visionneuse : fichiers .srt, .vtt, .ass ou .ssa trouvés
- * dans le torrent, choisis sur l'ordinateur ou cherchés sur OpenSubtitles
- * (avec la clé de l'utilisateur). Le fichier est lu comme du texte et
- * découpé en répliques posées sur la piste de la vidéo (`addTextTrack`) :
- * aucune adresse à charger, rien n'est interprété, et les sous-titres
- * restent visibles en plein écran. Décalage et taille se règlent en direct ;
- * la langue choisie est retenue pour les vidéos suivantes.
+ * Viewer subtitles: .srt, .vtt, .ass or .ssa files found
+ * in the torrent, chosen from the computer or searched on OpenSubtitles
+ * (with the user's key). The file is read as text and
+ * split into cues placed on the video track (`addTextTrack`):
+ * no address to load, nothing is interpreted, and the subtitles
+ * stay visible in fullscreen. Offset and size are adjusted live;
+ * the chosen language is remembered for the following videos.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
@@ -15,11 +15,11 @@ const LANG_KEY = 'veldra.subs.lang';
 const SIZE_KEY = 'veldra.subs.size';
 const SIZES = ['s', 'm', 'l', 'xl'];
 const EXTENSIONS = ['srt', 'vtt', 'ass', 'ssa'];
-/** Langues proposées pour OpenSubtitles. */
+/** Languages offered for OpenSubtitles. */
 const SEARCH_LANGS = ['fr', 'en', 'es', 'de', 'it', 'pt-pt', 'pt-br', 'nl', 'pl', 'ru', 'ar', 'ja', 'zh-cn'];
 const MAX_TEXT = 2 * 1024 * 1024;
 
-/** Mots d'un nom de fichier qui disent sa langue. */
+/** Words of a file name that tell its language. */
 const LANG_WORDS = {
     fr: ['fr', 'fre', 'fra', 'french', 'francais', 'français', 'vf', 'vff', 'vfq'],
     en: ['en', 'eng', 'english', 'vo'],
@@ -34,7 +34,7 @@ const LANG_WORDS = {
 
 export const isSubtitleFile = (path) => EXTENSIONS.includes(path.split('.').pop().toLowerCase());
 
-/** Langue devinée d'après le nom (« film.fr.srt », « French.srt »…). */
+/** Language guessed from the name ("film.fr.srt", "French.srt"…). */
 export function guessLanguage(path) {
     const words = path.split('/').pop().toLowerCase().replace(/\.[^.]+$/, '').split(/[^a-zà-ÿ-]+/);
     for (const [code, list] of Object.entries(LANG_WORDS)) {
@@ -55,7 +55,7 @@ export function languageName(code) {
 
 const preferredLang = () => prefs.get(LANG_KEY) || locale().split('-')[0] || 'fr';
 
-/* ---------- Lecture des formats ---------- */
+/* ---------- Reading the formats ---------- */
 
 function time(text) {
     const m = text.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{1,2})(?:[.,](\d{1,3}))?$/);
@@ -64,7 +64,7 @@ function time(text) {
     return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + ms / 1000;
 }
 
-/** Balises de mise en forme retirées : le texte reste du texte. */
+/** Formatting tags removed: text stays text. */
 const plain = (text) => text.replace(/<[^>]*>/g, '').replace(/\{[^}]*\}/g, '').trim();
 
 function parseSrtVtt(text) {
@@ -107,7 +107,7 @@ export function parseSubtitles(text) {
     return /^\s*\[script info\]/i.test(text) || /^dialogue:/im.test(text) ? parseAss(text) : parseSrtVtt(text);
 }
 
-/** Texte d'un fichier : UTF-8, sinon Windows-1252 (vieux .srt). */
+/** Text of a file: UTF-8, otherwise Windows-1252 (old .srt). */
 export function decodeText(buffer) {
     const bytes = new Uint8Array(buffer.byteLength > MAX_TEXT ? buffer.slice(0, MAX_TEXT) : buffer);
     try {
@@ -117,12 +117,12 @@ export function decodeText(buffer) {
     }
 }
 
-/* ---------- Menu de la visionneuse ---------- */
+/* ---------- Viewer menu ---------- */
 
 /**
- * Barre sous la vidéo avec le bouton CC et son panneau. `files` : fichiers
- * du torrent (pour trouver les sous-titres voisins), `name` : nom de la
- * vidéo (recherche OpenSubtitles).
+ * Bar under the video with the CC button and its panel. `files`: files
+ * of the torrent (to find neighboring subtitles), `name`: name of the
+ * video (OpenSubtitles search).
  */
 export function subtitleBar(media, { torrentId, name, files = [] }) {
     const state = { cues: [], offset: 0, label: null, source: null, size: prefs.get(SIZE_KEY) || 'm' };
@@ -304,14 +304,14 @@ export function subtitleBar(media, { torrentId, name, files = [] }) {
         applySize();
     }
 
-    // Sous-titres du torrent dans la langue retenue : posés d'office.
+    // Torrent subtitles in the remembered language: applied automatically.
     const wanted = own.find((item) => item.lang && preferredLang().startsWith(item.lang));
     if (wanted) loadOwn(wanted, { remember: false });
 
     const outside = (e) => {
         if (!bar.isConnected) document.removeEventListener('click', outside);
-        // Un bouton du panneau a pu être redessiné entre-temps : il n'est plus
-        // dans la page, mais le clic venait bien de l'intérieur.
+        // A panel button may have been redrawn in the meantime: it is no longer
+        // in the page, but the click did come from inside.
         else if (!panel.hidden && e.target.isConnected && !bar.contains(e.target)) toggle(false);
     };
     document.addEventListener('click', outside);
@@ -323,7 +323,7 @@ function formatOffset(value) {
     return `${value < 0 ? '−' : value > 0 ? '+' : ''}${text} s`;
 }
 
-/** Nom de vidéo nettoyé pour la recherche : « Sintel.2010.1080p.mkv » → « Sintel 2010 ». */
+/** Video name cleaned for the search: "Sintel.2010.1080p.mkv" → "Sintel 2010". */
 function cleanName(name) {
     const base = (name ?? '').split('/').pop().replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._]+/g, ' ');
     const cut = base.search(/\b(2160p|1080p|720p|480p|x26[45]|h26[45]|hevc|web(?:rip|-dl)?|bluray|multi|french|vostfr)\b/i);

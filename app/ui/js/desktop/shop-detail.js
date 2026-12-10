@@ -1,8 +1,8 @@
 /**
- * Fiche d'un article de la Boutique : grand aperçu, auteur, description en
- * texte brut, et les actions (installer, appliquer, mettre à jour,
- * désinstaller, masquer). Un logiciel n'est que téléchargé : il n'y a
- * aucun bouton pour le lancer.
+ * Listing of a Shop item: large preview, author, plain-text
+ * description, and the actions (install, apply, update,
+ * uninstall, hide). A software is only downloaded: there is
+ * no button to launch it.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -11,7 +11,7 @@ import { fileUrl, formBadge, stateLabel, thumb } from './shop-common.js';
 import { parseScene, playScene } from './shop-scene.js';
 import { confirmPlugin, mountedPlugin, openButton, permissionList } from './shop-plugins.js';
 
-/** Remplace `root` par la fiche de `item` ; `back()` revient à la liste. */
+/** Replaces `root` with the listing of `item`; `back()` returns to the list. */
 export function buildDetail(root, item, { back, changed }) {
     const soft = item.form === 'logiciel';
     const plugin = item.form === 'plugin';
@@ -82,7 +82,7 @@ export function buildDetail(root, item, { back, changed }) {
         return bar;
     }
 
-    /** Un plugin s'installe seulement après l'accord de l'utilisateur. */
+    /** A plugin is installed only after the user's approval. */
     async function install(update) {
         if (plugin && !(await confirmPlugin(item, update))) return;
         run(api.shopInstall(item.id), () => { reloadPlugins(); changed(); });
@@ -98,8 +98,8 @@ export function buildDetail(root, item, { back, changed }) {
     }
 
     /**
-     * Mises à jour automatiques. Un plugin est en manuel par défaut ; s'il lit
-     * vos données et parle à internet, il le reste toujours.
+     * Automatic updates. A plugin is manual by default; if it reads
+     * your data and talks to the internet, it always stays so.
      */
     function autoToggle() {
         if (plugin && item.auto_locked) {
@@ -143,7 +143,7 @@ export function buildDetail(root, item, { back, changed }) {
                 img.addEventListener('error', () => img.remove());
                 strip.append(img);
             }
-        }).catch(() => { /* captures pas encore reçues */ });
+        }).catch(() => { /* screenshots not received yet */ });
         return strip;
     }
 

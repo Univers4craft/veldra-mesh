@@ -1,14 +1,14 @@
 /**
- * Plugins dans la Boutique : avertissement, permissions expliquées,
- * accord de l'utilisateur avant l'installation et avant chaque mise à jour
- * (avec ce qui change), plugin à l'essai, et ouverture d'un plugin installé.
+ * Plugins in the Shop: warning, explained permissions,
+ * user approval before installation and before each update
+ * (with what changes), plugin on trial, and opening an installed plugin.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { el, errorMessage, formatBytes, icon, toast } from '../ui.js';
 import { installedPlugins, viewName } from '../plugins/mount.js';
 
-/** Bandeau en tête de l'onglet Plugins. */
+/** Banner at the top of the Plugins tab. */
 export function pluginsNote() {
     const note = el('div', { class: 'shop__plugins-head' },
         el('p', { class: 'shop__warn shop__warn--small' }, icon('shield', 'icon--sm'), t('plugins.reminder')));
@@ -30,7 +30,7 @@ export function pluginsNote() {
     return note;
 }
 
-/** Liste des permissions, chacune expliquée. */
+/** List of permissions, each one explained. */
 export function permissionList(permissions) {
     if (!permissions?.length) return el('p', { class: 'plugin-perms__none', text: t('plugins.perm.none') });
     return el('ul', { class: 'plugin-perms' }, permissions.map((p) => el('li', { class: `plugin-perms__item plugin-perms__item--${p}` },
@@ -39,8 +39,8 @@ export function permissionList(permissions) {
 }
 
 /**
- * Demande l'accord avant d'installer (ou de mettre à jour) un plugin.
- * Renvoie `true` si l'utilisateur accepte.
+ * Asks for approval before installing (or updating) a plugin.
+ * Returns `true` if the user accepts.
  */
 export function confirmPlugin(item, update) {
     return new Promise((resolve) => {
@@ -67,9 +67,9 @@ export function confirmPlugin(item, update) {
 }
 
 /**
- * Ce qu'une mise à jour change : version, taille, permissions gagnées ou
- * perdues. Montré avant d'accepter, pour qu'une nouvelle version ne
- * s'installe jamais à l'aveugle.
+ * What an update changes: version, size, permissions gained or
+ * lost. Shown before accepting, so that a new version is
+ * never installed blindly.
  */
 export function changes(item) {
     const before = item.installed_permissions ?? [];
@@ -92,7 +92,7 @@ export function changes(item) {
         removed.length ? el('p', { class: 'plugin-changes__removed', text: t('plugins.change.removed', { list: removed.map((p) => t(`plugins.perm.${p}`)).join(', ') }) }) : null);
 }
 
-/** Bouton « Ouvrir » : sa page du menu, sinon son appli de l'accueil. */
+/** "Open" button: its menu page, otherwise its Home app. */
 export function openButton(plugin) {
     if (!plugin?.menu && !plugin?.home) return null;
     return el('button', { class: 'btn btn--primary btn--sm', type: 'button', onclick: () => openPlugin(plugin) },
@@ -108,12 +108,12 @@ export function openPlugin(plugin) {
     document.dispatchEvent(new CustomEvent('desktop:open', { detail: `plugin-${plugin.id}` }));
 }
 
-/** Plugin installé correspondant à un article (une fois prêt). */
+/** Installed plugin matching an item (once ready). */
 export function mountedPlugin(id) {
     return installedPlugins().find((p) => p.id === id && !p.test) ?? null;
 }
 
-/** Charge une archive à l'essai, sans la publier. */
+/** Loads an archive on trial, without publishing it. */
 export async function tryPlugin(file) {
     try {
         const b64 = await new Promise((resolve, reject) => {

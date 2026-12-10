@@ -1,8 +1,8 @@
 /**
- * Envoyer sur la télé : fenêtre qui cherche les télés du réseau local
- * (DLNA), allume celle en veille si elle l'accepte, y lance la vidéo et
- * donne les commandes Lecture / Pause / Arrêt. Tout reste sur le réseau
- * local ; la télé lit la vidéo à une adresse secrète et temporaire.
+ * Send to TV: window that looks for TVs on the local network
+ * (DLNA), wakes the one on standby if it accepts, starts the video there and
+ * gives the Play / Pause / Stop controls. Everything stays on the local
+ * network; the TV reads the video at a secret, temporary address.
  */
 import { api } from './api.js';
 import { soundLang } from './compat.js';
@@ -34,7 +34,7 @@ function build() {
     document.body.append(dialog);
 }
 
-/** Ouvre la fenêtre pour un fichier vidéo ou audio d'un téléchargement. */
+/** Opens the window for a video or audio file of a download. */
 export function openCast(torrentId, index, title) {
     if (!dialog) build();
     target = { torrentId, index };
@@ -98,7 +98,7 @@ async function send(tv, button) {
     }
 }
 
-/** Commandes de la télé où la vidéo passe. */
+/** Controls of the TV the video is playing on. */
 function remote() {
     const box = dialog.querySelector('[data-tv-remote]');
     const command = (action, name, label) => el('button', {
@@ -114,7 +114,7 @@ function remote() {
     box.hidden = false;
 }
 
-/** La télé ne lit pas le fichier : on lui envoie la copie lisible (MP4). */
+/** The TV does not play the file: we send it the playable copy (MP4). */
 async function sendCompat() {
     const status = dialog.querySelector('[data-tv-status]');
     const lang = soundLang();

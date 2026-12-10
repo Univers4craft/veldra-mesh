@@ -1,13 +1,13 @@
 /**
- * Fichiers et vignettes de la Boutique : lecture en base64, vignette 16/9
- * en JPEG tirée d'une image, d'une vidéo ou d'un canvas.
+ * Shop files and thumbnails: base64 reading, 16/9 JPEG thumbnail
+ * taken from an image, a video or a canvas.
  */
 
 const THUMB_W = 480;
 const THUMB_H = 270;
 const QUALITY = 0.82;
 
-/** Contenu d'un fichier en base64 (sans l'en-tête `data:`). */
+/** Content of a file in base64 (without the `data:` header). */
 export function readBase64(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -17,7 +17,7 @@ export function readBase64(file) {
     });
 }
 
-/** Vignette d'une image ou d'une vidéo déjà affichée. */
+/** Thumbnail of an image or video already displayed. */
 export async function sourcePreview(media) {
     if (!media) throw new Error('aperçu');
     if (media.tagName === 'VIDEO') await frameReady(media);
@@ -27,12 +27,12 @@ export async function sourcePreview(media) {
     return draw((g) => cover(g, media, w, h));
 }
 
-/** Vignette d'un canvas (scène animée). */
+/** Thumbnail of a canvas (animated scene). */
 export function snapshot(canvas) {
     return draw((g) => cover(g, canvas, canvas.width, canvas.height));
 }
 
-/** Vignette d'un logiciel sans capture : son initiale sur la couleur du thème. */
+/** Thumbnail of a software without a screenshot: its initial on the theme color. */
 export function tilePreview(name, probe) {
     const style = getComputedStyle(probe);
     const bg = style.getPropertyValue('--color-primary').trim() || '#4a5bd4';

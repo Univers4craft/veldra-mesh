@@ -1,7 +1,7 @@
 /**
- * Ajouts à la fiche du catalogue : « Suivre la série » (appli Suivi de
- * séries) et l'avertissement « Vous l'avez déjà » quand l'utilisateur a déjà
- * ce film ou cet épisode dans ses téléchargements ou ses partages.
+ * Additions to the catalogue listing: "Follow the series" (Series
+ * tracking app) and the "You already have it" warning when the user already has
+ * this movie or episode in their downloads or shares.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';

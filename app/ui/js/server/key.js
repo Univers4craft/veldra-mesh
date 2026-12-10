@@ -1,9 +1,9 @@
 /**
- * Réglages › Serveur : clé du serveur. Elle donne son identité au relais
- * (ses pairs le reconnaissent, ses partages gardent leur adresse). Ce PC en
- * garde une copie à jour tout seul ; « Sauvegarder » l'écrit dans un fichier
- * chiffré par le mot de passe du compte, à remettre sur un nouveau serveur
- * ou après une réinstallation du NAS.
+ * Settings › Server: server key. It gives the relay its identity
+ * (its peers recognize it, its shares keep their address). This PC
+ * keeps an up-to-date copy on its own; "Back up" writes it to a file
+ * encrypted with the account password, to hand to a new server
+ * or after a NAS reinstallation.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -92,7 +92,7 @@ export function relayKey({ onChanged }) {
         }
     }
 
-    /** `state` : état du relais ; caché tant qu'il n'est pas installé et en marche. */
+    /** `state`: relay state; hidden until it is installed and running. */
     function show(state) {
         root.hidden = !state?.installed || !state?.status;
         if (root.hidden) return;

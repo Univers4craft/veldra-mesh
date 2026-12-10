@@ -1,8 +1,8 @@
 /**
- * Appli « Statistiques » de l'accueil : envoyé et reçu sur 7 jours, 30
- * jours, un an ou depuis le début, ratio, temps passé à partager, graphique
- * par jour (par mois sur un an) et partages qui servent le plus. Le service
- * compte sur ce PC uniquement ; rien n'est envoyé à personne.
+ * Home "Statistics" app: sent and received over 7 days, 30
+ * days, one year or since the start, ratio, time spent sharing, chart
+ * per day (per month over a year) and most-used shares. The service
+ * counts on this PC only; nothing is sent to anyone.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
@@ -22,7 +22,7 @@ function duration(secs) {
 
 const dateOf = (day) => new Date(day * 86400000);
 
-/** Sur plus de 60 jours, les barres regroupent un mois. */
+/** Over more than 60 days, the bars group by month. */
 function buckets(report) {
     const days = report.days.map((d, i) => ({ ...d, day: report.first_day + i }));
     if (days.length <= 60) {

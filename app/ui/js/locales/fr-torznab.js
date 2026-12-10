@@ -1,4 +1,4 @@
-/** Textes français : Réglages › Torznab (Prowlarr, Sonarr, Radarr). */
+/** French texts: Settings › Torznab (Prowlarr, Sonarr, Radarr). */
 export const frTorznab = {
     'tz.title': "Torznab (Prowlarr)",
     'tz.text': "Prowlarr, Sonarr, Radarr et les autres logiciels qui lisent le format Torznab peuvent chercher dans votre catalogue Veldra Mesh, comme dans un indexeur. Tout reste sur ce PC : ils interrogent votre catalogue local.",

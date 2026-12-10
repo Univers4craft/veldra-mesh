@@ -1,6 +1,6 @@
 /**
- * « Comment créer mon plugin » : le guide complet dans la Boutique, et
- * son téléchargement en .txt pour le lire hors du logiciel.
+ * "How to create my plugin": the full guide in the Shop, and
+ * its download as .txt to read it outside the software.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
@@ -14,7 +14,7 @@ export function guideText() {
 
 const FILE_NAME = () => (locale().startsWith('fr') ? 'guide-plugins-veldra-mesh.txt' : 'veldra-mesh-plugin-guide.txt');
 
-/** Remplace `root` par le guide ; `back()` revient à la Boutique. */
+/** Replaces `root` with the guide; `back()` returns to the Shop. */
 export function buildPluginGuide(root, { back }) {
     const text = guideText();
     root.replaceChildren(el('article', { class: 'plugin-guide' },
@@ -29,7 +29,7 @@ export function buildPluginGuide(root, { back }) {
 }
 
 async function download(text) {
-    // Hors de l'application (aperçu) : simple lien de téléchargement.
+    // Outside the app (preview): a simple download link.
     if (!window.__TAURI__) {
         const link = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: FILE_NAME() });
         link.click();

@@ -1,11 +1,11 @@
 /**
- * Notifications de l'accueil : la cloche de la barre des tâches (à la place
- * de l'heure, déjà affichée en grand sur le bureau) et son panneau. Le
- * service les produit (épisode suivi, demande disponible, objectif de
- * partage, téléchargement fini…) ; chaque texte vient de `notif.<kind>`.
- * Une nouvelle notification s'annonce aussi par un petit message, et le
- * nombre de non lues s'affiche aussi à droite de « Accueil » dans la barre
- * latérale, pour être vu de partout dans l'appli.
+ * Home notifications: the taskbar bell (in place
+ * of the time, already shown large on the desktop) and its panel. The
+ * service produces them (followed episode, request available, sharing
+ * goal, finished download…); each text comes from `notif.<kind>`.
+ * A new notification is also announced by a small message, and the
+ * number of unread ones is also displayed to the right of "Home" in the
+ * sidebar, so it is visible from everywhere in the app.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
@@ -13,14 +13,14 @@ import { el, errorMessage, icon, toast } from '../ui.js';
 
 const MAX_SHOWN = 60;
 
-/** Texte d'une notification, dans la langue de l'interface. */
+/** Text of a notification, in the interface language. */
 export function noticeText(n) {
     const key = `notif.${n.kind}`;
     const text = t(key, n.vars ?? {});
     return text === key ? (n.vars?.text ?? n.vars?.name ?? n.kind) : text;
 }
 
-/** Suit un lien de notification : fiche, page du logiciel ou appli du bureau. */
+/** Follows a notification link: listing, software page or desktop app. */
 export function follow(link) {
     if (!link) return;
     if (link.startsWith('fiche:')) {
@@ -103,7 +103,7 @@ export function createNotifications(button, count, panel, sideBadge = null) {
         const reply = await api.notifications();
         items = reply.items ?? [];
         const newest = items[0]?.id ?? 0;
-        // Les nouvelles s'annoncent ; pas celles déjà là à l'ouverture.
+        // New ones are announced; not those already there on opening.
         if (lastId !== null) {
             items.filter((n) => n.id > lastId && !n.read).slice(0, 3).forEach((n) => toast(noticeText(n)));
         }
@@ -127,7 +127,7 @@ export function createNotifications(button, count, panel, sideBadge = null) {
     function close() {
         panel.hidden = true;
         button.setAttribute('aria-expanded', 'false');
-        // Lues à l'ouverture : elles perdent leur mise en avant une fois fermé.
+        // Read on opening: they lose their highlight once closed.
         render();
     }
 

@@ -1,4 +1,4 @@
-/* Notifications de l'accueil : cloche de la barre des tâches et panneau. */
+/* Home notifications: taskbar bell and panel. */
 .os-tray__bell { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: var(--radius-md); background: none; color: var(--os-text); cursor: pointer; }
 .os-tray__bell:hover, .os-tray__bell[aria-expanded="true"] { background: var(--os-selected); }
 .os-tray__bell--unread .icon { color: var(--color-primary); animation: os-bell 1.8s var(--easing) 2; }

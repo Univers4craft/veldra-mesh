@@ -1,8 +1,8 @@
 /**
- * Notes et avis de la communauté sur une fiche du catalogue. Chaque avis
- * est signé par la clé de partage de son auteur et passe de Veldra en
- * Veldra ; il vise le torrent, donc il suit le même torrent publié par
- * plusieurs personnes. Le texte vient du réseau : tout passe par `el()`.
+ * Community ratings and reviews on a catalogue listing. Each review
+ * is signed by its author's sharing key and passes from Veldra to
+ * Veldra; it targets the torrent, so it follows the same torrent published by
+ * several people. The text comes from the network: everything goes through `el()`.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
@@ -10,13 +10,13 @@ import { el, errorMessage, formatDate, toast } from './ui.js';
 
 const MAX_TEXT = 1000;
 
-/** « ★★★★☆ » pour une note de 1 à 5. */
+/** "★★★★☆" for a rating from 1 to 5. */
 export function starsText(rating) {
     const n = Math.max(0, Math.min(5, Math.round(rating)));
     return '★'.repeat(n) + '☆'.repeat(5 - n);
 }
 
-/** Petite note des cartes du catalogue : « ★ 4,3 (12) ». */
+/** Small rating on catalogue cards: "★ 4.3 (12)". */
 export function ratingBadge(rating) {
     if (!rating?.count) return null;
     const avg = rating.average.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -33,8 +33,8 @@ async function pseudo() {
 }
 
 /**
- * Bloc « Notes et avis » de la fiche ; se remplit tout seul. Sans titre
- * (`titled: false`) quand la carte qui l'accueille en porte déjà un.
+ * "Ratings and reviews" block of the listing; fills in on its own. Without a title
+ * (`titled: false`) when the card that hosts it already has one.
  */
 export function listingReviews(f, { titled = true } = {}) {
     const title = () => titled && el('h4', { class: 'reviews__title', text: t('rev.title') });
@@ -55,7 +55,7 @@ export function listingReviews(f, { titled = true } = {}) {
         const avg = average.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
         const bars = [5, 4, 3, 2, 1].map((s) => {
             const n = board.stars[s - 1];
-            // Largeur posée par le CSSOM : la CSP refuse les attributs style.
+            // Width set through the CSSOM: the CSP refuses style attributes.
             const fill = el('span', { class: 'reviews__fill' });
             fill.style.width = `${Math.round((n / count) * 100)}%`;
             return el('div', { class: 'reviews__bar' },

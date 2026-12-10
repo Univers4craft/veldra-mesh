@@ -1,9 +1,9 @@
 /**
- * Demandes › Alertes : être prévenu dès qu'une fiche dont le titre contient
- * certains mots arrive au catalogue (film, jeu, livre, logiciel…), avec en
- * option une catégorie, une qualité et la confiance dans le partageur.
- * Contrairement à une demande, rien ne part sur le réseau : les alertes
- * restent sur ce PC, le service les vérifie à chaque tour de l'accueil.
+ * Requests › Alerts: get notified as soon as a listing whose title contains
+ * certain words arrives in the catalogue (movie, game, book, software…), with an
+ * optional category, quality and trust in the sharer.
+ * Unlike a request, nothing goes out on the network: alerts
+ * stay on this PC, the service checks them on every Home tick.
  */
 import { api } from './api.js';
 import { CATEGORIES } from './catalogue-cards.js';
@@ -127,7 +127,7 @@ export function initAlerts() {
         clearTimeout(timer);
         try {
             items = (await api.alerts()).items ?? [];
-            // Pas de redessin pendant une saisie : elle serait effacée.
+            // No redraw during typing: it would be erased.
             const typing = panel.contains(document.activeElement) && document.activeElement.matches('input, select');
             if (!typing && (!panel.hidden || !panel.childElementCount)) render();
             else {
@@ -135,7 +135,7 @@ export function initAlerts() {
                 count.textContent = String(items.length);
             }
         } catch {
-            /* service indisponible : nouvel essai au prochain tour */
+            /* service unavailable: retry on the next tick */
         }
         if (!panel.hidden) timer = setTimeout(refresh, REFRESH_MS);
     }

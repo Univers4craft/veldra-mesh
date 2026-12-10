@@ -1,9 +1,9 @@
 /**
- * Réglages › Serveur : réglages du relais (place des fiches, débit, contenu
- * X, sources, ports, ressources, veille, mises à jour, et dossiers partagés
- * pour un conteneur Docker). Ils sont rangés dans plusieurs onglets
- * (`parts`), mais partent ensemble : la barre « N réglages modifiés ·
- * Appliquer au serveur » les envoie, et le serveur redémarre le relais.
+ * Settings › Server: relay settings (listing space, speed, X
+ * content, sources, ports, resources, sleep, updates, and shared folders
+ * for a Docker container). They are arranged in several tabs
+ * (`parts`), but go out together: the "N modified settings ·
+ * Apply to the server" bar sends them, and the server restarts the relay.
  */
 import { api } from '../api.js';
 import { fillCategories } from '../catalogue.js';
@@ -40,7 +40,7 @@ export function relayConfigForm({ onApplied, onDirty }) {
     const newCategory = el('select', { class: 'input select' });
     fillCategories(newCategory);
     const add = el('button', { class: 'btn btn--ghost btn--sm', type: 'button' }, icon('plus', 'icon--sm'), el('span', { text: t('srv.customAdd') }));
-    // Conteneur Docker : sous-dossiers de /partages, à cocher.
+    // Docker container: subfolders of /partages, to check.
     const sharesList = el('ul', { class: 'source-list' });
     const sharesEmpty = el('p', { class: 'field__help', text: t('srv.sharesEmpty') });
     const sharesBox = el('div', { class: 'srv-auth', hidden: true },
@@ -56,12 +56,12 @@ export function relayConfigForm({ onApplied, onDirty }) {
             toast(errorMessage(err), 'error');
         }
     });
-    // Mises à jour du serveur : automatiques (la nuit, ou dès qu'elles sortent).
+    // Server updates: automatic (at night, or as soon as they come out).
     const updateAuto = el('input', { type: 'checkbox' });
     const updateWhen = el('select', { class: 'input select' },
         new Option(t('srv.update.night'), 'nuit'), new Option(t('srv.update.asap'), 'aussitot'));
     updateAuto.addEventListener('change', () => { updateWhen.disabled = !updateAuto.checked; });
-    // Ressources : profil, ou valeurs choisies à la main (« perso »).
+    // Resources: profile, or values chosen by hand ("custom").
     const PROFILES = ['petit', 'normal', 'libre', 'perso'];
     const profile = el('div', { class: 'srv-options srv-options--4', role: 'radiogroup', 'aria-label': t('srv.res.title') },
         ...PROFILES.map((p) => el('label', { class: 'srv-option' },
@@ -91,8 +91,8 @@ export function relayConfigForm({ onApplied, onDirty }) {
         help && el('span', { class: 'setting__help', text: help }),
         el('span', { class: 'setting__control' }, input));
 
-    // Les réglages sont rangés dans plusieurs onglets ; ils partent ensemble
-    // au serveur (« Appliquer », dans la barre des modifications).
+    // The settings are arranged in several tabs; they go together
+    // to the server ("Apply", in the modifications bar).
     const parts = {
         garde: el('div', { class: 'srv-part' },
             el('div', { class: 'form form--inline' },
@@ -126,7 +126,7 @@ export function relayConfigForm({ onApplied, onDirty }) {
     };
 
     let custom = [];
-    /** Dossiers du conteneur : `{ folder, share, checkbox, category }`, ou null hors Docker. */
+    /** Container folders: `{ folder, share, checkbox, category }`, or null outside Docker. */
     let folders = null;
 
     function drawShares(state) {
@@ -185,7 +185,7 @@ export function relayConfigForm({ onApplied, onDirty }) {
     };
     [listingPort, torrentPort, dhtPort].forEach((p) => p.addEventListener('input', showPorts));
 
-    /** Réglages tels qu'à l'écran, ou null si un port est invalide. */
+    /** Settings as on screen, or null if a port is invalid. */
     function collect(strict) {
         const num = (input, def) => Number.parseInt(input.value, 10) || def;
         const ports = [listingPort, torrentPort, dhtPort].map((input) => {
@@ -224,7 +224,7 @@ export function relayConfigForm({ onApplied, onDirty }) {
         };
     }
 
-    /** Nombre de réglages changés depuis le dernier remplissage. */
+    /** Number of settings changed since the last fill. */
     function changes() {
         if (!saved) return 0;
         const now = collect(false);
@@ -259,7 +259,7 @@ export function relayConfigForm({ onApplied, onDirty }) {
         }
     }
 
-    /** `force` : remplace aussi les modifications pas encore appliquées. */
+    /** `force`: also replaces the changes not yet applied. */
     function fill(state, force = false) {
         if (!force && changes() > 0) return;
         const c = state.config;

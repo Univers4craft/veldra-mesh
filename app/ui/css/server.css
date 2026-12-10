@@ -1,4 +1,4 @@
-/* Réglages › Serveur : relais Veldra Mesh sur le serveur de l'utilisateur. */
+/* Settings › Server: Veldra Mesh relay on the user's server. */
 .srv-key { font-family: var(--font-mono, monospace); font-size: 0.8rem; resize: vertical; min-height: 6rem; }
 .srv-file { display: none; }
 .srv-auth { display: grid; gap: var(--space-3); }
@@ -43,7 +43,7 @@
 .srv-dk__cmd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
 .srv-dk__ports { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
 .srv-dk__ports > .icon { flex: none; margin-top: 3px; }
-/* Veille des disques (js/serveur/veille.js). */
+/* Disk sleep (js/server/disk-sleep.js). */
 .srv-veille { display: grid; gap: var(--space-3); }
 .srv-disk-sleep__body { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
 .srv-disk-sleep__body[hidden] { display: none; }
@@ -65,7 +65,7 @@
 .srv-disk-sleep__now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .srv-disk-sleep__status { margin: 0; font-size: 0.86rem; color: var(--color-text-muted); }
 
-/* Mises à jour du serveur */
+/* Server updates */
 .srv-update__intro { margin: 0; }
 .srv-update__version { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
 .srv-update__num { font-weight: 700; font-size: 1.05rem; }
@@ -80,7 +80,7 @@
 .srv-update__v { font-weight: 700; font-variant-numeric: tabular-nums; }
 .srv-res__profiles { justify-content: flex-start; justify-self: start; align-self: start; }
 
-/* Installation en un clic : fichier prêt, serveur trouvé */
+/* One-click installation: file ready, server found */
 .srv-dk__ready { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-primary); border-radius: var(--radius-md); background-color: color-mix(in srgb, var(--color-primary) 8%, transparent); }
 .srv-dk__ready > div { display: grid; gap: 2px; min-width: 0; }
 .srv-dk__ready-text { color: var(--color-text-muted); font-size: 0.86rem; overflow-wrap: anywhere; }
@@ -96,7 +96,7 @@
 .srv-dk__found--other .srv-dk__dot { background-color: var(--color-text-muted); box-shadow: none; }
 .srv-dk__nas { flex-wrap: wrap; }
 @media (max-width: 640px)  .srv-dk__ready, .srv-dk__found { grid-template-columns: auto 1fr; } .srv-dk__ready > .btn, .srv-dk__found > .btn { grid-column: 1 / -1; } 
-/* Page web du serveur : accès (Internet, réseau local, tunnel SSH). */
+/* Server web page: access (Internet, local network, SSH tunnel). */
 .srv-web__ways { justify-content: flex-start; justify-self: start; align-self: start; }
 .srv-web__ways span { white-space: nowrap; }
 .srv-web__ways label[hidden] { display: none; }
@@ -104,7 +104,7 @@
 .srv-web__details .mono { font-family: var(--font-mono, monospace); font-size: 0.82rem; }
 #s-serveur { container-type: inline-size; }
 
-/* ---- Page Serveur en onglets (refonte du 09/12) ---- */
+/* ---- Server page in tabs (redesign of 09/12) ---- */
 .settings-sections:has(> #s-serveur:not([hidden])) { max-width: 1320px; }
 #s-serveur.srv-page { padding: 0; border: 0; background: none; gap: var(--space-4); }
 .srv-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background-color: currentColor; }
@@ -116,7 +116,7 @@
 .badge--danger { color: var(--color-danger); background-color: color-mix(in srgb, var(--color-danger) 14%, transparent); }
 .badge { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
-/* Barre des serveurs */
+/* Server bar */
 .srv-servers { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .srv-server { display: flex; align-items: center; gap: var(--space-3); min-width: 220px; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background-color: var(--color-surface); color: var(--color-text); text-align: start; cursor: pointer; font: inherit; transition: border-color var(--duration-fast) var(--easing); }
 .srv-server:hover { border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-border)); }
@@ -130,7 +130,7 @@
 .srv-server__name { font-weight: 600; font-size: 0.92rem; }
 .srv-server__meta { display: flex; align-items: center; gap: var(--space-2); font-size: 0.78rem; color: var(--color-text-muted); white-space: nowrap; }
 
-/* Bandeau du serveur piloté */
+/* Banner of the controlled server */
 .srv-hero { display: grid; gap: var(--space-3); padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: linear-gradient(120deg, color-mix(in srgb, var(--color-primary) 13%, var(--color-surface)), var(--color-surface) 60%); }
 .srv-hero[hidden] { display: none; }
 .srv-hero__main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
@@ -148,7 +148,7 @@
 .srv-hero__install, .srv-hero__job { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .srv-hero__install[hidden], .srv-hero__job[hidden], .srv-hero__notice[hidden] { display: none; }
 
-/* Onglets */
+/* Tabs */
 .srv-pilot { display: grid; gap: var(--space-4); }
 .srv-pilot[hidden] { display: none; }
 .srv-tabbar { display: flex; flex-wrap: wrap; gap: var(--space-1); border-bottom: 1px solid var(--color-border); }
@@ -164,7 +164,7 @@
 .srv-grid--stack { grid-template-columns: minmax(0, 1fr); }
 .srv-card--wide { grid-column: 1 / -1; }
 
-/* Cartes */
+/* Cards */
 .srv-card { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background-color: var(--color-surface); min-width: 0; }
 .srv-card[hidden] { display: none; }
 .srv-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
@@ -188,7 +188,7 @@
 .srv-danger__text span { color: var(--color-text-muted); }
 .btn--danger-ghost { color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-border)); }
 
-/* Vue d'ensemble */
+/* Overview */
 .srv-overview { display: grid; gap: var(--space-4); }
 .srv-overview[hidden] { display: none; }
 .srv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); }
@@ -218,7 +218,7 @@
 .srv-feed li.is-bad { color: var(--color-warning); }
 .srv-feed li.is-empty { color: var(--color-text-muted); font-family: var(--font-sans); }
 
-/* Options en cartes (profil de ressources, type de serveur) */
+/* Options as cards (resource profile, server type) */
 .srv-options { display: grid; gap: var(--space-3); }
 .srv-options--4 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .srv-options--3 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
@@ -235,7 +235,7 @@
 .srv-option--nas .srv-option__icon { color: var(--color-violet); background-color: color-mix(in srgb, var(--color-violet) 14%, transparent); }
 .srv-res__values input:disabled { opacity: 0.6; }
 
-/* Assistant d'ajout */
+/* Add wizard */
 .srv-wizard { gap: var(--space-4); }
 .srv-wizard .section__group-title[hidden] { display: none; }
 .srv-stepper { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; padding: 0; list-style: none; }
@@ -250,7 +250,7 @@
 .srv-wizard__question { margin: 0; font-size: 1.05rem; }
 .srv-wizard__buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 
-/* Ports et pare-feu */
+/* Ports and firewall */
 .srv-ports { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .srv-fw { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
 .srv-fw__title { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
@@ -259,7 +259,7 @@
 .srv-fw__body[hidden], .srv-fw > p[hidden] { display: none; }
 .srv-fw .field__help { margin: 0; }
 
-/* Barre « réglages modifiés » */
+/* "Modified settings" bar */
 .srv-applybar { position: sticky; bottom: var(--space-3); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-primary); border-radius: var(--radius-lg); background-color: var(--color-surface-raised); box-shadow: var(--shadow-md); }
 .srv-applybar[hidden] { display: none; }
 .srv-applybar__help { color: var(--color-text-muted); font-size: 0.84rem; }

@@ -1,12 +1,12 @@
 /**
- * Catalogue › Demandes : les films et séries que les utilisateurs aimeraient
- * trouver. On en demande un en le cherchant sur TMDB (avec sa propre clé) ;
- * la demande, signée, passe d'un Veldra à l'autre. « Moi aussi » s'ajoute à
- * une demande, « Je l'ai » propose de choisir l'un de ses partages (les plus
- * ressemblants d'abord), qui est alors relié à l'œuvre, ou d'en ajouter un
- * nouveau, déjà rempli. Dès que
- * l'œuvre arrive au catalogue, la demande passe en « Disponible » et le
- * demandeur reçoit une notification sur l'accueil.
+ * Catalogue › Requests: the movies and series that users would like to
+ * find. You request one by searching for it on TMDB (with your own key);
+ * the request, signed, passes from one Veldra to another. "Me too" adds to
+ * a request, "I have it" offers to choose one of your shares (the most
+ * similar first), which is then linked to the work, or to add a
+ * new one, already filled in. As soon as
+ * the work arrives in the catalogue, the request becomes "Available" and the
+ * requester gets a notification on Home.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -53,7 +53,7 @@ export function initWishes() {
         }
     }
 
-    /** Ajout d'un nouveau partage, déjà rempli et relié à l'œuvre. */
+    /** Adding a new share, already filled in and linked to the work. */
     function addNew(e) {
         location.hash = 'partages';
         document.dispatchEvent(new CustomEvent('share:prefill', {
@@ -61,7 +61,7 @@ export function initWishes() {
         }));
     }
 
-    /** « Je l'ai » : choisir l'un de ses partages, ou en ajouter un. */
+    /** "I have it": choose one of your shares, or add one. */
     async function have(e) {
         let settings;
         let states = [];
@@ -111,7 +111,7 @@ export function initWishes() {
                 link(share, e, pick);
             },
         });
-        // Toute la ligne se choisit, pas seulement le bouton.
+        // The whole row is selectable, not only the button.
         return el('li', {
             class: `wish-found__item wish-have__item${r.close ? ' wish-found__item--close' : ''}`,
             onclick: () => { if (!pick.disabled) pick.click(); },
@@ -126,9 +126,9 @@ export function initWishes() {
     }
 
     /**
-     * Relie le partage à l'œuvre demandée ; sa fiche est republiée. Un
-     * élément de bibliothèque devient un partage à part (la bibliothèque ne
-     * peut pas porter d'œuvre) : il garde son torrent et prend l'œuvre.
+     * Links the share to the requested work; its listing is republished. A
+     * library item becomes a separate share (the library cannot
+     * carry a work): it keeps its torrent and takes the work.
      */
     async function link(share, e, button) {
         if (haveDialog.hasAttribute('data-busy')) return;
@@ -136,7 +136,7 @@ export function initWishes() {
         haveError.hidden = true;
         setLoading(button, true);
         try {
-            // Réglages relus juste avant : rien d'autre n'est écrasé.
+            // Settings reread just before: nothing else is overwritten.
             const current = await api.settings();
             const list = current.shares ?? [];
             const tmdb = e.work;
@@ -154,7 +154,7 @@ export function initWishes() {
             document.dispatchEvent(new Event('catalogue:changed'));
             setTimeout(refresh, 3000);
         } catch (err) {
-            // Affichée dans la fenêtre : une notification passerait dessous.
+            // Displayed in the window: a notification would pass underneath.
             haveError.textContent = errorMessage(err);
             haveError.hidden = false;
         } finally {
@@ -197,7 +197,7 @@ export function initWishes() {
     function render() {
         const shown = entries.filter((e) => (tab === 'miennes' ? e.mine : tab === 'disponibles' ? e.available : true));
         list.replaceChildren(...shown.map(card));
-        // Onglet « Alertes » : son panneau prend la place de la grille.
+        // "Alerts" tab: its panel takes the place of the grid.
         const alerts = tab === 'alertes';
         list.hidden = alerts;
         view.querySelector('[data-alerts]').hidden = !alerts;
@@ -263,11 +263,11 @@ export function initWishes() {
         if (event.detail === 'demandes') refresh();
         else clearTimeout(timer);
     });
-    // Le badge du menu se met à jour même sans ouvrir la page.
-    api.wishes().then((list) => { entries = list; render(); }).catch(() => { /* service pas encore prêt */ });
+    // The menu badge updates even without opening the page.
+    api.wishes().then((list) => { entries = list; render(); }).catch(() => { /* service not ready yet */ });
 }
 
-/** Mots d'un titre ou d'un nom de dossier, sans accents ni ponctuation. */
+/** Words of a title or folder name, without accents or punctuation. */
 export function words(text) {
     return String(text ?? '')
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -279,9 +279,9 @@ export function words(text) {
 const folderName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 
 /**
- * Ce qu'on peut relier à une demande : les partages simples, et pour une
- * bibliothèque ses éléments (sous-dossiers ou fichiers), car c'est l'un
- * d'eux qui contient l'œuvre. `library` : dossier de la bibliothèque.
+ * What can be linked to a request: simple shares, and for a
+ * library its items (subfolders or files), because one of
+ * them contains the work. `library`: library folder.
  */
 export function shareChoices(shares, states) {
     const own = new Set(shares.filter((s) => !s.library).map((s) => s.path));
@@ -297,9 +297,9 @@ export function shareChoices(shares, states) {
 }
 
 /**
- * Partages classés par ressemblance avec la demande : part des mots du titre
- * retrouvés dans le titre ou le dossier, plus l'année et la catégorie. Le
- * partage déjà relié à l'œuvre passe en tête.
+ * Shares ranked by similarity to the request: share of the title words
+ * found in the title or folder, plus the year and category. The
+ * share already linked to the work comes first.
  */
 export function rankShares(shares, wish) {
     const wanted = words(wish.title);
@@ -314,7 +314,7 @@ export function rankShares(shares, wish) {
         if (share.tmdb === wish.work) score += 10;
         return { share, name, words: words(`${name} ${share.path}`), score, full: hits > 0 && hits === wanted.length, i };
     }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || a.i - b.i);
-    // « Ressemble à la demande » : seulement les meilleurs, titre complet retrouvé.
+    // "Looks like the request": only the best ones, full title found.
     const best = ranked.find((r) => r.full)?.score;
     return ranked.map((r) => ({ ...r, close: r.full && r.score === best }));
 }

@@ -1,4 +1,4 @@
-/* Catalogue : filtres, grille d'affiches et fiche détaillée. */
+/* Catalogue: filters, poster grid and listing details. */
 .view-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-4); }
 .view-head__title { font-size: 1.5rem; }
 .view-head__sub { color: var(--color-text-muted); font-size: 0.9rem; }
@@ -7,7 +7,7 @@
 .filters .field { min-width: 110px; }
 .filters .input { min-height: 36px; }
 
-/* 9 affiches par rangée quand la place le permet, moins sur un écran étroit. */
+/* 9 posters per row when space allows, fewer on a narrow screen. */
 .posters { --poster-columns: 9; --poster-gap: var(--space-2); display: grid; grid-template-columns: repeat(auto-fill, minmax(max(120px, calc((100% - (var(--poster-columns) - 1) * var(--poster-gap)) / var(--poster-columns))), 1fr)); gap: var(--space-3) var(--poster-gap); }
 .poster-card {
     display: grid;
@@ -23,7 +23,7 @@
 }
 .poster-card:focus-visible { outline: none; }
 .poster-card:focus-visible .poster { outline: 2px solid var(--color-primary); outline-offset: 3px; }
-/* Survol seulement avec une vraie souris : pendant un défilement, la grille
+/* Hover only with a real mouse: during a scroll, the grid
    qui glisse sous le pointeur ne doit pas relancer d'animation. */
 @media (hover: hover) and (pointer: fine) 
     .poster-card:hover .poster { transform: translateY(-3px); box-shadow: var(--shadow-md); }
@@ -48,7 +48,7 @@
         radial-gradient(circle at 20% 15%, color-mix(in srgb, var(--poster-color) 70%, transparent), transparent 60%),
         linear-gradient(160deg, color-mix(in srgb, var(--poster-color) 55%, var(--color-background)), var(--color-background));
     transition: transform var(--duration-base) var(--easing), box-shadow var(--duration-base) var(--easing);
-    /* Chaque affiche est redessinée seule, sans toucher au reste de la grille. */
+    /* Each poster is redrawn on its own, without touching the rest of the grid. */
     contain: layout paint;
 }
 .poster[data-category="film"] { --poster-color: var(--cat-film); }
@@ -66,12 +66,12 @@
 
 .load-more { justify-self: center; }
 
-/* Fiche détaillée : voir fiche.css */
+/* Listing details: see listing.css */
 .listing__title { font-size: 1.5rem; line-height: 1.2; }
 .listing__desc { white-space: pre-line; color: var(--color-text-muted); }
 .listing__tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
-/* Téléchargements */
+/* Downloads */
 .add-magnet { display: flex; gap: var(--space-3); }
 .add-magnet .input { flex: 1; }
 .downloads { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
@@ -89,7 +89,7 @@
 .download__detail { font-size: 0.78rem; opacity: 0.8; overflow-wrap: anywhere; }
 .download-health { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .download__health { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
-/* Recherche des premières sources : radar animé et barre qui balaie */
+/* Search for the first sources: animated radar and sweeping bar */
 .download-search { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-primary) 9%, transparent); border: 1px solid color-mix(in srgb, var(--color-primary) 22%, transparent); }
 .download-search__text { display: grid; gap: 2px; min-width: 0; }
 .download-search__text strong { font-size: 0.9rem; }
@@ -112,13 +112,13 @@
 .availability--verifie, .availability--web { color: var(--color-success); }
 .availability--connectes, .availability--vus, .availability--aucun { color: var(--color-warning); }
 
-/* Mini-liste du panneau de droite */
+/* Mini-list of the right panel */
 .mini-downloads { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .mini-download { display: grid; gap: var(--space-1); font-size: 0.82rem; }
 .mini-download__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-download__meta { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
 
-/* Mes partages */
+/* My shares */
 .view-head__lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .share-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .share-list:empty { display: none; }
@@ -131,11 +131,11 @@
 .share__actions { grid-column: 3; grid-row: 1 / span 4; display: flex; gap: var(--space-2); }
 .textarea { min-height: 96px; padding-block: var(--space-2); resize: vertical; }
 
-/* Sous-catégories (genres) */
+/* Subcategories (genres) */
 .chips--sub { margin-top: calc(var(--space-2) * -1); padding-left: var(--space-3); border-left: 2px solid var(--color-border); }
 .chip--sm { min-height: 28px; padding-inline: var(--space-3); font-size: 0.82rem; }
 
-/* Filtres : un petit bouton qui ouvre un panneau posé au-dessus de la grille. */
+/* Filters: a small button that opens a panel placed above the grid. */
 .filter-pop { position: relative; }
 .filter-pop__count { min-width: 18px; padding-inline: var(--space-1); border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700; text-align: center; color: var(--color-on-solid); background: var(--color-primary); }
 .filter-pop__panel {
@@ -156,13 +156,13 @@
 .filter-pop__panel[hidden] { display: none; }
 .filter-pop__panel .field { min-width: 0; }
 
-/* Tous les torrents d'une série ou d'un film */
+/* All the torrents of a series or a movie */
 .cat-work { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-primary); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
 .cat-work[hidden] { display: none; }
 .cat-work__text { flex: 1; min-width: 0; font-weight: 600; }
 .listing__work { font-size: 0.82rem; }
 
-/* Salon de discussion d'une fiche */
+/* Discussion room of a listing */
 .listing-chat { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
 .listing-chat__title { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
 .listing-chat[open] .listing-chat__title { margin-bottom: var(--space-2); }
@@ -171,7 +171,7 @@
 .listing-chat__hidden { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
 .listing-chat__hidden-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .listing-chat__hidden-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-/* Notes et avis de la fiche */
+/* Ratings and reviews of the listing */
 .rank-badge { padding: 1px var(--space-2); border-radius: var(--radius-sm); font-size: 0.68rem; font-weight: 700; line-height: 1.35; white-space: nowrap; }
 .rank-badge--douteux { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
 .rank-badge--pieges { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
@@ -199,17 +199,17 @@
 .reviews__mask { margin-inline-start: auto; }
 .reviews__text { white-space: pre-line; overflow-wrap: anywhere; }
 
-/* Recherche en cours (ce PC, puis les autres Veldra) : bandeau animé. */
+/* Search in progress (this PC, then the other Veldra): animated banner. */
 .cat-busy { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface-raised)); position: relative; overflow: hidden; animation: fade 160ms var(--easing); }
 .cat-busy[hidden] { display: none; }
-/* Service arrêté : catalogue lu sur le disque. */
+/* Service stopped: catalogue read from the disk. */
 .cat-offline { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--color-warning) 55%, var(--color-border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface-raised)); }
 .cat-offline[hidden] { display: none; }
 .cat-busy__spin { flex: none; width: 16px; height: 16px; border: 2px solid var(--color-border); border-top-color: var(--color-primary); border-radius: var(--radius-full); animation: spin 0.8s linear infinite; }
 .cat-busy__text { font-weight: 600; }
 .cat-busy__hint { color: var(--color-text-muted); font-size: 0.85rem; }
 .cat-busy__hint:empty { display: none; }
-/* Barre qui file en bas du bandeau. */
+/* Bar that slides along the bottom of the banner. */
 .cat-busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 30%; background: var(--color-primary); animation: cat-busy-run 1.4s ease-in-out infinite; }
 @keyframes cat-busy-run  from { translate: -100% 0; } to { translate: 340% 0; } 
 .posters.is-loading { opacity: 0.55; transition: opacity 160ms var(--easing); }
@@ -217,7 +217,7 @@
     .cat-busy, .cat-busy__spin, .cat-busy::after { animation: none; }
 
 
-/* « Charger plus » : panneau d'avancement et cartes vides (catalogue-more.js). */
+/* "Load more": progress panel and empty cards (catalogue-more.js). */
 .card-skeleton { display: grid; gap: var(--space-2); align-content: start; }
 .card-skeleton__poster { aspect-ratio: 2 / 3; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: linear-gradient(100deg, var(--color-surface-raised) 30%, color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised)) 50%, var(--color-surface-raised) 70%); background-size: 300% 100%; animation: skeleton-shine 1.6s ease-in-out infinite; animation-delay: var(--delay, 0ms); }
 .card-skeleton__line { height: 10px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface-raised); }

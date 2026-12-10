@@ -1,8 +1,8 @@
 /**
- * Réglages › Catalogue : espace réservé aux fiches. Le curseur va de 400 Mo
- * jusqu'à ce que le disque permet (place libre moins 20 % du disque, calculé
- * par le service) ; il avance par paliers de plus en plus grands, pour rester
- * précis en bas comme en haut.
+ * Settings › Catalogue: space reserved for listings. The slider goes from 400 MB
+ * up to what the disk allows (free space minus 20% of the disk, computed
+ * by the service); it moves in increasingly large steps, to stay
+ * precise at the low end as well as the high end.
  */
 import { t } from './i18n.js';
 import { formatBytes } from './ui.js';
@@ -49,7 +49,7 @@ export function bindCacheLimit(view, save) {
             state.limitMb = settings.cache_limit_mb;
             place();
         },
-        /** Place occupée et plafond permis par le disque, donnés par le service. */
+        /** Space used and ceiling allowed by the disk, given by the service. */
         disk({ used_bytes: used, max_mb: maxMb }) {
             state.used = used ?? 0;
             if (maxMb) state.maxMb = maxMb;
@@ -58,7 +58,7 @@ export function bindCacheLimit(view, save) {
     };
 }
 
-/** Paliers ronds : 100 Mo jusqu'à 10 Go, 1 Go jusqu'à 100 Go, 10 Go au-delà. */
+/** Round steps: 100 MB up to 10 GB, 1 GB up to 100 GB, 10 GB beyond. */
 function rounded(mb) {
     const step = mb < 10 * 1024 ? 100 : mb < 100 * 1024 ? 1024 : 10 * 1024;
     return Math.round(mb / step) * step;

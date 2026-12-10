@@ -1,6 +1,6 @@
 /**
- * Écran d'inscription et de connexion. Les vérifications affichées ici sont
- * un confort : le service Rust refait toutes les validations.
+ * Sign-up and sign-in screen. The checks shown here are
+ * a convenience: the Rust service redoes all the validations.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -152,7 +152,7 @@ function bindRegister(form, onAuthenticated) {
     });
 }
 
-/** Note de 1 à 4 : longueur et variété des caractères. */
+/** Score from 1 to 4: length and variety of characters. */
 function strength(value) {
     if (!value) return 0;
     const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(value)).length;

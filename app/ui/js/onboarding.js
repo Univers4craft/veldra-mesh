@@ -1,7 +1,7 @@
 /**
- * Onglet « Région et langue » de l'écran d'accueil. Au premier lancement il
- * s'ouvre seul : on choisit un continent, puis la langue dans une fenêtre.
- * Le choix fixe la langue de l'interface et le salon de discussion.
+ * "Region and language" tab of the welcome screen. On first launch it
+ * opens by itself: you choose a continent, then the language in a window.
+ * The choice sets the interface language and the discussion room.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -56,7 +56,7 @@ export function initOnboarding(prefs) {
             return;
         }
         dialog.close();
-        // La langue de l'interface change : on recharge dans la bonne langue.
+        // The interface language changes: we reload in the right language.
         if (dictionaryOf(code) !== dictionaryOf(prefs.locale ?? 'fr')) {
             location.reload();
             return;

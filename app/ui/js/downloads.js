@@ -1,9 +1,9 @@
 /**
- * Téléchargements : client torrent intégré au service. Ajout par lien
- * magnet, progression, débits, pause, reprise et retrait. La liste est
- * rafraîchie toutes les deux secondes et alimente aussi le panneau de droite.
- * Les explications (pairs, problèmes, place disque) sont dans download-problems.js,
- * les fichiers, la lecture et la santé détaillée dans download-details.js.
+ * Downloads: torrent client built into the service. Adding by magnet
+ * link, progress, speeds, pause, resume and removal. The list is
+ * refreshed every two seconds and also feeds the right panel.
+ * The explanations (peers, problems, disk space) are in download-problems.js,
+ * the files, playback and detailed health in download-details.js.
  */
 import { api } from './api.js';
 import * as details from './download-details.js';
@@ -84,7 +84,7 @@ export function initDownloads() {
         try {
             items = await api.torrents();
         } catch {
-            return; // service momentanément absent : le panneau réseau le signale déjà
+            return; // service momentarily absent: the network panel already reports it
         }
         renderMini(items);
         if (view.hidden) return;
@@ -116,7 +116,7 @@ function stateLabel(item) {
     return t(`dl.state.${item.state}`);
 }
 
-/** Ouvre la fiche du catalogue d'où vient ce téléchargement. */
+/** Opens the catalogue listing this download comes from. */
 async function openListingOf(item) {
     try {
         const { id } = await api.catalogueTorrent(item.id);
@@ -174,7 +174,7 @@ function row(item, { act, askRemove, health, toggle, refresh }) {
         details.panelFor(item));
 }
 
-/** Les cinq premiers téléchargements actifs, à droite ; le reste dans Téléchargements. */
+/** The first five active downloads, on the right; the rest in Downloads. */
 function renderMini(items) {
     const active = items.filter((i) => ACTIVE.includes(i.state));
     const list = document.querySelector('[data-mini-downloads]');

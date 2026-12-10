@@ -1,7 +1,7 @@
 /**
- * Faux service pour prévisualiser l'interface dans un navigateur, sans Rust.
- * Il imite les réponses des commandes ; il ne chiffre rien et ne garde rien.
- * `?langue=en-GB&continent=europe` simule une langue déjà choisie.
+ * Fake service to preview the interface in a browser, without Rust.
+ * It imitates the command responses; it encrypts nothing and keeps nothing.
+ * `?langue=en-GB&continent=europe` simulates an already chosen language.
  */
 import { shopCommands } from './preview-shop.js';
 import { seedboxCommands, torznabCommands } from './preview-seedbox.js';
@@ -18,7 +18,7 @@ let remembered = false;
 let interfacePrefs = { continent: params.get('continent'), locale: params.get('langue') };
 const keys = {};
 const slowSearch = params.get('recherche') === 'lente';
-// `?rescan=en-cours` : rescan lancé il y a 37 min, `?rescan=fini` : terminé.
+// `?rescan=en-cours`: rescan started 37 min ago, `?rescan=fini`: finished.
 let rescan = params.get('rescan') === 'en-cours'
     ? { started_at: Math.floor(Date.now() / 1000) - 2220, total: 18420, cancelled: false, finished_at: null, rate: 3.1 }
     : params.get('rescan') === 'fini'
@@ -52,7 +52,7 @@ let settings = {
     hide_adult: true,
     hide_publishers: 'pieges',
     sources: { archive_org: true, peers: true, custom: [], refresh: 'semaine' },
-    // `?partages=exemple` : trois partages déjà là (le premier en préparation).
+    // `?partages=exemple`: three shares already there (the first being prepared).
     shares: params.get('partages') === 'exemple' ? [
         { path: '/home/alice/Vidéos/Nosferatu (1922)', category: 'film', title: '', description: '', pseudo: 'alice', torrent: null, library: false, tmdb: '' },
         { path: '/home/alice/Vidéos/Nosferatu (1922) Restauré', category: 'film', title: 'Nosferatu', description: '', pseudo: 'alice', torrent: null, library: false, tmdb: '' },
@@ -73,7 +73,7 @@ const fiche = (id, category, title, year, subtitle, size, details, description) 
     tags: [], licence: 'Domaine public', published_at: 1764720000, magnet: null,
 });
 const GENRES = { a1: ['horreur', 'muet'], a2: ['science_fiction', 'muet'], a3: ['animation', 'comedie'], a4: ['animation', 'fantastique'], a5: ['science_fiction', 'drame'], a6: ['electronique'], a7: ['classique'], a8: ['roman', 'historique'], a9: ['roman', 'aventure'] };
-/** Aperçu de la fiche : santé, version, genres et NFO (comme le service les envoie). */
+/** Listing preview: health, version, genres and NFO (as the service sends them). */
 const NFO_DEMO = String.raw`  ███╗   ██╗ ██████╗ ███████╗███████╗
   ████╗  ██║██╔═══██╗██╔════╝██╔════╝
   ██╔██╗ ██║██║   ██║███████╗█████╗
@@ -117,22 +117,22 @@ const LISTINGS = [
     fiche('b5', 'jeu', '0 A.D.', 2024, 'Wildfire Games', 2.6 * GB, { studio: 'Wildfire Games' }, 'Stratégie en temps réel historique.'),
     fiche('b6', 'image', 'Photos d’Apollo 11', 1969, 'NASA', 900 * MB, { nombre: '1 400' }, 'Photographies de la mission Apollo 11.'),
 ];
-// Réputation (#29) : deux fiches de partageurs mal notés, rangées en bas.
+// Reputation (#29): two listings from poorly rated sharers, placed at the bottom.
 LISTINGS.push(
     { ...fiche('c1', 'film', 'FILM COMPLET VF 2026', 2026, 'Exclusivité', 1.2 * GB, {}, 'Lien rapide.'), publisher_name: 'Bonplan_2026', publisher_fingerprint: 'B0B0', publisher_rank: 'douteux' },
-    // Fiche d'un autre partageur, arrivée par le réseau et pas encore relevée
-    // sur le DHT : aucune santé connue (cas du filtre « Celles des autres »).
+    // Listing from another sharer, arrived through the network and not yet checked
+    // on the DHT: no known health (case of the "Those of others" filter).
     { ...fiche('d1', 'film', 'Night of the Living Dead', 1968, 'George A. Romero', 1.9 * GB, { realisation: 'George A. Romero', duree: '96 min' }, 'Des survivants se barricadent dans une ferme.'), origin: 'pair', publisher_name: 'Cinephile_42', publisher_fingerprint: '9A2C', magnet: `magnet:?xt=urn:btih:${'d1'.repeat(20)}&dn=Night.of.the.Living.Dead.1968` },
-    // Même cas, mais un autre Veldra a annoncé un nombre de sources.
+    // Same case, but another Veldra announced a number of sources.
     { ...fiche('d2', 'film', 'Carnival of Souls', 1962, 'Herk Harvey', 1.1 * GB, { realisation: 'Herk Harvey', duree: '78 min' }, 'Après un accident, une organiste est hantée par une silhouette.'), origin: 'pair', publisher_name: 'Cinephile_42', publisher_fingerprint: '9A2C', magnet: `magnet:?xt=urn:btih:${'d2'.repeat(20)}&dn=Carnival.of.Souls.1962`, health: { peers: 4000, checked_at: Math.floor(Date.now() / 1000) - 300, alive_at: Math.floor(Date.now() / 1000) - 300, by_peer: true } },
     { ...fiche('c2', 'logiciel', 'Suite Pro 2026 activée', 2026, 'Version complète', 3 * GB, {}, 'Lancez setup.exe.'), publisher_name: 'Free_Soft', publisher_fingerprint: 'F7EE', publisher_rank: 'pieges' },
 );
-// Doublons : la même œuvre en d'autres versions (répartition dans la grille).
+// Duplicates: the same work in other versions (spreading in the grid).
 LISTINGS.splice(1, 0, { ...LISTINGS[0], id: 'a1b'.padEnd(32, '0') });
 LISTINGS.splice(3, 0, { ...LISTINGS[0], id: 'a1c'.padEnd(32, '0') });
 
 
-/** Aperçu de « Générer un .torrent » : début de la fausse récupération. */
+/** Preview of "Generate a .torrent": start of the fake retrieval. */
 const previewExports = {};
 let myReview = null;
 function previewReviews() {
@@ -207,9 +207,9 @@ const maj = {
 };
 
 /**
- * `?maj=` : ce que trouve le bouton « Rechercher une mise à jour » dans
- * l'aperçu (a_jour, nouvelle, erreur, pause). Sans ce paramètre, une
- * version attend déjà d'être installée.
+ * `?maj=`: what the "Check for an update" button finds in
+ * the preview (a_jour, nouvelle, erreur, pause). Without this parameter, a
+ * version is already waiting to be installed.
  */
 const updateScenario = params.get('maj');
 if (updateScenario) {
@@ -231,14 +231,14 @@ function updateCheck() {
         } else if (updateScenario === 'erreur') {
             Object.assign(maj, { via: '', state: 'erreur', message: 'GitHub ne répond pas (délai dépassé).' });
         } else if (updateScenario === 'pause') {
-            // GitHub muet une 2e fois : pause de 24 h, les autres Veldra répondent.
+            // GitHub silent a 2nd time: 24 h pause, the other Veldra answer.
             Object.assign(maj, { via: 'pair', state: 'erreur', message: 'GitHub ne répond pas (délai dépassé).', github_pause_until: now + 24 * 3600 });
         }
     }, 2200);
     return { ...maj };
 }
 
-/** Fin de chaque étape d'une recherche suivie, en ms (aperçu `?recherche=lente`). */
+/** End of each step of a tracked search, in ms (preview `?recherche=lente`). */
 const PREVIEW_STEPS = [400, 1900, 2600, 3600];
 const previewSteps = new Map();
 function previewStep(id) {
@@ -307,7 +307,7 @@ const commands = {
         profiles.splice(i, 1);
         session = null;
     },
-    // Sauvegarde du profil : l'aperçu fait semblant d'écrire et de relire le fichier.
+    // Profile backup: the preview pretends to write and reread the file.
     backup_export: ({ accountPassword }) => {
         const p = profiles.find((x) => x.pseudo === session.pseudo);
         if (p.password !== accountPassword) throw 'Mot de passe actuel incorrect.';
@@ -319,11 +319,11 @@ const commands = {
         return { pseudo: parts.account ? 'Alice' : null, settings: parts.settings, secrets: parts.secrets ? 2 : 0, display: {} };
     },
 
-    // Aperçu : trois Veldra répondent, rien de neuf à ajouter.
-    // `?recherche=lente` : ce PC met 0,9 s, les autres Veldra 6 s.
+    // Preview: three Veldra answer, nothing new to add.
+    // `?recherche=lente`: this PC takes 0.9 s, the other Veldra 6 s.
     catalogue_remote_search: () => new Promise((done) => setTimeout(() => done({ asked: 3, answered: 3, added: 0 }), slowSearch ? 6000 : 600)),
     catalogue_search: async ({ query: q }) => {
-        // « Charger plus » suivi : étapes simulées (voir `catalogue_step`).
+        // Tracked "Load more": simulated steps (see `catalogue_step`).
         if (q.suivi) {
             previewSteps.set(q.suivi, Date.now());
             if (slowSearch) await new Promise((done) => setTimeout(done, PREVIEW_STEPS.at(-1)));
@@ -341,7 +341,7 @@ const commands = {
             .filter((f, i) => !q.publisher_keys?.length || i % 3 === q.publisher_keys.length % 3);
         const sorters = { titre: (a, b) => a.title.localeCompare(b.title), annee: (a, b) => b.year - a.year, taille: (a, b) => b.size_bytes - a.size_bytes };
         if (sorters[q.sort]) items.sort(sorters[q.sort]);
-        // Partageurs douteux : après tous les autres, comme le service.
+        // Dubious sharers: after all the others, like the service.
         items.sort((a, b) => Number(Boolean(a.publisher_rank)) - Number(Boolean(b.publisher_rank)));
         const eps = [{ season: 3, episode: null, complete: true }, { season: 1, episode: 5, complete: false }, { season: null, episode: null, complete: true }];
         const variants = ['1080p · MULTI · BluRay · x265', '720p · VOSTFR · WEB', '4K · VFF · WEB · HDR', null];
@@ -362,11 +362,11 @@ const commands = {
     catalogue_listing: ({ id }) => {
         const f = LISTINGS.find((x) => x.id === id);
         const keys = { film: ['realisation', 'duree'], serie: ['saison', 'episodes'], musique: ['artiste', 'pistes'], livre: ['auteur', 'format'], document: ['format'], logiciel: ['version', 'systemes'], jeu: ['studio'], image: ['nombre'] };
-        // Nosferatu : torrent piégé (un .exe), pour l'alerte des exécutables.
+        // Nosferatu: trapped torrent (an .exe), for the executables alert.
         const magnet = f.id === LISTINGS[0].id ? 'magnet:?xt=urn:btih:6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766&dn=Exemple' : f.magnet;
         return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...listingExtra(f) };
     },
-    // Notes et avis : une fiche déjà notée par deux personnes.
+    // Ratings and reviews: a listing already rated by two people.
     listing_reviews: () => previewReviews(),
     listing_review_write: ({ rating, text, pseudo }) => {
         myReview = { author: 'a'.repeat(64), author_name: pseudo || 'Anonyme', author_fingerprint: '4F2A', rating, text, written_at: Math.floor(Date.now() / 1000), mine: true };
@@ -398,7 +398,7 @@ const commands = {
     catalogue_masked: () => [{ publisher: 'b'.repeat(64), publisher_name: 'Spammeur', publisher_fingerprint: '9C1E', at: Math.floor(Date.now() / 1000) - 86400 }],
     catalogue_mask: () => ({ removed: 3 }),
     catalogue_unmask: () => ({ found: true }),
-    // Chaînes suivies : deux partageurs déjà suivis.
+    // Followed channels: two sharers already followed.
     library_get: () => libraryView(),
     library_set: ({ config }) => { libraryConfig = structuredClone(config); return libraryView(); },
     library_preview: ({ config }) => libraryView(config),
@@ -468,7 +468,7 @@ const commands = {
         if (!torrents.some((t) => t.id === hash)) torrents.unshift({ id: hash, name, state: 'metadonnees', progress: 0, downloaded_bytes: 0, uploaded_bytes: 0, total_bytes: 0, download_bps: 0, upload_bps: 0, eta_secs: null, error: null, folder: '' });
         return { id: hash };
     },
-    // Aperçu : une seconde de « récupération », puis enregistré.
+    // Preview: one second of "retrieval", then saved.
     torrent_file: ({ magnet }) => {
         if (!/xt=urn:btih:[0-9a-f]{40}/i.test(magnet)) return { state: 'erreur', code: 'lien', detail: '' };
         previewExports[magnet] ??= Date.now();
@@ -476,7 +476,7 @@ const commands = {
         delete previewExports[magnet];
         return { state: 'enregistre', path: '~/Téléchargements/apercu.torrent' };
     },
-    // Aperçu : une seconde de recherche ; « Exemple » contient un .exe.
+    // Preview: one second of searching; "Example" contains an .exe.
     torrent_contents: ({ magnet }) => {
         if (!/xt=urn:btih:[0-9a-f]{40}/i.test(magnet)) return { state: 'erreur', code: 'lien', detail: '' };
         previewExports[`c${magnet}`] ??= Date.now();
@@ -608,7 +608,7 @@ const commands = {
         return saved;
     },
     calendar_delete: ({ id }) => { calendarEvents = calendarEvents.filter((e) => e.id !== id); return { ok: true }; },
-    // Rescan complet simulé : 4 210 fiches, environ 35 par seconde.
+    // Simulated full rescan: 4,210 listings, about 35 per second.
     rescan_status: () => rescanState(),
     rescan_start: () => {
         const now = Math.floor(Date.now() / 1000);
@@ -672,7 +672,7 @@ const commands = {
         setTimeout(() => chat.push(message(PEOPLE[0].user, PEOPLE[0].pseudo, 'Bien reçu !', m.id)), 1500);
         return m;
     },
-    // Salon d'une fiche : deux messages déjà là, une personne masquable.
+    // Room of a listing: two messages already there, one hideable person.
     listing_chat: () => ({ room: 'ab'.repeat(20), me: ME, messages: listingChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) }),
     listing_chat_send: ({ text, replyTo }) => {
         const sent = { ...message(ME, session?.pseudo ?? 'moi', text, replyTo), room: 'ab'.repeat(20) };
@@ -682,7 +682,7 @@ const commands = {
     chat_hidden: () => chatHidden,
     chat_hide: ({ user, pseudo }) => { chatHidden = [...chatHidden.filter((h) => h.user !== user), { user, pseudo, at: nowSecs() }]; return chatHidden; },
     chat_unhide: ({ user }) => { chatHidden = chatHidden.filter((h) => h.user !== user); return chatHidden; },
-    // Comme l'application : les messages d'une personne bloquée, reçus après le blocage, sont refusés.
+    // Like the app: messages from a blocked person, received after the block, are refused.
     direct_messages: ({ after }) => {
         const refused = (m) => chatHidden.some((h) => h.user === m.from && m.sent_at >= h.at);
         direct.splice(0, direct.length, ...direct.filter((m) => !refused(m)));
@@ -729,7 +729,7 @@ commands.torrent_preview = ({ data }) => {
     return { name: 'Big Buck Bunny', size: 276 * MB, files: 3, hash: 'dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c', magnet: 'magnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c' };
 };
 
-// Messagerie factice : deux personnes en ligne, une hors ligne.
+// Fake messaging: two people online, one offline.
 const ME = 'e1'.repeat(32);
 const PEOPLE = [
     { user: '5a7b'.repeat(16), pseudo: 'Margaux', online: true },

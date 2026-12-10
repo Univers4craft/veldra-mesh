@@ -1,27 +1,27 @@
 /**
- * Réglages › Sources du catalogue › Rescanner toute la base : relance la
- * reconnaissance (affiche, résumé, catégorie) de toutes les fiches
- * incomplètes, avec une barre d'avancement, la vitesse et le temps restant.
+ * Settings › Catalogue sources › Rescan the whole database: restarts the
+ * recognition (poster, summary, category) of all the
+ * incomplete listings, with a progress bar, the speed and the remaining time.
  *
- * Le service fait le travail en arrière-plan ; cette page ne fait que lire
- * l'avancement, toutes les 2 secondes tant qu'elle est affichée.
+ * The service does the work in the background; this page only reads
+ * the progress, every 2 seconds while it is displayed.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
 import { errorMessage, formatCount, formatDuration, toast } from './ui.js';
 
 const POLL_MS = 2000;
-/** Nombre exact, avec séparateur de milliers (« 18 420 »). */
+/** Exact number, with thousands separator ("18,420"). */
 const exact = (n) => n.toLocaleString(locale());
-/** Fenêtre de calcul de la vitesse (les dernières mesures seulement). */
+/** Window for computing the speed (only the latest measurements). */
 const WINDOW_SECS = 90;
-/** En dessous, la vitesse moyenne depuis le lancement est plus fiable. */
+/** Below that, the average speed since launch is more reliable. */
 const MIN_SPAN_SECS = 15;
 
 /**
- * Vitesse (fiches/s) et temps restant (s) : sur les dernières mesures si
- * elles couvrent assez de temps, sinon depuis le lancement. `null` tant
- * qu'aucune fiche n'est reprise.
+ * Speed (listings/s) and remaining time (s): over the latest measurements if
+ * they cover enough time, otherwise since launch. `null` as long as
+ * no listing has been processed.
  */
 export function estimate(progress, now, samples) {
     const left = Math.max(0, progress.total - progress.done);
@@ -36,7 +36,7 @@ export function estimate(progress, now, samples) {
     return { rate, eta: Math.round(left / rate) };
 }
 
-/** « 42 fiches/min », ou par seconde quand ça va vite. */
+/** "42 listings/min", or per second when it goes fast. */
 export function formatRate(rate) {
     if (rate >= 2) return t('rescan.perSec', { n: formatCount(Math.round(rate)) });
     const perMin = rate * 60;
@@ -100,7 +100,7 @@ export function initRescan(box) {
         try {
             render(await api.rescanStatus());
         } catch {
-            /* service occupé ou absent : la prochaine lecture réessaiera */
+            /* service busy or absent: the next read will retry */
         } finally {
             busy = false;
         }

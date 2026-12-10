@@ -1,9 +1,9 @@
 /**
- * Appli « Suivi de séries » : un mur d'affiches des séries suivies (état,
- * progression de la collection, prochain épisode), une bande « À venir »,
- * et la fiche détaillée de chaque série (voir series-detail.js). Le service
- * vérifie toutes les minutes, prévient par une notification et peut
- * télécharger tout seul les nouveaux épisodes.
+ * "Series tracking" app: a poster wall of the followed series (status,
+ * collection progress, next episode), an "Upcoming" strip,
+ * and the detailed listing of each series (see series-detail.js). The service
+ * checks every minute, notifies and can
+ * download new episodes on its own.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -32,7 +32,7 @@ export function buildSeries(body) {
         root.scrollIntoView({ block: 'start' });
     };
 
-    // --- Recherche ---------------------------------------------------------
+    // --- Search ---------------------------------------------------------
     const input = el('input', { class: 'input sw-search__input', type: 'search', placeholder: t('series.search'), 'aria-label': t('series.search') });
     const results = el('ul', { class: 'sw-results' });
     input.addEventListener('input', debounce(async () => {
@@ -75,7 +75,7 @@ export function buildSeries(body) {
         }
     }
 
-    // --- Mur ---------------------------------------------------------------
+    // --- Wall ---------------------------------------------------------------
     function card(s) {
         const p = progressOf(state.report.get(s.work));
         const next = s.show?.next;
@@ -177,13 +177,13 @@ export function buildSeries(body) {
     async function refresh(force = false) {
         const [data, report] = await Promise.all([api.follows(), api.followsSeasons().catch(() => [])]);
         const stamp = JSON.stringify([data, report]);
-        // Rien de changé : on ne refait pas l'écran (onglet de saison, défilement gardés).
+        // Nothing changed: the screen is not redone (season tab, scroll kept).
         if (!force && stamp === state.stamp) return;
         state.stamp = stamp;
         state.data = data;
         state.report = new Map(report.map((r) => [r.work, r]));
         render();
-        // Ouverte : les nouveautés comptent comme vues pour la prochaine fois.
+        // Opened: the new items count as seen for next time.
         if (!seenOnce && data.items.some((s) => s.fresh > 0)) {
             seenOnce = true;
             api.followsSeen().catch(() => {});

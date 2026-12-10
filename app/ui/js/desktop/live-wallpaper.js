@@ -1,13 +1,13 @@
 /**
- * Fonds d'écran animés du bureau, sur le thème du partage pair à pair :
- * un essaim de pairs qui s'échangent des morceaux, la carte des pièces d'un
- * torrent qui se remplit, l'anneau du DHT parcouru par des recherches, et
- * des flux d'envoi et de réception.
+ * Animated desktop wallpapers, on the theme of peer-to-peer sharing:
+ * a swarm of peers exchanging pieces, the piece map of a
+ * torrent filling up, the DHT ring traversed by searches, and
+ * upload and download flows.
  *
- * Les couleurs viennent des variables CSS `--wp-<nom>-1` à `--wp-<nom>-5`
- * (fond haut, fond bas, liens, envoi, réception). L'animation tourne à
- * 30 images par seconde au plus, s'arrête quand l'accueil est caché et se
- * fige si le système demande moins d'animations.
+ * The colors come from the CSS variables `--wp-<name>-1` to `--wp-<name>-5`
+ * (top background, bottom background, links, upload, download). The animation runs at
+ * 30 frames per second at most, stops when Home is hidden and
+ * freezes if the system asks for less animation.
  */
 import { SCENES } from './live-scenes.js';
 
@@ -16,7 +16,7 @@ const FRAME_MS = 1000 / 30;
 const MAX_DPR = 1.5;
 const WARM_STEPS = 150;
 
-/** Pilote le fond animé dessiné dans `canvas`. */
+/** Drives the animated background drawn in `canvas`. */
 export function createLiveWallpaper(canvas, isVisible) {
     const g = canvas.getContext('2d');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -58,7 +58,7 @@ export function createLiveWallpaper(canvas, isVisible) {
     }
 
     return {
-        /** `null` : aucun fond animé (le fond CSS reste seul). */
+        /** `null`: no animated background (the CSS background stays alone). */
         set(next) {
             const live = LIVE_WALLPAPERS.includes(next) ? next : null;
             if (live === name) return;
@@ -72,7 +72,7 @@ export function createLiveWallpaper(canvas, isVisible) {
     };
 }
 
-/** Une image figée du fond `name`, pour la vignette de Personnaliser. */
+/** A still frame of background `name`, for the Customize thumbnail. */
 export function drawPreview(canvas, name) {
     const w = canvas.width;
     const h = canvas.height;

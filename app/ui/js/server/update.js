@@ -1,10 +1,10 @@
 /**
- * Réglages › Serveur : mises à jour du serveur, indépendantes de
- * l'application. Le serveur a ses propres versions (étiquettes
- * serveur-vX.Y.Z), signées comme celles de l'application ; il les installe
- * tout seul (la nuit par défaut) et garde la version précédente pour un
- * retour en arrière. Ses réglages (automatique, nuit) sont dans le
- * formulaire « Réglages du relais » (voir config.js).
+ * Settings › Server: server updates, independent of
+ * the app. The server has its own versions (tags
+ * server-vX.Y.Z), signed like those of the app; it installs them
+ * on its own (at night by default) and keeps the previous version for a
+ * rollback. Its settings (automatic, night) are in the
+ * "Relay settings" form (see config.js).
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -54,7 +54,7 @@ export function relayUpdates({ onChanged }) {
 
     const label = (m) => (m.serveur_version ? t('srv.update.server', { v: m.serveur_version }) : m.commit);
 
-    /** `state` : état du relais ; sans `maj` (relais arrêté ou trop ancien), le bloc est caché. */
+    /** `state`: relay state; without `update` (relay stopped or too old), the block is hidden. */
     function show(state) {
         const m = state?.maj;
         root.hidden = !m || !m.relais;

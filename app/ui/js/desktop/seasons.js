@@ -1,7 +1,7 @@
 /**
- * Appli « Saisons à compléter » : pour chaque série suivie, les épisodes
- * possédés (vert), ceux qu'on peut télécharger (bleu, d'un clic) et ceux
- * introuvables pour l'instant (gris).
+ * "Seasons to complete" app: for each followed series, the owned
+ * episodes (green), those that can be downloaded (blue, in one click) and those
+ * not found for now (grey).
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';

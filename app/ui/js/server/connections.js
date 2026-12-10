@@ -1,9 +1,9 @@
 /**
- * Réglages › Serveur : barre des serveurs enregistrés (Linux, Docker, NAS),
- * côte à côte, chacun avec son nom, son type et une pastille d'état. Un
- * clic pilote ce serveur (un seul à la fois) ; « Ajouter un serveur » ouvre
- * l'assistant. La modification et la suppression sont dans l'onglet
- * Sécurité du serveur piloté.
+ * Settings › Server: bar of the saved servers (Linux, Docker, NAS),
+ * side by side, each with its name, type and a status badge. One
+ * click controls that server (only one at a time); "Add a server" opens
+ * the wizard. Editing and deletion are in the Security
+ * tab of the controlled server.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -12,7 +12,7 @@ import { TYPE_ICON } from './relay.js';
 
 const TYPE_LABEL = { linux: 'srv.typeLinux', docker: 'srv.typeDocker', nas: 'srv.typeNas' };
 
-/** Adresse lisible : identifiant@hôte:port (SSH) ou hôte:port (direct). */
+/** Readable address: username@host:port (SSH) or host:port (direct). */
 export function address(c) {
     const where = `${c.host}:${c.port}`;
     return c.kind === 'ssh' && c.username ? `${c.username}@${where}` : where;
@@ -25,7 +25,7 @@ export function connectionList({ onAdd, onConnected, onChanged }) {
     const root = el('div', { class: 'srv-servers-bar' }, list);
 
     let data = { connections: [], active: null };
-    /** État de la connexion active : 'ok', 'arret', 'erreur' ou null (pas encore lu). */
+    /** State of the active connection: 'ok', 'arret', 'erreur' or null (not read yet). */
     let live = null;
     let busy = null;
     let adding = false;
@@ -86,7 +86,7 @@ export function connectionList({ onAdd, onConnected, onChanged }) {
         }
     }
 
-    /** `state` : { connections, active } du service. */
+    /** `state`: { connections, active } from the service. */
     function show(state) {
         data = { connections: state.connections ?? [], active: state.active ?? null };
         if (!data.active) live = null;

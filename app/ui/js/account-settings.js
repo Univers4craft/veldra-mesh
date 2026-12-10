@@ -1,6 +1,6 @@
 /**
- * Réglages > Compte : pseudo, mot de passe, « Se souvenir de moi » et
- * suppression. Le service Rust refait toutes les vérifications.
+ * Settings > Account: username, password, "Remember me" and
+ * deletion. The Rust service redoes all the checks.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -32,7 +32,7 @@ export function initAccountSettings({ onRenamed, onDeleted }) {
                 setText('[data-public-key]', info.public_key);
                 remember.checked = info.remembered;
             } catch {
-                /* session fermée entre-temps */
+                /* session closed in the meantime */
             }
         },
     };

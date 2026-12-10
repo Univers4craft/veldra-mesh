@@ -1,6 +1,6 @@
 /**
- * Météo du bureau (Open-Meteo, sans clé) : temps actuel et 7 jours pour la
- * ville choisie, gardée sur ce PC. Mise à jour toutes les 30 minutes.
+ * Desktop weather (Open-Meteo, no key): current weather and 7 days for the
+ * chosen city, kept on this PC. Updated every 30 minutes.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
@@ -9,7 +9,7 @@ import { el, errorMessage, prefs } from '../ui.js';
 const CITY_KEY = 'home.weather.city';
 const EVERY = 30 * 60 * 1000;
 
-/** Codes météo de l'OMS regroupés : [clé de texte, symbole]. */
+/** WMO weather codes grouped: [text key, symbol]. */
 function sky(code, day = true) {
     if (code === 0) return ['clear', day ? '☀️' : '🌙'];
     if (code <= 2) return ['partly', day ? '⛅' : '☁️'];

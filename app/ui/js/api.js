@@ -1,13 +1,13 @@
 /**
- * Accès au service Rust. Dans l'application, passe par Tauri. Servie par un
- * serveur Docker ou NAS (page web, `data-web`), passe par ce serveur. Ouverte
- * dans un simple navigateur (aperçu de l'interface), la page utilise un faux
- * service en mémoire, chargé seulement dans ce cas.
+ * Access to the Rust service. In the app, goes through Tauri. Served by a
+ * Docker or NAS server (web page, `data-web`), goes through that server. Opened
+ * in a plain browser (interface preview), the page uses a fake in-memory
+ * service, loaded only in that case.
  */
 const tauri = window.__TAURI__?.core;
 
 let backend = tauri ? { call: (cmd, args) => tauri.invoke(cmd, args) } : null;
-/** Page web d'un serveur Docker ou NAS (marquée par le serveur). */
+/** Web page of a Docker or NAS server (marked by the server). */
 export const WEB = !tauri && document.documentElement.dataset.web === '1';
 
 async function getBackend() {
@@ -22,17 +22,17 @@ async function getBackend() {
     return backend;
 }
 
-/** Réponse du client quand le service ne répond pas (il est alors relancé). */
+/** Client response when the service does not answer (it is then restarted). */
 export const SERVICE_DOWN = 'Le service Veldra redémarre…';
-/** Recherche du catalogue trop longue (voir `proxy::catalogue_search`). */
+/** Catalogue search too long (see `proxy::catalogue_search`). */
 export const SERVICE_BUSY = 'Le catalogue est très occupé…';
 const RETRY_MS = 2500;
 const RETRIES = 12;
 
 /**
- * Appel au service. S'il est arrêté, le client le relance aussitôt : on
- * attend alors qu'il revienne (30 s au plus) au lieu d'afficher une erreur,
- * pour que le catalogue et le reste continuent de répondre.
+ * Call to the service. If it is stopped, the client restarts it right away: we
+ * then wait for it to come back (30 s at most) instead of showing an error,
+ * so that the catalogue and the rest keep responding.
  */
 async function call(command, args = {}) {
     const b = await getBackend();
@@ -46,7 +46,7 @@ async function call(command, args = {}) {
     }
 }
 
-/** Un seul essai : l'appelant gère lui-même l'attente (grille du catalogue). */
+/** A single attempt: the caller handles the waiting itself (catalogue grid). */
 async function callOnce(command, args = {}) {
     const b = await getBackend();
     return b.call(command, args);
@@ -71,7 +71,7 @@ export const api = {
 
     catalogueSearch: (query) => call('catalogue_search', { query }),
     catalogueStep: (id) => call('catalogue_step', { id }),
-    /** Grille du catalogue : `attendre` (service débordé → erreur, pas de bascule) ou `secours` (lecture du disque). */
+    /** Catalogue grid: `wait` (service overloaded → error, no fallback) or `fallback` (read from disk). */
     catalogueSearchOnce: (query) => callOnce('catalogue_search', { query }),
     catalogueStepOnce: (id) => callOnce('catalogue_step', { id }),
     catalogueRemoteSearch: (query) => call('catalogue_remote_search', { query }),
@@ -159,8 +159,8 @@ export const api = {
     compatStatus: (id, index, lang, start = false) => call('compat_status', { id, index, lang, start }),
     ffmpegStatus: (install = false) => call('ffmpeg_status', { install }),
     tvControl: (tv, action) => call('tv_control', { tv, action }),
-    /** Adresse d'un fichier téléchargé pour la visionneuse close. */
-    /** `compat` : langue du son de la copie lisible préparée par FFmpeg. */
+    /** Address of a downloaded file for the closed viewer. */
+    /** `compat`: sound language of the playable copy prepared by FFmpeg. */
     mediaUrl: async (id, index, compat = null) => {
         const tail = compat ? `/compat/${compat}` : '';
         if (tauri) return `${navigator.userAgent.includes('Windows') ? 'http://media.localhost/' : 'media://localhost/'}${id}/${index}${tail}`;
@@ -263,7 +263,7 @@ export const api = {
     notifications: () => call('notifications'),
     notificationsRead: () => call('notifications_read'),
     notificationsRemove: (id = null) => call('notifications_remove', { id }),
-    /** Lien de la notification du système qui a ouvert la fenêtre (une fois). */
+    /** Link of the system notification that opened the window (once). */
     notifLinkTake: () => call('notif_link_take'),
     follows: () => call('follows_list'),
     followAdd: (work, title) => call('follow_add', { work, title }),
@@ -289,7 +289,7 @@ export const api = {
     listingReviewWithdraw: (id) => call('listing_review_withdraw', { id }),
 };
 
-/** Écoute un évènement envoyé par l'application (rien dans l'aperçu). */
+/** Listens to an event sent by the app (nothing in the preview). */
 export function onAppEvent(name, handler) {
     window.__TAURI__?.event?.listen(name, (event) => handler(event.payload));
 }

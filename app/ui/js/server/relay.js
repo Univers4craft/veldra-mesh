@@ -1,10 +1,10 @@
 /**
- * Réglages › Serveur : bandeau du serveur piloté. Son nom, son état (en
- * marche, arrêté, injoignable, relais pas installé), sa version, et les
- * actions de tous les jours (ouvrir la page web, redémarrer, arrêter).
- * L'installation et la désinstallation passent aussi par ici, avec leur
- * avancement ; le bouton « Désinstaller » est rangé dans l'onglet Sécurité
- * (`uninstall`), à part.
+ * Settings › Server: banner of the controlled server. Its name, its state (running,
+ * stopped, unreachable, relay not installed), its version, and the
+ * everyday actions (open the web page, restart, stop).
+ * Installation and uninstallation also go through here, with their
+ * progress; the "Uninstall" button is kept in the Security tab
+ * (`uninstall`), apart.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -45,7 +45,7 @@ export function relayHero({ onChanged, onEdit }) {
             actions),
         notice, installBox, jobBox);
 
-    // Désinstallation, montrée dans l'onglet Sécurité.
+    // Uninstallation, shown in the Security tab.
     const uninstallButton = button('srv.uninstall', 'trash');
     uninstallButton.classList.add('btn--danger-ghost');
     const confirmBox = el('div', { class: 'alert alert--info srv-confirm', hidden: true },
@@ -170,8 +170,8 @@ export function relayHero({ onChanged, onEdit }) {
     }
 
     /**
-     * `c` : connexion pilotée (ou null) ; `state` : état du relais, null
-     * quand le serveur n'a pas répondu (`error`).
+     * `c`: controlled connection (or null); `state`: relay state, null
+     * when the server did not answer (`error`).
      */
     function show(c, state, error) {
         conn = c;
@@ -210,8 +210,8 @@ export function relayHero({ onChanged, onEdit }) {
         notice.hidden = !error;
         notice.textContent = error ? t('srv.unreachable', { error }) : '';
         installBox.hidden = Boolean(error) || !state || installed;
-        // Un serveur récent se met à jour tout seul (onglet Mises à jour) ;
-        // « Mettre à jour » reste pour les anciens relais installés par SSH.
+        // A recent server updates itself (Updates tab);
+        // "Update" remains for the old relays installed over SSH.
         const newer = !m?.relais && state?.local_build > state?.build;
         update.hidden = !installed || docker || Boolean(m?.relais) || !newer;
         openWeb.hidden = !installed || !state?.page_web;
@@ -232,7 +232,7 @@ export function relayHero({ onChanged, onEdit }) {
             showJob(job);
             if (job?.running) watchJob();
         } catch {
-            // Rien en cours.
+            // Nothing in progress.
         }
     }
 

@@ -1,7 +1,7 @@
 /**
- * Petit menu flottant ouvert sous un bouton : la carte d'une personne dans
- * le chat (clic sur son pseudo) et le menu « ⋯ » des messages privés.
- * Un seul à la fois ; Échap ou un clic ailleurs le ferme.
+ * Small floating menu opened under a button: a person's card in
+ * the chat (click on their username) and the "⋯" menu of private messages.
+ * Only one at a time; Esc or a click elsewhere closes it.
  */
 import { avatarLetter, fingerprint } from './talk.js';
 import { t } from './i18n.js';
@@ -29,7 +29,7 @@ function onKey(event) {
     }
 }
 
-/** Ouvre `content` sous `anchor` (un second clic sur le même bouton le ferme). */
+/** Opens `content` under `anchor` (a second click on the same button closes it). */
 export function openMenu(anchor, content, { align = 'start' } = {}) {
     if (current?.anchor === anchor) {
         closeMenu();
@@ -37,7 +37,7 @@ export function openMenu(anchor, content, { align = 'start' } = {}) {
     }
     closeMenu();
     const box = el('div', { class: 'pmenu', role: 'menu' }, content);
-    // Dans une fenêtre modale, le menu doit être dans la fenêtre pour passer devant.
+    // In a modal window, the menu must be inside the window to appear in front.
     (anchor.closest('dialog[open]') ?? document.body).append(box);
     const rect = anchor.getBoundingClientRect();
     const width = box.offsetWidth;
@@ -52,7 +52,7 @@ export function openMenu(anchor, content, { align = 'start' } = {}) {
     box.querySelector('button')?.focus({ preventScroll: true });
 }
 
-/** Une ligne du menu. `danger` la colore en rouge (Bloquer). */
+/** A menu row. `danger` colors it red (Block). */
 export function menuItem(name, label, onClick, { danger = false } = {}) {
     return el('button', {
         class: `pmenu__item${danger ? ' pmenu__item--danger' : ''}`, type: 'button', role: 'menuitem',
@@ -60,7 +60,7 @@ export function menuItem(name, label, onClick, { danger = false } = {}) {
     }, icon(name, 'icon--sm'), el('span', { text: label }));
 }
 
-/** En-tête de la carte d'une personne : avatar, pseudo·empreinte, en ligne ou non. */
+/** Header of a person's card: avatar, username·fingerprint, online or not. */
 export function personHeader(person) {
     return el('div', { class: 'pmenu__head' },
         el('span', { class: 'avatar', 'aria-hidden': 'true', text: avatarLetter(person.pseudo) }),

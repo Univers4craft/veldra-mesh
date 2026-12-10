@@ -1,11 +1,11 @@
 /**
- * Visionneuse close des téléchargements : vidéo, audio, image, PDF et texte
- * s'affichent dans Veldra Mesh, jamais dans un programme du système. Rien de
- * ce que contient un fichier ne s'exécute : les médias sont seulement
- * décodés, le PDF est dessiné par pdf.js (embarqué, scripts du document
- * jamais lancés), le texte est montré brut (même du HTML).
- * Une vidéo peut se lire pendant son téléchargement : le moteur fait venir
- * en priorité les passages demandés.
+ * Closed viewer of the downloads: video, audio, image, PDF and text
+ * are displayed inside Veldra Mesh, never in a system program. Nothing
+ * a file contains is executed: media are only
+ * decoded, the PDF is drawn by pdf.js (embedded, document scripts
+ * never run), the text is shown raw (even HTML).
+ * A video can be played during its download: the engine brings in
+ * priority the requested passages.
  */
 import { api } from './api.js';
 import { playableUrl } from './compat.js';
@@ -14,9 +14,9 @@ import { trackPlayback } from './resume.js';
 import { subtitleBar } from './subtitles.js';
 import { el, errorMessage, icon } from './ui.js';
 
-/** Au-delà, un texte n'est montré qu'en partie. */
+/** Beyond that, a text is only partly shown. */
 const TEXT_MAX = 2 * 1024 * 1024;
-/** Pages d'un PDF dessinées au plus. */
+/** Pages of a PDF drawn at most. */
 const PDF_PAGES_MAX = 300;
 
 let dialog = null;
@@ -39,7 +39,7 @@ function build() {
     document.body.append(dialog);
 }
 
-/** Arrête la lecture : le service cesse alors d'envoyer ce fichier. */
+/** Stops the playback: the service then stops sending this file. */
 function clear() {
     session += 1;
     for (const media of stage.querySelectorAll('video, audio')) {
@@ -55,8 +55,8 @@ function failure(text) {
 }
 
 /**
- * Ouvre un fichier : `file` vient de `torrentFiles` (index, path, kind…),
- * `partial` indique qu'il n'est pas encore entièrement reçu.
+ * Opens a file: `file` comes from `torrentFiles` (index, path, kind…),
+ * `partial` indicates that it is not yet fully received.
  */
 export async function openViewer(torrentId, file, { partial = false } = {}) {
     if (!dialog) build();
@@ -67,7 +67,7 @@ export async function openViewer(torrentId, file, { partial = false } = {}) {
     if (!dialog.open) dialog.showModal();
     let url;
     try {
-        // Vidéo reçue en entier : version lisible préparée si besoin.
+        // Fully received video: playable version prepared if needed.
         url = !partial && ['video', 'audio'].includes(file.kind)
             ? await playableUrl(torrentId, file, stage, () => mine === session)
             : await api.mediaUrl(torrentId, file.index);
@@ -113,12 +113,12 @@ async function playable(tag, url, partial, { torrentId, file }, mine) {
     stage.append(player);
     trackPlayback(media, player, torrentId, file.index);
     if (tag !== 'video') return;
-    // Sous-titres : ceux du torrent sont cherchés à côté de la vidéo.
+    // Subtitles: those of the torrent are searched next to the video.
     let files = [];
     try {
         const list = await api.torrentFiles(torrentId);
         files = Array.isArray(list) ? list : [];
-    } catch { /* sans liste, il reste le fichier local et OpenSubtitles */ }
+    } catch { /* without a list, only the local file and OpenSubtitles remain */ }
     if (mine !== session) return;
     player.append(subtitleBar(media, { torrentId, name: file.path, files }));
 }

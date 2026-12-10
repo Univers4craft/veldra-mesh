@@ -1,9 +1,9 @@
 /**
- * Publier dans la Boutique : un fond (image, GIF, vidéo), une scène animée
- * composée ici (scène intégrée, couleurs, vitesse), un plugin (archive
- * .zip, voir « Comment créer mon plugin »), ou la vitrine d'un logiciel
- * (fichier ou dossier de ce PC, partagé par le moteur torrent).
- * La vignette est fabriquée ici, dans un canvas.
+ * Publish in the Shop: a background (image, GIF, video), an animated scene
+ * composed here (built-in scene, colors, speed), a plugin (.zip
+ * archive, see "How to create my plugin"), or a software showcase
+ * (file or folder of this PC, shared by the torrent engine).
+ * The thumbnail is made here, in a canvas.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -19,10 +19,10 @@ const FOND_TYPES = { 'image/png': 'image', 'image/jpeg': 'image', 'image/webp': 
 const SHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const PLATFORMS = ['windows', 'linux', 'macos', 'android', 'autre'];
 const MAX_PLUGIN = 8 * 1024 * 1024;
-/** Formes qu'une nouvelle version peut remplacer, par genre de publication. */
+/** Forms that a new version can replace, by kind of publication. */
 const REPLACES = { fond: ['image', 'gif', 'video', 'scene'], scene: ['scene'], logiciel: ['logiciel'], plugin: ['plugin'] };
 
-/** Remplace `root` par le formulaire de publication. */
+/** Replaces `root` with the publishing form. */
 export async function buildPublish(root, { software, mine, done, cancel }) {
     const kinds = software ? ['fond', 'scene', 'plugin', 'logiciel'] : ['fond', 'scene', 'plugin'];
     let kind = 'fond';

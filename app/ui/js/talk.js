@@ -1,20 +1,20 @@
 /**
- * Morceaux communs au chat et aux messages privés : affichage d'une liste de
- * messages (avec réponses citées) et zone d'écriture.
+ * Pieces shared by the chat and private messages: display of a list of
+ * messages (with quoted replies) and the writing area.
  *
- * Tout texte venu du réseau passe par `textContent` (voir `el`), jamais par
- * du HTML.
+ * Any text coming from the network goes through `textContent` (see `el`), never through
+ * HTML.
  */
 import { attachmentNode, prepare } from './attach.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, icon, toast } from './ui.js';
 
-/** Regroupe les messages d'un même auteur écrits à moins de 5 minutes. */
+/** Groups the messages of the same author written less than 5 minutes apart. */
 const GROUP_SECS = 5 * 60;
 
-/** « alice·40DF » : le pseudo et le début de la clé, pour les distinguer. */
-// 8 caractères, comme `identity::fingerprint_of` : un sosie coûte des
-// milliards d'essais, pas quelques dizaines de milliers.
+/** "alice·40DF": the username and the start of the key, to tell them apart. */
+// 8 characters, like `identity::fingerprint_of`: a lookalike costs
+// billions of attempts, not a few tens of thousands.
 export const fingerprint = (user) => user.slice(0, 8).toUpperCase();
 
 export function avatarLetter(pseudo) {
@@ -28,13 +28,13 @@ function formatTime(unixSecs) {
     return date.toLocaleString(locale(), opts);
 }
 
-/** Petit extrait d'un message, pour une citation. */
+/** Short excerpt of a message, for a quote. */
 export const excerpt = (text) => (text.length > 90 ? `${text.slice(0, 90)}…` : text);
 
-/** Texte d'un message, ou le nom de sa pièce jointe s'il n'a pas de texte. */
+/** Text of a message, or the name of its attachment if it has no text. */
 export const summary = (m) => m.text || (m.attachment ? `📎 ${m.attachment.name}` : '');
 
-/** Distance au bas (px) sous laquelle on considère être « en bas ». */
+/** Distance from the bottom (px) below which we consider ourselves "at the bottom". */
 const NEAR_BOTTOM = 80;
 
 const isNearBottom = (list) => list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM;
@@ -44,11 +44,11 @@ function scrollToEnd(list, smooth = false) {
 }
 
 /**
- * Suivi du bas de la liste, posé une fois par liste :
- * - une liste cachée (vue ou onglet pas encore affiché) n'a pas de hauteur :
- *   quand elle apparaît, on la descend en bas si elle devait y rester ;
- * - on note si la personne remonte lire (elle n'est alors plus « collée ») ;
- * - le bouton « Nouveaux messages » la ramène en bas.
+ * Tracking of the bottom of the list, set once per list:
+ * - a hidden list (view or tab not yet displayed) has no height:
+ *   when it appears, we scroll it to the bottom if it was meant to stay there;
+ * - we note whether the person scrolls up to read (it is then no longer "stuck");
+ * - the "New messages" button brings it back to the bottom.
  */
 function follow(list) {
     if (list.talkFollow) return list.talkFollow;
@@ -77,15 +77,15 @@ function follow(list) {
 }
 
 /**
- * Affiche `messages` (triés par date) dans `list`. Un nouveau message fait
- * descendre la vue tout seul si on était en bas (ou si la liste était
- * cachée) ; si on lit plus haut, la vue ne bouge pas et un bouton
- * « Nouveaux messages ↓ » apparaît.
+ * Displays `messages` (sorted by date) in `list`. A new message scrolls
+ * the view down on its own if we were at the bottom (or if the list was
+ * hidden); if we are reading higher up, the view does not move and a
+ * "New messages ↓" button appears.
  */
 export function renderMessages(list, messages, { me, onReply, onHide = null, onPerson = null, toBottom = false }) {
     const scroller = list;
     const { jump } = follow(list);
-    // Liste cachée : pas de mesure possible, on garde ce qu'on savait (en bas par défaut).
+    // Hidden list: no measurement possible, we keep what we knew (at the bottom by default).
     const hidden = scroller.clientHeight === 0;
     const atBottom = hidden ? list.dataset.stick !== 'false' : isNearBottom(scroller);
     const lastBefore = list.dataset.last ?? '';
@@ -95,7 +95,7 @@ export function renderMessages(list, messages, { me, onReply, onHide = null, onP
         const grouped = previous && previous.from === m.from && m.sent_at - previous.sent_at < GROUP_SECS && !m.reply_to;
         previous = m;
         const quoted = m.reply_to ? byId.get(m.reply_to) : null;
-        // Clic sur l'avatar ou le pseudo d'un autre : sa carte (écrire, bloquer).
+        // Click on another person's avatar or username: their card (write, block).
         const clickable = onPerson && m.from !== me;
         const avatar = el('span', { class: 'avatar msg__avatar', 'aria-hidden': 'true', text: avatarLetter(m.pseudo) });
         const author = [el('strong', { class: 'msg__author', text: m.pseudo }), el('span', { class: 'msg__fp', text: `·${fingerprint(m.from)}` })];
@@ -126,14 +126,14 @@ export function renderMessages(list, messages, { me, onReply, onHide = null, onP
     list.replaceChildren(...items);
     const last = messages.at(-1);
     list.dataset.last = last?.id ?? '';
-    // Une image qui finit de charger après coup garde la vue en bas (voir attach.js).
+    // An image that finishes loading afterwards keeps the view at the bottom (see attach.js).
     const stick = atBottom || toBottom;
     list.dataset.stick = String(stick);
     if (stick) {
         jump.hidden = true;
         scrollToEnd(scroller);
     } else if (last && lastBefore && last.id !== lastBefore && last.from !== me) {
-        // Juste au-dessus du bas de la liste (CSSOM : la CSP refuse style="").
+        // Just above the bottom of the list (CSSOM: the CSP refuses style="").
         const host = list.parentElement.getBoundingClientRect();
         jump.style.bottom = `${Math.max(0, host.bottom - list.getBoundingClientRect().bottom) + 12}px`;
         jump.hidden = false;
@@ -141,9 +141,9 @@ export function renderMessages(list, messages, { me, onReply, onHide = null, onP
 }
 
 /**
- * Zone d'écriture : Entrée envoie, Maj+Entrée va à la ligne, une réponse en
- * cours et la pièce jointe s'affichent au-dessus.
- * `send(text, replyTo, attachment)` renvoie une promesse.
+ * Writing area: Enter sends, Shift+Enter goes to a new line, a reply in
+ * progress and the attachment are displayed above.
+ * `send(text, replyTo, attachment)` returns a promise.
  */
 export function bindComposer(form, send) {
     const input = form.elements.text;
@@ -211,7 +211,7 @@ export function bindComposer(form, send) {
     return { setReply, focus: () => input.focus() };
 }
 
-/** Ligne d'une personne (annuaire, conversations). */
+/** Row of a person (directory, conversations). */
 export function personRow(person, { action, onClick, extra = null, unread = 0 }) {
     return el('li', { class: 'person' },
         el('button', { class: 'person__main', type: 'button', onclick: onClick, title: action },

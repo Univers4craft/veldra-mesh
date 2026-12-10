@@ -1,9 +1,9 @@
 /**
- * Interface en portugais (Brésil).
+ * Portuguese (Brazil) interface.
  *
- * Mêmes clés que en.js, en-home.js, en-serveur.js, en-torznab.js et en-wiki.js.
- * Une clé absente s'affiche en anglais (voir i18n.js). Les articles du wiki
- * restent en anglais pour cette langue.
+ * Same keys as en.js, en-home.js, en-server.js, en-torznab.js and en-wiki.js.
+ * A missing key is displayed in English (see i18n.js). The wiki articles
+ * stay in English for this language.
  */
 export const pt = {
     'auth.title': 'Compartilhamento de arquivos ponto a ponto, sem servidor.',

@@ -1,8 +1,8 @@
 /**
- * Réglages › Serveur : veille des disques. Le relais regroupe son travail
- * sur le disque (nouvelles fiches, sources, enregistrements) en une courte
- * séance toutes les N heures ; entre deux, il garde tout en mémoire pour que
- * les disques du NAS puissent s'endormir.
+ * Settings › Server: disk sleep. The relay groups its disk work
+ * (new listings, sources, saves) into a short
+ * session every N hours; in between, it keeps everything in memory so that
+ * the NAS disks can go to sleep.
  */
 import { t } from '../i18n.js';
 import { el, icon } from '../ui.js';

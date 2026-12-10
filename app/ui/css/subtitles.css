@@ -1,8 +1,8 @@
-/* Visionneuse : sous-titres (subtitles.js) et reprise de la lecture (resume.js). */
+/* Viewer: subtitles (subtitles.js) and playback resume (resume.js). */
 .viewer__player { position: relative; display: grid; gap: var(--space-2); width: 100%; justify-items: center; }
 .viewer__player .viewer__audio { width: min(640px, 100%); }
 
-/* Taille des sous-titres, posés par la piste de la vidéo. */
+/* Subtitle size, set by the video track. */
 .subs-size--s::cue { font-size: 0.8em; }
 .subs-size--m::cue { font-size: 1em; }
 .subs-size--l::cue { font-size: 1.3em; }
@@ -34,7 +34,7 @@ video::cue { background-color: rgb(0 0 0 / 0.72); color: white; }
 .subs__value { min-width: 3.6rem; text-align: center; font-variant-numeric: tabular-nums; }
 .subs__note { margin: var(--space-2) 0 0; padding: 0 var(--space-2); font-size: 0.78rem; }
 
-/* « Reprendre la lecture ? » par-dessus la vidéo. */
+/* "Resume playback?" over the video. */
 .resume { position: absolute; top: 50%; left: 50%; z-index: 4; display: grid; gap: var(--space-3); width: min(460px, 90%); padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-surface-raised); box-shadow: 0 16px 40px rgb(0 0 0 / 0.5); transform: translate(-50%, -50%); }
 .resume__title { margin: 0; font-size: 1.1rem; }
 .resume__text { margin: 0; color: var(--color-text-muted); }
@@ -42,7 +42,7 @@ video::cue { background-color: rgb(0 0 0 / 0.72); color: white; }
 .resume__fill { display: block; height: 100%; background-color: var(--color-primary); }
 .resume__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
-/* Téléchargements : « Arrêté à… » et « Vu ». */
+/* Downloads: "Stopped at…" and "Seen". */
 .playback { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .playback__pill { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-3); border: 0; border-radius: var(--radius-full); font: inherit; font-size: 0.8rem; font-weight: 600; }
 .playback__pill--at { color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 16%, transparent); cursor: pointer; }

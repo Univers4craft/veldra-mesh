@@ -1,10 +1,10 @@
 /**
- * La Boutique du bureau : des fonds d'écran (fixes ou animés), des plugins
- * et une vitrine de logiciels, publiés par les autres utilisateurs et
- * signés par leur auteur. Un fond est une image, une vidéo ou les réglages
- * d'une scène intégrée ; un logiciel est seulement téléchargé, jamais
- * lancé. Un plugin tourne isolé (iframe sans accès au reste), avec les
- * permissions que l'utilisateur a acceptées (voir plugins/host.js).
+ * The desktop Shop: wallpapers (static or animated), plugins
+ * and a software showcase, published by other users and
+ * signed by their author. A background is an image, a video or the settings
+ * of a built-in scene; a software is only downloaded, never
+ * launched. A plugin runs isolated (iframe with no access to the rest), with the
+ * permissions the user has accepted (see plugins/host.js).
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -21,7 +21,7 @@ const TABS = ['applis', 'fonds', 'plugins', 'logiciels', 'miens'];
 const FILTERS = ['tous', 'fixes', 'animes'];
 const POLL_MS = 2000;
 
-/** Remplit la fenêtre `body` de la Boutique. */
+/** Fills the Shop window `body`. */
 export function buildShop(body) {
     const st = { tab: 'applis', filter: 'tous', q: '', items: [], loading: false };
     let poll = 0;
@@ -78,7 +78,7 @@ export function buildShop(body) {
             return;
         }
         drawList();
-        // Un téléchargement en cours : la liste se met à jour tant que la fenêtre est ouverte.
+        // A download in progress: the list updates as long as the window is open.
         if (st.items.some((i) => i.etat === 'telechargement') && body.isConnected) poll = setTimeout(load, POLL_MS);
     }
 
@@ -88,7 +88,7 @@ export function buildShop(body) {
         if (st.tab === 'logiciels') return (await api.shopList('logiciel', q)).filter((i) => !i.hidden);
         if (st.tab === 'plugins') {
             const list = await api.shopList('plugin', q);
-            // Un plugin installé ou retiré : le menu et l'accueil suivent.
+            // A plugin installed or removed: the menu and Home follow.
             document.dispatchEvent(new CustomEvent('plugins:reload'));
             return list.filter((i) => !i.hidden);
         }
@@ -128,7 +128,7 @@ export function buildShop(body) {
                 label && el('span', { class: `shop-card__state shop-card__state--${item.etat}`, text: label })));
     }
 
-    /** Applis de Veldra Mesh à mettre sur le bureau : rien n'est téléchargé. */
+    /** Veldra Mesh apps to put on the desktop: nothing is downloaded. */
     function appsList() {
         const have = installedApps();
         return el('div', { class: 'shop__apps' }, OPTIONAL_APPS.map((id) => {

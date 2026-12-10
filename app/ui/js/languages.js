@@ -1,13 +1,13 @@
 /**
- * Continents et langues proposés au premier lancement.
+ * Continents and languages offered at first launch.
  *
- * Le salon de discussion ne dépend que de la langue, pas du pays : le
- * français de France, du Canada ou de Belgique partage un salon, l'anglais
- * britannique et américain aussi (règle reprise côté Rust : `chat_room`).
+ * The discussion room depends only on the language, not the country:
+ * French from France, Canada or Belgium shares a room, and so do British and
+ * American English (rule mirrored on the Rust side: `chat_room`).
  */
 export const CONTINENTS = ['europe', 'amerique_nord', 'amerique_sud', 'afrique', 'asie', 'oceanie'];
 
-/** `native` : nom de la langue dans la langue elle-même. */
+/** `native`: name of the language in the language itself. */
 export const LANGUAGES = [
     { code: 'fr-FR', native: 'Français (France)', continents: ['europe'] },
     { code: 'fr-BE', native: 'Français (Belgique)', continents: ['europe'] },
@@ -51,7 +51,7 @@ export const LANGUAGES = [
     { code: 'fr-NC', native: 'Français (Océanie)', continents: ['oceanie'] },
 ];
 
-/** Langues dont l'interface est entièrement traduite. */
+/** Languages whose interface is fully translated. */
 export const TRANSLATED = ['fr', 'en', 'es', 'de', 'it', 'pt'];
 
 export const chatRoom = (code) => code.split('-')[0].toLowerCase();
@@ -60,7 +60,7 @@ export const languagesOf = (continent) => LANGUAGES.filter((l) => l.continents.i
 
 export const findLanguage = (code) => LANGUAGES.find((l) => l.code === code);
 
-/** Nom du salon de discussion d'une langue, dans la langue de l'interface. */
+/** Name of a language's discussion room, in the interface language. */
 export function roomName(code) {
     try {
         const names = new Intl.DisplayNames([document.documentElement.lang || 'fr'], { type: 'language' });

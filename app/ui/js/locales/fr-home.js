@@ -1,4 +1,4 @@
-/** Textes français : notifications, applis de l'accueil (séries, saisons, objectifs, doublons) et demandes. */
+/** French texts: notifications, Home apps (series, seasons, goals, duplicates) and requests. */
 export const frHome = {
     'nav.wishes': "Demandes",
 

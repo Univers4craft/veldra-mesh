@@ -1,21 +1,21 @@
 /**
- * Exécutables dans un torrent (issue #25) : alerte dans Téléchargements et
- * sur la fiche, et « Vérifier les fichiers » avant de télécharger.
- * Le service repère les programmes et scripts de Windows, Linux, macOS et
- * Android, et les fichiers marqués exécutables dans le torrent
- * (`service/src/torrent/executables.rs`). Veldra Mesh n'ouvre jamais ces
- * fichiers ; l'alerte sert à ne pas les ouvrir soi-même par erreur.
+ * Executables in a torrent (issue #25): alert in Downloads and
+ * on the listing, and "Check the files" before downloading.
+ * The service detects Windows, Linux, macOS and Android programs and scripts,
+ * and files marked executable in the torrent
+ * (`service/src/torrent/executables.rs`). Veldra Mesh never opens these
+ * files; the alert is there so you do not open them yourself by mistake.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { el, errorMessage, icon, toast } from './ui.js';
 
-/** Catégories où un exécutable est normal (même règle que le service). */
+/** Categories where an executable is normal (same rule as the service). */
 const EXPECTED = ['logiciel', 'jeu'];
 const POLL_MS = 1500;
 const KNOWN_ERRORS = ['aucun_pair', 'prive', 'lien'];
 
-/** Liste des premiers noms, et « … et N autres ». */
+/** List of the first names, and "… and N others". */
 function namesList(found) {
     const more = found.total - found.names.length;
     return el('ul', { class: 'download__detail' },
@@ -24,8 +24,8 @@ function namesList(found) {
 }
 
 /**
- * Encadré d'un téléchargement ou d'une fiche. `alert` : `executables` d'un
- * téléchargement (`names`, `total`, `category`, `unexpected`, `auto_paused`).
+ * Box of a download or a listing. `alert`: `executables` of a
+ * download (`names`, `total`, `category`, `unexpected`, `auto_paused`).
  */
 export function executablesBox(alert) {
     if (!alert || !alert.total) return null;
@@ -42,16 +42,16 @@ export function executablesBox(alert) {
         namesList(alert));
 }
 
-/** Empreinte d'un lien magnet, en minuscules. */
+/** Fingerprint of a magnet link, in lowercase. */
 function hashOf(magnet) {
     return /xt=urn:btih:([0-9a-f]{40})/i.exec(magnet ?? '')?.[1]?.toLowerCase() ?? null;
 }
 
 /**
- * Bouton « Vérifier les fichiers » (colonne de gauche) et zone de
- * résultat (sous la description), pour la fiche.
- * Si ce torrent est déjà dans les téléchargements, l'alerte s'affiche tout
- * de suite.
+ * "Check the files" button (left column) and result area
+ * (under the description), for the listing.
+ * If this torrent is already in the downloads, the alert is displayed right
+ * away.
  */
 export function executablesCheck(f) {
     const result = el('div', { class: 'listing__exe' });

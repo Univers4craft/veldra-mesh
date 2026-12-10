@@ -1,28 +1,28 @@
 /**
- * Mises à jour : source choisie (GitHub avec secours pair à pair, pair à pair
- * seul, ou désactivées), installation automatique ou non, état de la
- * version, bouton « Installer » quand une version vérifiée attend l'accord
- * de l'utilisateur, et partie « Créateur » (clé des lettres, contre-signature
- * de transition ; elle ne permet pas de publier).
- * Un bandeau propose de redémarrer quand le service a déjà été mis à jour.
+ * Updates: chosen source (GitHub with peer-to-peer fallback, peer-to-peer
+ * only, or disabled), automatic installation or not, version
+ * state, "Install" button when a verified version is waiting for the
+ * user's approval, and "Creator" part (letters key, transition
+ * countersignature; it does not allow publishing).
+ * A banner offers to restart when the service has already been updated.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, icon, setLoading, toast } from './ui.js';
 
 const POLL = 5 * 60_000;
-/** Pendant une recherche, l'état est relu chaque seconde. */
+/** During a search, the state is reread every second. */
 const CHECK_POLL = 1_000;
-/** Au-delà (service muet), la recherche est considérée comme ratée. */
+/** Beyond that (service silent), the search is considered failed. */
 const CHECK_GIVE_UP = 3 * 60_000;
-/** Vérification d'une nouvelle version installée, et délai après « Plus tard ». */
+/** Check for a newly installed version, and delay after "Later". */
 const PENDING_EVERY = 60_000;
 const SNOOZE = 15 * 60_000;
 
 /**
- * Nouvelle version installée pendant que la fenêtre tourne : on demande s'il
- * faut redémarrer, et on redemande toutes les 15 minutes après « Plus tard ».
- * Le bandeau reste affiché entre-temps.
+ * New version installed while the window is running: we ask whether
+ * to restart, and ask again every 15 minutes after "Later".
+ * The banner stays displayed in the meantime.
  */
 function watchPending(banner, restart) {
     const dialog = document.getElementById('update-dialog');
@@ -32,7 +32,7 @@ function watchPending(banner, restart) {
         snoozedUntil = Date.now() + SNOOZE;
         dialog.close();
     });
-    // Échap vaut « Plus tard ».
+    // Esc counts as "Later".
     dialog.addEventListener('cancel', () => { snoozedUntil = Date.now() + SNOOZE; });
 
     async function check() {
@@ -58,9 +58,9 @@ export function initUpdates() {
     document.addEventListener('view:show', (e) => { if (e.detail === 'reglages') refresh(); });
 
     /**
-     * Recherche lancée depuis cette fenêtre : le résultat (à jour, nouvelle
-     * version, erreur) s'affiche dans la carte d'état dès qu'elle finit.
-     * `fresh` garde ce résultat mis en avant quelques secondes.
+     * Search launched from this window: the result (up to date, new
+     * version, error) is displayed in the status card as soon as it finishes.
+     * `fresh` keeps this result highlighted for a few seconds.
      */
     let watching = null;
     let fresh = 0;
@@ -74,11 +74,11 @@ export function initUpdates() {
             return;
         }
         render(status);
-        // Recherche automatique en cours à l'ouverture : on la suit aussi.
+        // Automatic search in progress on opening: we follow it too.
         if (status.checking && !watching) follow(status.checks);
     }
 
-    /** Relit l'état chaque seconde jusqu'à la fin de la recherche `> since`. */
+    /** Rereads the state every second until the end of the search `> since`. */
     function follow(since) {
         const started = Date.now();
         watching = setInterval(async () => {
@@ -103,8 +103,8 @@ export function initUpdates() {
     async function checkNow() {
         if (watching) return;
         const s = await api.updateCheck();
-        // Si le service n'a pas encore compté la recherche lancée, `checks`
-        // est l'ancien total : on attend qu'il augmente.
+        // If the service has not yet counted the launched search, `checks`
+        // is the old total: we wait for it to increase.
         render({ ...s, checking: true });
         follow(s.checks ?? 0);
     }
@@ -113,7 +113,7 @@ export function initUpdates() {
         last = s;
         const source = s.source ?? 'github';
         const latest = s.latest ?? s.github;
-        // replaceChildren() écrirait « null » : on retire les parties absentes.
+        // replaceChildren() would write "null": we remove the absent parts.
         box.replaceChildren(...[
             sourcePart(source),
             source === 'aucune' ? null : autoPart(s.auto),
@@ -128,9 +128,9 @@ export function initUpdates() {
     }
 
     /**
-     * Carte d'état : une icône, une phrase claire, un détail et l'action
-     * qui va avec (rechercher, réessayer, installer). Pendant la recherche,
-     * le bouton tourne et la carte dit ce qui se passe.
+     * Status card: an icon, a clear sentence, a detail and the matching
+     * action (search, retry, install). During the search,
+     * the button spins and the card says what is happening.
      */
     function statusCard(s) {
         const view = cardView(s);
@@ -179,7 +179,7 @@ export function initUpdates() {
             };
         }
         if (s.state === 'erreur') {
-            // GitHub muet mais les autres Veldra ont répondu : ce n'est qu'un avertissement.
+            // GitHub silent but the other Veldra answered: it is only a warning.
             if (s.via === 'pair') {
                 return { tone: 'warn', icon: 'alert', title: t('update.upToDateTitle'), detail: pauseText(s) || `${s.message} ${t('update.peersAnswered')}`, action: check };
             }
@@ -198,7 +198,7 @@ export function initUpdates() {
         };
     }
 
-    /** Choix de la source : GitHub (par défaut, pair à pair en secours), pair à pair ou désactivées. */
+    /** Source choice: GitHub (default, peer-to-peer as fallback), peer-to-peer or disabled. */
     function sourcePart(current) {
         const choices = ['github', 'pair', 'aucune'].map((value) => {
             const input = el('input', { type: 'radio', name: 'maj-source', value });
@@ -221,7 +221,7 @@ export function initUpdates() {
             el('p', { class: 'section__text', text: t(`update.srcHelp.${current}`) }));
     }
 
-    /** Installer sans demander : non par défaut. */
+    /** Install without asking: no by default. */
     function autoPart(auto) {
         const input = el('input', { type: 'checkbox' });
         input.checked = !!auto;
@@ -297,7 +297,7 @@ function paused(s) {
     return s.source === 'github' && s.github_pause_until > Date.now() / 1000;
 }
 
-/** « GitHub ne répondait pas : nouvel essai automatique demain à 11:20. » */
+/** "GitHub was not responding: automatic retry tomorrow at 11:20." */
 function pauseText(s) {
     if (!paused(s)) return '';
     const at = new Date(s.github_pause_until * 1000);
@@ -312,7 +312,7 @@ function viaKey(s) {
     return 'update.checkedAt';
 }
 
-/** « à l'instant », « il y a 4 min », « il y a 2 h ». */
+/** "just now", "4 min ago", "2 h ago". */
 function ago(at) {
     const secs = Math.max(0, Math.round(Date.now() / 1000 - at));
     if (secs < 60) return t('update.justNow');

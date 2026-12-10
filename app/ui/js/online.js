@@ -1,6 +1,6 @@
 /**
- * Page « En ligne » : toutes les personnes connectées, sans limite, avec une
- * recherche par pseudo. On y arrive depuis « Contacts en ligne » à droite.
+ * "Online" page: all connected people, without limit, with a
+ * search by username. It is reached from "Contacts online" on the right.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -40,7 +40,7 @@ export function initOnline({ onWriteTo }) {
                 .sort((a, b) => a.pseudo.localeCompare(b.pseudo));
             render();
         } catch {
-            /* service indisponible : nouvel essai au prochain tour */
+            /* service unavailable: retry on the next tick */
         }
     }
 

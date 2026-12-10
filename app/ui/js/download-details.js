@@ -1,9 +1,9 @@
 /**
- * Détails d'un téléchargement, sous sa ligne : ses fichiers (avec « Lire »
- * pendant le téléchargement et « Ouvrir » une fois reçus, dans la
- * visionneuse close) et sa santé avancée (verdict, carte des morceaux,
- * pairs, progression par fichier). Le panneau garde son nœud d'un
- * rafraîchissement à l'autre pour ne pas clignoter.
+ * Details of a download, under its row: its files (with "Play"
+ * during the download and "Open" once received, in the
+ * closed viewer) and its advanced health (verdict, piece map,
+ * peers, per-file progress). The panel keeps its node from one
+ * refresh to the next to avoid flickering.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -12,15 +12,15 @@ import { openCast } from './tv-cast.js';
 import { openViewer } from './viewer.js';
 import { trackersPanel } from './trackers-panel.js';
 
-/** Genres lisibles en cours de route (le moteur suit la lecture). */
+/** Genres readable along the way (the engine follows the playback). */
 const STREAMABLE = ['video', 'audio'];
 const VIEWABLE = ['video', 'audio', 'image', 'pdf', 'texte'];
 
 const panels = new Map();
 
-/** Bouton « Lire » / « Ouvrir » d'un fichier, ou rien s'il ne s'ouvre pas. */
+/** "Play" / "Open" button of a file, or nothing if it cannot be opened. */
 export function fileButton(torrentId, file, { compact = false } = {}) {
-    // Sur la ligne du téléchargement : libellé court, détail en infobulle.
+    // On the download row: short label, detail in a tooltip.
     if (!VIEWABLE.includes(file.kind)) return null;
     const ready = file.have >= file.size;
     const stream = STREAMABLE.includes(file.kind);
@@ -35,7 +35,7 @@ export function fileButton(torrentId, file, { compact = false } = {}) {
     }, icon(stream ? 'play' : 'view-large', 'icon--sm'), el('span', { text: compact ? short : label }));
 }
 
-/** Bouton « Envoyer sur la télé » d'une vidéo ou musique reçue en entier. */
+/** "Send to TV" button of a fully received video or music. */
 export function castButton(torrentId, file, title) {
     if (!STREAMABLE.includes(file.kind) || file.have < file.size) return null;
     return el('button', {
@@ -44,14 +44,14 @@ export function castButton(torrentId, file, title) {
     }, icon('cast'));
 }
 
-/** Bouton télé de la ligne, pour le fichier principal terminé. */
+/** TV button of the row, for the finished main file. */
 export function mainCastButton(item) {
     const main = item.main_file;
     if (!main?.ready) return null;
     return castButton(item.id, { index: main.index, kind: main.kind, size: 1, have: 1 }, item.name);
 }
 
-/** Bouton de la ligne pour le fichier principal (le plus gros). */
+/** Row button for the main file (the biggest one). */
 export function mainButton(item) {
     const main = item.main_file;
     if (!main || ['erreur', 'metadonnees'].includes(item.state)) return null;
@@ -68,12 +68,12 @@ export function toggle(id) {
     else panels.set(id, { tab: 'fichiers', node: el('div', { class: 'download__details' }) });
 }
 
-/** Retire les panneaux des téléchargements qui ont disparu. */
+/** Removes the panels of downloads that have disappeared. */
 export function forget(ids) {
     for (const id of panels.keys()) if (!ids.includes(id)) panels.delete(id);
 }
 
-/** Nœud du panneau d'un téléchargement ouvert, rempli en tâche de fond. */
+/** Node of an open download's panel, filled in the background. */
 export function panelFor(item) {
     const panel = panels.get(item.id);
     if (!panel) return null;
@@ -95,8 +95,8 @@ async function fill(item, panel) {
             text: t(`dl.tab.${tab}`),
             onclick: () => { panel.tab = tab; fill(item, panel); },
         })));
-    // Le panneau des trackers garde son état (saisie, vérification) d'un
-    // rafraîchissement de la liste à l'autre.
+    // The trackers panel keeps its state (input, verification) from one
+    // list refresh to the next.
     if (panel.tab === 'trackers') {
         panel.trackers ??= trackersPanel(item.id);
         panel.node.replaceChildren(tabs, panel.trackers);
@@ -156,7 +156,7 @@ function healthView(d) {
         })));
 }
 
-/** Carte des morceaux : une case par groupe, plus foncée quand il est reçu. */
+/** Piece map: one cell per group, darker when received. */
 function pieceMap(map) {
     const canvas = el('canvas', { class: 'piece-map', width: String(map.length * 6), height: '18', 'aria-label': t('dl.health.map') });
     requestAnimationFrame(() => {

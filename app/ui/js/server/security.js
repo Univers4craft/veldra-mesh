@@ -1,8 +1,8 @@
 /**
- * Réglages › Serveur › Sécurité : la connexion à ce serveur (adresse,
- * identifiant, empreinte de sa clé SSH), avec « Modifier », « Se
- * déconnecter » et « Accepter la nouvelle clé » quand elle a changé ; et la
- * zone sensible (désinstaller le relais, oublier ce serveur).
+ * Settings › Server › Security: the connection to this server (address,
+ * username, fingerprint of its SSH key), with "Edit", "Disconnect"
+ * and "Accept the new key" when it changed; and the
+ * sensitive area (uninstall the relay, forget this server).
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -48,7 +48,7 @@ export function connectionCard({ onEdit, onDisconnected, onTrusted }) {
         }
     });
 
-    /** `c` : connexion pilotée ; `state` : état du relais ; `error` : message si injoignable. */
+    /** `c`: controlled connection; `state`: relay state; `error`: message if unreachable. */
     function show(c, state, error) {
         conn = c;
         if (!c) return;

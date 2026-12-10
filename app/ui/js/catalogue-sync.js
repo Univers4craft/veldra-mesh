@@ -1,6 +1,6 @@
 /**
- * Réglages › Sources : quand le catalogue des autres Veldra sera relevé
- * (« actualisation dans 3 min »), avec combien d'entre eux il est partagé.
+ * Settings › Sources: when the catalogue of the other Veldra will be fetched
+ * ("refresh in 3 min"), and how many of them it is shared with.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -10,8 +10,8 @@ export function initCatalogueSync() {
     if (!line) return;
     let next = { at: 0, peers: 0 };
     let n = 0;
-    // Une seule demande à la fois : un service lent n'en reçoit pas une de
-    // plus toutes les 5 s.
+    // One request at a time: a slow service does not receive one
+    // more every 5 s.
     let asking = false;
 
     function tick() {
@@ -26,8 +26,8 @@ export function initCatalogueSync() {
         line.hidden = false;
     }
 
-    // Seulement quand la ligne est à l'écran : chaque seconde pour le
-    // décompte, l'état du service relu toutes les 5 s.
+    // Only when the row is on screen: every second for the
+    // countdown, the service state reread every 5 s.
     setInterval(async () => {
         if (!line.closest('section')?.offsetParent) return;
         if (n++ % 5 === 0 && !asking) {
@@ -36,7 +36,7 @@ export function initCatalogueSync() {
                 const data = await api.scanStatus();
                 next = { at: data.sync?.next ?? 0, peers: data.sync?.peers ?? 0 };
             } catch {
-                /* service indisponible : nouvel essai au prochain tour */
+                /* service unavailable: retry on the next tick */
             } finally {
                 asking = false;
             }

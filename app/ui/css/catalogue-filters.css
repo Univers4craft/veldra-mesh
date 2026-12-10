@@ -1,14 +1,14 @@
-/* Catalogue : panneau des filtres et modes d'affichage de la grille. */
+/* Catalogue: filter panel and grid display modes. */
 .cat-tools { display: flex; align-items: center; gap: var(--space-2); }
 
-/* Modes d'affichage : une rangée d'icônes, l'actif surligné. */
+/* Display modes: a row of icons, the active one highlighted. */
 .view-modes { display: inline-flex; padding: 3px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
 .view-modes__btn { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); color: var(--color-text-muted); background: none; cursor: pointer; transition: background-color var(--duration-base) var(--easing), color var(--duration-base) var(--easing); }
 .view-modes__btn:hover { color: var(--color-text); }
 .view-modes__btn[aria-checked="true"] { color: var(--color-on-solid); background-color: var(--color-primary); }
 .view-modes__btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
-/* Panneau : large, en trois colonnes titrées, pied fixe avec les actions. */
+/* Panel: wide, in three titled columns, fixed footer with the actions. */
 .filter-pop__panel.fpanel {
     display: flex;
     flex-direction: column;
@@ -18,7 +18,7 @@
     padding: 0;
     overflow: hidden;
     border-radius: var(--radius-lg);
-    /* Opaque : les affiches de la grille ne doivent pas se voir à travers
+    /* Opaque: the grid posters must not show through
        (sous Windows, le flou les étalait en taches colorées sous les options). */
     border-color: color-mix(in srgb, var(--color-text) 16%, var(--color-border));
     background: var(--color-surface-raised);
@@ -37,14 +37,14 @@
 @media (max-width: 900px)  .fpanel__body { grid-template-columns: repeat(2, minmax(0, 1fr)); } 
 @media (max-width: 600px)  .fpanel__body { grid-template-columns: minmax(0, 1fr); } 
 
-/* Chaque groupe : une petite carte claire. */
+/* Each group: a small light card. */
 .fgroup { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-background) 45%, var(--color-surface-raised)); }
 .fgroup__title { float: left; width: 100%; padding: 0 0 var(--space-1); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-text-muted); }
 .fgroup .input { min-height: 34px; width: 100%; }
 .frange { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-2); color: var(--color-text-muted); }
 .frange[hidden] { display: none; }
 
-/* Tri : une ligne par critère, deux sens en interrupteur. */
+/* Sort: one row per criterion, two directions as a switch. */
 .fsort { display: grid; gap: var(--space-1); }
 .fsort__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
 .fsort__label { font-size: 0.85rem; color: var(--color-text); }
@@ -54,7 +54,7 @@
 .fsort__dir:has(.fchip__input:checked) { color: var(--color-on-solid); background: var(--color-primary); }
 .fsort__dir:has(.fchip__input:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 
-/* Pastilles : cases cachées, la pastille se colore et se coche. */
+/* Chips: hidden checkboxes, the chip takes a color and a checkmark. */
 .fchips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .fchip {
     position: relative;
@@ -78,16 +78,16 @@
 .fchip:has(.fchip__input:checked)::before, .fchip[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--color-primary); }
 .fchip:has(.fchip__input:focus-visible), .fchip:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
-/* Les détails ne se montrent qu'en liste. */
+/* Details are only shown in list mode. */
 .poster-card__extra { display: none; }
 
-/* Grandes affiches : 5 par rangée. Mur : 16, sans texte. */
+/* Large posters: 5 per row. Wall: 16, no text. */
 .posters--grandes { --poster-columns: 5; }
 .posters--mur { --poster-columns: 16; --poster-gap: var(--space-2); gap: var(--space-2); }
 .posters--mur .poster-card > :not(.poster) { display: none; }
 .posters--mur .poster-card { gap: 0; }
 
-/* Liste : une ligne par fiche, petite vignette à gauche. */
+/* List: one row per listing, small thumbnail on the left. */
 .posters--liste { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .posters--liste .poster-card {
     grid-template-columns: 36px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr);
@@ -103,7 +103,7 @@
 .posters--liste .episode-badge { display: none; }
 .posters--liste .poster-card__extra { display: flex; gap: var(--space-3); font-size: 0.8rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; }
 
-/* Fiches détaillées : cartes horizontales, deux par rangée. */
+/* Detailed listings: horizontal cards, two per row. */
 .posters--details { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--space-3); }
 .posters--details .poster-card {
     grid-template-columns: 92px minmax(0, 1fr);
@@ -121,7 +121,7 @@
     .posters--details .poster-card:hover .poster, .posters--liste .poster-card:hover .poster { transform: none; box-shadow: none; }
 
 
-/* Gros catalogue : les cartes hors de l'écran ne sont ni mises en page ni
+/* Large catalogue: cards outside the screen are neither laid out nor
    dessinées. La taille réservée évite que la barre de défilement saute. */
 .poster-card { content-visibility: auto; contain-intrinsic-size: auto 120px auto 260px; }
 .posters--liste .poster-card { contain-intrinsic-size: auto 600px auto 70px; }

@@ -1,11 +1,11 @@
 /**
- * Page web du serveur : ce qui change dans l'interface quand elle est
- * servie par un serveur Docker ou NAS (voir backend.js).
- *  - Connexion : pseudo du compte de l'application, verrouillé ; pas de
- *    création de compte ni de sauvegarde à restaurer.
- *  - Bandeau : nom du serveur, compte connecté.
- *  - Ce qui ne concerne que le PC (chat, messages, compte, VPN, réglages
- *    du serveur) est caché.
+ * Server web page: what changes in the interface when it is
+ * served by a Docker or NAS server (see backend.js).
+ *  - Sign-in: username of the app's account, locked; no
+ *    account creation or backup to restore.
+ *  - Banner: server name, signed-in account.
+ *  - What only concerns the PC (chat, messages, account, VPN, server
+ *    settings) is hidden.
  */
 import { t } from '../i18n.js';
 import { webServer } from './backend.js';
@@ -42,7 +42,7 @@ export function initWebPage() {
     };
     showWho();
 
-    // Écran de connexion : le serveur et ce que sa page permet.
+    // Sign-in screen: the server and what its page allows.
     const title = document.querySelector('#auth .auth__title');
     if (title) {
         title.removeAttribute('data-i18n');
@@ -60,7 +60,7 @@ export function initWebPage() {
         });
     }
 
-    // Formulaire de connexion : pseudo du compte reçu de l'application.
+    // Sign-in form: account username received from the app.
     const form = document.getElementById('form-login');
     if (form) {
         const pseudo = form.elements.pseudo;

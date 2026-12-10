@@ -1,6 +1,6 @@
 /**
- * Faux service de la Boutique pour l'aperçu dans un navigateur : quelques
- * fonds et logiciels inventés, vignettes dessinées à la volée.
+ * Fake Shop service for the preview in a browser: a few
+ * made-up backgrounds and software, thumbnails drawn on the fly.
  */
 const MB = 1024 * 1024;
 const now = Math.floor(Date.now() / 1000);

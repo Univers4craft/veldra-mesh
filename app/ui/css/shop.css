@@ -1,4 +1,4 @@
-/* Boutique du bureau : applis, fonds d'écran, vitrine de logiciels, publication. */
+/* Desktop Shop: apps, wallpapers, software showcase, publishing. */
 
 .boutique { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--space-3); height: 100%; min-width: 0; }
 .shop__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -32,13 +32,13 @@
 .shop-badge--logiciel { background: var(--color-warning); color: var(--color-background); }
 .shop-tag { padding: 2px var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-full); font-size: 0.75rem; color: var(--color-text-muted); }
 
-/* Applis de Veldra */
+/* Veldra apps */
 .shop__apps { display: grid; gap: var(--space-2); }
 .shop-app { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .shop-app__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-primary) 18%, transparent); color: var(--color-primary); }
 .shop-app .shop-card__by { white-space: normal; }
 
-/* Avertissements */
+/* Warnings */
 .shop__warn { margin: 0; padding: var(--space-3); border: 1px solid var(--color-warning); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-warning) 14%, transparent); color: var(--color-text); font-weight: 600; }
 .shop__warn--small { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); font-size: 0.82rem; font-weight: 500; }
 .shop__gate { display: grid; gap: var(--space-3); max-width: 520px; margin: var(--space-4) auto; justify-items: center; text-align: center; }
@@ -47,7 +47,7 @@
 .shop__gate-list { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-5); text-align: start; color: var(--color-text-muted); font-size: 0.88rem; }
 .shop__gate-check { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; cursor: pointer; }
 
-/* Fiche */
+/* Listing */
 .shop-detail { display: grid; gap: var(--space-3); align-content: start; }
 .shop-detail__back { justify-self: start; }
 .shop-detail__stage { width: min(100%, 560px); aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-md); background: var(--color-surface-raised); }
@@ -67,7 +67,7 @@
 .shop-detail__minor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .shop-detail__auto { display: flex; align-items: center; gap: var(--space-2); font-size: 0.85rem; margin-right: auto; }
 
-/* Publication */
+/* Publishing */
 .shop-pub { display: grid; gap: var(--space-3); align-content: start; }
 .shop-pub h3 { margin: 0; }
 .shop-pub__extra { display: grid; gap: var(--space-3); }
@@ -82,5 +82,5 @@
 .shop-pub__checks label { display: flex; align-items: center; gap: var(--space-1); font-size: 0.85rem; }
 .shop-pub__note { margin: 0; font-size: 0.8rem; color: var(--color-text-muted); }
 
-/* Fond vidéo du bureau */
+/* Desktop video background */
 .os__video { object-fit: cover; pointer-events: none; }

@@ -1511,7 +1511,7 @@ export const en = {
     "cat.remoteNone": "nothing more on other Veldra ({peers} answered)",
     "cat.remoteNobody": "no other Veldra connected right now",
 
-    // Boutique
+    // Shop
     "shop.tab.applis": "Apps",
     "shop.tab.fonds": "Wallpapers",
     "shop.tab.logiciels": "Software",
@@ -1714,7 +1714,7 @@ export const en = {
     "vpn.wgImported": "Tunnel “{name}” imported and selected for Veldra Mesh.",
     "vpn.wgRemoved": "Tunnel removed.",
     "vpn.wgEmpty": "No file imported yet.",
-    // Mes partages : vitrine et seedbox
+    // My shares: showcase and seedbox
     "shares.tabPc": "On this PC",
     "shares.searchHint": "Search my shares",
     "shares.filterStatus": "Status",

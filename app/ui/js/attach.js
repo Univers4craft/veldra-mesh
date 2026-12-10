@@ -1,10 +1,10 @@
 /**
- * Pièces jointes : préparation avant l'envoi et affichage dans les messages.
+ * Attachments: preparation before sending and display in messages.
  *
- * Une image est redessinée (1600 px au plus) puis recompressée en WebP ou en
- * JPEG : elle passe sous la taille permise et perd ses métadonnées (lieu de
- * la prise de vue, appareil). Un .torrent est vérifié par le service avant
- * l'envoi. Le chiffrement se fait ensuite côté Rust, avec le message.
+ * An image is redrawn (1600 px at most) then recompressed as WebP or
+ * JPEG: it falls under the allowed size and loses its metadata (location
+ * of the shot, camera). A .torrent is checked by the service before
+ * sending. Encryption is then done on the Rust side, with the message.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -23,7 +23,7 @@ export function toBase64(bytes) {
     return btoa(binary);
 }
 
-/** Fichier choisi → { name, mime, data } prêt à joindre (ou une erreur lisible). */
+/** Chosen file → { name, mime, data } ready to attach (or a readable error). */
 export async function prepare(file) {
     if (file.name.toLowerCase().endsWith('.torrent') || file.type === TORRENT) {
         if (file.size > MAX_TORRENT) throw t('attach.torrentTooBig');
@@ -67,10 +67,10 @@ async function shrink(file) {
 
 const encode = (canvas, type, quality) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 
-/** Éléments déjà construits, pour ne pas redécoder une image à chaque rafraîchissement. */
+/** Already built elements, to avoid decoding an image again on every refresh. */
 const built = new Map();
 
-/** Affichage d'une pièce jointe reçue (déjà vérifiée côté Rust). */
+/** Display of a received attachment (already checked on the Rust side). */
 export function attachmentNode(message) {
     const a = message.attachment;
     const key = `${message.id}:${a.data ? 'plein' : 'vide'}`;

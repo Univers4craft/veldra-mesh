@@ -1,6 +1,6 @@
 /**
- * Applications du bureau : chacune remplit le corps de sa fenêtre et
- * renvoie, si besoin, une fonction de rafraîchissement.
+ * Desktop apps: each one fills its window body and
+ * returns, if needed, a refresh function.
  */
 import { api } from '../api.js';
 import { poster } from '../catalogue.js';
@@ -24,10 +24,10 @@ const NOTES_KEY = 'home.notes';
 const SPARK_POINTS = 40;
 
 /**
- * Applications connues. `view` : simple raccourci vers une page du logiciel.
- * `fast` : rafraîchie toutes les quelques secondes. `size` : taille d'origine.
- * `system` : fenêtre du bureau lui-même, remplie par home.js.
- * `onDesktop: false` : dans le menu Démarrer seulement, sans icône.
+ * Known apps. `view`: simple shortcut to a page of the software.
+ * `fast`: refreshed every few seconds. `size`: original size.
+ * `system`: window of the desktop itself, filled by home.js.
+ * `onDesktop: false`: in the Start menu only, no icon.
  */
 export const APPS = [
     { id: 'downloads', icon: 'download', fast: true, size: [380, 360] },
@@ -57,12 +57,12 @@ export const APPS = [
     { id: 'customize', icon: 'palette', size: [700, 540], minSize: [420, 380], system: true, onDesktop: false },
 ];
 
-/** Applications facultatives : présentes seulement une fois installées depuis la Boutique. */
+/** Optional apps: present only once installed from the Shop. */
 export const OPTIONAL_APPS = ['calendar', 'calculator', 'mines', 'weather', 'clock', 'sharecalc', 'random'];
 
 /**
- * Applis ajoutées par les plugins de la Boutique (permission « home ») :
- * identifiant `plugin-<id>`, titre du manifeste. Voir plugins/mount.js.
+ * Apps added by Shop plugins ("home" permission):
+ * identifier `plugin-<id>`, manifest title. See plugins/mount.js.
  */
 export function registerPluginApps(plugins) {
     for (let i = APPS.length - 1; i >= 0; i -= 1) if (APPS[i].plugin) APPS.splice(i, 1);
@@ -75,7 +75,7 @@ export function app(id) {
     return APPS.find((a) => a.id === id);
 }
 
-/** Remplit `body` ; renvoie la fonction de rafraîchissement (ou null). */
+/** Fills `body`; returns the refresh function (or null). */
 export function buildApp(id, body, ctx) {
     const plugin = app(id)?.plugin;
     if (plugin) {
@@ -88,7 +88,7 @@ export function buildApp(id, body, ctx) {
 
 const BUILDERS = {
     boutique(body) {
-        // Chargée à l'ouverture : la Boutique lit elle-même la liste des applications.
+        // Loaded on open: the Shop reads the app list itself.
         import('./shop.js').then((m) => m.buildShop(body));
         return null;
     },
@@ -242,7 +242,7 @@ function query(extra) {
     return { category: null, genre: null, query: '', year_min: null, year_max: null, sort: 'recent', offset: 0, limit: 10, ...extra };
 }
 
-/** Affiche cliquable ; l'image arrive après coup si la fiche en a une. */
+/** Clickable poster; the image arrives afterwards if the listing has one. */
 function posterButton(item) {
     const art = poster(item.category, item.title, null);
     const button = el('button', {
@@ -252,7 +252,7 @@ function posterButton(item) {
     if (item.has_image) {
         api.catalogueImage(item.id)
             .then((r) => { if (r.image_hex) art.replaceWith(poster(item.category, item.title, r.image_hex)); })
-            .catch(() => { /* affiche générée gardée */ });
+            .catch(() => { /* generated poster kept */ });
     }
     return button;
 }
@@ -272,7 +272,7 @@ function figure(value, label) {
         el('span', { class: 'widget-figure__label', text: label }));
 }
 
-/** Petite courbe du débit descendant (dernières minutes). */
+/** Small curve of the download speed (last minutes). */
 function sparkline(values) {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');

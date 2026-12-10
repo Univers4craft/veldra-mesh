@@ -1,9 +1,9 @@
 /**
- * Réglages > Affichage : « Vrai plein écran ». Option active, la fenêtre est
- * en plein écran (barre des tâches du système cachée) dès l'ouverture et dès
- * qu'on coche ; le bouton Agrandir l'y remet ; Échap ou F11 en sortent.
- * Cocher ou décocher enregistre le réglage, applique l'état de la fenêtre,
- * puis recharge toute la fenêtre pour qu'elle se redessine à sa taille.
+ * Settings > Display: "True fullscreen". With the option on, the window is
+ * fullscreen (system taskbar hidden) from the opening and as soon as
+ * it is checked; the Maximize button puts it back; Esc or F11 leave it.
+ * Checking or unchecking saves the setting, applies the window state,
+ * then reloads the whole window so it redraws at its size.
  */
 import { api, onAppEvent } from './api.js';
 import { t } from './i18n.js';
@@ -11,11 +11,11 @@ import { toast } from './ui.js';
 
 const RELOAD_AFTER_MS = 600;
 const RESIZE_CHECK_MS = 250;
-/** Marge en pixels (bordures du gestionnaire de fenêtres). */
+/** Margin in pixels (window manager borders). */
 const SLACK = 8;
 /**
- * Barre de titre ajoutée par le gestionnaire de fenêtres (32 px sous
- * Cinnamon) : la page ne la voit pas, ni dans innerHeight ni dans outerHeight.
+ * Title bar added by the window manager (32 px under
+ * Cinnamon): the page does not see it, neither in innerHeight nor in outerHeight.
  */
 const TITLE_BAR = 64;
 
@@ -35,15 +35,15 @@ export function initDisplay(view, save) {
 
     box.addEventListener('change', async () => {
         const wanted = box.checked;
-        // La fenêtre suit tout de suite ; l'enregistrement (service parfois
-        // occupé) se fait ensuite, puis la fenêtre est rechargée.
+        // The window follows right away; saving (the service is sometimes
+        // busy) happens afterwards, then the window is reloaded.
         on = wanted;
         api.fullscreenMode(wanted).catch(() => {});
         box.disabled = true;
         saved = false;
         await save({ display: { true_fullscreen: wanted } });
         if (!saved) {
-            // Réglage refusé : la fenêtre reprend l'état enregistré.
+            // Setting refused: the window goes back to the saved state.
             on = !wanted;
             box.checked = on;
             box.disabled = false;
@@ -66,13 +66,13 @@ export function initDisplay(view, save) {
 
     document.addEventListener('keydown', (event) => {
         if (!on || (event.key !== 'Escape' && event.key !== 'F11')) return;
-        // Échap ferme d'abord une fenêtre de dialogue ouverte.
+        // Esc first closes an open dialog window.
         if (event.key === 'Escape' && document.querySelector('dialog[open]')) return;
         api.fullscreenLeave().catch(() => {});
     });
 
-    // Bouton Agrandir du système : la fenêtre prend toute la place hors
-    // barre des tâches, sans être en plein écran.
+    // System Maximize button: the window takes all the space except the
+    // taskbar, without being fullscreen.
     let check = null;
     window.addEventListener('resize', () => {
         if (!on) return;

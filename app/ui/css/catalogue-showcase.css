@@ -1,6 +1,6 @@
-/* Cartes du catalogue en bloc semi-transparent, et mode « Vitrine ». */
+/* Catalogue cards in a semi-transparent block, and "Showcase" mode. */
 
-/* Affiches et grandes affiches : l'image puis un bloc verre pour le texte. */
+/* Posters and large posters: the image, then a glass block for the text. */
 .posters--affiches .poster-card, .posters--grandes .poster-card, .showcase .poster-card {
     gap: 0;
     padding: var(--space-1);
@@ -18,12 +18,12 @@
     .posters--affiches .poster-card:hover, .posters--grandes .poster-card:hover { border-color: color-mix(in srgb, var(--color-primary) 60%, transparent); background: color-mix(in srgb, var(--color-surface-raised) 70%, transparent); }
 
 
-/* Les autres modes gardent leur mise en page : le bloc s'efface. */
+/* The other modes keep their layout: the block fades out. */
 .posters--mur .poster-card__info, .posters--liste .poster-card__info, .posters--details .poster-card__info { display: contents; }
 .posters--liste .poster-card__tags { display: none; }
 .posters--details .poster-card__tags { grid-column: 2; }
 
-/* Vitrine */
+/* Showcase */
 .showcase { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); min-width: 0; }
 .showcase > *, .showcase__rail { min-width: 0; }
 .showcase[hidden] { display: none; }

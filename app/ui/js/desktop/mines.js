@@ -1,6 +1,6 @@
 /**
- * Démineur du bureau : trois niveaux, premier clic toujours sûr, drapeaux au
- * clic droit (ou appui long), chronomètre et meilleurs temps gardés sur ce PC.
+ * Desktop minesweeper: three levels, first click always safe, flags on
+ * right click (or long press), timer and best times kept on this PC.
  */
 import { t } from '../i18n.js';
 import { el, prefs } from '../ui.js';
@@ -41,7 +41,7 @@ export function buildMines(body) {
         return list;
     }
 
-    /** Mines posées au premier clic, jamais sur la case ni autour. */
+    /** Mines placed at the first click, never on the cell or around it. */
     function plant(safe) {
         const forbidden = new Set([safe, ...neighbours(safe)]);
         const spots = game.cells.map((_, i) => i).filter((i) => !forbidden.has(i));

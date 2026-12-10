@@ -1,14 +1,14 @@
 /**
- * Blocs de la fiche du catalogue (mise en page « tableau de bord ») :
- * santé et sources, partageur, avis, NFO, version et genres. Un bloc sans
- * donnée n'est pas affiché. Tout texte venu du réseau passe par `el()`.
+ * Blocks of the catalogue listing ("dashboard" layout):
+ * health and sources, sharer, reviews, NFO, version and genres. A block without
+ * data is not displayed. Any text coming from the network goes through `el()`.
  */
 import { originLabel } from './catalogue-cards.js';
 import { locale, t } from './i18n.js';
 import { el, icon } from './ui.js';
 
 const nf = (n) => Number(n).toLocaleString(locale());
-/** Barre de largeur donnée (CSSOM : la CSP refuse les attributs style). */
+/** Bar of a given width (CSSOM: the CSP refuses style attributes). */
 const bar = (cls, pct) => {
     const node = el('span', { class: cls });
     node.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
@@ -23,7 +23,7 @@ export function ago(ts) {
     return t('listing.agoDay', { n: Math.round(s / 86400) });
 }
 
-/** Sources web (ws=) et trackers (tr=) écrits dans le lien magnet. */
+/** Web sources (ws=) and trackers (tr=) written in the magnet link. */
 export function magnetSources(magnet) {
     const out = { web: [], trackers: [] };
     if (!magnet) return out;
@@ -35,12 +35,12 @@ export function magnetSources(magnet) {
 }
 
 /**
- * État de santé : « bonne » (10 sources et plus), « faible », « aucune »,
- * « serveur » pour Archive.org, toujours servi par ses serveurs, « pair »
- * quand seul un autre Veldra l'a vue vivante, ou « inconnue » quand ce PC
- * ne l'a pas encore relevée (fiche arrivée récemment d'un autre partageur).
- * Le nombre de sources relevé par un autre Veldra compte comme le nôtre
- * (`h.by_peer`, voir `catalogue::health` côté service).
+ * Health state: "good" (10 sources or more), "weak", "none",
+ * "server" for Archive.org, always served by its servers, "peer"
+ * when only another Veldra has seen it alive, or "unknown" when this PC
+ * has not measured it yet (listing recently arrived from another sharer).
+ * The number of sources measured by another Veldra counts like ours
+ * (`h.by_peer`, see `catalogue::health` on the service side).
  */
 export function healthState(f) {
     const h = f.health;
@@ -49,8 +49,8 @@ export function healthState(f) {
         if (f.origin === 'archive' || web) return { tone: 'ok', key: 'serveur' };
         return healthCheckable(f) ? { tone: 'muted', key: 'inconnue' } : null;
     }
-    // Nombre annoncé par un autre Veldra, pas encore mesuré par ce PC :
-    // affiché comme tel, jamais comme une santé « bonne ».
+    // Number announced by another Veldra, not yet measured by this PC:
+    // displayed as such, never as "good" health.
     if (h.by_peer && h.peers > 0) return { tone: 'muted', key: 'annoncee' };
     if (h.peers >= 10) return { tone: 'ok', key: 'bonne' };
     if (h.peers === 0 && !(h.checked_at > 0) && h.alive_at > 0) return { tone: 'ok', key: 'pair' };
@@ -60,20 +60,20 @@ export function healthState(f) {
 }
 
 /**
- * Ce PC peut-il chercher le torrent sur le DHT ? Jamais pour ses propres
- * fiches ni les fiches taguées « prive » (le service refuse aussi).
+ * Can this PC look for the torrent on the DHT? Never for its own
+ * listings or listings tagged "private" (the service refuses too).
  */
 export function healthCheckable(f) {
     return f.origin !== 'moi' && !(f.tags ?? []).includes('prive') && /xt=urn:btih:/i.test(f.magnet ?? '');
 }
 
-/** Relevé local à lancer tout seul à l'ouverture : aucun relevé de ce PC. */
+/** Local check to launch on its own on opening: no check from this PC. */
 export function needsLocalCheck(f) {
     const h = f.health;
     return healthCheckable(f) && (!h || h.by_peer || !(h.checked_at > 0));
 }
 
-/** Pastille courte pour l'en-tête : « ● 37 sources ». */
+/** Short badge for the header: "● 37 sources". */
 export function healthPill(f) {
     const state = healthState(f);
     if (!state) return null;
@@ -83,7 +83,7 @@ export function healthPill(f) {
     return el('span', { class: `fp-pill fp-pill--${state.tone}` }, el('span', { class: 'fp-dot' }), text);
 }
 
-/** Santé : état, jauge, et la liste des sources (pairs, sources web, trackers). */
+/** Health: state, gauge, and the list of sources (peers, web sources, trackers). */
 export function healthBlock(f) {
     const state = healthState(f);
     if (!state) return null;
@@ -112,14 +112,14 @@ export function avatar(name, cls = '') {
 
 const RANK = { fiable: 'ok', neutre: 'muted', nouveau: 'muted', douteux: 'warn', pieges: 'bad' };
 
-/** « Partageur fiable · noté par 12 personnes ». */
+/** "Reliable sharer · rated by 12 people". */
 function reputationLabel(r) {
     if (!r?.rank || !RANK[r.rank]) return null;
     const who = r.reviewers > 0 ? ` · ${t('rep.reviewers', { n: nf(r.reviewers) })}` : '';
     return `${t(`rep.rank.${r.rank}`)}${who}`;
 }
 
-/** Partageur : pseudo, empreinte, provenance, réputation quand elle existe. */
+/** Sharer: username, fingerprint, origin, reputation when it exists. */
 export function publisherBlock(f, mask) {
     const r = f.reputation && { ...f.reputation, label: reputationLabel(f.reputation) };
     const tone = RANK[r?.rank] ?? 'muted';
@@ -135,13 +135,13 @@ export function publisherBlock(f, mask) {
         mask);
 }
 
-/** NFO en police à chasse fixe (dessins ASCII gardés). */
+/** NFO in a fixed-width font (ASCII art kept). */
 export function nfoBlock(f) {
     if (!f.nfo) return null;
     return el('pre', { class: 'fp-nfo', text: f.nfo });
 }
 
-/** Version (« 1080p · MULTI ») et genres. */
+/** Version ("1080p · MULTI") and genres. */
 export function variantTags(f) {
     const v = (f.variant ?? '').split('·').map((s) => s.trim()).filter(Boolean);
     if (!v.length) return null;

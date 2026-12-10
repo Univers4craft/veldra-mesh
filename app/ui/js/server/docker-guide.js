@@ -1,16 +1,16 @@
 /**
- * Réglages › Serveur : installation du relais en conteneur Docker, avant de
- * s'y connecter (connexion directe, port 47820).
+ * Settings › Server: installing the relay as a Docker container, before
+ * connecting to it (direct connection, port 47820).
  *
- *  - « docker » : n'importe quelle machine avec Docker et docker compose.
- *  - « nas » : Synology, QNAP, Unraid, Portainer ou TrueNAS SCALE.
+ *  - "docker": any machine with Docker and docker compose.
+ *  - "nas": Synology, QNAP, Unraid, Portainer or TrueNAS SCALE.
  *
- * Le fichier d'installation (docker-compose.yml, ou modèle XML pour Unraid)
- * est écrit ici à partir de trois réponses (PUID, PGID, dossiers). Il porte
- * déjà le jeton de la connexion directe, préparé par l'application
- * (`VELDRA_JETON`) : une fois le conteneur lancé, l'application le retrouve
- * toute seule sur le réseau local et s'y connecte, sans rien recopier.
- * Le jeton est masqué à l'écran ; il est dans le fichier copié ou enregistré.
+ * The installation file (docker-compose.yml, or XML template for Unraid)
+ * is written here from three answers (PUID, PGID, folders). It already
+ * carries the direct connection token, prepared by the app
+ * (`VELDRA_JETON`): once the container is started, the app finds it
+ * on its own on the local network and connects to it, without copying anything.
+ * The token is hidden on screen; it is in the copied or saved file.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -19,7 +19,7 @@ import { el, errorMessage, icon, setLoading, toast } from '../ui.js';
 const IMAGE = 'ghcr.io/veldra-opensource/veldra-mesh:latest';
 const PORTS = ['47812:47812/tcp', '47812:47812/udp', '47813:47813/tcp', '47814:47814/udp', '47817:47817/udp', '47820:47820/tcp', '47821:47821/tcp', '47811:47811/tcp'];
 
-/** Dossier du projet sur chaque NAS, et exemple de dossier à partager. */
+/** Project folder on each NAS, and example of a folder to share. */
 const PLACES = {
     docker: { base: '.', example: '/srv/films' },
     synology: { base: '/volume1/docker/veldra-mesh', example: '/volume1/video' },
@@ -29,7 +29,7 @@ const PLACES = {
     truenas: { base: '/mnt/tank/apps/veldra-mesh', example: '/mnt/tank/films' },
 };
 const NAS = ['synology', 'qnap', 'unraid', 'portainer', 'truenas'];
-/** Jeton affiché à l'écran à la place du vrai. */
+/** Token displayed on screen in place of the real one. */
 const HIDDEN = '••••••••••••••••';
 
 async function copy(text) {
@@ -46,18 +46,18 @@ function copyButton(get) {
         icon('copy', 'icon--sm'), el('span', { text: t('srvdk.copy') }));
 }
 
-/** Bloc de code avec son bouton Copier. */
+/** Code block with its Copy button. */
 function codeBlock(text) {
     const code = el('code', { text });
     let real = text;
     return {
         root: el('div', { class: 'srv-dk__code' }, el('pre', {}, code), copyButton(() => real)),
-        /** `value` : le vrai texte (copié) ; `shown` : celui affiché, jeton masqué. */
+        /** `value`: the real text (copied); `shown`: the displayed one, token hidden. */
         set: (value, shown = value) => { real = value; code.textContent = shown; },
     };
 }
 
-/** Texte avec **gras** et `code` en ligne. */
+/** Text with **bold** and inline `code`. */
 function inline(text) {
     return String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean).map((part) => {
         if (part.startsWith('**') && part.endsWith('**')) return el('strong', { text: part.slice(2, -2) });
@@ -66,7 +66,7 @@ function inline(text) {
     });
 }
 
-/** Nom affiché d'un dossier partagé : la fin de son chemin, sans caractère gênant. */
+/** Displayed name of a shared folder: the end of its path, without troublesome characters. */
 export function shareName(path, taken) {
     const last = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'Partage';
     const base = last.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'Partage';
@@ -76,7 +76,7 @@ export function shareName(path, taken) {
     return name;
 }
 
-/** Le fichier docker-compose.yml, et la commande docker run équivalente. */
+/** The docker-compose.yml file, and the equivalent docker run command. */
 export function composeFile({ base, puid, pgid, folders, token }) {
     const taken = new Set();
     const shares = folders.map((path) => ({ path, name: shareName(path, taken) }));
@@ -114,7 +114,7 @@ export function composeFile({ base, puid, pgid, folders, token }) {
 
 const xml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Modèle Unraid (Docker › Ajouter un conteneur › Modèle). */
+/** Unraid template (Docker › Add Container › Template). */
 export function unraidTemplate({ base, puid, pgid, folders, token }) {
     const taken = new Set();
     const shares = folders.map((path) => ({ path, name: shareName(path, taken) }));
@@ -146,7 +146,7 @@ export function unraidTemplate({ base, puid, pgid, folders, token }) {
     ].join('\n');
 }
 
-/** Panneau « Docker » ou « NAS » : fichier prêt, étapes, serveur trouvé. */
+/** "Docker" or "NAS" panel: file ready, steps, server found. */
 export function dockerGuide(kind, { onAdopted } = {}) {
     const nas = kind === 'nas';
     let place = nas ? 'synology' : 'docker';
@@ -175,7 +175,7 @@ export function dockerGuide(kind, { onAdopted } = {}) {
             el('input', { type: 'radio', name: 'srv-dk-nas', value: p, checked: p === place, onchange: () => { place = p; draw(); } }),
             el('span', { text: t(`srvdk.${p}`) })))) : null;
 
-    // Serveur trouvé sur le réseau local.
+    // Server found on the local network.
     const foundList = el('div', { class: 'srv-dk__found-list' });
     const searchButton = el('button', { class: 'btn btn--ghost btn--sm', type: 'button' },
         icon('refresh', 'icon--sm'), el('span', { text: t('srvdk.search') }));
@@ -287,7 +287,7 @@ export function dockerGuide(kind, { onAdopted } = {}) {
         } finally {
             setLoading(searchButton, false);
         }
-        // Recherche automatique toutes les 20 s pendant 10 minutes.
+        // Automatic search every 20 s for 10 minutes.
         tries += 1;
         if (!root.hidden && root.isConnected && tries < 30 && !foundList.querySelector('.srv-dk__found:not(.srv-dk__found--other)')) {
             timer = setTimeout(() => search(false), 20_000);
@@ -298,9 +298,9 @@ export function dockerGuide(kind, { onAdopted } = {}) {
 
     for (const input of [puid, pgid, folders]) input.addEventListener('input', draw);
     draw();
-    api.serverPreparedToken().then((r) => { token = r.token; draw(); }).catch(() => { /* fichier sans jeton */ });
+    api.serverPreparedToken().then((r) => { token = r.token; draw(); }).catch(() => { /* file without a token */ });
 
-    /** Appelé quand l'onglet s'affiche (vrai) ou se cache. */
+    /** Called when the tab is displayed (true) or hidden. */
     function shown(visible) {
         if (visible) search(true);
         else stopSearch();

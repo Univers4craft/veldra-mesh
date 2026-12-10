@@ -1,26 +1,26 @@
 /**
- * Pont entre Veldra Mesh et les plugins de la Boutique.
+ * Bridge between Veldra Mesh and the Shop plugins.
  *
- * Un plugin tourne dans une iframe `sandbox="allow-scripts"` (origine
- * opaque : il ne voit ni la page de Veldra, ni son stockage, ni les
- * commandes du logiciel). Il ne peut que nous envoyer des messages :
+ * A plugin runs in an `sandbox="allow-scripts"` iframe (opaque
+ * origin: it sees neither the Veldra page, nor its storage, nor the
+ * software commands). It can only send us messages:
  *   { veldra: 1, id, method, params }  →  { veldra: 1, id, result | error }
- * Chaque méthode demande une permission de son manifeste, montrée à
- * l'utilisateur avant l'installation. Jamais : clés, mots de passe, clé de
- * créateur, fichiers, commandes Tauri. Voir docs/PLUGINS.md.
+ * Each method requires a permission from its manifest, shown to the
+ * user before installation. Never: keys, passwords, creator
+ * key, files, Tauri commands. See docs/PLUGINS.md.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
 import { el, toast } from '../ui.js';
 import { applyTheme, clearTheme } from './theme.js';
 
-/** iframe → plugin (et l'endroit où il est affiché). */
+/** iframe → plugin (and the place where it is displayed). */
 const frames = new Map();
 const VIEWS = ['accueil', 'catalogue', 'partages', 'telechargements', 'chat', 'messages', 'reglages'];
 const MAX_STORAGE = 1024 * 1024;
 const MAX_CALLS_PER_SECOND = 40;
 
-/** Crée l'iframe d'une page de plugin. `place` : 'menu' ou 'home'. */
+/** Creates the iframe of a plugin page. `place`: 'menu' or 'home'. */
 export function pluginFrame(plugin, page, place) {
     const frame = el('iframe', {
         class: 'plugin-frame',
@@ -40,15 +40,15 @@ export function pageUrl(id, page) {
     return `${BASE}${id}/${page}`;
 }
 
-/** Oublie les iframes retirées de la page. */
+/** Forgets the iframes removed from the page. */
 function sweep() {
     frames.forEach((_, frame) => { if (!frame.isConnected) frames.delete(frame); });
 }
 
 /**
- * Prévient les plugins affichés (changement de thème…). Avec `permission`,
- * seulement ceux qui l'ont : un événement ne donne rien de plus que ce que
- * la permission permet déjà de lire.
+ * Notifies the displayed plugins (theme change…). With `permission`,
+ * only those that have it: an event gives nothing more than what the
+ * permission already allows to read.
  */
 export function broadcast(event, data, permission = null) {
     sweep();
@@ -63,22 +63,22 @@ const hasFrameWith = (permission) => {
     return [...frames.values()].some((ctx) => ctx.plugin.permissions.includes(permission));
 };
 
-/** De nouvelles fiches : `catalogue.changed` aux plugins « catalogue ». */
+/** New listings: `catalogue.changed` to the "catalogue" plugins. */
 let catalogueTimer = 0;
 function catalogueChanged() {
     clearTimeout(catalogueTimer);
-    // Un relevé des pairs envoie plusieurs signaux de suite : un seul événement.
+    // A peer check sends several signals in a row: a single event.
     catalogueTimer = setTimeout(() => broadcast('catalogue.changed', {}, 'catalogue'), 1500);
 }
 document.addEventListener('catalogue:changed', catalogueChanged);
 document.addEventListener('catalogue:synced', catalogueChanged);
 
 /**
- * Téléchargements terminés : `download.finished` aux plugins « downloads ».
- * Relevé toutes les 5 s, seulement tant qu'un tel plugin est affiché.
+ * Finished downloads: `download.finished` to the "downloads" plugins.
+ * Checked every 5 s, only while such a plugin is displayed.
  */
 const FINISH_POLL_MS = 5000;
-let finishState = null; // nom → état au relevé précédent
+let finishState = null; // name → state at the previous check
 async function watchDownloads() {
     if (!hasFrameWith('downloads')) { finishState = null; return; }
     let list;
@@ -195,7 +195,7 @@ async function run(ctx, method, p) {
     case 'shares.list': {
         need(ctx, 'shares');
         const list = await api.shares();
-        // Jamais le chemin : seulement le nom du dossier ou du fichier.
+        // Never the path: only the folder or file name.
         return (Array.isArray(list) ? list : list?.shares ?? []).map((s) => ({
             name: String(s.path ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '',
             status: s.status,
@@ -222,12 +222,12 @@ function store(id) {
     try { return JSON.parse(localStorage.getItem(storageKey(id))) ?? {}; } catch { return {}; }
 }
 
-/** Efface les données d'un plugin désinstallé. */
+/** Erases the data of an uninstalled plugin. */
 export function forgetData(id) {
-    try { localStorage.removeItem(storageKey(id)); } catch { /* rien à effacer */ }
+    try { localStorage.removeItem(storageKey(id)); } catch { /* nothing to erase */ }
 }
 
-/** Un plugin propose un téléchargement : l'utilisateur décide, à chaque fois. */
+/** A plugin offers a download: the user decides, every time. */
 function confirmDownload(plugin, magnet) {
     return new Promise((resolve) => {
         const name = new URLSearchParams(magnet.slice(8)).get('dn') || magnet.slice(0, 80);

@@ -1,4 +1,4 @@
-/* Communauté › Wiki : sommaire à gauche, article à droite. */
+/* Community › Wiki: table of contents on the left, article on the right. */
 .wiki { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .wiki__side { position: sticky; top: 0; display: grid; gap: var(--space-2); }
 .wiki__toc { display: grid; gap: var(--space-1); }

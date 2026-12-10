@@ -1,4 +1,4 @@
-/* Contenu des applications du bureau (fenêtres de l'accueil). */
+/* Content of the desktop apps (Home windows). */
 .widget__body { display: grid; gap: var(--space-3); min-width: 0; }
 .widget__hint { color: var(--color-text-muted); font-size: 0.88rem; }
 .widget__meta { color: var(--color-text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }

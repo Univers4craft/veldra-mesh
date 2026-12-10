@@ -1,8 +1,8 @@
 /**
- * Bloc santé de la fiche avec le bouton « Vérifier » : relève tout de suite
- * le torrent sur le DHT. S'il n'a toujours aucune source, la fiche quitte
- * le catalogue (elle reste ouvrable ici) ; elle y revient dès qu'on la
- * revoit vivante. Voir `catalogue::health` côté service.
+ * Health block of the listing with the "Check" button: checks the
+ * torrent on the DHT right away. If it still has no source, the listing leaves
+ * the catalogue (it stays openable here); it comes back as soon as it is
+ * seen alive again. See `catalogue::health` on the service side.
  */
 import { api } from './api.js';
 import { healthBlock, healthCheckable, healthPill, needsLocalCheck } from './listing-parts.js';
@@ -15,9 +15,9 @@ export function healthWithRecheck(f, note = null) {
     const label = el('span', { text: t('listing.recheck') });
     const button = el('button', { class: 'btn btn--ghost btn--sm fp-recheck', type: 'button', title: t('listing.recheckHelp') },
         icon('refresh', 'icon--sm'), label);
-    // `auto` : relevé lancé tout seul à l'ouverture d'une fiche que ce PC n'a
-    // jamais mesurée (rien, ou seulement le nombre annoncé par un autre
-    // Veldra). Un résultat vide ne la retire pas du catalogue (voir le service).
+    // `auto`: check launched on its own when opening a listing that this PC has
+    // never measured (nothing, or only the number announced by another
+    // Veldra). An empty result does not remove it from the catalogue (see the service).
     const run = async (auto) => {
         button.disabled = true;
         button.classList.add('is-busy');
@@ -36,7 +36,7 @@ export function healthWithRecheck(f, note = null) {
             if (pill && nextPill) pill.replaceWith(nextPill);
             if (!auto || peers > 0) document.dispatchEvent(new Event('catalogue:reload'));
         } catch (err) {
-            // Relevé automatique raté (DHT pas prêt…) : on laisse le bouton.
+            // Automatic check failed (DHT not ready…): we leave the button.
             if (!auto) toast(errorMessage(err), 'error');
             button.disabled = false;
             button.classList.remove('is-busy');

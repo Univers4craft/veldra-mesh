@@ -1,6 +1,6 @@
 /**
- * Français : textes produits en JavaScript. Les textes fixes de l'interface
- * sont écrits directement dans index.html, qui fait référence.
+ * French: texts produced in JavaScript. The fixed interface texts
+ * are written directly in index.html, which is the reference.
  */
 export const fr = {
     'error.unexpected': 'Une erreur inattendue est survenue.',
@@ -1227,7 +1227,7 @@ export const fr = {
 
     "cat.didYouMean": "Vouliez-vous dire « {title} » ?",
 
-    // Recherche chez les autres Veldra
+    // Search on the other Veldra
     "cat.searching": "Recherche en cours…",
     "cat.moreTitle": "Chargement de {n} fiches de plus…",
     "cat.moreStepOf": "Étape {n} sur {total}",
@@ -1453,7 +1453,7 @@ export const fr = {
     "vpn.wgImported": "Tunnel « {name} » importé et choisi pour Veldra Mesh.",
     "vpn.wgRemoved": "Tunnel supprimé.",
     "vpn.wgEmpty": "Aucun fichier importé pour l'instant.",
-    // Mes partages : vitrine et seedbox
+    // My shares: showcase and seedbox
     "shares.tabPc": "Sur ce PC",
     "shares.searchHint": "Chercher dans mes partages",
     "shares.filterStatus": "État",

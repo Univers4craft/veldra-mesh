@@ -1,7 +1,7 @@
 /**
- * Scènes animées de la Boutique : une scène intégrée (voir `live-scenes.js`)
- * avec la palette et la vitesse choisies par son auteur. Le paquet n'est
- * qu'un petit JSON ; rien de ce qu'il contient ne s'exécute.
+ * Animated scenes of the Shop: a built-in scene (see `live-scenes.js`)
+ * with the palette and speed chosen by its author. The package is
+ * only a small JSON; nothing it contains is executed.
  */
 import { SCENES } from './live-scenes.js';
 
@@ -12,7 +12,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const FRAME_MS = 1000 / 30;
 const MAX_DPR = 1.5;
 
-/** Le JSON d'une scène, validé ; `null` s'il est invalide. */
+/** The JSON of a scene, validated; `null` if invalid. */
 export function parseScene(text) {
     try {
         const s = JSON.parse(text);
@@ -25,7 +25,7 @@ export function parseScene(text) {
     }
 }
 
-/** Palette de départ d'une scène : celle du thème actuel. */
+/** Starting palette of a scene: that of the current theme. */
 export function themeColors(name, probe) {
     const style = getComputedStyle(probe);
     return [1, 2, 3, 4, 5].map((i) => toHex(style.getPropertyValue(`--wp-${name}-${i}`).trim()));
@@ -39,8 +39,8 @@ function toHex(color) {
 }
 
 /**
- * Anime `spec` ({ scene, colors, speed }) dans `canvas` tant que
- * `isVisible()` ; `update(spec)` change la scène, `stop()` l'arrête.
+ * Animates `spec` ({ scene, colors, speed }) in `canvas` while
+ * `isVisible()`; `update(spec)` changes the scene, `stop()` stops it.
  */
 export function playScene(canvas, spec, isVisible = () => true) {
     const g = canvas.getContext('2d');

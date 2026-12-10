@@ -1,8 +1,8 @@
 /**
- * Appli « Doublons » : ce que l'utilisateur a plusieurs fois entre ses
- * téléchargements et ses partages (même film, même épisode), et la place
- * qu'il gagnerait en ne gardant qu'une version. Rien n'est supprimé d'ici :
- * on ouvre le dossier ou la liste des téléchargements pour choisir.
+ * "Duplicates" app: what the user has several times among their
+ * downloads and shares (same movie, same episode), and the space
+ * they would gain by keeping only one version. Nothing is deleted from here:
+ * you open the folder or the downloads list to choose.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';

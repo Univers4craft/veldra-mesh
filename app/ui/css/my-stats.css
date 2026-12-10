@@ -1,4 +1,4 @@
-/* Appli « Statistiques » de l'accueil (desktop/my-stats.js). */
+/* Home "Statistics" app (desktop/my-stats.js). */
 .mystats { display: grid; grid-template-rows: auto 1fr; gap: var(--space-3); }
 .mystats__ranges { display: inline-flex; justify-self: end; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-surface); }
 .mystats__range { padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: inherit; font-size: 0.85rem; cursor: pointer; }

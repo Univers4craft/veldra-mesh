@@ -1,13 +1,13 @@
 /**
- * Réglages › Serveur : page web du serveur. Un interrupteur l'allume ou la
- * coupe à distance (SSH, Docker, NAS), avec son accès :
- * - « public » (par défaut) : joignable depuis Internet, en HTTPS (certificat
- *   du serveur, empreinte affichée pour le reconnaître) ;
- * - « reseau » : réseau local et Tailscale seulement (HTTP) ;
- * - « tunnel » (SSH seulement) : rien d'ouvert, l'application ouvre un
- *   tunnel SSH chiffré et la page s'ouvre sur ce PC (http://localhost:…).
- * Le compte (celui de l'application) est envoyé tout seul ; un bouton
- * l'envoie pour qui s'est connecté sans retaper son mot de passe.
+ * Settings › Server: server web page. A switch turns it on or
+ * off remotely (SSH, Docker, NAS), with its access:
+ * - "public" (default): reachable from the Internet, over HTTPS (server
+ *   certificate, fingerprint displayed to recognize it);
+ * - "network": local network and Tailscale only (HTTP);
+ * - "tunnel" (SSH only): nothing open, the app opens an encrypted
+ *   SSH tunnel and the page opens on this PC (http://localhost:…).
+ * The account (the app's one) is sent automatically; a button
+ * sends it for whoever signed in without retyping their password.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -66,7 +66,7 @@ export function relayWebPage({ onChanged } = {}) {
         wayHelp.textContent = t(`srv.web.wayHelp.${way}`);
         warning.hidden = way !== 'public';
         warning.lastChild.textContent = t('srv.web.publicWarning');
-        // Page allumée avec un autre accès : bouton pour l'appliquer.
+        // Page on with another access: button to apply it.
         apply.hidden = !(active.checked && current() && current() !== way);
         choice.hidden = !active.checked;
     }
@@ -137,7 +137,7 @@ export function relayWebPage({ onChanged } = {}) {
         }
     }
 
-    /** `s` : état du relais ; `c` : connexion enregistrée. */
+    /** `s`: relay state; `c`: saved connection. */
     function show(s, c) {
         state = s;
         config = c;

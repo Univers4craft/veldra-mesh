@@ -1,4 +1,4 @@
-/* Page « Maillage » : toile animée des Veldra connectés (js/mesh.js). */
+/* "Mesh" page: animated web of connected Veldra (js/mesh.js). */
 .mesh-view {
     --mesh-node: var(--color-primary);
     --mesh-me: var(--color-accent);
@@ -17,7 +17,7 @@
     box-shadow: 0 0 0 4px var(--color-glow);
 }
 .mesh-legend__dot--me { background-color: var(--mesh-me); }
-/* Joint par un relais Iroh (box fermée, CGNAT) : un anneau. */
+/* Reached through an Iroh relay (closed box, CGNAT): a ring. */
 .mesh-legend__dot--behind { background-color: transparent; border: 2px solid var(--mesh-node); box-sizing: border-box; }
 .mesh-legend__dot--relay { border-radius: 2px; background-color: var(--mesh-relay); transform: rotate(45deg) scale(0.85); }
 

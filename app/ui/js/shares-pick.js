@@ -1,17 +1,17 @@
 /**
- * Ajouter un partage : choisir les œuvres d'un dossier (même rangées dans
- * des sous-dossiers « Films/ », « Séries/ »…), groupées par type, avec leur
- * chemin, et décider du .torrent de chacune : celui rangé à côté s'il
- * correspond, un autre choisi à la main, ou un torrent généré. Le service
- * analyse le dossier (`shares_analyse`) et retrouve l'œuvre de chaque
- * .torrent ajouté (`shares_associate`).
+ * Add a share: choose the works of a folder (even arranged in
+ * "Movies/", "Series/"… subfolders), grouped by type, with their
+ * path, and decide on the .torrent of each: the one next to it if it
+ * matches, another chosen by hand, or a generated torrent. The service
+ * analyzes the folder (`shares_analyse`) and finds the work of each
+ * added .torrent (`shares_associate`).
  */
 import { api } from './api.js';
 import { CATEGORIES } from './catalogue.js';
 import { t } from './i18n.js';
 import { el, errorMessage, formatBytes, icon, toast } from './ui.js';
 
-/** Au-delà, les groupes s'ouvrent fermés. */
+/** Beyond that, the groups open closed. */
 const OPEN_LIMIT = 80;
 
 const baseName = (path) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
@@ -29,23 +29,23 @@ export function sharePicker(dialog, { onChange }) {
 
     let root = '';
     let items = [];
-    /** Chemin → type choisi. */
+    /** Path → chosen type. */
     const category = new Map();
     const checked = new Set();
-    /** Chemin → .torrent choisi à la main (réponse de shares_associate). */
+    /** Path → .torrent chosen by hand (response of shares_associate). */
     const chosen = new Map();
-    /** Chemins qui utilisent leur .torrent voisin (sinon : généré). */
+    /** Paths that use their neighboring .torrent (otherwise: generated). */
     const useNear = new Set();
-    /** Éléments apparus depuis le dernier enregistrement. */
+    /** Items that appeared since the last save. */
     const fresh = new Set();
-    /** .torrent ajoutés sans œuvre retrouvée : { torrent, name, error }. */
+    /** .torrent added without a work found: { torrent, name, error }. */
     let loose = [];
     const open = new Map();
     let token = 0;
 
     const byPath = (path) => items.find((i) => i.path === path);
 
-    /** Le .torrent utilisé pour l'œuvre `path`, ou null : il sera généré. */
+    /** The .torrent used for the work `path`, or null: it will be generated. */
     function torrentFor(path) {
         if (chosen.has(path)) return chosen.get(path).torrent;
         const nearby = byPath(path)?.torrent;
@@ -64,18 +64,18 @@ export function sharePicker(dialog, { onChange }) {
         return q ? items.filter((i) => i.path.toLowerCase().includes(q)) : items;
     }
 
-    /** Types corrigés à la main : l'analyse ne les change plus. */
+    /** Types fixed by hand: the analysis no longer changes them. */
     const userCat = new Set();
     const seen = new Set();
     let picks = [];
-    /** L'analyse lit encore les fichiers. */
+    /** The analysis is still reading the files. */
     let reading = false;
 
     /**
-     * Analyse `dir`. `share` : le partage modifié (sa sélection), ou null.
-     * Renvoie la première réponse (la liste arrive vite, les tailles et les
-     * .torrent voisins ensuite : on redemande en fond), ou null si le
-     * dossier est illisible.
+     * Analyzes `dir`. `share`: the modified share (its selection), or null.
+     * Returns the first response (the list arrives fast, the sizes and the
+     * neighboring .torrent after: we ask again in the background), or null if the
+     * folder is unreadable.
      */
     async function load(dir, share) {
         const mine = ++token;
@@ -89,7 +89,7 @@ export function sharePicker(dialog, { onChange }) {
         let analysis;
         try {
             analysis = await api.shareAnalyse(dir, true);
-            // Un disque lent : la liste arrive après quelques secondes.
+            // A slow disk: the list arrives after a few seconds.
             while (!analysis.done && !analysis.items.length) {
                 if (mine !== token) return null;
                 analysis = await api.shareAnalyse(dir, false);
@@ -101,7 +101,7 @@ export function sharePicker(dialog, { onChange }) {
         if (mine !== token) return null;
         apply(analysis, library);
         follow(mine, analysis, library);
-        // Les .torrent enregistrés autres que le voisin : vérifiés à nouveau.
+        // Saved .torrent other than the neighbor: checked again.
         const kept = picks.filter((p) => p.torrent);
         if (kept.length) {
             const again = await api.shareAssociate(dir, kept.map((p) => ({ file: p.torrent, item: p.name }))).catch(() => []);
@@ -112,7 +112,7 @@ export function sharePicker(dialog, { onChange }) {
         return analysis;
     }
 
-    /** Redemande l'analyse jusqu'à ce qu'elle soit finie. */
+    /** Asks for the analysis again until it is finished. */
     async function follow(mine, analysis, library) {
         let last = analysis;
         while (!last.done) {
@@ -136,14 +136,14 @@ export function sharePicker(dialog, { onChange }) {
             const pick = known.get(item.path);
             if (!seen.has(item.path)) {
                 seen.add(item.path);
-                // Nouveau partage, ou bibliothèque d'avant le choix : tout est coché.
+                // New share, or library from before the choice: everything is checked.
                 if (pick || !picks.length) checked.add(item.path);
                 if (pick) userCat.add(item.path);
                 if (library && picks.length && !pick) fresh.add(item.path);
             }
             if (!userCat.has(item.path)) category.set(item.path, item.category);
             else if (pick && !category.has(item.path)) category.set(item.path, pick.category);
-            // Le .torrent voisin enregistré : de nouveau celui-là.
+            // The saved neighboring .torrent: that one again.
             if (pick?.torrent && pick.torrent === item.torrent?.file) {
                 useNear.add(item.path);
                 chosen.delete(item.path);
@@ -214,7 +214,7 @@ export function sharePicker(dialog, { onChange }) {
         renderFoot();
     }
 
-    /** L'état du .torrent d'une œuvre, en une pastille. */
+    /** The state of a work's .torrent, in one badge. */
     function torrentBadge(item) {
         const manual = chosen.get(item.path);
         if (manual) {
@@ -235,8 +235,8 @@ export function sharePicker(dialog, { onChange }) {
     }
 
     /**
-     * Le .torrent d'une œuvre : généré (par défaut), celui qui existe déjà à
-     * côté, ou un autre, cherché sur le disque.
+     * A work's .torrent: generated (default), the one that already exists
+     * next to it, or another, searched on the disk.
      */
     function torrentSelect(item) {
         const manual = chosen.get(item.path);
@@ -269,7 +269,7 @@ export function sharePicker(dialog, { onChange }) {
         render();
     }
 
-    /** Un .torrent choisi à la main pour cette œuvre, contrôlé. */
+    /** A .torrent chosen by hand for this work, checked. */
     async function pickFor(item) {
         try {
             const file = await api.pickTorrentFile();
@@ -300,7 +300,7 @@ export function sharePicker(dialog, { onChange }) {
             class: 'input select pick__type', 'aria-label': t('cat.category'),
             onchange: (e) => { category.set(item.path, e.target.value); userCat.add(item.path); renderList(); },
         }, CATEGORIES.map((c) => new Option(t(`category.${c}`), c, false, c === category.get(item.path))));
-        // Plus de fichiers que l'analyse n'en lit : la taille est un minimum.
+        // More files than the analysis reads: the size is a minimum.
         const more = item.partial ? '+' : '';
         const what = reading && item.files === 0 ? t('shares.pickReadingItem')
             : item.dir
@@ -342,7 +342,7 @@ export function sharePicker(dialog, { onChange }) {
         });
         for (const m of found) {
             if (m.item && !m.error) {
-                // Un .torrent retrouvé coche son œuvre et devient le sien.
+                // A found .torrent checks its work and becomes its own.
                 chosen.set(m.item, m);
                 checked.add(m.item);
             } else loose.push(m);
@@ -366,7 +366,7 @@ export function sharePicker(dialog, { onChange }) {
         render();
     }
 
-    /** Les .torrent ajoutés : rattachés à leur œuvre, ou à rattacher. */
+    /** Added .torrent: attached to their work, or to attach. */
     function renderTorrents() {
         torrentAlert.hidden = loose.length === 0;
         torrentAlert.textContent = t('shares.pickTorrentsPending', { n: loose.length });
@@ -420,7 +420,7 @@ export function sharePicker(dialog, { onChange }) {
     return {
         load,
         hasFolders,
-        /** Montre ou cache la liste (mode « choisir les éléments »). */
+        /** Shows or hides the list ("choose the items" mode). */
         show(on) {
             box.hidden = !on;
             torrentsBox.hidden = !on;
@@ -438,7 +438,7 @@ export function sharePicker(dialog, { onChange }) {
         },
         count: () => items.filter((i) => checked.has(i.path)).length,
         pending: () => loose.length,
-        /** Les œuvres choisies, à enregistrer dans le partage. */
+        /** The chosen works, to save in the share. */
         picks: () => items.filter((i) => checked.has(i.path)).map((i) => ({
             name: i.path,
             category: category.get(i.path),

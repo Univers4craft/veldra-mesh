@@ -1,22 +1,22 @@
 /**
- * Réglages › Serveur : Torznab du relais. Tout ce qu'il faut pour brancher
- * Prowlarr (ou Sonarr, Radarr…) sur le catalogue du serveur, qui reste
- * allumé quand ce PC est éteint : adresse, chemin, clé, et trois façons de
- * joindre le relais sans jamais l'ouvrir à Internet.
+ * Settings › Server: relay Torznab. Everything needed to plug
+ * Prowlarr (or Sonarr, Radarr…) into the server's catalogue, which stays
+ * on when this PC is off: address, path, key, and three ways of
+ * reach the relay without ever opening it to the Internet.
  *
- *  - Prowlarr sur le serveur lui-même : 127.0.0.1, rien à ouvrir.
- *  - Prowlarr ailleurs, sur le réseau local, Tailscale ou Docker : le relais
- *    accepte le port 47811 depuis des adresses privées seulement (Torznab
- *    seul, avec la clé). L'adresse proposée d'abord est celle par laquelle
- *    l'application joint le serveur : dans Docker, les adresses vues par le
- *    relais sont celles du conteneur, injoignables depuis le réseau.
- *  - Prowlarr ailleurs, par un tunnel SSH : rien à ouvrir sur le serveur.
+ *  - Prowlarr on the server itself: 127.0.0.1, nothing to open.
+ *  - Prowlarr elsewhere, on the local network, Tailscale or Docker: the relay
+ *    accepts port 47811 from private addresses only (Torznab
+ *    only, with the key). The address offered first is the one the
+ *    app uses to reach the server: in Docker, the addresses seen by the
+ *    relay are those of the container, unreachable from the network.
+ *  - Prowlarr elsewhere, through an SSH tunnel: nothing to open on the server.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { el, errorMessage, icon, setLoading, toast } from '../ui.js';
 
-/** Port local du tunnel SSH : pas 47811, déjà pris par le Veldra de ce PC. */
+/** Local port of the SSH tunnel: not 47811, already taken by the Veldra of this PC. */
 const TUNNEL_PORT = 47821;
 const WAYS = ['serveur', 'prive', 'tunnel'];
 
@@ -34,7 +34,7 @@ function copyButton(get) {
         icon('copy', 'icon--sm'), el('span', { text: t('tz.copy') }));
 }
 
-/** Champ « étiquette, valeur + boutons » (valeur sur toute la largeur). */
+/** "Label, value + buttons" field (value on the full width). */
 function row(label, value, ...extra) {
     return [el('div', { class: 'srv-tz__field' },
         el('span', { class: 'field__label', text: label }),
@@ -144,7 +144,7 @@ export function relayTorznab() {
             el('li', { text: t('tz.how4') }));
     }
 
-    /** `relay` : état du relais (ou null), `config` : serveur enregistré. */
+    /** `relay`: relay state (or null), `config`: saved server. */
     function show(relay, config) {
         server = config;
         root.hidden = !relay?.installed;

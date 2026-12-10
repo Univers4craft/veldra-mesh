@@ -1,8 +1,8 @@
 /**
- * Application Calendrier du bureau : vue mois ou semaine, événements de
- * l'utilisateur (gardés par le service sur ce PC) et sorties à venir
- * (films, séries, jeux, albums) demandées aux sources choisies.
- * Les titres viennent de l'extérieur : ils passent par `el()`, jamais par du HTML.
+ * Desktop Calendar app: month or week view, user events
+ * (kept by the service on this PC) and upcoming releases
+ * (movies, series, games, albums) requested from the chosen sources.
+ * Titles come from outside: they go through `el()`, never through HTML.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
@@ -28,7 +28,7 @@ function loadPrefs() {
     };
 }
 
-/** Pays et langue des sorties, d'après la langue de l'interface (« fr-FR »). */
+/** Country and language of the releases, from the interface language ("fr-FR"). */
 function region() {
     const [lang, country] = locale().split('-');
     return { country: (country ?? 'FR').toUpperCase(), language: `${lang}-${(country ?? 'FR').toUpperCase()}` };
@@ -42,7 +42,7 @@ export function buildCalendar(body) {
 
     const savePrefs = () => prefs.setJson(PREFS, { view: state.view, sources: state.sources });
 
-    /** Mois couverts par l'affichage (une semaine peut en toucher deux). */
+    /** Months covered by the display (a week can touch two). */
     function shownMonths() {
         if (state.view === 'mois') return [monthKey(state.anchor)];
         const start = mondayOf(state.anchor);
@@ -63,7 +63,7 @@ export function buildCalendar(body) {
         if (waiting && body.isConnected) timer = setTimeout(load, POLL);
     }
 
-    /** Événements puis sorties d'un jour. */
+    /** Events then releases of a day. */
     function itemsOf(day) {
         const month = state.months.get(day.slice(0, 7));
         if (!month) return [];
@@ -275,7 +275,7 @@ function kindOf(source) {
     return { tmdb: 'film', tvmaze: 'serie', igdb: 'jeu', musicbrainz: 'musique' }[source];
 }
 
-/** Cherche la sortie dans le catalogue. */
+/** Searches for the release in the catalogue. */
 function searchCatalogue(title) {
     const search = document.querySelector('[data-search]');
     if (!search) return;

@@ -1,7 +1,7 @@
 /**
- * Mes partages : ajouter, modifier et retirer les dossiers partagés. La liste
- * vit dans les réglages ; le service crée le torrent de chaque dossier, le
- * partage et publie sa fiche (signée, avec le pseudo de l'utilisateur).
+ * My shares: add, edit and remove the shared folders. The list
+ * lives in the settings; the service creates the torrent of each folder,
+ * shares it and publishes its listing (signed, with the user's username).
  */
 import { api } from './api.js';
 import { openTrackersDialog } from './trackers-panel.js';
@@ -27,7 +27,7 @@ export function initShares() {
     let settings = null;
     let states = [];
     let editing = null;
-    /** Œuvre TMDB d'un partage ajouté depuis une demande (« movie:603 »). */
+    /** TMDB work of a share added from a request ("movie:603"). */
     let prefillWork = '';
     let timer = null;
     const browser = sharesBrowser(view, { onChange: () => render(), open: openItem });
@@ -53,8 +53,8 @@ export function initShares() {
     const currentTab = () => view.querySelector('[data-shares-tab][aria-selected="true"]')?.dataset.sharesTab ?? 'pc';
 
     /**
-     * Vitrine : ouvre la fiche publiée, ou le partage s'il n'en a pas encore.
-     * Un partage en erreur s'ouvre toujours, pour pouvoir le supprimer.
+     * Showcase: opens the published listing, or the share if it has none yet.
+     * A share in error always opens, so that it can be deleted.
      */
     async function openItem(item) {
         if (item.hash && item.status !== 'erreur') {
@@ -62,7 +62,7 @@ export function initShares() {
                 const { id } = await api.catalogueTorrent(item.hash);
                 document.dispatchEvent(new CustomEvent('fiche:open', { detail: id }));
                 return;
-            } catch { /* pas encore de fiche : on ouvre le partage */ }
+            } catch { /* no listing yet: open the share */ }
         }
         openDialog(item.share);
     }
@@ -84,7 +84,7 @@ export function initShares() {
         try {
             const file = await api.pickTorrentFile();
             if (!file) return;
-            // Un torrent privé appartient à son tracker : il n'est pas partagé.
+            // A private torrent belongs to its tracker: it is not shared.
             const { private: isPrivate } = await api.shareTorrentPrivate(file);
             if (isPrivate) {
                 toast(t('shares.torrentPrivate'), 'error');
@@ -102,8 +102,8 @@ export function initShares() {
     const isLibrary = () => !modeBox.hidden && form.elements.mode.value === 'choix';
 
     /**
-     * Montre les champs d'un partage simple, ou la liste des éléments à
-     * choisir (un torrent par élément).
+     * Shows the fields of a simple share, or the list of items to
+     * choose (one torrent per item).
      */
     function showMode() {
         const library = isLibrary();
@@ -122,8 +122,8 @@ export function initShares() {
     }
 
     /**
-     * Analyse le dossier choisi : s'il a des sous-dossiers, on choisit
-     * d'office ses éléments (un torrent chacun) ; « un seul torrent » reste
+     * Analyzes the chosen folder: if it has subfolders, its items are
+     * chosen automatically (one torrent each); "a single torrent" stays
      * possible.
      */
     async function analyse(dir, share = null) {
@@ -136,12 +136,12 @@ export function initShares() {
         scanning.hidden = true;
         if (!analysis) return;
         modeBox.hidden = !share?.library && !picker.hasFolders(analysis);
-        // Des sous-dossiers : on choisit les éléments, un torrent chacun.
+        // Subfolders: we choose the items, one torrent each.
         form.elements.mode.value = share?.library || (!share && picker.hasFolders(analysis)) ? 'choix' : 'un';
         showMode();
     }
 
-    /** Propose le .torrent existant du dossier, s'il y en a un à côté. */
+    /** Offers the folder's existing .torrent, if there is one next to it. */
     async function suggestTorrent(dir) {
         const found = await api.shareTorrents(dir).catch(() => []);
         if (!found.length || form.elements.path.value !== dir) return;
@@ -167,7 +167,7 @@ export function initShares() {
         deleteButton.hidden = !share;
         dialog.querySelector('.modal__title').textContent = t(share ? 'shares.edit' : 'shares.add');
         dialog.showModal();
-        // Une bibliothèque se modifie dans sa liste d'éléments.
+        // A library is edited in its item list.
         if (share?.library) analyse(share.path, share);
     }
 
@@ -176,8 +176,8 @@ export function initShares() {
     });
 
     /**
-     * Supprime un partage après confirmation : le service arrête de le
-     * partager et retire sa fiche, sans toucher aux fichiers du disque.
+     * Deletes a share after confirmation: the service stops
+     * sharing it and removes its listing, without touching the files on the disk.
      */
     function confirmDelete(share) {
         const name = share.title || share.path.split(/[\\/]/).filter(Boolean).pop() || share.path;
@@ -263,7 +263,7 @@ export function initShares() {
         const items = shares.map((share, i) => shareItem(share, states.find((st) => st.path === share.path), i));
         browser.render(items, (item) => row(item.share, item.state));
         view.querySelector('[data-shares-empty]').hidden = shares.length > 0;
-        // Les éléments d'une bibliothèque sont déjà comptés dans son total.
+        // The items of a library are already counted in its total.
         const total = states.filter((s) => !s.library).reduce((sum, s) => sum + (s.total_bytes || 0), 0);
         view.querySelector('[data-shares-summary]').textContent = shares.length
             ? t(shares.length === 1 ? 'shares.summaryOne' : 'shares.summary', { n: shares.length, size: formatBytes(total) })
@@ -320,7 +320,7 @@ export function initShares() {
                 button('trash', t('shares.remove'), () => confirmDelete(share))));
     }
 
-    // « Je l'ai » sur une demande : l'ajout d'un nouveau partage, déjà rempli.
+    // "I have it" on a request: adding a new share, already filled in.
     document.addEventListener('share:prefill', async (event) => {
         if (!settings) await refresh();
         openDialog(null);
@@ -329,7 +329,7 @@ export function initShares() {
         prefillWork = event.detail.tmdb ?? '';
     });
 
-    // Un partage relié à une demande depuis Catalogue › Demandes.
+    // A share linked to a request from Catalogue › Requests.
     document.addEventListener('shares:changed', () => { if (settings) refresh(); });
 
     document.addEventListener('view:show', (event) => {

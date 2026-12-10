@@ -1,8 +1,8 @@
 /**
- * État du bureau gardé sur ce PC (préférence « home.desktop ») : apparence,
- * fonctionnement, applications installées, place des icônes et des
- * fenêtres. Un état enregistré par une version plus ancienne est complété
- * par les valeurs par défaut ; une valeur inconnue reprend la sienne.
+ * Desktop state kept on this PC ("home.desktop" preference): appearance,
+ * behavior, installed apps, icon and window
+ * positions. A state saved by an older version is completed
+ * with the default values; an unknown value falls back to its own default.
  */
 import { prefs } from '../ui.js';
 import { APPS, OPTIONAL_APPS } from './apps.js';
@@ -11,7 +11,7 @@ import { isWallpaper } from './wallpapers.js';
 export const STATE_KEY = 'home.desktop';
 export const TRANSPARENCY_MAX = 60;
 
-/** Valeurs permises des réglages à choix. */
+/** Allowed values of the choice settings. */
 export const CHOICES = {
     accent: ['auto', 'bleu', 'turquoise', 'violet', 'rose', 'orange', 'vert'],
     iconSize: ['sm', 'md', 'lg'],
@@ -27,7 +27,7 @@ export const CHOICES = {
 
 export function defaultState() {
     return {
-        // Apparence (Personnaliser)
+        // Appearance (Customize)
         wallpaper: 'aurore',
         accent: 'auto',
         transparency: 5,
@@ -39,7 +39,7 @@ export function defaultState() {
         clockDate: true,
         clockSeconds: false,
         clockFormat: 'auto',
-        // Fonctionnement (Réglages)
+        // Behavior (Settings)
         grid: 'normal',
         arrangeFlow: 'columns',
         autoArrange: false,
@@ -52,7 +52,7 @@ export function defaultState() {
         startupApps: ['downloads', 'new'],
         shopAuto: true,
         hiddenIcons: [],
-        // Applications facultatives installées depuis la Boutique
+        // Optional apps installed from the Shop
         installedApps: [],
         icons: {},
         windows: {
@@ -62,7 +62,7 @@ export function defaultState() {
     };
 }
 
-/** L'application est-elle sur ce bureau (de base, ou facultative et installée) ? */
+/** Is the app on this desktop (built-in, or optional and installed)? */
 export function isAvailable(state, id) {
     return APPS.some((a) => a.id === id) && (!OPTIONAL_APPS.includes(id) || state.installedApps.includes(id));
 }
@@ -80,7 +80,7 @@ export function loadState() {
         state[key] = value;
     }
     state.installedApps = state.installedApps.filter((id) => OPTIONAL_APPS.includes(id));
-    // Les applis des plugins arrivent après le chargement : leur place est gardée.
+    // Plugin apps arrive after loading: their place is kept.
     const ok = (id) => isAvailable(state, id) || id.startsWith('plugin-');
     state.windows = Object.fromEntries(Object.entries(state.windows).filter(([id]) => ok(id)));
     state.icons = Object.fromEntries(Object.entries(state.icons).filter(([id]) => ok(id)));

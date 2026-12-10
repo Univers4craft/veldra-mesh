@@ -1,11 +1,11 @@
 /**
- * Salon de discussion d'une fiche : une petite conversation propre à la
- * fiche (qualité, version, sous-titres…), en texte seul. Les messages
- * passent par le chat de Veldra (signés, chiffrés de service à service,
- * avec une preuve de travail) et restent quelques mois.
+ * Discussion room of a listing: a small conversation specific to the
+ * listing (quality, version, subtitles…), plain text only. Messages
+ * go through the Veldra chat (signed, encrypted from service to service,
+ * with a proof of work) and are kept for a few months.
  *
- * Le salon ne se charge qu'à l'ouverture du bloc, puis se rafraîchit tant
- * qu'il est ouvert. Tout texte venu du réseau passe par `el()`.
+ * The room only loads when the block is opened, then refreshes as long
+ * as it is open. Any text coming from the network goes through `el()`.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -68,7 +68,7 @@ export function listingChat(f) {
             messages = reply.messages ?? [];
             show(toBottom);
         } catch {
-            /* service momentanément injoignable : on réessaie au prochain tour */
+            /* service momentarily unreachable: retry on the next tick */
         }
     }
 
@@ -84,7 +84,7 @@ export function listingChat(f) {
         }
     }
 
-    // Personnes masquées : un lien discret pour les réafficher.
+    // Hidden people: a discreet link to show them again.
     async function renderHidden() {
         const people = await api.chatHidden().catch(() => []);
         if (!people.length) {
@@ -144,7 +144,7 @@ export function listingChat(f) {
         refresh(true);
         renderHidden();
         timer = setInterval(() => {
-            // Fiche fermée (dialogue refermé ou autre fiche) : on arrête.
+            // Listing closed (dialog closed or another listing): we stop.
             if (!box.isConnected || !box.closest('dialog')?.open) {
                 clearInterval(timer);
                 timer = null;

@@ -1,4 +1,4 @@
-/* Mes partages : onglets PC / seedbox, barre de filtres, affiches et seedbox. */
+/* My shares: PC / seedbox tabs, filter bar, posters and seedbox. */
 
 .shares-tabs { margin-bottom: var(--space-4); }
 .shares-tabs .chip { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -47,7 +47,7 @@
 .seedbox__forget { margin-right: auto; color: var(--color-danger); }
 .seedbox__forget[hidden] { display: none; }
 
-/* Infos d'un partage : résumé technique, pastille NFO, fenêtre d'infos */
+/* Share info: technical summary, NFO badge, info window */
 .share__tech { color: var(--color-accent); }
 .share__nfo { margin-inline-start: var(--space-2); padding: 0 6px; border-radius: var(--radius-sm); font-size: 0.68rem; font-weight: 700; vertical-align: middle; color: var(--color-accent); border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent); }
 .share-info__body { display: grid; gap: var(--space-4); }

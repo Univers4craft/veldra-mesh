@@ -1,27 +1,27 @@
 /**
- * Réglages › Serveur : ajout d'un serveur (assistant en étapes : type,
- * connexion, installation, prêt) ou modification d'une connexion
- * enregistrée. Un nom libre, un type (Linux par SSH, Docker ou NAS en
- * connexion directe), l'adresse et le secret. Après l'enregistrement, la
- * page s'y connecte et propose d'installer le relais.
- * Les secrets ne sont jamais relus par l'interface : le service les range
- * dans le trousseau du système, un jeu par connexion.
+ * Settings › Server: adding a server (step-by-step wizard: type,
+ * connection, installation, ready) or editing a saved
+ * connection. A free name, a type (Linux over SSH, Docker or NAS in
+ * direct connection), the address and the secret. After saving, the
+ * page connects to it and offers to install the relay.
+ * Secrets are never reread by the interface: the service stores them
+ * in the system keyring, one set per connection.
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { el, errorMessage, icon, setLoading, toast } from '../ui.js';
 import { dockerGuide } from './docker-guide.js';
 
-/** Un champ : libellé au-dessus, aide en dessous. */
+/** A field: label above, help below. */
 export function field(label, input, help) {
     return el('label', { class: 'field' },
         el('span', { class: 'field__label', text: label }), input,
         help && el('span', { class: 'field__help', text: help }));
 }
 
-/** Ports par défaut : SSH, et connexion directe d'un conteneur. */
+/** Default ports: SSH, and direct connection of a container. */
 const PORTS = { ssh: 22, direct: 47820 };
-/** Types : « linux » passe par SSH ; « docker » et « nas » en direct. */
+/** Types: "linux" goes through SSH; "docker" and "nas" are direct. */
 export const TYPES = ['linux', 'docker', 'nas'];
 export const kindOf = (type) => (type === 'linux' ? 'ssh' : 'direct');
 
@@ -88,9 +88,9 @@ export function connectionEditor({ onSaved, onCancel, onAdopted }) {
         title, stepper, stepType, stepConn,
         el('div', { class: 'srv-wizard__buttons' }, cancel, back, next, submit), file);
 
-    /** Connexion modifiée, ou null pour un ajout. */
+    /** Connection being edited, or null for an addition. */
     let editing = null;
-    /** Étape de l'ajout : « type » puis « connexion ». */
+    /** Step of the addition: "type" then "connection". */
     let step = 'type';
 
     function goTo(target) {
@@ -118,7 +118,7 @@ export function connectionEditor({ onSaved, onCancel, onAdopted }) {
     const showMethod = () => {
         const direct = kind() === 'direct';
         for (const g of ['docker', 'nas']) {
-            // Assistant seulement à l'ajout, à l'étape « Connexion ».
+            // Wizard only when adding, at the "Connection" step.
             const hide = type() !== g || Boolean(editing) || step !== 'connexion';
             if (guides[g].root.hidden !== hide) {
                 guides[g].root.hidden = hide;
@@ -135,7 +135,7 @@ export function connectionEditor({ onSaved, onCancel, onAdopted }) {
     };
     methods.addEventListener('change', showMethod);
     types.addEventListener('change', () => {
-        // Port par défaut de l'autre mode : on le remplace.
+        // Default port of the other mode: we replace it.
         const other = kind() === 'direct' ? PORTS.ssh : PORTS.direct;
         if (Number.parseInt(port.value, 10) === other || !port.value) port.value = String(PORTS[kind()]);
         showMethod();
@@ -202,7 +202,7 @@ export function connectionEditor({ onSaved, onCancel, onAdopted }) {
         }
     });
 
-    /** Ouvre la fiche : `conn` à modifier, ou rien pour une nouvelle connexion. */
+    /** Opens the form: `conn` to edit, or nothing for a new connection. */
     function open(conn = null) {
         editing = conn;
         title.textContent = conn ? t('srv.editTitle', { name: conn.name }) : t('srv.addTitle');
