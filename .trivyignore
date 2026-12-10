@@ -1,0 +1,8 @@
+# Exceptions de trivy, chacune avec sa raison.
+#
+# DS-0002 / AVD-DS-0002 (pas de USER non root) : le conteneur démarre en root
+# seulement pour régler les droits de /donnees puis passe aussitôt au compte
+# PUID:PGID avec setpriv (outils/docker/veldra-docker.sh), comme les images
+# NAS habituelles. Le service lui-même ne tourne jamais en root.
+DS-0002
+AVD-DS-0002

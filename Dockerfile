@@ -79,7 +79,7 @@ VOLUME ["/donnees", "/telechargements"]
 EXPOSE 47811/tcp 47812/tcp 47812/udp 47813/tcp 47814/udp 47817/udp 47820/tcp 47821/tcp
 
 HEALTHCHECK --interval=60s --timeout=15s --start-period=3m --retries=3 \
-    CMD veldrad status > /dev/null || exit 1
+    CMD ["sh", "-c", "veldrad status > /dev/null || exit 1"]
 
 LABEL org.opencontainers.image.title="Veldra Mesh" \
       org.opencontainers.image.description="Service Veldra Mesh (pair à pair) pour NAS et serveur maison" \
