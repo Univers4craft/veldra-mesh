@@ -234,6 +234,7 @@ Found a vulnerability? Please don't post it in an issue: use **[Report a vulnera
 
 Latest additions:
 
+- Every version now goes through a [test chain](tools/chain/README.md) on our test machine, one stage at a time (install and update, mesh, interface, load, Prowlarr, Debian and Ubuntu), and a [visual test](https://github.com/Veldra-opensource/veldra-mesh/issues/204) of every page.
 - New **Settings › Server** page with tabs, several servers (Linux, Docker, NAS), the server's web page and independent updates.
 - [Ask connected Veldras](https://github.com/Veldra-opensource/veldra-mesh/issues/173) who is sharing a file when nobody is found.
 - [System notifications](https://github.com/Veldra-opensource/veldra-mesh/issues/164) with the window closed, on Windows and Linux.

@@ -232,6 +232,7 @@ Vous avez trouvé une faille ? Merci de ne pas la publier dans une issue : utili
 
 Dernières nouveautés :
 
+- Chaque version passe maintenant par une [chaîne de tests](tools/chain/README.md) sur notre machine de test, une étape à la fois (installation et mise à jour, maillage, interface, charge, Prowlarr, Debian et Ubuntu), et par un [test visuel](https://github.com/Veldra-opensource/veldra-mesh/issues/204) de chaque page.
 - Nouvelle page **Réglages › Serveur** en onglets, plusieurs serveurs (Linux, Docker, NAS), page web du serveur et mises à jour indépendantes.
 - [Demander aux Veldra connectés](https://github.com/Veldra-opensource/veldra-mesh/issues/173) qui partage un fichier quand personne n'est trouvé.
 - [Notifications du système](https://github.com/Veldra-opensource/veldra-mesh/issues/164) fenêtre fermée, sous Windows et Linux.
