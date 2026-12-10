@@ -137,7 +137,7 @@ impl Letter {
 
     /// Form, weight, age and proof of work.
     pub fn is_valid(&self, now: u64) -> bool {
-        self.sealed.len() % 2 == 0
+        self.sealed.len().is_multiple_of(2)
             && self.sealed.len() / 2 >= seal::OVERHEAD
             && self.sealed.len() / 2 <= MAX_SEALED
             && self.sealed.bytes().all(|b| b.is_ascii_hexdigit())

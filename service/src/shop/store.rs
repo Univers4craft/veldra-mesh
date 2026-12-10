@@ -148,7 +148,7 @@ impl Store {
         let newer = self
             .revocations
             .as_ref()
-            .map_or(true, |old| list.body.number > old.body.number);
+            .is_none_or(|old| list.body.number > old.body.number);
         if newer {
             self.revocations = Some(list);
         }

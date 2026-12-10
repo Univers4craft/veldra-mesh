@@ -41,7 +41,7 @@ impl client::Handler for Checker {
             }
         }
         .to_string();
-        let ok = self.expected.as_ref().map_or(true, |e| *e == print);
+        let ok = self.expected.as_ref().is_none_or(|e| *e == print);
         if let Ok(mut seen) = self.seen.lock() {
             *seen = Some(print);
         }

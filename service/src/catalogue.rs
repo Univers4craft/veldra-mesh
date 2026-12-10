@@ -1002,8 +1002,8 @@ impl Catalogue {
         // Writes from this connection, or from another (read-only).
         let other: u64 = self
             .db
-            .query_row("PRAGMA data_version", [], |r| r.get(0))
-            .unwrap_or(0);
+            .query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0))
+            .map_or(0, |v| v.unsigned_abs());
         let own = self.db.total_changes();
         {
             let mut cache = self.counts.borrow_mut();

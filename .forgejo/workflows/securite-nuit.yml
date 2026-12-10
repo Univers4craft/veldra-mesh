@@ -1,0 +1,60 @@
+# Contrôles lourds de la nuit sur la machine de test Windows (3 h UTC, après
+# les tests Linux de WSL de 1 h). Un seul contrôle à la fois, pour ne pas
+# saturer la machine (8 Go) : les étapes s'enchaînent, aucune ne tourne en
+# parallèle d'une autre.
+#   1. CodeQL JavaScript (interface), suite security-and-quality ;
+#   2. image Docker de base (trivy) ;
+#   3. CodeQL Rust : WSL est arrêté pendant l'analyse pour lui laisser la
+#      mémoire, puis relancé (ses runners redémarrent avec lui).
+# Le fuzzing tourne à 3 h 30 sur le PC Linux (fuzzing.yml), pas sur cette
+# machine. Lu depuis la branche par défaut (dev).
+# À la main : Actions › Sécurité (nuit). Détail : docs/SECURITE.md.
+name: Sécurité (nuit)
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+env:
+  RUSTC_WRAPPER: C:\ci\outils\sccache\sccache.exe
+  SCCACHE_DIR: C:\ci\cache\sccache
+  CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "4"
+
+jobs:
+  windows:
+    runs-on: windows
+    timeout-minutes: 300
+    steps:
+      - name: Récupérer le code
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'C:\ci\veldra-mesh-securite'
+          if (-not (Test-Path "$dir\.git")) { git init -q $dir }
+          Set-Location $dir
+          git -c "http.extraHeader=Authorization: token $env:JETON" fetch -q --force "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout -q --force FETCH_HEAD
+          git clean -fdq -e target -e fuzz/target
+          "Commit contrôlé : $(git rev-parse HEAD)"
+      - name: 1. CodeQL JavaScript
+        if: ${{ !cancelled() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & 'C:\ci\veldra-mesh-securite\outils\securite\controles.ps1' -Controle codeql -Langues javascript -Depot 'C:\ci\veldra-mesh-securite' -Nuit
+          exit $LASTEXITCODE
+      - name: 2. Docker (image de base)
+        if: ${{ !cancelled() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & 'C:\ci\veldra-mesh-securite\outils\securite\controles.ps1' -Controle docker -Depot 'C:\ci\veldra-mesh-securite' -Nuit
+          exit $LASTEXITCODE
+      - name: 3. CodeQL Rust (WSL arrêté pendant l'analyse)
+        if: ${{ !cancelled() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & 'C:\ci\veldra-mesh-securite\outils\securite\nuit-codeql-rust.ps1' -Depot 'C:\ci\veldra-mesh-securite'
+          exit $LASTEXITCODE

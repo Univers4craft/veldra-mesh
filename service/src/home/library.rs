@@ -632,8 +632,10 @@ mod tests {
             ("Pioneer.One.S01/Pioneer.One.S01E03.720p.mkv", 500),
             ("Pioneer.One.S01/Pioneer.One.S01E03.720p.fr.srt", 1),
         ]);
-        let mut kodi = Config::default();
-        kodi.model = "kodi".into();
+        let kodi = Config {
+            model: "kodi".into(),
+            ..Config::default()
+        };
         assert_eq!(
             rels(plan(&kodi, &m, &f)),
             [
@@ -645,8 +647,10 @@ mod tests {
 
     #[test]
     fn no_path_escapes_the_root() {
-        let mut c = Config::default();
-        c.model = "perso".into();
+        let mut c = Config {
+            model: "perso".into(),
+            ..Config::default()
+        };
         c.templates
             .insert("programmes".into(), "../../{Titre}/..".into());
         let m = Meta {

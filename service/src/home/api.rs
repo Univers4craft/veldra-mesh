@@ -418,16 +418,6 @@ fn decode(raw: &str) -> String {
     String::from_utf8_lossy(&out).chars().take(100).collect()
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn search_decoding() {
-        assert_eq!(super::decode("la+casa%20de%20papel"), "la casa de papel");
-        assert_eq!(super::decode("caf%C3%A9"), "café");
-        assert_eq!(super::decode("100%"), "100%");
-    }
-}
-
 /// Organization settings for the interface, without the server token.
 fn library_view(home: &Home, draft: Option<super::library::Config>) -> serde_json::Value {
     let mut config = draft.unwrap_or_else(|| home.library.config());
@@ -444,4 +434,14 @@ fn library_view(home: &Home, draft: Option<super::library::Config>) -> serde_jso
         "root": config.root_dir(&download_dir),
         "examples": super::library::examples(&config),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn search_decoding() {
+        assert_eq!(super::decode("la+casa%20de%20papel"), "la casa de papel");
+        assert_eq!(super::decode("caf%C3%A9"), "café");
+        assert_eq!(super::decode("100%"), "100%");
+    }
 }

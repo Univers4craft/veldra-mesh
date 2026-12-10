@@ -85,7 +85,7 @@ impl ComplementBody {
             && self.genres.len() <= MAX_TAGS
             && self.genres.iter().all(|g| len(g) <= MAX_TAG)
             && len(&self.overview) <= MAX_DESCRIPTION
-            && self.runtime.map_or(true, |m| m <= 100_000)
+            && self.runtime.is_none_or(|m| m <= 100_000)
             && self.publisher.len() == 64
             && hex(&self.publisher);
         if !ok {

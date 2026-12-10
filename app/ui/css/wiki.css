@@ -38,7 +38,7 @@
 
 .wiki-go__icon { transform: rotate(180deg); }
 
-@media (max-width: 860px) 
+@media (max-width: 860px) {
     .wiki { grid-template-columns: 1fr; }
     .wiki__side { position: static; }
-
+}

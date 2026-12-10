@@ -300,11 +300,11 @@ fn matches(hay: &str, word: &str) -> bool {
         let before = hay[..i]
             .chars()
             .next_back()
-            .map_or(true, |c| !c.is_alphanumeric());
+            .is_none_or(|c| !c.is_alphanumeric());
         let after = hay[i + word.len()..]
             .chars()
             .next()
-            .map_or(true, |c| !c.is_alphanumeric());
+            .is_none_or(|c| !c.is_alphanumeric());
         before && (after || word.chars().count() >= 5)
     })
 }

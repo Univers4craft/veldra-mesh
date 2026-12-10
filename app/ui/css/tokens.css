@@ -145,9 +145,9 @@
     --color-text-muted: #556170;
 }
 
-@media (prefers-reduced-motion: reduce) 
+@media (prefers-reduced-motion: reduce) {
     :root {
         --duration-fast: 0ms;
         --duration-base: 0ms;
     }
-
+}

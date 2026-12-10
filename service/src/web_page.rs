@@ -611,6 +611,69 @@ mod tests {
             .any(|(n, _, _)| n.starts_with("vendor/")));
     }
 
+    /// Every stylesheet keeps its blocks: a lost brace silently drops or
+    /// applies a whole `@media`/`@keyframes` block (the right panel vanished
+    /// in 0.3.x after the comment translation stripped them).
+    #[test]
+    fn stylesheets_keep_their_blocks() {
+        let mut checked = 0;
+        for (name, _, _) in interface::FILES
+            .iter()
+            .filter(|(n, _, _)| n.ends_with(".css"))
+        {
+            let css = String::from_utf8_lossy(interface::file(name).unwrap()).into_owned();
+            let mut code = String::new();
+            let mut rest = css.as_str();
+            while let Some(start) = rest.find("/*") {
+                code.push_str(&rest[..start]);
+                rest = rest[start + 2..].split_once("*/").map_or("", |(_, r)| r);
+            }
+            code.push_str(rest);
+            let mut depth = 0i32;
+            for c in code.chars() {
+                match c {
+                    '{' => depth += 1,
+                    '}' => depth -= 1,
+                    _ => {}
+                }
+                assert!(depth >= 0, "{name}: unexpected '}}'");
+            }
+            assert_eq!(depth, 0, "{name}: unclosed '{{'");
+            for at in ["@media", "@keyframes", "@supports"] {
+                for (i, _) in code.match_indices(at) {
+                    // The block of an at-rule holds rules or keyframes,
+                    // never bare declarations.
+                    let prelude = &code[i..];
+                    let brace = prelude.find('{').unwrap_or(prelude.len());
+                    let mut depth = 0;
+                    let mut nested = false;
+                    for c in prelude[brace..].chars() {
+                        match c {
+                            '{' => {
+                                depth += 1;
+                                nested |= depth > 1;
+                            }
+                            '}' => {
+                                depth -= 1;
+                                if depth == 0 {
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    assert!(
+                        nested,
+                        "{name}: {at} without its block: {}",
+                        prelude.lines().next().unwrap_or("")
+                    );
+                }
+            }
+            checked += 1;
+        }
+        assert!(checked > 10, "stylesheets not embedded");
+    }
+
     #[test]
     fn file_types() {
         assert_eq!(content_type("js/app.js"), "text/javascript; charset=utf-8");

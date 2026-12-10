@@ -237,7 +237,7 @@ impl Directory {
             .collect();
         peers.sort_by_key(|e| std::cmp::Reverse(e.verified));
         DirectoryPage {
-            me: me,
+            me,
             peers: peers
                 .into_iter()
                 .take(MAX_LISTED)

@@ -1,0 +1,6 @@
+# hadolint (Dockerfile). Exceptions voulues :
+ignored:
+  # Versions apt non figées : l'image suit les correctifs de sécurité de
+  # Debian stable à chaque construction ; figer bloquerait ces correctifs.
+  - DL3008
+failure-threshold: warning

@@ -1,0 +1,14 @@
+# cargo audit : mêmes exceptions que deny.toml (raisons détaillées là-bas).
+# Les failles font échouer le contrôle ; les crates abandonnés sont affichés
+# sans bloquer (cargo deny bloque déjà ceux dont on dépend directement).
+[advisories]
+ignore = [
+    "RUSTSEC-2026-0293", # ringbuf 0.4 via librqbit-utp : éléments u8
+    "RUSTSEC-2026-0620", # curve25519-dalek : moteur AVX-512 (nightly) jamais livré
+    "RUSTSEC-2026-0543", # chrono abandonné : remplacement prévu
+]
+informational_warnings = ["unmaintained", "unsound", "yanked"]
+
+[output]
+deny = ["unsound"]
+quiet = false

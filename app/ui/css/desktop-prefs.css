@@ -12,12 +12,12 @@
 .os-prefs__pane { display: grid; align-content: start; gap: var(--space-5); min-height: 0; padding: var(--space-5) var(--space-6); overflow: auto; }
 .os-prefs__title { font-size: 1.2rem; font-weight: 650; }
 
-@container (max-width: 520px) 
+@container (max-width: 520px) {
     .os-prefs { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
     .os-prefs__nav { flex-direction: row; padding: var(--space-2); border-inline-end: 0; border-bottom: 1px solid var(--color-border); overflow-x: auto; }
     .os-prefs__pane { padding: var(--space-4); }
     .os-row:not(.switch) { flex-wrap: wrap; }
-
+}
 
 /* Setting groups and rows */
 .os-group { display: grid; gap: var(--space-2); }

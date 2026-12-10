@@ -25,9 +25,9 @@
 .poster-card:focus-visible .poster { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 /* Hover only with a real mouse: during a scroll, the grid
    qui glisse sous le pointeur ne doit pas relancer d'animation. */
-@media (hover: hover) and (pointer: fine) 
+@media (hover: hover) and (pointer: fine) {
     .poster-card:hover .poster { transform: translateY(-3px); box-shadow: var(--shadow-md); }
-
+}
 .poster-card__title { font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .episode-badge { justify-self: start; width: fit-content; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px var(--space-2); border-radius: var(--radius-sm); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; }
 .episode-badge--complete { color: var(--color-on-solid); background: var(--color-success); }
@@ -100,14 +100,14 @@
 .download-search__radar span:nth-child(2) { animation-delay: 0.8s; }
 .download-search__radar span:nth-child(3) { animation-delay: 1.6s; }
 .download-search__radar i { position: absolute; inset: 14px; border-radius: var(--radius-full); background: linear-gradient(135deg, var(--color-primary), var(--color-accent)); box-shadow: 0 0 10px color-mix(in srgb, var(--color-primary) 60%, transparent); }
-@keyframes dl-search-wave  from { transform: scale(0.35); opacity: 0.9; } to { transform: scale(1); opacity: 0; } 
+@keyframes dl-search-wave { from { transform: scale(0.35); opacity: 0.9; } to { transform: scale(1); opacity: 0; } }
 .progress--searching::-webkit-progress-bar { background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--color-primary) 55%, transparent) 50%, transparent 100%); background-size: 40% 100%; background-repeat: no-repeat; animation: dl-search-sweep 1.8s ease-in-out infinite; }
 .progress--searching { background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--color-primary) 55%, transparent) 50%, transparent 100%); background-size: 40% 100%; background-repeat: no-repeat; animation: dl-search-sweep 1.8s ease-in-out infinite; }
-@keyframes dl-search-sweep  from { background-position: -60% 0; } to { background-position: 160% 0; } 
-@media (prefers-reduced-motion: reduce) 
+@keyframes dl-search-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+@media (prefers-reduced-motion: reduce) {
     .download-search__radar span { animation: none; opacity: 0.5; transform: scale(0.8); }
     .progress--searching, .progress--searching::-webkit-progress-bar { animation: none; background-position: 50% 0; }
-
+}
 .availability { font-weight: 500; }
 .availability--verifie, .availability--web { color: var(--color-success); }
 .availability--connectes, .availability--vus, .availability--aucun { color: var(--color-warning); }
@@ -211,18 +211,18 @@
 .cat-busy__hint:empty { display: none; }
 /* Bar that slides along the bottom of the banner. */
 .cat-busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 30%; background: var(--color-primary); animation: cat-busy-run 1.4s ease-in-out infinite; }
-@keyframes cat-busy-run  from { translate: -100% 0; } to { translate: 340% 0; } 
+@keyframes cat-busy-run { from { translate: -100% 0; } to { translate: 340% 0; } }
 .posters.is-loading { opacity: 0.55; transition: opacity 160ms var(--easing); }
-@media (prefers-reduced-motion: reduce) 
+@media (prefers-reduced-motion: reduce) {
     .cat-busy, .cat-busy__spin, .cat-busy::after { animation: none; }
-
+}
 
 /* "Load more": progress panel and empty cards (catalogue-more.js). */
 .card-skeleton { display: grid; gap: var(--space-2); align-content: start; }
 .card-skeleton__poster { aspect-ratio: 2 / 3; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: linear-gradient(100deg, var(--color-surface-raised) 30%, color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised)) 50%, var(--color-surface-raised) 70%); background-size: 300% 100%; animation: skeleton-shine 1.6s ease-in-out infinite; animation-delay: var(--delay, 0ms); }
 .card-skeleton__line { height: 10px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface-raised); }
 .card-skeleton__line--short { width: 55%; }
-@keyframes skeleton-shine  from { background-position: 100% 0; } to { background-position: 0 0; } 
+@keyframes skeleton-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 .more-load { justify-self: center; width: min(560px, 100%); display: grid; gap: var(--space-3); margin-top: var(--space-2); padding: var(--space-4) var(--space-5); border: 1px solid color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-raised)); box-shadow: var(--shadow-md); animation: fade 160ms var(--easing); }
 .more-load[hidden] { display: none; }
@@ -233,7 +233,7 @@
 .more-load__mesh circle { fill: var(--color-surface); stroke: var(--color-text-muted); stroke-width: 2; transition: fill 300ms var(--easing), stroke 300ms var(--easing); }
 .more-load__mesh circle.is-done { fill: var(--color-primary); stroke: var(--color-primary); }
 .more-load__mesh circle.is-now { fill: color-mix(in srgb, var(--color-accent) 60%, var(--color-surface)); stroke: var(--color-accent); transform-box: fill-box; transform-origin: center; animation: more-load-pulse 0.9s ease-in-out infinite alternate; }
-@keyframes more-load-pulse  from { transform: scale(0.8); } to { transform: scale(1.25); } 
+@keyframes more-load-pulse { from { transform: scale(0.8); } to { transform: scale(1.25); } }
 .more-load__title { font-weight: 700; font-size: 1.02rem; }
 .more-load__now { color: var(--color-text-muted); font-size: 0.9rem; }
 .more-load__now b { color: var(--color-text); font-weight: 600; }
@@ -254,6 +254,6 @@
 .more-load__steps li.is-now .more-load__ico { border: 2px solid var(--color-border); border-top-color: var(--color-primary); border-right-color: var(--color-primary); animation: spin 0.8s linear infinite; }
 .more-load__dur { margin-inline-start: auto; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .more-load__cancel { justify-self: center; }
-@media (prefers-reduced-motion: reduce) 
+@media (prefers-reduced-motion: reduce) {
     .card-skeleton__poster, .more-load, .more-load__mesh circle.is-now, .more-load__steps li.is-now .more-load__ico { animation: none; }
-
+}

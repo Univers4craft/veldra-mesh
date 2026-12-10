@@ -134,9 +134,12 @@ pub fn start(
     let mut internal = None;
     match Server::http((Ipv4Addr::LOCALHOST, 0)) {
         Ok(server) => {
-            if let tiny_http::ListenAddr::IP(addr) = server.server_addr() {
-                internal = Some(addr);
-            }
+            // Sous Unix, tiny_http connaît aussi les sockets Unix.
+            internal = match server.server_addr() {
+                tiny_http::ListenAddr::IP(addr) => Some(addr),
+                #[allow(unreachable_patterns)]
+                _ => None,
+            };
             let server = bounded(server);
             for i in 0..SERVER_WORKERS {
                 let (server, c, s, p) = (
