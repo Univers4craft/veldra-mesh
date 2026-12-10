@@ -1,0 +1,60 @@
+name: "Retour utilisateur · User feedback"
+description: "Un problème ou une remarque en utilisant Veldra Mesh · A problem or remark while using Veldra Mesh"
+title: "Retour : "
+labels: ["retour utilisateur"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Plus le retour est précis, plus vite il est corrigé.
+        Thanks! The more precise the report, the faster it gets fixed.
+  - type: input
+    id: version
+    attributes:
+      label: "Version de Veldra Mesh · Version"
+      description: "Réglages › Mises à jour (ex. v0.3.14) · Settings › Updates"
+      placeholder: "v0.3.14"
+    validations:
+      required: true
+  - type: dropdown
+    id: systeme
+    attributes:
+      label: "Système · System"
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS
+        - Docker / NAS
+        - Autre · Other
+    validations:
+      required: true
+  - type: textarea
+    id: probleme
+    attributes:
+      label: "Ce qui se passe · What happens"
+      description: "Ce que vous faisiez, ce que vous attendiez, ce qui s'est passé · What you did, expected, and got"
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: "Pour le reproduire · Steps to reproduce"
+      placeholder: "1. …\n2. …"
+  - type: textarea
+    id: journal
+    attributes:
+      label: "Journal · Log"
+      description: |
+        Joignez (glisser-déposer) le journal et la liste des partages :
+        Attach (drag and drop) the log and the shares list:
+        - Windows : `%APPDATA%\org.veldra.app\journal-veldra.txt` et `%APPDATA%\org.veldra.app\shares.json`
+        - Linux : `~/.local/share/org.veldra.app/journal-veldra.txt` et `shares.json`
+        - macOS : `~/Library/Application Support/org.veldra.app/journal-veldra.txt` et `shares.json`
+        - Version portable : dossier `donnees` à côté de `veldra.exe`
+        `shares.json` contient les chemins de vos partages : retirez ce que vous ne voulez pas montrer.
+        `shares.json` lists your share paths: remove what you do not want to show.
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Captures d'écran · Screenshots"

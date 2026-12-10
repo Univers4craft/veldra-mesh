@@ -1,0 +1,41 @@
+# Vérifications avant publication sur la machine de test Windows (Windows) : compilation
+# release, mise à jour depuis la dernière version publiée, scan d'un partage,
+# Torznab, maillage. Script : outils/circuit/verifier-avant-publication.ps1.
+# Lancé à la demande, sur dev en général : par outils/circuit/publier-dev.sh
+# quand la vérification manque, ou à la main (Actions › Vérification).
+# Pas à chaque push : il arrête quelques minutes le Veldra Mesh permanent de
+# la machine de test Windows. Doit être vert pour publier dev sur GitHub.
+name: Vérification
+on:
+  workflow_dispatch:
+    inputs:
+      precedente:
+        description: "Version de départ (vide = dernière v* publiée sur GitHub)"
+        required: false
+        default: ""
+
+jobs:
+  windows:
+    runs-on: windows
+    timeout-minutes: 180
+    steps:
+      - name: Récupérer le code
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'C:\ci\veldra-mesh-verification'
+          if (-not (Test-Path "$dir\.git")) { git init -q $dir }
+          Set-Location $dir
+          git -c "http.extraHeader=Authorization: token $env:JETON" fetch -q --force "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout -q --force FETCH_HEAD
+          git clean -fdq -e target
+          "Commit vérifié : $(git rev-parse HEAD)"
+      - name: Vérifications avant publication
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          $s = [scriptblock]::Create((Get-Content -Raw -Encoding UTF8 'C:\ci\veldra-mesh-verification\outils\circuit\verifier-avant-publication.ps1'))
+          & $s -Depot 'C:\ci\veldra-mesh-verification' -Precedente '${{ inputs.precedente }}' 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE

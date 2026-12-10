@@ -172,6 +172,148 @@ fn set_aside(dir: &Path, mut db: Value) -> Vec<Aside> {
         .collect()
 }
 
+/// Retire de `session.json` les torrents de partages dont un fichier ne
+/// s'ouvre plus (supprimé, renommé, déplacé ou verrouillé par un autre
+/// programme). À appeler avant d'ouvrir la session du moteur.
+///
+/// Sans cela, le moteur échoue à recharger ce torrent (le stockage en
+/// lecture seule ne trouve pas le fichier) : le torrent reste dans
+/// `session.json` sans être chargé, et son retrait, quand le partage est
+/// refait, ne le trouve pas. Au démarrage suivant, son empreinte n'est plus
+/// celle d'un partage : le moteur le rechargeait avec le stockage normal,
+/// qui recrée les fichiers manquants (remplis de zéros) dans le dossier
+/// partagé, et pouvait même les retélécharger depuis les pairs. Un
+/// `createNFO.bat` supprimé réapparaissait ainsi dans le partage.
+///
+/// Le partage est ensuite refait normalement, avec sa nouvelle empreinte.
+/// Les orphelins déjà laissés par une version précédente dans le dossier
+/// d'un partage sont retirés aussi (voir `share_orphans`). Renvoie les
+/// empreintes retirées.
+pub fn forget_unreadable_shares(dir: &Path, shares: &[(String, PathBuf)]) -> Vec<String> {
+    let mut dropped: HashSet<String> = shares
+        .iter()
+        .filter(|(hash, folder)| share_unreadable(dir, hash, folder))
+        .map(|(hash, _)| hash.to_ascii_lowercase())
+        .collect();
+    dropped.extend(share_orphans(dir, shares));
+    drop_from_session(dir, dropped)
+}
+
+/// Torrents déjà orphelins (laissés par une version précédente) : absents
+/// des partages, mais dont le dossier est celui d'un partage à plusieurs
+/// fichiers ou se trouve dedans. Ce sont d'anciennes versions de ce
+/// partage ; le moteur les rechargeait en lecture-écriture dans le dossier
+/// partagé.
+fn share_orphans(dir: &Path, shares: &[(String, PathBuf)]) -> Vec<String> {
+    let known: HashSet<String> = shares.iter().map(|(h, _)| h.to_ascii_lowercase()).collect();
+    let folders: Vec<PathBuf> = shares
+        .iter()
+        .filter(|(hash, _)| is_multi_file(dir, hash))
+        .map(|(_, folder)| plain(folder))
+        .collect();
+    if folders.is_empty() {
+        return Vec::new();
+    }
+    let Some(db) = std::fs::read(dir.join(SESSION))
+        .ok()
+        .and_then(|raw| serde_json::from_slice::<Value>(&raw).ok())
+    else {
+        return Vec::new();
+    };
+    let Some(torrents) = db.get("torrents").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    torrents
+        .values()
+        .filter_map(|entry| {
+            let hash = entry["info_hash"].as_str()?.to_ascii_lowercase();
+            let out = plain(Path::new(entry["output_folder"].as_str()?));
+            (!known.contains(&hash) && folders.iter().any(|f| out.starts_with(f))).then_some(hash)
+        })
+        .collect()
+}
+
+/// Chemin sans le préfixe `\\?\` de Windows, pour comparer les dossiers.
+fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+}
+
+/// Le torrent `hash` contient plusieurs fichiers (son dossier de sortie est
+/// alors le dossier partagé lui-même).
+fn is_multi_file(dir: &Path, hash: &str) -> bool {
+    std::fs::read(dir.join(format!("{}.torrent", hash.to_ascii_lowercase())))
+        .ok()
+        .and_then(|bytes| {
+            librqbit::torrent_from_bytes(&bytes)
+                .ok()
+                .map(|m| m.info.data.files.is_some())
+        })
+        .unwrap_or(false)
+}
+
+/// Retire `dropped` de `session.json` et efface leurs `.torrent` et `.bitv`
+/// (jamais les fichiers téléchargés ou partagés).
+fn drop_from_session(dir: &Path, dropped: HashSet<String>) -> Vec<String> {
+    if dropped.is_empty() {
+        return Vec::new();
+    }
+    let session = dir.join(SESSION);
+    if let Some(mut db) = std::fs::read(&session)
+        .ok()
+        .and_then(|raw| serde_json::from_slice::<Value>(&raw).ok())
+    {
+        let mut changed = false;
+        if let Some(torrents) = db.get_mut("torrents").and_then(Value::as_object_mut) {
+            torrents.retain(|_, entry| {
+                let keep = !entry["info_hash"]
+                    .as_str()
+                    .is_some_and(|h| dropped.contains(&h.to_ascii_lowercase()));
+                changed |= !keep;
+                keep
+            });
+        }
+        if changed {
+            if let Err(e) = write_atomic(&session, &db) {
+                eprintln!("partages illisibles non retirés de la liste des torrents : {e:#}");
+                return Vec::new();
+            }
+        }
+    }
+    let mut out: Vec<String> = dropped.into_iter().collect();
+    out.sort();
+    for hash in &out {
+        for ext in ["torrent", "bitv"] {
+            let _ = std::fs::remove_file(dir.join(format!("{hash}.{ext}")));
+        }
+        eprintln!(
+            "partage {hash} : un fichier ne s'ouvre plus, torrent retiré avant d'être refait"
+        );
+    }
+    out
+}
+
+/// Un fichier du torrent `hash` ne s'ouvre pas dans `folder` (comme le
+/// stockage en lecture seule l'ouvrirait). `false` si le `.torrent` manque
+/// ou est illisible : rien à vérifier.
+fn share_unreadable(dir: &Path, hash: &str, folder: &Path) -> bool {
+    let file = dir.join(format!("{}.torrent", hash.to_ascii_lowercase()));
+    let Ok(bytes) = std::fs::read(file) else {
+        return false;
+    };
+    let Ok(meta) = librqbit::torrent_from_bytes(&bytes) else {
+        return false;
+    };
+    let Ok(info) = meta.info.data.validate() else {
+        return false;
+    };
+    let missing = info
+        .iter_file_details()
+        .filter(|f| !f.attrs().padding)
+        .any(|f| std::fs::File::open(folder.join(f.filename.to_pathbuf())).is_err());
+    missing
+}
+
 fn load_aside(dir: &Path) -> Vec<Aside> {
     let _guard = ASIDE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     read_aside(dir)
@@ -395,6 +537,68 @@ mod tests {
     }
 
     const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+
+    /// Le cas de `createNFO.bat` : un fichier du partage supprimé pendant
+    /// que Veldra était fermé. Son torrent quitte la session avant le
+    /// démarrage du moteur, au lieu d'y rester orphelin et de recréer le
+    /// fichier au démarrage d'après.
+    #[test]
+    fn partage_dont_un_fichier_a_disparu_quitte_la_session() {
+        let dir = scratch("partage-illisible");
+        let share = dir.join("Film X (2001)");
+        std::fs::create_dir_all(&share).unwrap();
+        std::fs::write(share.join("film.mkv"), vec![7u8; 3000]).unwrap();
+        std::fs::write(share.join("createNFO.bat"), b"@echo off").unwrap();
+        let progress = crate::maketorrent::Progress::default();
+        let created = crate::maketorrent::create(&share, &progress).unwrap();
+        let hash = librqbit::dht::Id20::new(created.info_hash).as_string();
+        let torrents = dir.join("torrents");
+        std::fs::create_dir_all(&torrents).unwrap();
+        std::fs::write(torrents.join(format!("{hash}.torrent")), &created.torrent).unwrap();
+        std::fs::write(torrents.join(format!("{hash}.bitv")), b"\xff").unwrap();
+        let entry =
+            |h: &str| serde_json::json!({ "info_hash": h, "trackers": [], "output_folder": "x" });
+        // Ancienne version du partage laissée orpheline par une version
+        // précédente de Veldra, dans le dossier même du partage.
+        let orphan = "fedcba9876543210fedcba9876543210fedcba98";
+        let in_share = format!(r"\\?\{}", share.display());
+        let orphan_entry =
+            serde_json::json!({ "info_hash": orphan, "trackers": [], "output_folder": in_share });
+        let db = serde_json::json!({
+            "torrents": { "0": entry(&hash), "1": entry(HASH), "2": orphan_entry }
+        });
+        std::fs::write(torrents.join(SESSION), db.to_string()).unwrap();
+        let shares = vec![(hash.clone(), share.clone())];
+
+        // Tous les fichiers sont là : seul l'orphelin part.
+        assert_eq!(
+            forget_unreadable_shares(&torrents, &shares),
+            vec![orphan.to_string()]
+        );
+        assert!(torrents.join(format!("{hash}.torrent")).exists());
+        assert!(forget_unreadable_shares(&torrents, &shares).is_empty());
+
+        std::fs::remove_file(share.join("createNFO.bat")).unwrap();
+        assert_eq!(
+            forget_unreadable_shares(&torrents, &shares),
+            vec![hash.clone()]
+        );
+        let db: Value =
+            serde_json::from_slice(&std::fs::read(torrents.join(SESSION)).unwrap()).unwrap();
+        let left: Vec<&str> = db["torrents"]
+            .as_object()
+            .unwrap()
+            .values()
+            .filter_map(|e| e["info_hash"].as_str())
+            .collect();
+        // Le téléchargement voisin reste.
+        assert_eq!(left, vec![HASH]);
+        assert!(!torrents.join(format!("{hash}.torrent")).exists());
+        assert!(!torrents.join(format!("{hash}.bitv")).exists());
+        // Et rien n'a été recréé dans le partage.
+        assert!(!share.join("createNFO.bat").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn session_illisible_mise_de_cote() {

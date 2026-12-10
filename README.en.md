@@ -144,6 +144,8 @@ Catalogue, torrent engine, player, chat and private messages in a single app. No
 
 Every build is in the **[latest Release](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)**, compiled by GitHub from this repository. The page [site.veldra.cc/mesh](https://site.veldra.cc/mesh/) also offers the right build for your system.
 
+**Backup copy:** <https://git.veldra.cc/veldra-opensource/veldra-mesh>. If GitHub is ever unreachable, the code, the latest downloadable builds and the issues remain available there (public read-only copy, updated every hour).
+
 File names are in French: *installateur* = installer, *32bits* = 32-bit.
 
 | System | File to download |
@@ -243,6 +245,7 @@ Veldra Mesh is **in active development**: it works day to day, but expect bugs a
 - **Test**: tell us what works and what doesn't in an [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new/choose) (system, version, what you were doing). **Issues in English are very welcome.**
 - **Give feedback**: comment on the [roadmap](https://github.com/users/Veldra-opensource/projects/1) issues.
 - **Translate**: the interface lives in `app/ui/js/locales/`. Fixes and new languages are welcome.
+- **How we work**: tests on our own Windows and Linux machines before GitHub, one issue per task, a release every Saturday: [**how we work**](docs/ORGANISATION.en.md), the [**release calendar**](docs/ORGANISATION.en.md#release-calendar) and the [**changelog**](CHANGELOG.md).
 - **Write code**: pull requests are welcome. For a big change, open an issue first. No secrets, IPs or personal accounts in the code; no inline CSS or JavaScript in the interface; `cargo test --workspace` must pass.
 
 <details>

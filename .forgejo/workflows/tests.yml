@@ -1,0 +1,56 @@
+# Tests de chaque push sur le Forgejo de travail (pas sur GitHub) :
+# compilation + tests de veldra-core et veldrad, sous Linux (runner « linux »,
+# conteneur Rust) et sous Windows (runner « windows », la machine de test).
+# Les deux doivent être verts avant de publier dev sur GitHub
+# (outils/circuit/publier-dev.sh). Voir docs/ORGANISATION.md.
+#
+# GitHub ignore le dossier .forgejo : ce fichier n'y lance rien.
+name: Tests
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: linux
+    timeout-minutes: 90
+    steps:
+      - name: Récupérer le code
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          git config --global --add safe.directory '*'
+          git init -q .
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
+            "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          git checkout -q --force FETCH_HEAD
+          echo "Commit testé : $(git rev-parse HEAD)"
+      - name: cargo test (veldra-core + veldrad)
+        run: cargo test --locked -p veldra-core -p veldrad --no-fail-fast
+
+  windows:
+    runs-on: windows
+    timeout-minutes: 120
+    steps:
+      - name: Récupérer le code
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Dossier gardé entre deux jobs : le cache de compilation sert aux deux.
+          $dir = 'C:\ci\veldra-mesh'
+          if (-not (Test-Path "$dir\.git")) { git init -q $dir }
+          Set-Location $dir
+          git -c "http.extraHeader=Authorization: token $env:JETON" fetch -q --force "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout -q --force FETCH_HEAD
+          git clean -fdq -e target
+          "Commit testé : $(git rev-parse HEAD)"
+      - name: cargo test (veldra-core + veldrad)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          Set-Location C:\ci\veldra-mesh
+          cargo test --locked -p veldra-core -p veldrad --no-fail-fast 2>&1 | ForEach-Object { "$_" }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -483,6 +483,16 @@ impl Shares {
         result: anyhow::Result<crate::torrent::Seeded>,
     ) -> Option<String> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        // Empreinte d'avant, si aucun autre partage ne la porte.
+        let previous = state
+            .get(&share.path)
+            .map(|s| s.info_hash.clone())
+            .filter(|h| !h.is_empty())
+            .filter(|h| {
+                !state
+                    .iter()
+                    .any(|(p, s)| p != &share.path && &s.info_hash == h)
+            });
         let Some(entry) = state.get_mut(&share.path) else {
             return result.ok().map(|s| s.info_hash);
         };
@@ -491,6 +501,14 @@ impl Shares {
                 if !entry.info_hash.is_empty() && entry.info_hash != seeded.info_hash {
                     if let Ok(cat) = self.catalogue.lock() {
                         let _ = cat.remove_source(&self.source_key(&entry.info_hash));
+                    }
+                    // L'ancien torrent quitte aussi le moteur : resté dans sa
+                    // session sans être un partage, il serait rechargé au
+                    // prochain démarrage avec le stockage normal, qui recrée
+                    // ou réécrit les fichiers du dossier partagé.
+                    if let Some(old) = previous {
+                        let engine = self.engine.clone();
+                        self.rt.spawn(async move { engine.unseed(&old).await });
                     }
                 }
                 entry.status = "partage".into();

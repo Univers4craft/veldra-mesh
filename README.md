@@ -146,6 +146,8 @@ Catalogue, moteur torrent, lecteur, chat et messages privés dans une seule appl
 
 Toutes les versions sont dans la **[dernière Release](https://github.com/Veldra-opensource/veldra-mesh/releases/latest)**, compilées par GitHub à partir de ce dépôt. La page [site.veldra.cc/mesh](https://site.veldra.cc/mesh/) propose aussi la bonne version pour votre système.
 
+**Copie de secours :** <https://git.veldra.cc/veldra-opensource/veldra-mesh>. Si GitHub n'est plus joignable, le code, les dernières versions téléchargeables et les issues y restent disponibles (copie publique en lecture seule, mise à jour toutes les heures).
+
 | Système | Fichier à prendre |
 | --- | --- |
 | **Windows 10 / 11** (la plupart des PC) | `Veldra-Mesh-…-Windows-installateur.exe` |
@@ -243,6 +245,7 @@ Veldra Mesh est **en développement actif** : il fonctionne au quotidien, mais a
 - **Tester** : racontez-nous ce qui marche ou non dans une [issue](https://github.com/Veldra-opensource/veldra-mesh/issues/new/choose) (système, version, ce que vous faisiez).
 - **Donner votre avis** : commentez les issues de la [feuille de route](https://github.com/users/Veldra-opensource/projects/1).
 - **Traduire** : l'interface est dans `app/ui/js/locales/`. Corrections et nouvelles langues bienvenues.
+- **Comment on travaille** : tests sur nos machines Windows et Linux avant GitHub, une issue par chantier, une version chaque samedi : [**notre organisation**](docs/ORGANISATION.md), le [**calendrier des versions**](docs/ORGANISATION.md#calendrier-des-versions) et le [**journal des modifications**](CHANGELOG.md).
 - **Écrire du code** : les pull requests sont bienvenues. Pour un gros changement, ouvrez d'abord une issue. Aucun secret, aucune IP, aucun compte personnel dans le code ; pas de CSS ni de JavaScript en ligne dans l'interface ; `cargo test --workspace` doit passer.
 
 <details>
