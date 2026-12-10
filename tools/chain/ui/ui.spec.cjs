@@ -10,6 +10,7 @@
 // 2. Journey: a user signs in, searches, opens a listing, then switches the
 //    interface to English.
 // No script error may appear in the console.
+const path = require('path');
 const { test, expect } = require('@playwright/test');
 
 const PASSWORD = process.env.UI_PASSWORD;
@@ -30,9 +31,37 @@ function watchErrors(page) {
     return errors;
 }
 
+// Not "load": a picture from outside (the network is cut) can hold it. On
+// the test machine the first load sometimes never ended (#204): it is tried
+// again, and the requests still waiting are written to the log.
+async function openPage(page) {
+    const pending = new Map();
+    const track = (r) => pending.set(r, Date.now());
+    const done = (r) => pending.delete(r);
+    page.on('request', track);
+    page.on('requestfinished', done);
+    page.on('requestfailed', done);
+    try {
+        for (let attempt = 1; ; attempt++) {
+            try {
+                await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+                return;
+            } catch (err) {
+                const waiting = [...pending].map(([r, t]) => `${new URL(r.url()).pathname} (${Math.round((Date.now() - t) / 1000)} s)`);
+                console.log(`page load ${attempt} did not end; waiting: ${waiting.join(', ') || 'nothing'}`);
+                if (attempt >= 3) throw err;
+                pending.clear();
+            }
+        }
+    } finally {
+        page.off('request', track);
+        page.off('requestfinished', done);
+        page.off('requestfailed', done);
+    }
+}
+
 async function signIn(page) {
-    // Not "load": a picture from outside (the network is cut) can hold it.
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await openPage(page);
     await expect(page.locator('input[name=pseudo]:visible')).toHaveValue('testeur');
     await page.fill('input[name=password]:visible', PASSWORD);
     await page.click('button[type=submit]:visible');
@@ -78,13 +107,14 @@ async function openView(page, view) {
 }
 
 // The pointer is parked in a corner (no hover effect left on a menu entry)
-// and passing notices are hidden: both change from one run to the next.
+// and what changes with time is hidden (screenshot.css).
 async function shot(page, name) {
     const { width, height } = page.viewportSize();
     await page.mouse.move(width - 4, height - 4);
     await page.waitForTimeout(200);
     await expect(page).toHaveScreenshot(`${name}.png`, {
-        mask: [...moving(page), page.locator('[data-toasts]')],
+        mask: moving(page),
+        stylePath: path.join(__dirname, 'screenshot.css'),
     });
 }
 

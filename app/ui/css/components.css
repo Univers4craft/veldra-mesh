@@ -69,7 +69,7 @@
 .form__hint { text-align: center; color: var(--color-text-muted); font-size: 0.9rem; }
 .field { display: grid; gap: var(--space-1); }
 .field__label { font-weight: 600; font-size: 0.9rem; }
-.field__help { font-size: 0.82rem; color: var(--color-text-muted); min-height: 1.2em; }
+.field__help { font-size: 0.82rem; color: var(--color-text-muted); min-height: 1.2em; overflow-wrap: anywhere; }
 .field__error { font-size: 0.82rem; color: var(--color-danger); }
 .field__help[data-state="error"] { color: var(--color-danger); }
 .field__help[data-state="ok"] { color: var(--color-success); }
@@ -178,10 +178,10 @@
 .chip__count { font-size: 0.75rem; font-variant-numeric: tabular-nums; opacity: 0.8; }
 
 /* Segmented choice (radios) */
-.segmented { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; padding: 3px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
+.segmented { display: inline-flex; flex-wrap: nowrap; justify-content: flex-end; max-width: 100%; padding: 3px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
 .segmented label { position: relative; }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; }
-.segmented span { display: block; padding: var(--space-1) var(--space-4); border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--color-text-muted); cursor: pointer; transition: background-color var(--duration-base) var(--easing), color var(--duration-base) var(--easing); }
+.segmented span { display: block; white-space: nowrap; padding: var(--space-1) var(--space-4); border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--color-text-muted); cursor: pointer; transition: background-color var(--duration-base) var(--easing), color var(--duration-base) var(--easing); }
 .segmented input:checked + span { color: var(--color-on-solid); background-color: var(--color-primary); }
 .segmented input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 

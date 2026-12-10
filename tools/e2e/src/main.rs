@@ -109,7 +109,7 @@ fn run(args: &[&str]) -> Result<String, Failure> {
         ["inbox"] => inbox(),
         ["web-account", pseudo, password] => {
             // What the app sends to its server (same file as `web_page`).
-            let account = WebAccount::new(pseudo, "", password, now());
+            let account = WebAccount::new(pseudo, &user()?.fingerprint(), password, now());
             let path = paths::data_dir().join("compte-web.json");
             let json = serde_json::to_vec(&account).map_err(|e| e.to_string())?;
             std::fs::write(&path, json).map_err(|e| format!("{}: {e}", path.display()))?;

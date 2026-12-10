@@ -4,7 +4,7 @@
  * keys and sources have their own module. Each change is
  * saved right away by the service, which corrects any out-of-range value.
  */
-import { api } from './api.js';
+import { api, WEB_HIDDEN_SETTINGS } from './api.js';
 import { applyAppearance } from './appearance.js';
 import { initDisplay } from './display.js';
 import { initAccountSettings } from './account-settings.js';
@@ -66,8 +66,11 @@ export function initSettings({ onRenamed, onDeleted }) {
     // Table of contents: each section has its own page.
     const nav = view.querySelector('[data-settings-nav]');
     const pages = [...view.querySelectorAll('.settings-sections > section')];
+    // On the server web page, the PC's own sections are hidden: the first
+    // section left is opened instead (#206).
+    const shown = pages.filter((p) => p.id && !WEB_HIDDEN_SETTINGS.includes(p.id));
     const showPage = (id) => {
-        const target = pages.some((p) => p.id === id) ? id : 's-compte';
+        const target = shown.some((p) => p.id === id) ? id : shown[0].id;
         pages.forEach((p) => { p.hidden = (p.id || p.dataset.page) !== target; });
         nav.querySelectorAll('[data-target]').forEach((l) => l.setAttribute('aria-current', String(l.dataset.target === target)));
         prefs.set('veldra.settingsPage', target);

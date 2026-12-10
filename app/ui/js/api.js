@@ -9,6 +9,8 @@ const tauri = window.__TAURI__?.core;
 let backend = tauri ? { call: (cmd, args) => tauri.invoke(cmd, args) } : null;
 /** Web page of a Docker or NAS server (marked by the server). */
 export const WEB = !tauri && document.documentElement.dataset.web === '1';
+/** Settings sections that only concern the PC: hidden on the web page. */
+export const WEB_HIDDEN_SETTINGS = WEB ? ['s-compte', 's-serveur', 's-vpn', 's-cles'] : [];
 
 async function getBackend() {
     if (!backend && WEB) {

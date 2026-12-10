@@ -1,0 +1,5 @@
+/* Applied only while a reference screenshot is taken (ui.spec.cjs): what
+   changes with time on a node cut off from the Internet. */
+[data-toasts],
+[data-import-status],
+.scan-card__error { display: none !important; }

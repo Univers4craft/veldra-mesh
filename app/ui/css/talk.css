@@ -5,7 +5,9 @@
 
 .talk { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--space-4); min-height: 0; }
 .talk--dm { grid-template-columns: 280px minmax(0, 1fr); }
-.talk__main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; padding: 0; overflow: hidden; }
+.talk__main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 0; overflow: hidden; }
+/* One column: the list, the empty note and the composer share it (#205). */
+.talk__main > * { grid-column: 1; }
 .talk__side { display: grid; align-content: start; gap: var(--space-3); min-height: 0; overflow-y: auto; }
 .talk__head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
 .talk__status { font-size: 0.8rem; }

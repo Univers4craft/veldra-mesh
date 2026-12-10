@@ -8,11 +8,12 @@
  *    settings) is hidden.
  */
 import { t } from '../i18n.js';
+import { WEB_HIDDEN_SETTINGS } from '../api.js';
 import { webServer } from './backend.js';
 
 const HIDDEN_LINKS = [
     '[data-view-link="chat"]', '[data-view-link="messages"]',
-    '[data-target="s-compte"]', '[data-target="s-serveur"]', '[data-target="s-vpn"]', '[data-target="s-cles"]',
+    ...WEB_HIDDEN_SETTINGS.map((id) => `[data-target="${id}"]`),
 ];
 
 export function initWebPage() {

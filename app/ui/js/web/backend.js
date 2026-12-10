@@ -58,8 +58,10 @@ async function login({ pseudo, password, remember }) {
     const key = await pbkdf2(utf8(password), fromHex(salt), iterations);
     const proof = hex(hmac(key, utf8(challenge)));
     const reply = await post('/web/connexion', { pseudo, challenge, proof, remember: !!remember });
-    await refresh();
-    document.documentElement.dispatchEvent(new CustomEvent('veldra:web-shown'));
+    // The page loaded before signing in: its sections asked the service
+    // without a session and kept that refusal (Torznab showed "session
+    // expired", #206). Start again with the session.
+    location.reload();
     return reply;
 }
 

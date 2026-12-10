@@ -5,7 +5,7 @@
 .settings-nav__link:hover { color: var(--color-text); background-color: var(--color-surface); }
 .settings-nav__link[aria-current="true"] { color: var(--color-text); background-color: color-mix(in srgb, var(--color-primary) 14%, transparent); }
 /* One page per section: only the chosen section is displayed. */
-.settings-sections { display: grid; gap: var(--space-6); max-width: 860px; }
+.settings-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); max-width: 860px; }
 
 /* Catalogue sources */
 .source-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -15,7 +15,7 @@
 .source__meta { grid-column: 1; font-size: 0.82rem; color: var(--color-text-muted); overflow-wrap: anywhere; }
 .source__actions { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: var(--space-2); }
 
-.section { display: grid; gap: var(--space-5); scroll-margin-top: var(--space-4); }
+.section { display: grid; gap: var(--space-5); scroll-margin-top: var(--space-4); min-width: 0; }
 .section__head { display: grid; gap: var(--space-1); }
 .section__title { font-size: 1.15rem; }
 .section__text { color: var(--color-text-muted); font-size: 0.9rem; }
