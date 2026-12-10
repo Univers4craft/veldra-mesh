@@ -1,6 +1,6 @@
-//! Relais vers les routes des notes et avis d'une fiche (voir
-//! `veldrad::avis`). Le service refait toutes les validations ; ici on
-//! vérifie seulement l'identifiant mis dans l'adresse.
+//! Relay to the rating and review routes of a listing (see
+//! `veldrad::reviews`). The service redoes all validations; here we
+//! only check the identifier put in the address.
 
 use serde_json::{json, Value};
 

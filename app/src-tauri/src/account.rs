@@ -1,4 +1,4 @@
-//! Réglages du compte : pseudo, mot de passe, mémorisation, suppression.
+//! Account settings: username, password, remembering, deletion.
 
 use std::sync::Arc;
 
@@ -104,7 +104,7 @@ pub async fn set_remember(enabled: bool, state: State<'_, AppState>) -> CommandR
     }
 }
 
-/// Supprime le compte de ce PC, puis ferme la session.
+/// Deletes the account from this PC, then closes the session.
 #[tauri::command]
 pub async fn delete_account(password: String, state: State<'_, AppState>) -> CommandResult<()> {
     let key = public_key(&state)?;

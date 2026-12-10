@@ -1,11 +1,11 @@
-//! Liste de retrait des plugins : quand un plugin (ou une de ses versions)
-//! s'avère malveillant, il est retiré de toutes les Veldra.
+//! Plugin revocation list: when a plugin (or one of its versions)
+//! turns out to be malicious, it is revoked from all Veldra instances.
 //!
-//! La liste est signée comme les fiches de version (`release.rs`) : sur
-//! GitHub, après la validation du créateur, avec une clé de
-//! `signature-maj.pub`. Elle voyage ensuite comme elles : depuis GitHub, et
-//! de Veldra en Veldra en secours. Son numéro ne fait que monter : une liste
-//! plus ancienne (qui ne retirerait pas un plugin retiré depuis) est refusée.
+//! The list is signed like version listings (`release.rs`): on
+//! GitHub, after the creator's validation, with a key from
+//! `signature-maj.pub`. It then travels like them: from GitHub, and
+//! from Veldra to Veldra as a fallback. Its number only goes up: an
+//! older list (which would not revoke a plugin revoked since) is rejected.
 
 use serde::{Deserialize, Serialize};
 
@@ -16,17 +16,17 @@ use crate::release::{release_keys, KeySignature};
 pub const MAX_ENTRIES: usize = 2_000;
 pub const MAX_REASON: usize = 300;
 pub const MAX_VERSIONS: usize = 100;
-/// Poids maximal d'une liste reçue.
+/// Maximum weight of a received list.
 pub const MAX_BYTES: usize = 512 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Revoked {
-    /// Identifiant de l'article (32 caractères hexadécimaux).
+    /// Item identifier (32 hexadecimal characters).
     pub id: String,
-    /// Versions retirées (numéros d'article) ; vide : toutes.
+    /// Revoked versions (item numbers); empty: all.
     #[serde(default)]
     pub versions: Vec<u32>,
-    /// Pourquoi, montré à l'utilisateur.
+    /// Why, shown to the user.
     #[serde(default)]
     #[serde(rename = "raison")]
     pub reason: String,
@@ -34,7 +34,7 @@ pub struct Revoked {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RevocationsBody {
-    /// Ne fait que monter d'une liste à la suivante.
+    /// Only goes up from one list to the next.
     #[serde(rename = "numero")]
     pub number: u64,
     #[serde(rename = "publiee_le")]
@@ -49,10 +49,10 @@ pub struct Revocations {
 }
 
 impl RevocationsBody {
-    /// Octets signés : JSON compact, champs dans l'ordre de la structure
-    /// (le script `outils/github/signer-retraits.mjs` produit les mêmes).
+    /// Signed bytes: compact JSON, fields in the order of the structure
+    /// (the script `outils/github/signer-retraits.mjs` produces the same).
     pub fn signed_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec(self).expect("une liste de retrait se sérialise toujours")
+        serde_json::to_vec(self).expect("a revocation list always serializes")
     }
 
     fn valid(&self) -> bool {
@@ -64,7 +64,7 @@ impl RevocationsBody {
             })
     }
 
-    /// Signe avec une clé de publication (essais ; en vrai, GitHub signe).
+    /// Signs with a publishing key (tests; in real life, GitHub signs).
     pub fn sign(self, key: &crate::Identity) -> Revocations {
         let sig = hex::encode(key.sign(&self.signed_bytes()).to_bytes());
         Revocations {
@@ -78,7 +78,7 @@ impl RevocationsBody {
 }
 
 impl Revocations {
-    /// Forme correcte et signée par une clé de publication du logiciel.
+    /// Correct form and signed by a software publishing key.
     pub fn verify(&self) -> bool {
         self.verify_with(&release_keys())
     }
@@ -94,7 +94,7 @@ impl Revocations {
         })
     }
 
-    /// Raison du retrait si cette version de cet article est retirée.
+    /// Reason for revocation if this version of this item is revoked.
     pub fn reason(&self, id: &str, version: u32) -> Option<&str> {
         self.body
             .plugins
@@ -134,9 +134,9 @@ mod tests {
         let key_hex = key.public_key_hex();
         let list = body().sign(&key);
         assert!(list.verify_with(&[&key_hex]));
-        // Une autre clé que celles du logiciel : refusée.
+        // A key other than the software's own: rejected.
         assert!(!list.verify_with(&[&Identity::generate().public_key_hex()]));
-        // Modifiée après signature : refusée.
+        // Modified after signing: rejected.
         let mut forged = list.clone();
         forged.body.plugins.pop();
         assert!(!forged.verify_with(&[&key_hex]));
@@ -158,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn signature_du_script_github() {
+    fn github_script_signature() {
         let raw = include_str!("../../tests/retraits-test.json");
         let list: Revocations = serde_json::from_str(raw).unwrap();
         let key = list.signatures[0].key.clone();

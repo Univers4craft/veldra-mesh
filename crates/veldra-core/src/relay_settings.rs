@@ -1,20 +1,20 @@
-//! Réglages propres au serveur (relais Docker, NAS ou Linux), changés depuis
-//! Réglages › Serveur de l'application :
+//! Settings specific to the server (Docker, NAS or Linux relay), changed from
+//! Settings › Server in the app:
 //!
-//! - ses mises à jour, indépendantes de l'application (`MajServeur`) ;
-//! - ses ressources, pour les petits NAS (`Ressources`) ;
-//! - sa page web (`PageWeb`).
+//! - its updates, independent of the app (`ServerUpdate`);
+//! - its resources, for small NAS devices (`Resources`);
+//! - its web page (`PageWeb`).
 
 use serde::{Deserialize, Serialize};
 
-/// Mises à jour du serveur.
+/// Server updates.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ServerUpdate {
-    /// Installer tout seul une version vérifiée (sinon : bouton « Installer »
-    /// dans l'application).
+    /// Install a verified version automatically (otherwise: "Install" button
+    /// in the app).
     pub auto: bool,
-    /// Installer seulement la nuit, entre 3 h et 5 h (heure du serveur).
+    /// Install only at night, between 3:00 and 5:00 (server time).
     #[serde(rename = "nuit")]
     pub night: bool,
 }
@@ -28,36 +28,36 @@ impl Default for ServerUpdate {
     }
 }
 
-/// Heures (début compris, fin exclue) de la fenêtre de nuit.
+/// Hours (start included, end excluded) of the night window.
 pub const NIGHT: (u32, u32) = (3, 5);
 
 impl ServerUpdate {
-    /// Peut-on installer maintenant, à l'heure locale `hour` ?
+    /// Can we install now, at local hour `hour`?
     pub fn now_ok(&self, hour: u32) -> bool {
         !self.night || (NIGHT.0..NIGHT.1).contains(&hour)
     }
 }
 
-/// Profils de ressources proposés.
+/// Offered resource profiles.
 pub const PROFILES: [&str; 4] = ["petit", "normal", "libre", "perso"];
 
-/// Limites du serveur. Le profil donne les valeurs ; « perso » garde celles
-/// choisies à la main.
+/// Server limits. The profile gives the values; "perso" keeps those
+/// chosen by hand.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Resources {
     #[serde(rename = "profil")]
     pub profile: String,
-    /// Mémoire maximale en Mo (0 = sans limite). Au-delà, le service vide
-    /// ses caches et refuse les nouveaux téléchargements.
+    /// Maximum memory in MB (0 = no limit). Beyond it, the service empties
+    /// its caches and refuses new downloads.
     #[serde(rename = "memoire_mo")]
     pub memory_mb: u32,
-    /// Cœurs du processeur utilisés (0 = tous).
+    /// Processor cores used (0 = all).
     #[serde(rename = "coeurs")]
     pub cores: u8,
-    /// Torrents actifs en même temps.
+    /// Torrents active at the same time.
     pub torrents: u8,
-    /// Connexions aux autres pairs, au total.
+    /// Connections to other peers, in total.
     pub connexions: u16,
 }
 
@@ -68,7 +68,7 @@ impl Default for Resources {
 }
 
 impl Resources {
-    /// Valeurs d'un profil.
+    /// Values of a profile.
     pub fn of(profile: &str) -> Self {
         let (memory_mb, cores, torrents, connexions) = match profile {
             "petit" => (512, 1, 3, 60),
@@ -107,19 +107,19 @@ impl Resources {
     }
 }
 
-/// Accès à la page web du serveur.
+/// Access to the server web page.
 pub const ACCESS: [&str; 3] = ["public", "reseau", "tunnel"];
 
-/// Page web du serveur, allumée ou éteinte depuis l'application.
+/// Server web page, turned on or off from the app.
 ///
-/// - `public` (par défaut, choix de damien) : joignable par l'adresse du
-///   serveur depuis Internet, en HTTPS (certificat du serveur, empreinte
-///   affichée dans l'application), essais de connexion limités.
-/// - `tunnel` : la page n'écoute que sur le serveur lui-même (127.0.0.1) ;
-///   l'application l'ouvre par un tunnel SSH chiffré (lien
-///   `http://localhost:…` sur le PC). Rien n'est ouvert sur Internet.
-/// - `reseau` : la page écoute sur le réseau local et Tailscale (conteneur
-///   Docker, NAS, serveur de la maison) ; toute autre adresse est refusée.
+/// - `public` (default, Damien's choice): reachable at the address of the
+///   server from the Internet, over HTTPS (server certificate, fingerprint
+///   shown in the app), limited login attempts.
+/// - `tunnel`: the page only listens on the server itself (127.0.0.1);
+///   the app opens it through an encrypted SSH tunnel (link
+///   `http://localhost:...` on the PC). Nothing is opened to the Internet.
+/// - `reseau`: the page listens on the local network and Tailscale (Docker
+///   container, NAS, home server); any other address is refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PageWeb {
@@ -145,7 +145,7 @@ impl PageWeb {
         self
     }
 
-    /// Seulement sur le serveur lui-même (tunnel SSH).
+    /// Only on the server itself (SSH tunnel).
     pub fn tunnel(&self) -> bool {
         self.access == "tunnel"
     }
@@ -170,7 +170,7 @@ mod tests {
     fn profiles_and_out_of_range_values() {
         assert_eq!(Resources::of("petit").memory_mb, 512);
         assert_eq!(Resources::of("inconnu").profile, "normal");
-        // Un profil fixe reprend toujours ses valeurs.
+        // A fixed profile always takes back its values.
         let r = Resources {
             torrents: 40,
             ..Resources::of("petit")

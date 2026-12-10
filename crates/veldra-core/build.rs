@@ -1,11 +1,11 @@
-//! Numéro de version de la compilation : date du dernier commit (secondes
-//! depuis 1970) et son identifiant. Deux versions se comparent par la date ;
-//! sans git (archive des sources), le numéro vaut 0 et la version ne sera
-//! jamais publiée comme mise à jour.
+//! Build version number: date of the last commit (seconds
+//! since 1970) and its identifier. Two versions are compared by date;
+//! without git (source archive), the number is 0 and the version will
+//! never be published as an update.
 //!
-//! Image Docker : le dossier `.git` n'est pas envoyé à la compilation ; la
-//! date et l'identifiant du commit arrivent alors par `VELDRA_SOURCE_BUILD`
-//! et `VELDRA_SOURCE_COMMIT` (voir le Dockerfile).
+//! Docker image: the `.git` folder is not sent to the build; the
+//! date and the commit identifier then arrive through `VELDRA_SOURCE_BUILD`
+//! and `VELDRA_SOURCE_COMMIT` (see the Dockerfile).
 
 use std::process::Command;
 
@@ -16,9 +16,9 @@ fn git(args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
-/// Version publiée (« 0.3.2 ») : `VELDRA_VERSION` si fournie (paquets
-/// GitHub, qui la tirent de l'étiquette vX.Y.Z), sinon la dernière étiquette
-/// vX.Y.Z du dépôt, sinon la version de Cargo.toml.
+/// Published version ("0.3.2"): `VELDRA_VERSION` if provided (GitHub
+/// packages, which take it from the vX.Y.Z tag), otherwise the latest
+/// vX.Y.Z tag of the repository, otherwise the version in Cargo.toml.
 fn version() -> String {
     let valid = |v: &str| {
         let parts: Vec<&str> = v.split('.').collect();
@@ -39,10 +39,10 @@ fn version() -> String {
         .unwrap_or_else(|| std::env::var("CARGO_PKG_VERSION").unwrap_or_default())
 }
 
-/// Version du serveur (« 1.4.0 »), qui suit son propre rythme : étiquettes
-/// `serveur-vX.Y.Z` (workflow « Serveur »). `VELDRA_SERVEUR_VERSION` si
-/// fournie, sinon la dernière étiquette du dépôt, sinon vide (« pas encore
-/// de version du serveur »).
+/// Server version ("1.4.0"), which follows its own pace: tags
+/// `serveur-vX.Y.Z` (workflow "Serveur"). `VELDRA_SERVEUR_VERSION` if
+/// provided, otherwise the latest tag of the repository, otherwise empty ("no
+/// server version yet").
 fn server_version() -> String {
     let valid = |v: &str| {
         let parts: Vec<&str> = v.split('.').collect();
@@ -98,14 +98,14 @@ fn main() {
     println!("cargo:rustc-env=VELDRA_BUILD={build}");
     println!("cargo:rustc-env=VELDRA_COMMIT={commit}");
     println!("cargo:rustc-env=VELDRA_NOTES={notes}");
-    // Recalculé à chaque commit ou changement de branche.
+    // Recomputed on each commit or branch change.
     if let Some(dir) = git(&["rev-parse", "--absolute-git-dir"]) {
         println!("cargo:rerun-if-changed={dir}/HEAD");
         println!("cargo:rerun-if-changed={dir}/logs/HEAD");
     }
     if let Some(common) = git(&["rev-parse", "--path-format=absolute", "--git-common-dir"]) {
         println!("cargo:rerun-if-changed={common}/packed-refs");
-        // Nouvelle étiquette vX.Y.Z : nouvelle version affichée.
+        // New vX.Y.Z tag: new displayed version.
         println!("cargo:rerun-if-changed={common}/refs/tags");
     }
     println!("cargo:rerun-if-changed=createur.pub");

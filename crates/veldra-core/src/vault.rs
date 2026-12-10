@@ -1,9 +1,9 @@
-//! Chiffrement de la clé privée par le mot de passe de l'utilisateur.
+//! Encryption of the private key by the user's password.
 //!
-//! Le mot de passe passe par Argon2id pour obtenir une clé de 32 octets, qui
-//! chiffre la clé privée avec XChaCha20-Poly1305. Les données associées lient
-//! le chiffré au pseudo et à la clé publique : modifier l'un des deux dans le
-//! fichier rend le déchiffrement impossible.
+//! The password goes through Argon2id to obtain a 32-byte key, which
+//! encrypts the private key with XChaCha20-Poly1305. The associated data binds
+//! the ciphertext to the username and the public key: changing either in the
+//! file makes decryption impossible.
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
@@ -12,9 +12,9 @@ use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-/// Coût d'Argon2id. Les valeurs par défaut prennent environ une demi-seconde
-/// sur un PC récent : indolore à la connexion, coûteux pour qui tente des
-/// millions de mots de passe sur un fichier volé.
+/// Argon2id cost. The default values take about half a second
+/// on a recent PC: painless at login, costly for someone trying
+/// millions of passwords on a stolen file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KdfParams {
     pub memory_kib: u32,
@@ -22,8 +22,8 @@ pub struct KdfParams {
     pub parallelism: u32,
 }
 
-/// Plafonds vérifiés avant tout calcul : un fichier de profil modifié ne doit
-/// pas pouvoir demander des gigaoctets de mémoire ou des minutes de calcul.
+/// Limits checked before any computation: a modified profile file must not
+/// be able to request gigabytes of memory or minutes of computation.
 pub const MAX_MEMORY_KIB: u32 = 256 * 1024;
 pub const MAX_ITERATIONS: u32 = 10;
 pub const MAX_PARALLELISM: u32 = 8;

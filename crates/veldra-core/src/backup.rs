@@ -1,10 +1,10 @@
-//! Sauvegarde du profil (Réglages > Compte), pour passer sur un autre PC.
+//! Profile backup (Settings > Account), to move to another PC.
 //!
-//! Un seul fichier `.veldra` contient le compte (la clé privée, déjà chiffrée
-//! par le mot de passe du compte), les réglages et sources, les secrets du
-//! trousseau (clés d'API, mot de passe de la seedbox) et les préférences
-//! d'affichage. Le tout est chiffré une seconde fois par le mot de passe de
-//! la sauvegarde : Argon2id puis XChaCha20-Poly1305, comme le profil.
+//! A single `.veldra` file contains the account (the private key, already encrypted
+//! by the account password), the settings and sources, the keychain
+//! secrets (API keys, seedbox password) and the display
+//! preferences. The whole is encrypted a second time by the backup
+//! password: Argon2id then XChaCha20-Poly1305, like the profile.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -26,11 +26,11 @@ use crate::vault::{derive_key, KdfParams};
 pub const FORMAT: &str = "veldra-mesh-sauvegarde";
 pub const VERSION: u32 = 1;
 pub const EXTENSION: &str = "veldra";
-/// Un fond d'écran perso peut être gardé dans les préférences d'affichage.
+/// A custom wallpaper can be kept in the display preferences.
 pub const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
-/// Entrée du trousseau du mot de passe de la seedbox (voir le service).
+/// Keychain entry for the seedbox password (see the service).
 pub const SEEDBOX_SECRET: &str = "seedbox:password";
-/// Préférences d'affichage de l'interface gardées (localStorage).
+/// Interface display preferences kept (localStorage).
 const DISPLAY_PREFIXES: [&str; 3] = ["veldra.", "home.", "boutique."];
 const MAX_DISPLAY_ENTRIES: usize = 500;
 
@@ -55,7 +55,7 @@ pub enum BackupError {
     Io(#[from] std::io::Error),
 }
 
-/// Ce que la sauvegarde contient, une fois déchiffrée.
+/// What the backup contains, once decrypted.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Contents {
@@ -63,17 +63,17 @@ pub struct Contents {
     pub profile: Option<ExportedProfile>,
     pub settings: Option<Settings>,
     pub interface: Option<InterfacePrefs>,
-    /// Configuration de la seedbox (`seedbox.json`), sans son mot de passe.
+    /// Seedbox configuration (`seedbox.json`), without its password.
     pub seedbox: Option<serde_json::Value>,
-    /// Entrées du trousseau, limitées à [`secret_entries`].
+    /// Keychain entries, limited to [`secret_entries`].
     pub secrets: BTreeMap<String, String>,
-    /// Préférences d'affichage de l'interface.
+    /// Interface display preferences.
     pub display: BTreeMap<String, String>,
 }
 
 impl Contents {
-    /// Retire ce qui n'a rien à faire dans une sauvegarde (fichier modifié
-    /// à la main) : secrets inconnus, préférences hors de l'interface.
+    /// Removes what has no business in a backup (file modified
+    /// by hand): unknown secrets, preferences outside the interface.
     pub fn sanitized(mut self) -> Self {
         let allowed = secret_entries();
         self.secrets
@@ -89,8 +89,8 @@ impl Contents {
     }
 }
 
-/// Entrées du trousseau qu'une sauvegarde peut emporter. Jamais la clé de
-/// créateur ni la session mémorisée.
+/// Keychain entries that a backup can carry. Never the creator
+/// key or the remembered session.
 pub fn secret_entries() -> Vec<String> {
     let mut out: Vec<String> = ApiKey::ALL.iter().map(|k| k.entry()).collect();
     out.push(SEEDBOX_SECRET.into());
@@ -119,7 +119,7 @@ pub fn check_password(password: &str) -> Result<(), BackupError> {
     crate::profile::check_password(password).map_err(|_| BackupError::WeakPassword)
 }
 
-/// Chiffre la sauvegarde ; renvoie le contenu du fichier `.veldra`.
+/// Encrypts the backup; returns the content of the `.veldra` file.
 pub fn seal(contents: &Contents, password: &str, kdf: KdfParams) -> Result<Vec<u8>, BackupError> {
     check_password(password)?;
     let plain = Zeroizing::new(serde_json::to_vec(contents).map_err(std::io::Error::other)?);
@@ -148,7 +148,7 @@ pub fn seal(contents: &Contents, password: &str, kdf: KdfParams) -> Result<Vec<u
     Ok(serde_json::to_vec_pretty(&envelope).map_err(std::io::Error::other)?)
 }
 
-/// Déchiffre un fichier `.veldra`.
+/// Decrypts a `.veldra` file.
 pub fn open(raw: &[u8], password: &str) -> Result<Contents, BackupError> {
     if raw.len() as u64 > MAX_FILE_BYTES {
         return Err(BackupError::TooBig);
@@ -168,7 +168,7 @@ pub fn open(raw: &[u8], password: &str) -> Result<Contents, BackupError> {
     if nonce.len() != 24 || salt.len() < 8 {
         return Err(BackupError::NotABackup);
     }
-    // Les plafonds d'Argon2id sont vérifiés avant tout calcul.
+    // Argon2id limits are checked before any computation.
     let key = derive_key(password, &salt, envelope.kdf).map_err(|_| BackupError::NotABackup)?;
     let plain = Zeroizing::new(
         XChaCha20Poly1305::new(key.as_ref().into())
@@ -192,9 +192,9 @@ pub fn read(path: &Path, password: &str) -> Result<Contents, BackupError> {
     open(&std::fs::read(path)?, password)
 }
 
-/// Adapte les réglages d'un autre PC à celui-ci : les chemins qui n'existent
-/// pas ici (dossier des téléchargements, dossiers partagés, sources
-/// « dossier ») sont remplacés par ceux de ce PC ou laissés de côté.
+/// Adapts the settings of another PC to this one: paths that do not exist
+/// here (downloads folder, shared folders, "folder"
+/// sources) are replaced by those of this PC or left aside.
 pub fn adapt_settings(mut imported: Settings, current: &Settings) -> Settings {
     if !imported.download_dir.is_dir() {
         imported.download_dir = current.download_dir.clone();
@@ -214,7 +214,7 @@ pub fn adapt_settings(mut imported: Settings, current: &Settings) -> Settings {
         .sources
         .custom
         .retain(|s| s.kind != "dossier" || Path::new(&s.value).is_dir());
-    // Le réservé aux fiches dépend du disque : on garde celui de ce PC.
+    // The space reserved for listings depends on the disk: we keep this PC's.
     imported.cache_limit_mb = current.cache_limit_mb;
     imported.sanitized()
 }

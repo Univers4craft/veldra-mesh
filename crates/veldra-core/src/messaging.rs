@@ -1,10 +1,10 @@
-//! Messagerie entre utilisateurs : présence, chat par langue, messages privés.
+//! Messaging between users: presence, per-language chat, private messages.
 //!
-//! Tout est signé par l'identité Ed25519 de l'auteur : personne ne peut écrire
-//! sous le nom d'un autre. Les messages privés sont en plus scellés pour la
-//! clé du destinataire (voir `seal`) : seul lui peut les lire, ni les autres
-//! services ni le sien. Les messages du chat voyagent scellés de service à
-//! service : seuls les participants du salon les lisent.
+//! Everything is signed by the author's Ed25519 identity: nobody can write
+//! under another's name. Private messages are additionally sealed for the
+//! recipient's key (see `seal`): only they can read them, neither other
+//! services nor their own. Chat messages travel sealed from service to
+//! service: only the room participants read them.
 
 use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
@@ -13,11 +13,11 @@ pub use crate::attachment::Attachment;
 use crate::identity::{verify_hex, Identity};
 use crate::seal::{self, box_public_of_identity};
 
-/// Longueur maximale d'un message, en caractères.
+/// Maximum length of a message, in characters.
 pub const MAX_TEXT: usize = 2000;
-/// Une présence vaut une semaine ; l'application la renouvelle bien avant.
+/// A presence is worth one week; the app renews it well before.
 pub const PRESENCE_TTL: u64 = 7 * 24 * 3600;
-/// Décalage d'horloge toléré pour un message qui viendrait « du futur ».
+/// Clock offset tolerated for a message that would come "from the future".
 const CLOCK_SKEW: u64 = 10 * 60;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -32,15 +32,15 @@ pub enum MessageError {
     Invalid,
 }
 
-/// « Je suis joignable sur tel service » : annoncée aux autres utilisateurs.
+/// "I am reachable on such service": announced to other users.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Presence {
-    /// Clé publique d'identité (hexadécimal).
+    /// Public identity key (hexadecimal).
     pub user: String,
     pub pseudo: String,
-    /// Salon de discussion (« fr », « en »…).
+    /// Chat room ("fr", "en"...).
     pub room: String,
-    /// Clé X25519 du service qui reçoit le courrier de cet utilisateur.
+    /// X25519 key of the service that receives this user's mail.
     pub node: String,
     pub expires: u64,
     pub sig: String,
@@ -83,7 +83,7 @@ impl Presence {
     }
 }
 
-/// Message du salon public d'une langue.
+/// Message of the public room of a language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatMessage {
     pub id: String,
@@ -92,10 +92,10 @@ pub struct ChatMessage {
     pub pseudo: String,
     pub text: String,
     pub sent_at: u64,
-    /// Message auquel on répond.
+    /// Message being replied to.
     #[serde(default)]
     pub reply_to: Option<String>,
-    /// Fichier .torrent ou image joint.
+    /// Attached .torrent file or image.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachment: Option<Attachment>,
     pub sig: String,
@@ -170,7 +170,7 @@ impl ChatMessage {
     }
 }
 
-/// Message privé, une fois ouvert.
+/// Private message, once opened.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DirectMessage {
     pub id: String,
@@ -186,8 +186,8 @@ pub struct DirectMessage {
     pub sig: String,
 }
 
-/// Un message privé prêt à partir : un exemplaire pour le destinataire, un
-/// pour l'expéditeur (son historique), chacun lisible par son seul titulaire.
+/// A private message ready to leave: one copy for the recipient, one
+/// for the sender (their history), each readable only by its holder.
 pub struct SealedDirect {
     pub for_recipient: Vec<u8>,
     pub for_sender: Vec<u8>,
@@ -262,13 +262,13 @@ impl DirectMessage {
         })
     }
 
-    /// Ouvre un exemplaire avec l'identité de son titulaire, et vérifie qu'il
-    /// est bien signé par son auteur et qu'il concerne ce titulaire.
+    /// Opens a copy with the identity of its holder, and verifies that it
+    /// is signed by its author and concerns that holder.
     pub fn open(identity: &Identity, sealed: &[u8]) -> Option<Self> {
         Self::open_with(&identity.box_key(), &identity.public_key_hex(), sealed)
     }
 
-    /// Comme `open`, avec la clé de chiffrement et la clé publique du titulaire.
+    /// Like `open`, with the encryption key and the public key of the holder.
     pub fn open_with(key: &crate::seal::BoxKey, me: &str, sealed: &[u8]) -> Option<Self> {
         let plain = key.open(sealed)?;
         let m: Self = serde_json::from_slice(&plain).ok()?;
@@ -281,20 +281,20 @@ impl DirectMessage {
     }
 }
 
-/// « fr », « en », « pt » : le salon est la langue, sans le pays.
+/// "fr", "en", "pt": the room is the language, without the country.
 pub fn is_room(room: &str) -> bool {
     (2..=3).contains(&room.len()) && room.bytes().all(|b| b.is_ascii_lowercase())
 }
 
-/// Salon d'une fiche du catalogue : l'empreinte de son torrent (40
-/// caractères hexadécimaux, en minuscules) ou, pour une fiche sans torrent,
-/// son identifiant (32 caractères). Même cible que les notes et avis.
+/// Room of a catalogue listing: the fingerprint of its torrent (40
+/// lowercase hexadecimal characters) or, for a listing without a torrent,
+/// its identifier (32 characters). Same target as ratings and reviews.
 pub fn is_listing_room(room: &str) -> bool {
     matches!(room.len(), 32 | 40) && room.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Salon de langue (pièces jointes permises) ou salon de fiche (texte seul :
-/// ses messages sont gardés longtemps, chez tout le monde).
+/// Language room (attachments allowed) or listing room (text only:
+/// its messages are kept a long time, by everyone).
 fn room_accepts(room: &str, attachment: Option<&Attachment>) -> bool {
     is_room(room) || (is_listing_room(room) && attachment.is_none())
 }
@@ -313,7 +313,7 @@ fn new_id() -> String {
     hex::encode(bytes)
 }
 
-/// Le texte peut être vide s'il y a une pièce jointe ; elle doit être valide.
+/// The text can be empty if there is an attachment; it must be valid.
 fn clean_text(text: &str, attachment: Option<&Attachment>) -> Result<String, MessageError> {
     let text = text.trim();
     if attachment.is_some_and(|a| !a.is_valid()) {
@@ -334,8 +334,8 @@ fn text_ok(text: &str, attachment: Option<&Attachment>) -> bool {
         && attachment.map_or(true, Attachment::is_valid)
 }
 
-/// Octets signés : un préfixe propre à chaque sorte de message (une
-/// signature de chat ne vaut pas pour un message privé), puis les champs.
+/// Signed bytes: a prefix specific to each kind of message (a
+/// chat signature is not valid for a private message), then the fields.
 fn signed<T: Serialize>(kind: &str, fields: &T) -> Vec<u8> {
     let mut out = format!("veldra-mesh:{kind}:v1\0").into_bytes();
     out.extend(serde_json::to_vec(fields).unwrap_or_default());
@@ -432,7 +432,7 @@ mod tests {
         let alice = Identity::generate();
         let bob = Identity::generate();
         let mallory = Identity::generate();
-        // Mallory signe un message en se faisant passer pour Alice.
+        // Mallory signs a message while posing as Alice.
         let mut m =
             DirectMessage::new(&mallory, "alice", &bob.public_key_hex(), "x", None, NOW).unwrap();
         m.from = alice.public_key_hex();

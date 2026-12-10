@@ -1,6 +1,6 @@
-//! Ce qu'affiche l'icône de la barre : quelques chiffres lus sur l'API
-//! locale du service, uniquement par des routes peu coûteuses (état en
-//! mémoire, ou COUNT(*) sur une colonne indexée pour le catalogue).
+//! What the tray icon shows: a few numbers read from the local API of the
+//! service, only through cheap routes (in-memory state,
+//! or COUNT(*) on an indexed column for the catalogue).
 
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -8,7 +8,7 @@ use veldra_core::interface::InterfacePrefs;
 use veldra_core::local_api::{self, NetStatus};
 use veldra_core::paths;
 
-/// Langue des textes de la barre : français par défaut.
+/// Language of the tray texts: French by default.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
     Fr,
@@ -16,7 +16,7 @@ pub enum Lang {
 }
 
 impl Lang {
-    /// Langue choisie dans l'interface : français, ou anglais pour les autres.
+    /// Language chosen in the interface: French, or English for the others.
     pub fn detect() -> Self {
         match InterfacePrefs::load(&paths::interface_file()).locale {
             Some(l) if !l.starts_with("fr") => Lang::En,
@@ -32,16 +32,16 @@ impl Lang {
     }
 }
 
-/// État du réseau et des téléchargements, relu à chaque passage.
+/// State of the network and downloads, re-read on each pass.
 #[derive(Default)]
 pub struct Live {
     pub net: NetStatus,
     pub downloads: usize,
-    /// « aucun », « actif » ou « coupe » (voir `/v1/vpn`).
+    /// "aucun", "actif" or "coupe" (see `/v1/vpn`).
     pub vpn: String,
 }
 
-/// État du catalogue, relu moins souvent.
+/// State of the catalogue, re-read less often.
 #[derive(Default, Deserialize)]
 pub struct Catalogue {
     #[serde(default)]
@@ -71,7 +71,7 @@ fn get<T: DeserializeOwned>(path: &str) -> Option<T> {
     serde_json::from_slice(&raw).ok()
 }
 
-/// `None` si le service ne répond pas.
+/// `None` if the service does not answer.
 pub fn fetch_live() -> Option<Live> {
     let net = local_api::fetch_status().ok()?;
     let downloads = get::<Vec<Torrent>>("/v1/torrents")
@@ -91,7 +91,7 @@ pub fn fetch_catalogue() -> Option<Catalogue> {
     get("/v1/catalogue/sources")
 }
 
-/// Les quatre lignes d'information du menu.
+/// The four information lines of the menu.
 pub fn lines(live: &Live, cat: Option<&Catalogue>, lang: Lang) -> [String; 4] {
     let listings = match cat {
         None => lang.pick("Catalogue : …", "Catalogue: …").to_owned(),
@@ -129,7 +129,7 @@ pub fn lines(live: &Live, cat: Option<&Catalogue>, lang: Lang) -> [String; 4] {
     [listings, net, downloads, vpn.to_owned()]
 }
 
-/// Bulle de l'icône (Windows ; ignorée par AppIndicator sous Linux).
+/// Icon tooltip (Windows; ignored by AppIndicator on Linux).
 pub fn tooltip(lines: &[String; 4]) -> String {
     let mut text = String::from("Veldra Mesh");
     for line in lines[..3].iter().filter(|l| *l != "—") {

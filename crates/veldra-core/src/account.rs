@@ -1,8 +1,8 @@
-//! Gestion du compte une fois connecté : changement de pseudo et de mot de
-//! passe, suppression, et reprise d'une session mémorisée.
+//! Account management once logged in: username and password
+//! change, deletion, and resuming a remembered session.
 //!
-//! L'identité (la paire de clés) ne change jamais : seul son emballage
-//! chiffré est refait, car le pseudo fait partie des données authentifiées.
+//! The identity (the key pair) never changes: only its encrypted
+//! wrapper is rebuilt, because the username is part of the authenticated data.
 
 use std::fs;
 
@@ -19,7 +19,7 @@ use crate::registry::PseudoRegistry;
 use crate::vault::{self, VaultError};
 
 impl ProfileStore {
-    /// Change le pseudo du compte `public_key`, s'il est libre.
+    /// Changes the username of account `public_key`, if it is free.
     pub fn rename(
         &self,
         public_key: &str,
@@ -56,7 +56,7 @@ impl ProfileStore {
         self.reseal(&mut file, &secret, new_password)
     }
 
-    /// Supprime le compte de ce PC. Irréversible : la clé privée disparaît.
+    /// Deletes the account from this PC. Irreversible: the private key disappears.
     pub fn delete(&self, public_key: &str, password: &str) -> Result<(), ProfileError> {
         let file = self.find(public_key)?;
         unlock(&file, password)?;
@@ -64,8 +64,8 @@ impl ProfileStore {
         Ok(())
     }
 
-    /// Rouvre une session à partir de la clé gardée par le trousseau du
-    /// système (« Se souvenir de moi »).
+    /// Reopens a session from the key kept by the system
+    /// keychain ("Remember me").
     pub fn resume(&self, public_key: &str, secret: &[u8; 32]) -> Result<Session, ProfileError> {
         let file = self.find(public_key)?;
         let identity = Identity::from_secret(secret);
@@ -78,8 +78,8 @@ impl ProfileStore {
         })
     }
 
-    /// Fichier du compte pour une sauvegarde : la clé privée reste chiffrée
-    /// par le mot de passe du compte, demandé ici pour confirmer.
+    /// Account file for a backup: the private key stays encrypted
+    /// by the account password, asked for here to confirm.
     pub fn export(
         &self,
         public_key: &str,
@@ -90,8 +90,8 @@ impl ProfileStore {
         Ok(ExportedProfile(file))
     }
 
-    /// Remet un compte sauvegardé sur ce PC. Le même compte (même clé) est
-    /// remplacé ; un autre compte qui porte le même pseudo bloque.
+    /// Puts a backed-up account back on this PC. The same account (same key) is
+    /// replaced; another account carrying the same username blocks it.
     pub fn import(&self, profile: &ExportedProfile) -> Result<ProfileSummary, ProfileError> {
         let file = &profile.0;
         let key = hex::decode(&file.public_key)
@@ -145,8 +145,8 @@ impl ProfileStore {
     }
 }
 
-/// Compte tel qu'il voyage dans une sauvegarde : clé privée toujours
-/// chiffrée par le mot de passe du compte.
+/// Account as it travels in a backup: private key always
+/// encrypted by the account password.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ExportedProfile(ProfileFile);
 
@@ -157,7 +157,7 @@ impl ExportedProfile {
 }
 
 impl Session {
-    /// Clé privée brute, à confier uniquement au trousseau du système.
+    /// Raw private key, to be entrusted only to the system keychain.
     pub fn secret(&self) -> Zeroizing<[u8; 32]> {
         Zeroizing::new(self.identity.secret_bytes())
     }

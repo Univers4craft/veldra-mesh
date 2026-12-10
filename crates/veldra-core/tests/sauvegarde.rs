@@ -1,4 +1,4 @@
-//! Sauvegarde du profil : le compte passe d'un PC à l'autre.
+//! Backup of the profile: the account moves from one PC to another.
 use veldra_core::backup::{self, Contents};
 use veldra_core::vault::KdfParams;
 use veldra_core::{OfflineRegistry, ProfileError, ProfileStore};
@@ -37,10 +37,10 @@ fn account_moves_to_another_pc() {
     assert_eq!(profile.pseudo(), "Alice");
     let summary = store(&new_pc).import(&profile).unwrap();
     assert_eq!(summary.fingerprint, session.identity.fingerprint());
-    // Même mot de passe, même clé, sur le nouveau PC.
+    // Same password, same key, on the new PC.
     let again = store(&new_pc).login("alice", "motdepasse-solide").unwrap();
     assert_eq!(again.identity.public_key_hex(), key);
-    // Restaurer deux fois remplace le compte, sans doublon.
+    // Restoring twice replaces the account, with no duplicate.
     store(&new_pc).import(&profile).unwrap();
     assert_eq!(store(&new_pc).list().unwrap().len(), 1);
 }

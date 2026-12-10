@@ -1,4 +1,4 @@
-//! Essais du cœur de la Boutique.
+//! Tests of the Shop core.
 
 use super::*;
 

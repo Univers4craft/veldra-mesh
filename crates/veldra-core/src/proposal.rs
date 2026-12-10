@@ -1,10 +1,10 @@
-//! Sources proposées : un utilisateur peut proposer une de ses sources
-//! (collection Archive.org ou flux RSS) aux autres utilisateurs de Veldra.
-//! La proposition est signée ; chez les autres, elle s'affiche dans
-//! Réglages > Sources et n'est ajoutée que d'un clic, jamais toute seule.
+//! Proposed sources: a user can propose one of their sources
+//! (Archive.org collection or RSS feed) to other Veldra users.
+//! The proposal is signed; on the others' side, it appears in
+//! Settings > Sources and is added only by a click, never on its own.
 //!
-//! Une adresse qui contient une clé personnelle (passkey…) ou qui vise un
-//! réseau local n'est jamais proposée ni acceptée.
+//! An address that contains a personal key (passkey...) or that targets a
+//! local network is never proposed or accepted.
 
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +14,7 @@ use crate::sources::{is_collection, is_feed_url};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProposalBody {
-    /// « archive » ou « rss ».
+    /// "archive" or "rss".
     pub kind: String,
     pub name: String,
     pub value: String,
@@ -22,8 +22,8 @@ pub struct ProposalBody {
     pub publisher: String,
     pub publisher_name: String,
     pub published_at: u64,
-    /// Source de contenu X (absent sinon : signatures des anciennes
-    /// propositions inchangées).
+    /// Content source X (absent otherwise: signatures of old
+    /// proposals unchanged).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub adult: bool,
 }
@@ -59,7 +59,7 @@ impl ProposalBody {
 }
 
 impl Proposal {
-    /// Forme et signature : à appeler sur toute proposition reçue.
+    /// Form and signature: to be called on every received proposal.
     pub fn verify(&self) -> bool {
         self.body.validate().is_ok()
             && serde_json::to_vec(&self.body)
@@ -67,8 +67,8 @@ impl Proposal {
     }
 }
 
-/// Une source peut-elle quitter ce PC ? Les flux doivent être en https,
-/// sur un nom de domaine public, et ne contenir aucune clé personnelle.
+/// Can a source leave this PC? Feeds must be https,
+/// on a public domain name, and contain no personal key.
 pub fn check_shareable(kind: &str, value: &str) -> Result<(), &'static str> {
     match kind {
         "archive" if is_collection(value) => Ok(()),
@@ -96,7 +96,7 @@ pub fn check_shareable(kind: &str, value: &str) -> Result<(), &'static str> {
     }
 }
 
-/// Nom de domaine public : pas d'adresse IP, pas de nom local.
+/// Public domain name: no IP address, no local name.
 fn is_public_host(host: &str) -> bool {
     let host = host.to_lowercase();
     host.contains('.')
@@ -110,8 +110,8 @@ fn is_public_host(host: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
 }
 
-/// Paramètre ou segment qui ressemble à une clé : passkey=, token=…, ou une
-/// longue suite hexadécimale dans le chemin.
+/// Parameter or segment that looks like a key: passkey=, token=..., or a
+/// long hexadecimal sequence in the path.
 fn has_personal_key(path: &str) -> bool {
     const NAMES: [&str; 12] = [
         "passkey",

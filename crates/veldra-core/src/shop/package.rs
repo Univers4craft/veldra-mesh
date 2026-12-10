@@ -1,12 +1,12 @@
-//! Paquets de la Boutique : les octets d'un fond, vérifiés par leur
-//! signature binaire (jamais de SVG ni de HTML) ou, pour une scène, par un
-//! JSON strict.
+//! Shop packages: the bytes of a background, checked by their binary
+//! signature (never SVG or HTML) or, for a scene, by strict
+//! JSON.
 
 use serde::{Deserialize, Serialize};
 
 use super::{Form, SCENES};
 
-/// Type d'un fichier d'après ses premiers octets, parmi ceux de la Boutique.
+/// Type of a file according to its first bytes, among those of the Shop.
 pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         Some("image/png")
@@ -25,7 +25,7 @@ pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// Scène animée intégrée : le contenu d'un paquet `scene`.
+/// Built-in animated scene: the content of a `scene` package.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scene {
@@ -53,8 +53,8 @@ impl Scene {
     }
 }
 
-/// Vérifie qu'un paquet est bien du type annoncé (signature binaire, ou
-/// scène valide) et qu'il respecte la taille de sa forme.
+/// Checks that a package is really of the announced type (binary signature, or
+/// valid scene) and that it respects the size of its form.
 pub fn check_package(form: Form, mime: &str, bytes: &[u8]) -> Result<(), &'static str> {
     if bytes.is_empty() || bytes.len() as u64 > form.max_size() {
         return Err("taille du fichier refusée");

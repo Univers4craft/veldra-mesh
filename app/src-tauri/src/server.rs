@@ -1,6 +1,6 @@
-//! Relais vers les routes `/v1/serveur` du service (Réglages › Serveur).
-//! Le mot de passe ou la clé SSH passe une seule fois, à l'enregistrement :
-//! le service les range dans le trousseau.
+//! Relay to the `/v1/serveur` routes of the service (Settings › Server).
+//! The password or the SSH key goes through only once, at registration:
+//! the service stores them in the keychain.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +16,7 @@ use crate::commands::{blocking, message, CommandResult, LOCKED};
 use crate::proxy::{service, service_timeout};
 use crate::state::AppState;
 
-/// Le serveur est joint par SSH : on lui laisse le temps de répondre.
+/// The server is reached over SSH: it is given time to answer.
 const REMOTE_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[tauri::command]
@@ -31,7 +31,7 @@ pub async fn server_save(config: Value) -> CommandResult<Value> {
 
 #[tauri::command]
 pub async fn server_delete(id: String) -> CommandResult<Value> {
-    // Identifiant interne (« c1 »…) : rien d'autre ne passe dans le chemin.
+    // Internal identifier ("c1"...): nothing else goes in the path.
     if id.is_empty() || id.len() > 16 || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err("Connexion inconnue.".into());
     }
@@ -48,7 +48,7 @@ pub async fn server_disconnect() -> CommandResult<Value> {
     service("POST", "/v1/serveur/deconnecter".into(), None).await
 }
 
-/// Ouvre les ports du relais dans le pare-feu du serveur (ufw, firewalld).
+/// Opens the relay ports in the server firewall (ufw, firewalld).
 #[tauri::command]
 pub async fn server_firewall(ports: Value) -> CommandResult<Value> {
     remote("POST", "pare-feu", Some(ports)).await
@@ -100,11 +100,11 @@ pub async fn server_torznab(action: String) -> CommandResult<Value> {
     remote("POST", "torznab", Some(json!({ "action": action }))).await
 }
 
-/// Compte de la page web du serveur : même pseudo et même mot de passe que
-/// l'application. Appelé après chaque connexion avec mot de passe et chaque
-/// changement de mot de passe ; n'envoie rien de neuf si rien n'a changé
-/// (même pseudo, même mot de passe), pour ne pas fermer les sessions
-/// ouvertes sur la page web. Ne bloque jamais la connexion.
+/// Account of the server web page: same username and same password as
+/// the application. Called after each login with password and each
+/// password change; sends nothing new if nothing has changed
+/// (same username, same password), so as not to close the sessions
+/// open on the web page. Never blocks login.
 pub fn sync_web_account(pseudo: String, fingerprint: String, password: String) {
     tauri::async_runtime::spawn(async move {
         let current = service("GET", "/v1/serveur/compte".into(), None)
@@ -139,8 +139,8 @@ pub fn sync_web_account(pseudo: String, fingerprint: String, password: String) {
     });
 }
 
-/// Page web du serveur : envoie le compte tout de suite (mot de passe du
-/// compte vérifié d'abord), pour qui se connecte sans le retaper.
+/// Server web page: sends the account right away (account password
+/// verified first), for whoever logs in without retyping it.
 #[tauri::command]
 pub async fn server_web_account(
     password: String,
@@ -169,7 +169,7 @@ pub async fn server_web_account(
     service("PUT", "/v1/serveur/compte".into(), Some(value)).await
 }
 
-/// Page web du serveur : l'allumer ou la couper, et choisir son accès
+/// Server web page: turn it on or off, and choose its access
 /// (`public`, `reseau`, `tunnel`).
 #[tauri::command]
 pub async fn server_web_page(active: bool, access: String) -> CommandResult<Value> {
@@ -181,8 +181,8 @@ pub async fn server_web_page(active: bool, access: String) -> CommandResult<Valu
     .await
 }
 
-/// Ouvre la page web du serveur dans le navigateur du système (par le
-/// tunnel SSH si c'est l'accès choisi). Renvoie l'adresse ouverte.
+/// Opens the server web page in the system browser (through the
+/// SSH tunnel if that is the chosen access). Returns the opened address.
 #[tauri::command]
 pub async fn server_web_open() -> CommandResult<Value> {
     let reply = remote("POST", "pageweb/ouvrir", None).await?;
@@ -194,8 +194,8 @@ pub async fn server_web_open() -> CommandResult<Value> {
     Ok(json!({ "url": url }))
 }
 
-/// Seulement une adresse http(s) simple, sans espace ni caractère qui
-/// pourrait passer pour une option.
+/// Only a simple http(s) address, without space or character that
+/// could pass for an option.
 fn web_page_url_ok(url: &str) -> bool {
     (url.starts_with("http://") || url.starts_with("https://"))
         && url.len() < 300
@@ -204,26 +204,26 @@ fn web_page_url_ok(url: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"[]:./-_".contains(&b))
 }
 
-/// Jeton préparé pour le fichier d'installation d'un conteneur.
+/// Token prepared for the installation file of a container.
 #[tauri::command]
 pub async fn server_prepared_token() -> CommandResult<Value> {
     remote("GET", "jeton-prepare", None).await
 }
 
-/// Cherche les conteneurs Veldra Mesh du réseau local.
+/// Looks for Veldra Mesh containers on the local network.
 #[tauri::command]
 pub async fn server_find() -> CommandResult<Value> {
     remote("POST", "trouver", None).await
 }
 
-/// Enregistre un conteneur trouvé (avec le jeton préparé).
+/// Registers a found container (with the prepared token).
 #[tauri::command]
 pub async fn server_adopt(host: String) -> CommandResult<Value> {
     remote("POST", "adopter", Some(json!({ "host": host }))).await
 }
 
-/// Enregistre un fichier d'installation (docker-compose.yml, modèle
-/// Unraid…) là où l'utilisateur le choisit. Rien si la fenêtre est fermée.
+/// Saves an installation file (docker-compose.yml, Unraid
+/// template...) where the user chooses. Nothing if the window is closed.
 #[tauri::command]
 pub async fn server_save_text(
     name: String,
@@ -240,7 +240,7 @@ pub async fn server_save_text(
         else {
             return Ok(None);
         };
-        // Le fichier porte le jeton du conteneur : lisible par ce compte seul.
+        // The file carries the container token: readable by this account only.
         fsutil::write_private(&target, content.as_bytes())
             .map_err(|_| "Impossible d'écrire le fichier.".to_owned())?;
         Ok(Some(target.to_string_lossy().into_owned()))
@@ -248,7 +248,7 @@ pub async fn server_save_text(
     .await
 }
 
-/// Alertes du serveur (hors ligne, disque presque plein, mises à jour).
+/// Server alerts (offline, disk almost full, updates).
 #[tauri::command]
 pub async fn server_alerts() -> CommandResult<Value> {
     service("GET", "/v1/serveur/alertes".into(), None).await
@@ -259,15 +259,15 @@ pub async fn server_alerts_save(prefs: Value) -> CommandResult<Value> {
     service("PUT", "/v1/serveur/alertes".into(), Some(prefs)).await
 }
 
-/// Clé du serveur : empreinte et date de la copie gardée sur ce PC.
+/// Server key: fingerprint and date of the copy kept on this PC.
 #[tauri::command]
 pub async fn server_key_info() -> CommandResult<Value> {
     service("GET", "/v1/serveur/cle".into(), None).await
 }
 
-/// Sauvegarde la clé du serveur dans un fichier `.veldra-serveur`, chiffré
-/// par le mot de passe du compte (vérifié d'abord). Renvoie le chemin, ou
-/// rien si l'utilisateur a fermé la fenêtre d'enregistrement.
+/// Saves the server key in a `.veldra-serveur` file, encrypted
+/// by the account password (verified first). Returns the path, or
+/// nothing if the user closed the save window.
 #[tauri::command]
 pub async fn server_key_save(
     password: String,
@@ -285,7 +285,7 @@ pub async fn server_key_save(
     let store = Arc::clone(&state.store);
     {
         let (key, password) = (key.clone(), password.clone());
-        // Le mot de passe du compte confirme que c'est bien son titulaire.
+        // The account password confirms that it is really its holder.
         blocking(move || store.export(&key, &password).map(|_| ()).map_err(message)).await?;
     }
     let value =
@@ -334,9 +334,9 @@ pub async fn server_key_save(
     .await
 }
 
-/// Remet la clé sur le serveur : depuis un fichier `.veldra-serveur` choisi
-/// (avec son mot de passe), ou depuis la copie de ce PC (`copy`). Renvoie
-/// rien si l'utilisateur a fermé la fenêtre de choix.
+/// Puts the key back on the server: from a chosen `.veldra-serveur` file
+/// (with its password), or from the copy on this PC (`copy`). Returns
+/// nothing if the user closed the choice window.
 #[tauri::command]
 pub async fn server_key_restore(
     password: String,

@@ -1,4 +1,4 @@
-//! Essais des plugins : archive, manifeste, fichiers.
+//! Plugin tests: archive, manifest, files.
 
 use super::*;
 use crate::shop::zip::{write, Archive};
@@ -22,7 +22,7 @@ fn zip(manifest: &[u8], compress: bool) -> Vec<u8> {
 }
 
 #[test]
-fn plugin_minimal_lu() {
+fn minimal_plugin_read() {
     for compress in [false, true] {
         let bytes = zip(&manifest(""), compress);
         let m = read_manifest(&bytes).unwrap();
@@ -69,7 +69,7 @@ fn manifests_refused() {
         r#","inconnu":true"#,
     ];
     for extra in bad {
-        // « format » en double : le JSON strict le refuse aussi.
+        // Duplicate "format": strict JSON refuses it too.
         assert!(
             read_manifest(&zip(&manifest(extra), false)).is_err(),
             "{extra}"
@@ -109,7 +109,7 @@ fn archives_refused() {
         false,
     );
     assert!(read_manifest(&back).is_err());
-    // Une bombe : un fichier qui grossit au-delà de la limite.
+    // A bomb: a file that grows beyond the limit.
     let huge = vec![0u8; (crate::shop::zip::MAX_ENTRY + 1) as usize];
     let bomb = write(
         &[
@@ -121,7 +121,7 @@ fn archives_refused() {
     );
     assert!(bomb.len() < 200_000);
     assert!(read_manifest(&bomb).is_err());
-    // Contenu abîmé : le CRC le voit.
+    // Damaged content: the CRC catches it.
     let mut broken = zip(&m, false);
     let at = broken.windows(6).position(|w| w == b"consol").unwrap();
     broken[at] = b'K';
@@ -172,8 +172,8 @@ fn root_folder_accepted() {
     assert!(read_manifest(&mixed).is_err());
 }
 
-/// Les exemples d'intégration de docs/exemples-plugins (#63) sont des
-/// plugins valides, permission « shares » comprise.
+/// The integration examples in docs/exemples-plugins (#63) are
+/// valid plugins, "shares" permission included.
 #[test]
 fn valid_integration_examples() {
     macro_rules! example {
@@ -228,8 +228,8 @@ fn valid_integration_examples() {
     let done = read_manifest(&example!("fin-de-telechargement")).unwrap();
     assert!(done.permissions.iter().any(|p| p == "shares"));
     assert!(!can_leak(&done.permissions));
-    // Jellyfin parle à internet et voit les téléchargements : jamais de
-    // mise à jour automatique.
+    // Jellyfin talks to the internet and sees the downloads: never an
+    // automatic update.
     let jellyfin = read_manifest(&example!("lecteur-jellyfin")).unwrap();
     assert!(can_leak(&jellyfin.permissions));
 }

@@ -1,15 +1,15 @@
-//! Preuve de travail : trouver un nonce tel que SHA-256(graine ‖ nonce)
-//! commence par un nombre donné de bits à zéro.
+//! Proof of work: find a nonce such that SHA-256(seed ‖ nonce)
+//! starts with a given number of zero bits.
 //!
-//! La graine est l'empreinte de ce qu'on protège, calculée une fois : le coût
-//! de la recherche ne dépend pas du poids du contenu, mais le nombre de bits
-//! exigé peut grandir avec ce poids (voir [`bits_for`]). Sert aux lettres au
-//! créateur et aux messages privés déposés chez un autre service.
+//! The seed is the fingerprint of what is being protected, computed once: the cost
+//! of the search does not depend on the weight of the content, but the number of bits
+//! required can grow with that weight (see [`bits_for`]). Used for letters to the
+//! creator and for private messages dropped at another service.
 
 use sha2::{Digest, Sha256};
 
-/// Bits exigés pour `bytes` octets : `base` jusqu'à `free` octets, puis un
-/// bit de plus à chaque doublement du poids, sans dépasser `max`.
+/// Bits required for `bytes` bytes: `base` up to `free` bytes, then one
+/// more bit for each doubling of the weight, without exceeding `max`.
 pub fn bits_for(bytes: usize, base: u32, max: u32, free: usize) -> u32 {
     let mut bits = base;
     let mut size = free;
@@ -20,8 +20,8 @@ pub fn bits_for(bytes: usize, base: u32, max: u32, free: usize) -> u32 {
     bits
 }
 
-/// Cherche le plus petit nonce trouvé sur tous les cœurs du processeur
-/// (16 au plus).
+/// Searches for the smallest nonce found across all processor cores
+/// (16 at most).
 pub fn mine(seed: &[u8; 32], bits: u32) -> u64 {
     let threads = std::thread::available_parallelism()
         .map(|n| n.get() as u64)
@@ -46,7 +46,7 @@ pub fn mine(seed: &[u8; 32], bits: u32) -> u64 {
     found.into_inner()
 }
 
-/// Vrai si `nonce` prouve `bits` bits de travail sur `seed`.
+/// True if `nonce` proves `bits` bits of work on `seed`.
 pub fn check(seed: &[u8; 32], nonce: u64, bits: u32) -> bool {
     leading_zeros(&digest(seed, nonce)) >= bits
 }

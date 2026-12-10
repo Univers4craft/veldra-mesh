@@ -1,10 +1,10 @@
-//! Plugins de la Boutique : une archive .zip qui contient `manifest.json`
-//! et au moins une page HTML (voir docs/PLUGINS.md).
+//! Shop plugins: a .zip archive containing `manifest.json`
+//! and at least one HTML page (see docs/PLUGINS.md).
 //!
-//! Le plugin tourne dans une iframe isolée de l'interface et ne parle à
-//! Veldra Mesh que par messages, selon les permissions de son manifeste.
-//! Ici, on vérifie seulement la forme : archive saine, manifeste strict,
-//! fichiers de types connus.
+//! The plugin runs in an iframe isolated from the interface and talks to
+//! Veldra Mesh only through messages, according to the permissions of its manifest.
+//! Here we only check the form: sound archive, strict manifest,
+//! files of known types.
 
 use std::collections::BTreeMap;
 
@@ -12,29 +12,29 @@ use serde::{Deserialize, Serialize};
 
 use super::zip::{path_ok, Archive};
 
-/// Poids maximal de l'archive d'un plugin.
+/// Maximum weight of a plugin archive.
 pub const MAX_PLUGIN: u64 = 8 * 1024 * 1024;
 pub const MANIFEST: &str = "manifest.json";
 pub const MAX_MANIFEST: u64 = 16 * 1024;
 pub const MAX_TITLE: usize = 30;
 
-/// Permissions qu'un plugin peut demander.
+/// Permissions a plugin can request.
 pub const PERMISSIONS: [&str; 9] = [
-    "menu",      // une page dans le menu de gauche
-    "home",      // une appli sur l'accueil
-    "theme",     // couleurs et arrondis du logiciel
-    "notify",    // petits messages en bas de l'écran
-    "storage",   // ses propres réglages, gardés sur ce PC
-    "catalogue", // lire le catalogue et ouvrir une fiche
-    "downloads", // voir les téléchargements, en proposer un (confirmé)
-    "internet",  // parler à des sites en https
-    "shares",    // l'état des partages (jamais leurs chemins)
+    "menu",      // a page in the left menu
+    "home",      // an app on the home page
+    "theme",     // colors and corner radii of the software
+    "notify",    // small messages at the bottom of the screen
+    "storage",   // its own settings, kept on this PC
+    "catalogue", // read the catalogue and open a listing
+    "downloads", // see downloads, propose one (confirmed)
+    "internet",  // talk to https sites
+    "shares",    // the state of shares (never their paths)
 ];
 
-/// Rubriques du menu où une page peut se placer.
+/// Menu sections where a page can be placed.
 pub const SECTIONS: [&str; 3] = ["discover", "files", "community"];
 
-/// Variables de l'apparence qu'un plugin `theme` peut changer.
+/// Appearance variables a `theme` plugin can change.
 pub const THEME_VARS: [&str; 12] = [
     "--color-primary",
     "--color-accent",
@@ -50,7 +50,7 @@ pub const THEME_VARS: [&str; 12] = [
     "--font-size-base",
 ];
 
-/// Extensions admises dans l'archive, avec le type servi à l'iframe.
+/// Extensions allowed in the archive, with the type served to the iframe.
 pub const FILE_TYPES: [(&str, &str); 21] = [
     ("html", "text/html; charset=utf-8"),
     ("htm", "text/html; charset=utf-8"),
@@ -75,7 +75,7 @@ pub const FILE_TYPES: [(&str, &str); 21] = [
     ("mp4", "video/mp4"),
 ];
 
-/// Type servi pour un chemin de l'archive, d'après son extension.
+/// Type served for an archive path, according to its extension.
 pub fn file_type(path: &str) -> Option<&'static str> {
     let ext = path.rsplit_once('.')?.1.to_ascii_lowercase();
     FILE_TYPES.iter().find(|(e, _)| *e == ext).map(|(_, m)| *m)
@@ -91,7 +91,7 @@ pub struct MenuEntry {
     pub title: String,
     #[serde(default = "default_section")]
     pub section: String,
-    /// Page affichée ; par défaut l'entrée du plugin.
+    /// Page displayed; by default the plugin entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
 }
@@ -149,9 +149,9 @@ fn title_ok(s: &str) -> bool {
     s.trim() == s && (1..=MAX_TITLE).contains(&n) && !s.chars().any(char::is_control)
 }
 
-/// Valeur admise pour une variable de l'apparence : couleur `#rgb`,
-/// `#rrggbb` ou `#rrggbbaa` ; longueur en `px` ou `rem` pour les arrondis
-/// et la taille du texte.
+/// Allowed value for an appearance variable: color `#rgb`,
+/// `#rrggbb` or `#rrggbbaa`; length in `px` or `rem` for corner radii
+/// and text size.
 pub fn theme_value_ok(var: &str, value: &str) -> bool {
     if var.starts_with("--color-") {
         let hex = value.strip_prefix('#').unwrap_or_default();
@@ -179,7 +179,7 @@ pub fn theme_value_ok(var: &str, value: &str) -> bool {
 }
 
 impl Manifest {
-    /// Règles du manifeste ; `has` dit si un fichier est dans l'archive.
+    /// Manifest rules; `has` says whether a file is in the archive.
     pub fn validate(&self, has: impl Fn(&str) -> bool) -> Result<(), &'static str> {
         if self.format != 1 {
             return Err("manifeste : « format » doit valoir 1");
@@ -253,7 +253,7 @@ impl Manifest {
     }
 }
 
-/// Lit et vérifie l'archive d'un plugin ; renvoie son manifeste.
+/// Reads and checks a plugin archive; returns its manifest.
 pub fn read_manifest(bytes: &[u8]) -> Result<Manifest, &'static str> {
     if bytes.is_empty() || bytes.len() as u64 > MAX_PLUGIN {
         return Err("archive vide ou trop lourde (8 Mo au plus)");
@@ -276,7 +276,7 @@ pub fn read_manifest(bytes: &[u8]) -> Result<Manifest, &'static str> {
     Ok(manifest)
 }
 
-/// Un fichier de l'archive d'un plugin, avec le type à servir.
+/// A file of a plugin archive, with the type to serve.
 pub fn read_file(bytes: &[u8], path: &str) -> Option<(&'static str, Vec<u8>)> {
     let mime = file_type(path)?;
     if !path_ok(path) {
@@ -290,9 +290,9 @@ pub fn read_file(bytes: &[u8], path: &str) -> Option<(&'static str, Vec<u8>)> {
 #[path = "plugin_tests.rs"]
 mod tests;
 
-/// Un plugin qui peut à la fois lire des données de l'utilisateur
-/// (catalogue, téléchargements, partages) et parler à internet pourrait les
-/// envoyer ailleurs : ses mises à jour ne s'installent jamais sans accord.
+/// A plugin that can both read user data
+/// (catalogue, downloads, shares) and talk to the internet could
+/// send it elsewhere: its updates are never installed without consent.
 pub fn can_leak<S: AsRef<str>>(permissions: &[S]) -> bool {
     let has = |p: &str| permissions.iter().any(|q| q.as_ref() == p);
     has("internet") && (has("catalogue") || has("downloads") || has("shares"))

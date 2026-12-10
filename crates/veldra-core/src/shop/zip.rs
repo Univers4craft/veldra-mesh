@@ -1,15 +1,15 @@
-//! Lecture d'une archive .zip de plugin, sans rien écrire sur le disque.
+//! Reading a plugin .zip archive, without writing anything to disk.
 //!
-//! Volontairement petite et stricte : fichiers « stockés » ou « deflate »
-//! seulement, pas de zip64, pas de chiffrement, tailles et nombre de
-//! fichiers bornés avant toute décompression (une bombe zip est refusée),
-//! chemins relatifs simples (jamais `..`, ni chemin absolu, ni `\`).
+//! Deliberately small and strict: "stored" or "deflate" files
+//! only, no zip64, no encryption, sizes and number of
+//! files bounded before any decompression (a zip bomb is refused),
+//! simple relative paths (never `..`, nor absolute path, nor `\`).
 
 use std::collections::BTreeMap;
 
-/// Fichiers au plus dans une archive.
+/// Maximum files in an archive.
 pub const MAX_ENTRIES: usize = 300;
-/// Taille d'un fichier une fois décompressé, et de tous ensemble.
+/// Size of a file once decompressed, and of all together.
 pub const MAX_ENTRY: u64 = 10 * 1024 * 1024;
 pub const MAX_TOTAL: u64 = 24 * 1024 * 1024;
 pub const MAX_PATH: usize = 200;
@@ -18,7 +18,7 @@ const EOCD: u32 = 0x0605_4b50;
 const CENTRAL: u32 = 0x0201_4b50;
 const LOCAL: u32 = 0x0403_4b50;
 
-/// Un fichier de l'archive, avant décompression.
+/// A file of the archive, before decompression.
 #[derive(Debug, Clone)]
 pub struct Entry {
     method: u16,
@@ -28,7 +28,7 @@ pub struct Entry {
     local_offset: u64,
 }
 
-/// Table des fichiers d'une archive (chemin → entrée).
+/// Table of the files of an archive (path → entry).
 #[derive(Debug, Clone)]
 pub struct Archive<'a> {
     bytes: &'a [u8],
@@ -43,8 +43,8 @@ fn u32_at(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
 
-/// Chemin admis : segments faits de lettres, chiffres, `.`, `_`, `-`, sans
-/// segment vide ni `.`/`..`.
+/// Allowed path: segments made of letters, digits, `.`, `_`, `-`, without
+/// empty segment or `.`/`..`.
 pub fn path_ok(path: &str) -> bool {
     !path.is_empty()
         && path.len() <= MAX_PATH
@@ -61,7 +61,7 @@ pub fn path_ok(path: &str) -> bool {
 impl<'a> Archive<'a> {
     pub fn parse(bytes: &'a [u8]) -> Result<Self, &'static str> {
         const BAD: &str = "archive .zip illisible";
-        // Fin du répertoire central : cherchée dans les 64 derniers Ko.
+        // End of the central directory: searched in the last 64 KB.
         let start = bytes.len().saturating_sub(22 + 65_535);
         let eocd = (start..bytes.len().saturating_sub(21))
             .rev()
@@ -105,7 +105,7 @@ impl<'a> Archive<'a> {
             }
             let name = std::str::from_utf8(name).map_err(|_| "nom de fichier illisible")?;
             if name.ends_with('/') || is_junk(name) {
-                continue; // dossier, ou fichier ajouté par le système
+                continue; // folder, or file added by the system
             }
             if !path_ok(name) {
                 return Err("nom de fichier refusé (lettres, chiffres, . _ - et / seulement)");
@@ -135,7 +135,7 @@ impl<'a> Archive<'a> {
         })
     }
 
-    /// Octets d'un fichier, décompressés et vérifiés (taille et CRC-32).
+    /// Bytes of a file, decompressed and verified (size and CRC-32).
     pub fn read(&self, path: &str) -> Result<Vec<u8>, &'static str> {
         const BAD: &str = "fichier de l'archive illisible";
         let e = self
@@ -163,7 +163,7 @@ impl<'a> Archive<'a> {
     }
 }
 
-/// Fichiers que macOS ou Windows glissent dans une archive : ignorés.
+/// Files that macOS or Windows slip into an archive: ignored.
 fn is_junk(name: &str) -> bool {
     let base = name.rsplit('/').next().unwrap_or(name);
     name.starts_with("__MACOSX/")
@@ -171,9 +171,9 @@ fn is_junk(name: &str) -> bool {
         || matches!(base, ".DS_Store" | "Thumbs.db" | "desktop.ini")
 }
 
-/// Une archive faite en compressant un dossier met tout dans ce dossier :
-/// s'il n'y a qu'un dossier de premier niveau et que `manifest.json` y est,
-/// on le retire des chemins.
+/// An archive made by compressing a folder puts everything in that folder:
+/// if there is only one top-level folder and `manifest.json` is in it,
+/// it is removed from the paths.
 fn strip_root(entries: BTreeMap<String, Entry>) -> BTreeMap<String, Entry> {
     if entries.contains_key("manifest.json") {
         return entries;
@@ -197,7 +197,7 @@ fn strip_root(entries: BTreeMap<String, Entry>) -> BTreeMap<String, Entry> {
         .collect()
 }
 
-/// CRC-32 (IEEE), celui des archives zip.
+/// CRC-32 (IEEE), the one of zip archives.
 pub fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &b in bytes {
@@ -213,8 +213,8 @@ pub fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
-/// Fabrique une archive (compressée en deflate si `compress`) : pour les
-/// essais et pour l'exemple de plugin.
+/// Builds an archive (compressed with deflate if `compress`): for
+/// tests and for the plugin example.
 pub fn write(files: &[(&str, &[u8])], compress: bool) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();
@@ -234,16 +234,16 @@ pub fn write(files: &[(&str, &[u8])], compress: bool) -> Vec<u8> {
                 h.extend(20u16.to_le_bytes());
             }
             h.extend(20u16.to_le_bytes()); // version
-            h.extend(0u16.to_le_bytes()); // drapeaux
+            h.extend(0u16.to_le_bytes()); // flags
             h.extend(method.to_le_bytes());
-            h.extend(0u32.to_le_bytes()); // heure et date
+            h.extend(0u32.to_le_bytes()); // time and date
             h.extend(crc.to_le_bytes());
             h.extend((data.len() as u32).to_le_bytes());
             h.extend((raw.len() as u32).to_le_bytes());
             h.extend((name.len() as u16).to_le_bytes());
-            h.extend(0u16.to_le_bytes()); // champ extra
+            h.extend(0u16.to_le_bytes()); // extra field
             if central {
-                h.extend([0u8; 10]); // commentaire, disque, attributs
+                h.extend([0u8; 10]); // comment, disk, attributes
                 h.extend(offset.to_le_bytes());
             }
             h.extend(name.as_bytes());

@@ -1,18 +1,18 @@
-//! Sauvegarde de la clé du serveur (Réglages › Serveur › Clé du serveur).
+//! Backup of the server key (Settings › Server › Server key).
 //!
-//! L'identité d'un relais tient dans quelques petits fichiers de son
-//! dossier de données (clés Iroh, de partage, d'import, de messagerie) et
-//! ses réglages. Le jeton de la connexion directe n'en fait pas partie : il
-//! est propre à chaque installation (celui du nouveau conteneur reste). Si le disque du NAS lâche, les
-//! remettre sur le nouveau suffit : les autres Veldra le reconnaissent comme
-//! avant, et ses fiches reviennent du réseau.
+//! The identity of a relay fits in a few small files of its
+//! data folder (Iroh, share, import and messaging keys) and
+//! its settings. The direct connection token is not part of it: it
+//! is specific to each installation (the new container keeps its own). If the NAS disk fails,
+//! putting them back on the new one is enough: other Veldra instances recognize it as
+//! before, and its listings come back from the network.
 //!
-//! - Fichier `.veldra-serveur` : chiffré par un mot de passe (Argon2id puis
-//!   XChaCha20-Poly1305, comme la sauvegarde du profil).
-//! - Entre le conteneur et l'application (connexion directe, en HTTP sur le
-//!   réseau local), les clés voyagent chiffrées avec une clé tirée du jeton
-//!   du conteneur (HKDF), que seuls les deux connaissent. Par SSH, le canal
-//!   est déjà chiffré.
+//! - `.veldra-serveur` file: encrypted by a password (Argon2id then
+//!   XChaCha20-Poly1305, like the profile backup).
+//! - Between the container and the app (direct connection, over HTTP on the
+//!   local network), the keys travel encrypted with a key derived from the
+//!   container token (HKDF), which only the two know. Over SSH, the channel
+//!   is already encrypted.
 
 use std::collections::BTreeMap;
 
@@ -31,7 +31,7 @@ use crate::vault::{derive_key, KdfParams};
 pub const FORMAT: &str = "veldra-mesh-cle-serveur";
 pub const VERSION: u32 = 1;
 pub const EXTENSION: &str = "veldra-serveur";
-/// Fichiers du dossier de données qui font l'identité du serveur.
+/// Files of the data folder that make up the identity of the server.
 pub const FILES: [&str; 5] = [
     "iroh-key",
     "share-key",
@@ -52,22 +52,22 @@ pub enum KeyError {
     Empty,
 }
 
-/// Les fichiers d'identité d'un serveur.
+/// The identity files of a server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServerKeys {
     pub created_at: u64,
-    /// Nom ou adresse du serveur, pour s'y retrouver.
+    /// Name or address of the server, to tell it apart.
     #[serde(default)]
     pub host: String,
-    /// Empreinte courte (« 5A7B·91C2·E04F·3D18 »).
+    /// Short fingerprint ("5A7B·91C2·E04F·3D18").
     #[serde(default)]
     pub fingerprint: String,
-    /// Nom du fichier → contenu en base64.
+    /// File name → content in base64.
     pub files: BTreeMap<String, String>,
 }
 
 impl ServerKeys {
-    /// Garde seulement les fichiers permis, de taille raisonnable.
+    /// Keeps only the allowed files, of reasonable size.
     pub fn checked(mut self) -> Result<Self, KeyError> {
         self.files.retain(|name, content| {
             FILES.contains(&name.as_str())
@@ -83,14 +83,14 @@ impl ServerKeys {
         Ok(self)
     }
 
-    /// Contenu d'un fichier.
+    /// Content of a file.
     pub fn file(&self, name: &str) -> Option<Vec<u8>> {
         B64.decode(self.files.get(name)?.as_bytes()).ok()
     }
 }
 
-/// Empreinte lisible d'un serveur : les 8 premiers octets du SHA-256 de ses
-/// clés, en 4 groupes.
+/// Readable fingerprint of a server: the first 8 bytes of the SHA-256 of its
+/// keys, in 4 groups.
 pub fn fingerprint(files: &BTreeMap<String, String>) -> String {
     use sha2::Digest;
     let mut h = Sha256::new();
@@ -116,7 +116,7 @@ struct Sealed {
     data: String,
 }
 
-/// Chiffre les clés par un mot de passe : contenu du fichier `.veldra-serveur`.
+/// Encrypts the keys with a password: content of the `.veldra-serveur` file.
 pub fn seal(keys: &ServerKeys, password: &str, kdf: KdfParams) -> Result<Vec<u8>, KeyError> {
     let mut salt = [0u8; 16];
     OsRng.fill_bytes(&mut salt);
@@ -134,7 +134,7 @@ pub fn seal(keys: &ServerKeys, password: &str, kdf: KdfParams) -> Result<Vec<u8>
     .map_err(|_| KeyError::Format)
 }
 
-/// Ouvre un fichier `.veldra-serveur`.
+/// Opens a `.veldra-serveur` file.
 pub fn open(raw: &[u8], password: &str) -> Result<ServerKeys, KeyError> {
     let sealed: Sealed = serde_json::from_slice(raw).map_err(|_| KeyError::Format)?;
     if sealed.format != FORMAT || sealed.version != VERSION {
@@ -148,7 +148,7 @@ pub fn open(raw: &[u8], password: &str) -> Result<ServerKeys, KeyError> {
         .checked()
 }
 
-/// Clé de transport tirée du jeton de la connexion directe.
+/// Transport key derived from the direct connection token.
 fn token_key(token: &str) -> Zeroizing<[u8; 32]> {
     let mut out = Zeroizing::new([0u8; 32]);
     Hkdf::<Sha256>::new(Some(b"veldra-mesh connexion directe"), token.as_bytes())
@@ -157,7 +157,7 @@ fn token_key(token: &str) -> Zeroizing<[u8; 32]> {
     out
 }
 
-/// Chiffre des clés pour la connexion directe : `{ "nonce", "data" }`.
+/// Encrypts keys for the direct connection: `{ "nonce", "data" }`.
 pub fn seal_for_transport(keys: &ServerKeys, token: &str) -> Result<serde_json::Value, KeyError> {
     let plain = Zeroizing::new(serde_json::to_vec(keys).map_err(|_| KeyError::Format)?);
     let (nonce, data) = encrypt(&token_key(token), &plain)?;
@@ -173,8 +173,8 @@ pub fn open_from_transport(value: &serde_json::Value, token: &str) -> Result<Ser
         .checked()
 }
 
-/// Comme [`seal_for_transport`], pour n'importe quel contenu (compte de la
-/// page web…).
+/// Like [`seal_for_transport`], for any content (web page
+/// account...).
 pub fn seal_bytes_for_transport(plain: &[u8], token: &str) -> Result<serde_json::Value, KeyError> {
     let (nonce, data) = encrypt(&token_key(token), plain)?;
     Ok(serde_json::json!({ "nonce": nonce, "data": data }))
@@ -251,7 +251,7 @@ mod tests {
         assert!(!String::from_utf8_lossy(&raw).contains("NAS-Salon"));
         let back = open(&raw, "motdepasse123").unwrap();
         assert_eq!(back.host, "NAS-Salon");
-        // Les noms de fichier hors liste sont écartés.
+        // File names outside the list are discarded.
         assert!(!back.files.contains_key("../etc/passwd"));
         assert_eq!(back.file("iroh-key").unwrap(), vec![7u8; 32]);
         assert_eq!(open(&raw, "autre").unwrap_err(), KeyError::Decrypt);

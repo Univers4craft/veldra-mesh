@@ -1,6 +1,6 @@
-//! Commandes d'authentification appelées par l'interface. Elles orchestrent
-//! seulement : les règles vivent dans `veldra-core`. Argon2id et le trousseau
-//! sont lents ou bloquants par conception, d'où `spawn_blocking`.
+//! Authentication commands called by the interface. They only orchestrate:
+//! the rules live in `veldra-core`. Argon2id and the keychain
+//! are slow or blocking by design, hence `spawn_blocking`.
 
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ use crate::state::AppState;
 pub struct SessionInfo {
     pseudo: String,
     fingerprint: String,
-    /// Renseigné si « Se souvenir de moi » n'a pas pu être enregistré.
+    /// Set if "Remember me" could not be saved.
     #[serde(skip_serializing_if = "Option::is_none")]
     remember_error: Option<String>,
 }
@@ -44,7 +44,7 @@ pub fn message(e: ProfileError) -> String {
 
 pub const LOCKED: &str = "État verrouillé.";
 
-/// Exécute un travail bloquant hors du fil de l'interface.
+/// Runs blocking work off the interface thread.
 pub async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> CommandResult<T> + Send + 'static,
 ) -> CommandResult<T> {
@@ -53,7 +53,7 @@ pub async fn blocking<T: Send + 'static>(
         .map_err(|_| "Erreur interne.".to_owned())?
 }
 
-/// Session ouverte, ou session mémorisée (« Se souvenir de moi ») rouverte.
+/// Open session, or remembered session ("Remember me") reopened.
 #[tauri::command]
 pub async fn auth_state(state: State<'_, AppState>) -> CommandResult<AuthState> {
     let has_session = state.session.lock().map_err(|_| LOCKED)?.is_some();
@@ -123,11 +123,11 @@ pub async fn login(
     Ok(info)
 }
 
-/// Se déconnecter oublie aussi la session mémorisée.
+/// Logging out also forgets the remembered session.
 #[tauri::command]
 pub async fn logout(state: State<'_, AppState>) -> CommandResult<()> {
-    // Les autres voient tout de suite qu'on n'est plus là ; le courrier
-    // continue d'arriver dans la boîte.
+    // Others see right away that we are gone; mail
+    // keeps arriving in the mailbox.
     let _ = crate::messaging::messaging_heartbeat(false, state.clone()).await;
     *state.session.lock().map_err(|_| LOCKED)? = None;
     let (secrets, remembered) = (Arc::clone(&state.secrets), Arc::clone(&state.remembered));
@@ -144,8 +144,8 @@ pub async fn network_status(state: State<'_, AppState>) -> CommandResult<NetStat
     Ok(state.service.status())
 }
 
-/// Installe la session ; si demandé, la confie au trousseau du système.
-/// Un trousseau indisponible n'empêche pas la connexion.
+/// Installs the session; if requested, entrusts it to the system keychain.
+/// An unavailable keychain does not prevent login.
 pub async fn open_session(
     state: &State<'_, AppState>,
     session: Session,
@@ -160,9 +160,9 @@ pub async fn open_session(
     Ok(info)
 }
 
-/// Redonne au service la réservation du pseudo à chaque ouverture de
-/// session : les comptes créés avant la réservation sur le réseau, ou quand
-/// le service était absent, sont ainsi protégés eux aussi.
+/// Gives the service back the username reservation at each session
+/// opening: accounts created before network reservation, or when
+/// the service was absent, are thus protected too.
 fn reserve_pseudo(session: &Session) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

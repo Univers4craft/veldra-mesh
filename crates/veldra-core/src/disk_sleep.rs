@@ -1,22 +1,22 @@
-//! Veille des disques (relais sur NAS ou petit serveur, Réglages › Serveur) :
-//! le relais regroupe son travail sur le disque en une courte séance toutes
-//! les `every_hours` heures, pour que les disques puissent s'endormir entre
-//! deux. Le service lui-même est dans `veldrad` (module `veille`).
+//! Disk sleep (relay on a NAS or small server, Settings › Server):
+//! the relay groups its work on the disk into one short session every
+//! `every_hours` hours, so that the disks can sleep between
+//! two. The service itself is in `veldrad` (module `disk_sleep`).
 
 use serde::{Deserialize, Serialize};
 
-/// Écarts proposés entre deux séances, en heures.
+/// Offered intervals between two sessions, in hours.
 pub const HOURS: [u8; 7] = [1, 2, 3, 4, 6, 12, 24];
 const DEFAULT_HOURS: u8 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DiskSleep {
-    /// Désactivée par défaut : le relais travaille au fil de l'eau.
+    /// Disabled by default: the relay works continuously.
     pub active: bool,
     pub every_hours: u8,
-    /// Vrai : les torrents restent partagés entre deux séances (un
-    /// téléchargement réveille le disque). Faux : partage en pause.
+    /// True: torrents stay shared between two sessions (a
+    /// download wakes the disk). False: sharing is paused.
     pub seed_between: bool,
 }
 

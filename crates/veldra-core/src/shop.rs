@@ -1,13 +1,13 @@
-//! Boutique : fonds d'écran et vitrines de logiciels publiés par les
-//! utilisateurs de Veldra Mesh (voir docs/SHOP.md).
+//! Shop: wallpapers and software showcases published by
+//! Veldra Mesh users (see docs/SHOP.md).
 //!
-//! Un article est signé par la clé de partage de son auteur, comme une
-//! fiche. Son contenu, le paquet, voyage à part et se vérifie par son
-//! SHA-256 puis par sa signature binaire (`check_package`) : un fond n'est
-//! jamais du SVG ni du HTML, il n'exécute rien. Un logiciel n'est qu'une
-//! vitrine (texte brut, captures, lien magnet) : rien ne s'y exécute.
-//! Un plugin est une archive .zip (manifeste + pages) que l'interface fait
-//! tourner dans une iframe isolée, avec les permissions qu'il déclare.
+//! An item is signed by the share key of its author, like a
+//! listing. Its content, the package, travels separately and is verified by its
+//! SHA-256 then by its binary signature (`check_package`): a background is
+//! never SVG or HTML, it executes nothing. A software item is only a
+//! showcase (plain text, screenshots, magnet link): nothing runs in it.
+//! A plugin is a .zip archive (manifest + pages) that the interface runs
+//! in an isolated iframe, with the permissions it declares.
 
 use serde::{Deserialize, Serialize};
 
@@ -52,7 +52,7 @@ impl Form {
         serde_json::from_value(serde_json::Value::String(value.to_owned())).ok()
     }
 
-    /// Types MIME admis pour le paquet de cette forme.
+    /// MIME types allowed for the package of this form.
     pub fn mimes(self) -> &'static [&'static str] {
         match self {
             Form::Image | Form::Software => &IMAGE_MIMES,
@@ -63,7 +63,7 @@ impl Form {
         }
     }
 
-    /// Taille maximale du paquet.
+    /// Maximum size of the package.
     pub fn max_size(self) -> u64 {
         match self {
             Form::Scene => MAX_SCENE,
@@ -76,7 +76,7 @@ impl Form {
 
 const IMAGE_MIMES: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
 
-/// Types qu'un fichier de la Boutique peut avoir une fois servi à la page.
+/// Types a Shop file can have once served to the page.
 pub const SERVABLE_MIMES: [&str; 6] = [
     "image/png",
     "image/jpeg",
@@ -105,20 +105,20 @@ pub struct ItemBody {
     pub publisher: String,
     pub publisher_name: String,
     pub published_at: u64,
-    /// Plugin seulement : permissions demandées (celles du manifeste).
+    /// Plugin only: requested permissions (those of the manifest).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<String>,
-    /// Logiciel seulement : lien magnet du contenu.
+    /// Software only: magnet link of the content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magnet: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub platforms: Vec<String>,
     #[serde(default, skip_serializing_if = "is_empty_str")]
     pub software_version: String,
-    /// Empreinte du fichier principal, affichée pour vérification.
+    /// Fingerprint of the main file, displayed for verification.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_sha256: Option<String>,
-    /// SHA-256 des captures d'écran (paquets image).
+    /// SHA-256 of the screenshots (image packages).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub screenshots: Vec<String>,
 }
@@ -130,7 +130,7 @@ pub struct Item {
     pub signature: String,
 }
 
-/// Identifiant d'un nouvel article : 16 octets au hasard, en hexadécimal.
+/// Identifier of a new item: 16 random bytes, in hexadecimal.
 pub fn new_id() -> String {
     use rand_core::{OsRng, RngCore};
     let mut bytes = [0u8; 16];
@@ -282,7 +282,7 @@ impl ItemBody {
 }
 
 impl ItemBody {
-    /// Un plugin : version du manifeste et permissions, rien d'autre.
+    /// A plugin: manifest version and permissions, nothing else.
     fn validate_plugin(&self) -> Result<(), &'static str> {
         let extra = self.magnet.is_some()
             || !self.platforms.is_empty()
@@ -313,8 +313,8 @@ impl ItemBody {
         Ok(())
     }
 
-    /// L'archive reçue est bien celle que l'article annonce : même version
-    /// et mêmes permissions que son manifeste.
+    /// The received archive is indeed the one the item announces: same version
+    /// and same permissions as its manifest.
     pub fn matches_plugin(&self, manifest: &plugin::Manifest) -> bool {
         self.form == Form::Plugin
             && manifest.version == self.software_version
@@ -323,7 +323,7 @@ impl ItemBody {
 }
 
 impl Item {
-    /// Forme et signature : à appeler sur tout article reçu.
+    /// Form and signature: to be called on every received item.
     pub fn verify(&self) -> bool {
         self.body.validate().is_ok()
             && serde_json::to_vec(&self.body)

@@ -1,6 +1,6 @@
-//! Trousseau du système (Secret Service, Windows, macOS) derrière
-//! l'interface `SecretStore`.
-//! Les appels sont bloquants : on les fait toujours hors du fil principal.
+//! System keychain (Secret Service, Windows, macOS) behind
+//! the `SecretStore` interface.
+//! Calls are blocking: they are always made off the main thread.
 
 use crate::paths::APP_ID;
 use crate::secrets::{SecretError, SecretStore};
@@ -14,8 +14,8 @@ fn entry(key: &str) -> Result<keyring::Entry, SecretError> {
     keyring::Entry::new(APP_ID, key).map_err(|e| SecretError(e.to_string()))
 }
 
-/// Relais sur un serveur (Réglages › Serveur) : aucun trousseau de bureau,
-/// on n'essaie même pas de le joindre.
+/// Relay on a server (Settings › Server): no desktop keychain,
+/// we do not even try to reach it.
 fn relay() -> bool {
     std::env::var_os("VELDRA_RELAIS").is_some()
 }

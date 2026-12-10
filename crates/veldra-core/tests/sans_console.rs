@@ -1,9 +1,9 @@
-//! Aucun programme externe lancé sans `veldra_core::process::command`.
+//! No external program launched without `veldra_core::process::command`.
 //!
-//! Sous Windows, un `Command::new` oublié ouvre une fenêtre de console à
-//! chaque lancement : des fenêtres qui clignotent toutes les minutes. Ce test
-//! relit les sources de l'appli, du service et des crates, et refuse tout
-//! `Command::new` en dehors de `process.rs`.
+//! On Windows, a forgotten `Command::new` opens a console window on
+//! each launch: windows flashing every minute. This test
+//! re-reads the sources of the app, the service and the crates, and rejects any
+//! `Command::new` outside `process.rs`.
 
 use std::path::{Path, PathBuf};
 
@@ -49,7 +49,7 @@ fn no_command_new_outside_process() {
     }
     assert!(
         found.is_empty(),
-        "utilisez veldra_core::process::command (pas de fenêtre de console sous Windows) :\n{}",
+        "use veldra_core::process::command (no console window on Windows):\n{}",
         found.join("\n")
     );
 }

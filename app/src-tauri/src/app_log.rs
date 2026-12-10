@@ -1,21 +1,21 @@
-//! Journal du client graphique (`journal-veldra.txt` dans le dossier de
-//! données) : démarrage, icône de la barre, fermeture et plantages. Sous
-//! Windows, sans console, c'est la seule trace quand la fenêtre ou l'icône
-//! ne s'ouvre pas. Rien de personnel n'y est écrit.
+//! Log of the graphical client (`journal-veldra.txt` in the data
+//! folder): startup, tray icon, shutdown and crashes. On
+//! Windows, without a console, it is the only trace when the window or the icon
+//! does not open. Nothing personal is written in it.
 
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Au-delà, le journal repart de zéro (l'ancien est gardé en `.1`).
+/// Beyond that, the log starts again from zero (the old one is kept as `.1`).
 const MAX_BYTES: u64 = 512 * 1024;
 
 fn file() -> PathBuf {
     veldra_core::paths::data_dir().join("journal-veldra.txt")
 }
 
-/// Ajoute une ligne horodatée (secondes depuis 1970) avec le numéro du processus.
+/// Adds a timestamped line (seconds since 1970) with the process number.
 pub fn write(message: &str) {
     let path = file();
     if let Some(dir) = path.parent() {
@@ -34,7 +34,7 @@ pub fn write(message: &str) {
     let _ = writeln!(f, "{now} [{}] {message}", std::process::id());
 }
 
-/// Les plantages vont aussi au journal.
+/// Crashes also go to the log.
 pub fn catch_panics() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

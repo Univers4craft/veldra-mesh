@@ -1,5 +1,5 @@
-//! Météo pour l'application du bureau : Open-Meteo, sans clé ni compte.
-//! Seule la ville tapée par l'utilisateur est envoyée, rien n'est gardé.
+//! Weather for the desktop app: Open-Meteo, with no key or account.
+//! Only the city typed by the user is sent, nothing is kept.
 
 use serde_json::{json, Value};
 

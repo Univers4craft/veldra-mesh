@@ -1,6 +1,6 @@
-//! « Générer un .torrent » depuis une fiche : le service fabrique le
-//! fichier (voir `service/src/torrent/export.rs`), on l'enregistre ici où
-//! l'utilisateur le choisit.
+//! "Generate a .torrent" from a listing: the service builds the
+//! file (see `service/src/torrent/export.rs`), and it is saved here where
+//! the user chooses.
 
 use base64::Engine as _;
 use serde_json::{json, Value};
@@ -9,10 +9,10 @@ use tauri_plugin_dialog::DialogExt;
 use crate::commands::{blocking, CommandResult};
 use crate::proxy::service;
 
-/// À rappeler tant que la réponse est `{"state":"recherche"}`. Quand le
-/// fichier est prêt, ouvre « Enregistrer sous » : `{"state":"enregistre",
-/// "path":…}` ou `{"state":"annule"}`. Les erreurs du service
-/// (`{"state":"erreur","code":…}`) passent telles quelles.
+/// To call again as long as the answer is `{"state":"recherche"}`. When the
+/// file is ready, opens "Save as": `{"state":"enregistre",
+/// "path":…}` or `{"state":"annule"}`. Service errors
+/// (`{"state":"erreur","code":…}`) pass through unchanged.
 #[tauri::command]
 pub async fn torrent_file(app: tauri::AppHandle, magnet: String) -> CommandResult<Value> {
     let reply = service(
@@ -53,7 +53,7 @@ pub async fn torrent_file(app: tauri::AppHandle, magnet: String) -> CommandResul
     .await
 }
 
-/// Nom de fichier sûr sous Windows comme sous Linux.
+/// File name safe on Windows as well as on Linux.
 fn safe_name(name: &str) -> String {
     let cleaned: String = name
         .chars()

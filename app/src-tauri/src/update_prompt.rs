@@ -1,8 +1,8 @@
-//! Mise à jour en attente : une nouvelle version a été installée à côté de
-//! la fenêtre (de pair à pair, ou par l'outil de développement), mais la
-//! fenêtre tourne encore sur l'ancienne. L'interface demande alors s'il faut
-//! redémarrer ; à la fermeture, la nouvelle version est prête pour la
-//! prochaine ouverture et le service est relancé dessus.
+//! Pending update: a new version has been installed next to
+//! the window (peer to peer, or by the development tool), but the
+//! window still runs on the old one. The interface then asks whether to
+//! restart; on closing, the new version is ready for the
+//! next opening and the service is restarted on it.
 
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -14,14 +14,14 @@ use veldra_core::release;
 
 use crate::commands::{blocking, CommandResult};
 
-/// Dernière lecture de `veldrad build-id`, avec la taille et la date du
-/// fichier lu : tant qu'il n'a pas changé, inutile de relancer `veldrad`.
+/// Last read of `veldrad build-id`, with the size and date of the
+/// file read: as long as it has not changed, no need to run `veldrad` again.
 static LAST_READ: Mutex<Option<(u64, SystemTime, Option<u64>)>> = Mutex::new(None);
 
-/// Numéro de la version installée sur le disque (`veldrad build-id`).
+/// Number of the version installed on disk (`veldrad build-id`).
 ///
-/// L'interface pose la question toutes les minutes : `veldrad` n'est relancé
-/// que si son fichier a changé (nouvelle version installée).
+/// The interface asks every minute: `veldrad` is only run again
+/// if its file has changed (new version installed).
 fn installed_build() -> Option<u64> {
     let exe = crate::service::service_exe()?;
     let meta = std::fs::metadata(&exe).ok()?;
@@ -47,14 +47,14 @@ fn read_build(exe: &std::path::Path) -> Option<u64> {
     String::from_utf8_lossy(&out.stdout).trim().parse().ok()
 }
 
-/// Vrai si une version plus récente que celle de la fenêtre est installée.
+/// True if a version more recent than the window's is installed.
 pub fn pending() -> bool {
     let current = release::current_build();
     current > 0 && installed_build().is_some_and(|b| b > current)
 }
 
-/// Exécutable de l'application installée (le chemin de la fenêtre en cours
-/// peut désigner l'ancien fichier, déjà remplacé).
+/// Executable of the installed application (the path of the current window
+/// may point to the old file, already replaced).
 pub(crate) fn installed_app() -> Option<PathBuf> {
     let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
     let name = if cfg!(windows) {
@@ -78,7 +78,7 @@ pub async fn update_pending() -> CommandResult<Value> {
     .await
 }
 
-/// Ferme la fenêtre et rouvre la nouvelle version.
+/// Closes the window and reopens the new version.
 #[tauri::command]
 pub fn update_restart(app: tauri::AppHandle) -> CommandResult<()> {
     let exe = installed_app().ok_or("Nouvelle version introuvable.")?;
@@ -90,10 +90,10 @@ pub fn update_restart(app: tauri::AppHandle) -> CommandResult<()> {
     Ok(())
 }
 
-/// Nouvelle fenêtre lancée par `update_restart`. L'ancienne tient encore
-/// son port un instant : sans `VELDRA_RELANCE`, la nouvelle la croirait
-/// toujours ouverte et s'arrêterait aussitôt, et plus rien ne tournerait
-/// (ni fenêtre, ni icône de la barre) après la mise à jour.
+/// New window launched by `update_restart`. The old one still holds
+/// its port for a moment: without `VELDRA_RELANCE`, the new one would think it
+/// still open and would stop right away, and nothing would be running
+/// (neither window nor tray icon) after the update.
 fn relaunch_command(exe: PathBuf) -> std::process::Command {
     let mut command = veldra_core::process::command(exe);
     command
@@ -104,8 +104,8 @@ fn relaunch_command(exe: PathBuf) -> std::process::Command {
     command
 }
 
-/// Le service se relance seul après une mise à jour ; s'il tourne encore sur
-/// une version plus ancienne que celle installée, on le relance ici.
+/// The service restarts by itself after an update; if it still runs on
+/// a version older than the installed one, it is restarted here.
 pub fn restart_service_if_old() {
     let Some(installed) = installed_build() else {
         return;

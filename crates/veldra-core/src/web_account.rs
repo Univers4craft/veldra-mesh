@@ -1,46 +1,46 @@
-//! Compte de la page web du serveur (Docker, NAS) : le même pseudo et le
-//! même mot de passe que l'application, repris tout seuls.
+//! Account of the server web page (Docker, NAS): the same username and
+//! password as the app, picked up automatically.
 //!
-//! Le mot de passe ne quitte jamais l'application ni le navigateur.
-//! L'application tire du mot de passe une clé (PBKDF2-HMAC-SHA256, sel
-//! aléatoire) et n'envoie au serveur que cette clé, le sel et le pseudo.
-//! Pour se connecter, le navigateur refait le même calcul et renvoie une
-//! preuve : HMAC(clé, défi), le défi étant tiré par le serveur à chaque
-//! essai. Le serveur ne voit donc jamais le mot de passe, et une preuve
-//! interceptée ne resert pas.
+//! The password never leaves the app or the browser.
+//! The app derives a key from the password (PBKDF2-HMAC-SHA256, random
+//! salt) and sends the server only that key, the salt and the username.
+//! To log in, the browser redoes the same computation and sends back a
+//! proof: HMAC(key, challenge), the challenge being drawn by the server on each
+//! attempt. The server therefore never sees the password, and an
+//! intercepted proof cannot be reused.
 //!
-//! PBKDF2 plutôt qu'Argon2id : la page web est servie en HTTP sur le réseau
-//! local, où le navigateur n'offre pas WebCrypto ; le calcul est fait en
-//! JavaScript simple (js/web/pbkdf2.js), qui doit donner le même résultat.
+//! PBKDF2 rather than Argon2id: the web page is served over HTTP on the local
+//! network, where the browser does not offer WebCrypto; the computation is done in
+//! plain JavaScript (js/web/pbkdf2.js), which must give the same result.
 
 use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// Tours de PBKDF2 : environ une seconde dans un navigateur.
+/// PBKDF2 rounds: about one second in a browser.
 pub const ITERATIONS: u32 = 200_000;
-/// Limites acceptées par le serveur (compte envoyé par l'application).
+/// Limits accepted by the server (account sent by the app).
 const MIN_ITERATIONS: u32 = 100_000;
 const MAX_ITERATIONS: u32 = 2_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WebAccount {
     pub pseudo: String,
-    /// Empreinte du compte (affichée dans l'interface, comme dans l'appli).
+    /// Account fingerprint (shown in the interface, as in the app).
     #[serde(default)]
     pub fingerprint: String,
-    /// Sel, en hexadécimal.
+    /// Salt, in hexadecimal.
     pub salt: String,
     pub iterations: u32,
-    /// Clé tirée du mot de passe, en hexadécimal. Elle ne permet que de se
-    /// connecter à la page web ; elle ne redonne pas le mot de passe.
+    /// Key derived from the password, in hexadecimal. It only allows logging
+    /// in to the web page; it does not give the password back.
     pub key: String,
-    /// Date (secondes) : le serveur garde le compte le plus récent.
+    /// Date (seconds): the server keeps the most recent account.
     pub set_at: u64,
 }
 
 impl WebAccount {
-    /// Compte à envoyer au serveur, avec un sel neuf.
+    /// Account to send to the server, with a fresh salt.
     pub fn new(pseudo: &str, fingerprint: &str, password: &str, now: u64) -> Self {
         let mut salt = [0u8; 16];
         OsRng.fill_bytes(&mut salt);
@@ -55,7 +55,7 @@ impl WebAccount {
         }
     }
 
-    /// Le compte est complet et raisonnable.
+    /// The account is complete and reasonable.
     pub fn valid(&self) -> bool {
         let pseudo = self.pseudo.chars().count();
         (1..=64).contains(&pseudo)
@@ -64,7 +64,7 @@ impl WebAccount {
             && (MIN_ITERATIONS..=MAX_ITERATIONS).contains(&self.iterations)
     }
 
-    /// Vérifie la preuve du navigateur pour ce défi (hexadécimal).
+    /// Checks the browser's proof for this challenge (hexadecimal).
     pub fn check(&self, challenge: &str, proof: &str) -> bool {
         let (Ok(key), Ok(proof)) = (hex::decode(&self.key), hex::decode(proof)) else {
             return false;
@@ -78,13 +78,13 @@ impl WebAccount {
                 == 0
     }
 
-    /// Ce que le serveur dit du compte, sans la clé.
+    /// What the server says about the account, without the key.
     pub fn public(&self) -> serde_json::Value {
         serde_json::json!({ "pseudo": self.pseudo, "fingerprint": self.fingerprint, "set_at": self.set_at })
     }
 }
 
-/// Preuve du navigateur : HMAC(clé, défi), en hexadécimal.
+/// Browser proof: HMAC(key, challenge), in hexadecimal.
 pub fn proof(key: &[u8], challenge: &str) -> String {
     hex::encode(hmac(key, challenge.as_bytes()))
 }
@@ -110,7 +110,7 @@ pub fn hmac(key: &[u8], message: &[u8]) -> [u8; 32] {
     outer.chain_update(i).finalize().into()
 }
 
-/// PBKDF2-HMAC-SHA256 (RFC 8018), une clé de 32 octets.
+/// PBKDF2-HMAC-SHA256 (RFC 8018), one 32-byte key.
 pub fn pbkdf2(password: &[u8], salt: &[u8], iterations: u32) -> [u8; 32] {
     let (inner, outer) = pads(password);
     let mac = |data: &[u8]| -> [u8; 32] {
@@ -136,12 +136,12 @@ mod tests {
 
     #[test]
     fn pbkdf2_rfc7914() {
-        // RFC 7914 §11 : PBKDF2-HMAC-SHA256("passwd", "salt", 1).
+        // RFC 7914 §11: PBKDF2-HMAC-SHA256("passwd", "salt", 1).
         assert_eq!(
             hex::encode(pbkdf2(b"passwd", b"salt", 1)),
             "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc"
         );
-        // 2 tours (même valeur que hashlib.pbkdf2_hmac de Python).
+        // 2 rounds (same value as Python's hashlib.pbkdf2_hmac).
         assert_eq!(
             hex::encode(pbkdf2(b"password", b"salt", 2)),
             "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43"
@@ -158,12 +158,12 @@ mod tests {
             a.iterations,
         );
         assert!(a.check("defi-1", &proof(&key, "defi-1")));
-        assert!(!a.check("defi-2", &proof(&key, "defi-1")), "autre défi");
+        assert!(!a.check("defi-2", &proof(&key, "defi-1")), "other challenge");
         let wrong = pbkdf2(b"autre", &hex::decode(&a.salt).unwrap(), a.iterations);
         assert!(!a.check("defi-1", &proof(&wrong, "defi-1")));
         assert!(
             !a.public().to_string().contains(&a.key),
-            "la clé ne sort pas"
+            "the key does not leak"
         );
     }
 

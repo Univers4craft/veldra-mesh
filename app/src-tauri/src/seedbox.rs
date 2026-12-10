@@ -1,5 +1,5 @@
-//! Relais vers les routes `/v1/seedbox` du service. Le mot de passe passe
-//! une seule fois, à l'enregistrement : le service le range dans le trousseau.
+//! Relay to the `/v1/seedbox` routes of the service. The password goes through
+//! only once, at registration: the service stores it in the keychain.
 
 use std::time::Duration;
 
@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use crate::commands::CommandResult;
 use crate::proxy::{service, service_timeout};
 
-/// La seedbox est sur Internet : on lui laisse plus de temps qu'au service.
+/// The seedbox is on the Internet: it is given more time than the service.
 const SEEDBOX_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[tauri::command]
@@ -73,7 +73,7 @@ pub async fn seedbox_unpublish(hash: String) -> CommandResult<Value> {
     service("DELETE", format!("/v1/seedbox/publier/{hash}"), None).await
 }
 
-// « Où télécharger » : réglage, test et envoi au logiciel torrent de ce PC.
+// "Where to download": setting, test and sending to the torrent software of this PC.
 
 #[tauri::command]
 pub async fn destination_get() -> CommandResult<Value> {

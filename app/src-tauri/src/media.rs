@@ -1,12 +1,12 @@
-//! Schéma d'adresse `media://localhost/<empreinte>/<n>`
-//! (`http://media.localhost/…` sous Windows) : fichiers des
-//! téléchargements pour la visionneuse close et la lecture pendant le
-//! téléchargement. Les octets viennent du service par morceaux (`Range`),
-//! le moteur faisant venir en priorité les passages demandés.
+//! Address scheme `media://localhost/<fingerprint>/<n>`
+//! (`http://media.localhost/…` on Windows): files of the
+//! downloads for the closed viewer and for playback during
+//! download. The bytes come from the service in chunks (`Range`),
+//! the engine fetching the requested passages first.
 //!
-//! Seuls les types vidéo, audio, image, PDF et texte brut passent, avec une
-//! politique de sécurité qui interdit tout script : un fichier n'est jamais
-//! exécuté, ni confié à un programme du système.
+//! Only video, audio, image, PDF and plain text types go through, with a
+//! security policy that forbids any script: a file is never
+//! executed, nor handed to a system program.
 
 use std::time::Duration;
 
@@ -17,10 +17,10 @@ use veldra_core::local_api::{self, ClientError};
 use crate::commands::CommandResult;
 use crate::proxy::service;
 
-/// Le service attend jusqu'à 40 s les morceaux pas encore reçus.
+/// The service waits up to 40 s for chunks not yet received.
 const TIMEOUT: Duration = Duration::from_secs(60);
-/// Fichier demandé sans plage (image, PDF, texte) : servi en entier
-/// jusqu'à cette taille.
+/// File requested without a range (image, PDF, text): served whole
+/// up to this size.
 const WHOLE_MAX: u64 = 256 * 1024 * 1024;
 const SERVABLE: [&str; 5] = [
     "video/",
@@ -34,7 +34,7 @@ fn is_hex(value: &str, len: usize) -> bool {
     value.len() == len && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Fichiers d'un téléchargement, avec leur progression.
+/// Files of a download, with their progress.
 #[tauri::command]
 pub async fn torrent_files(id: String) -> CommandResult<Value> {
     if !is_hex(&id, 40) {
@@ -43,7 +43,7 @@ pub async fn torrent_files(id: String) -> CommandResult<Value> {
     service("GET", format!("/v1/torrents/{id}/fichiers"), None).await
 }
 
-/// Santé détaillée d'un téléchargement (morceaux, pairs, verdict).
+/// Detailed health of a download (chunks, peers, verdict).
 #[tauri::command]
 pub async fn torrent_detail(id: String) -> CommandResult<Value> {
     if !is_hex(&id, 40) {
@@ -52,8 +52,8 @@ pub async fn torrent_detail(id: String) -> CommandResult<Value> {
     service("GET", format!("/v1/torrents/{id}/sante"), None).await
 }
 
-/// `/<empreinte>/<n>` ou `/<empreinte>/<n>/compat/<langue>` (copie lisible
-/// préparée par FFmpeg) → (empreinte, n, langue de la copie).
+/// `/<fingerprint>/<n>` or `/<fingerprint>/<n>/compat/<language>` (readable copy
+/// prepared by FFmpeg) → (fingerprint, n, language of the copy).
 fn target(path: &str) -> Option<(String, usize, Option<String>)> {
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     let (hash, n, compat) = match parts.as_slice() {
@@ -74,7 +74,7 @@ fn target(path: &str) -> Option<(String, usize, Option<String>)> {
         .flatten()
 }
 
-/// État de la copie lisible d'une vidéo (POST : la préparer).
+/// State of the readable copy of a video (POST: prepare it).
 #[tauri::command]
 pub async fn compat_status(
     id: String,
@@ -94,7 +94,7 @@ pub async fn compat_status(
     .await
 }
 
-/// FFmpeg présent ? (`install` : le télécharger).
+/// FFmpeg present? (`install`: download it).
 #[tauri::command]
 pub async fn ffmpeg_status(install: bool) -> CommandResult<Value> {
     service(
@@ -105,7 +105,7 @@ pub async fn ffmpeg_status(install: bool) -> CommandResult<Value> {
     .await
 }
 
-/// Plage demandée `bytes=a-` ou `bytes=a-b` (pas de plage « depuis la fin »).
+/// Requested range `bytes=a-` or `bytes=a-b` (no "from the end" range).
 fn range(header: &str) -> Option<(u64, Option<u64>)> {
     let spec = header.trim().strip_prefix("bytes=")?;
     if spec.contains(',') {
@@ -159,7 +159,7 @@ fn fetch(
     }
     let (start, end, total) = match content_range(&cr) {
         Some(r) => r,
-        // Fichier vide.
+        // Empty file.
         None if bytes.is_empty() => (0, 0, 0),
         None => return Err(StatusCode::BAD_GATEWAY),
     };
@@ -172,7 +172,7 @@ fn fetch(
     })
 }
 
-/// Fichier entier (demande sans plage), morceau par morceau.
+/// Whole file (request without a range), chunk by chunk.
 fn whole(hash: &str, n: usize, compat: Option<&str>) -> Result<Piece, StatusCode> {
     let mut first = fetch(hash, n, compat, 0, None)?;
     if first.total > WHOLE_MAX {
@@ -195,7 +195,7 @@ fn status(code: StatusCode) -> Response<Vec<u8>> {
     r
 }
 
-/// Répond à une demande du schéma `media`.
+/// Answers a request of the `media` scheme.
 pub fn respond(request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let Some((hash, n, compat)) = target(request.uri().path()) else {
         return status(StatusCode::NOT_FOUND);
@@ -221,7 +221,7 @@ pub fn respond(request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         .status(code)
         .header("Content-Type", &piece.mime)
         .header("X-Content-Type-Options", "nosniff")
-        // Ouvert directement, rien ne s'y exécute.
+        // Opened directly, nothing runs in it.
         .header("Content-Security-Policy", "default-src 'none'; sandbox")
         .header("Cache-Control", "no-store")
         .header("Accept-Ranges", "bytes");

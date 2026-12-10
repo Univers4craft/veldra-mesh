@@ -1,8 +1,8 @@
-//! Identité d'un utilisateur : une paire de clés Ed25519.
+//! Identity of a user: an Ed25519 key pair.
 //!
-//! La clé publique est la véritable identité sur le réseau ; le pseudo n'est
-//! qu'une étiquette. La clé privée ne quitte jamais le PC et n'est écrite sur
-//! le disque que chiffrée (voir `profile`).
+//! The public key is the true identity on the network; the username is
+//! only a label. The private key never leaves the PC and is written to
+//! disk only encrypted (see `profile`).
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use rand_core::OsRng;
@@ -36,8 +36,8 @@ impl Identity {
         hex::encode(self.public_key().as_bytes())
     }
 
-    /// Empreinte courte affichée à côté du pseudo (« alice·4F2A ») pour
-    /// distinguer deux comptes qui porteraient le même nom.
+    /// Short fingerprint displayed next to the username ("alice·4F2A") to
+    /// tell apart two accounts that would carry the same name.
     pub fn fingerprint(&self) -> String {
         fingerprint_of(self.public_key().as_bytes())
     }
@@ -46,14 +46,14 @@ impl Identity {
         self.signing_key.sign(message)
     }
 
-    /// Clé de chiffrement X25519 tirée de la même identité : on peut écrire à
-    /// quelqu'un en ne connaissant que sa clé publique (voir `seal`).
+    /// X25519 encryption key derived from the same identity: one can write to
+    /// someone knowing only their public key (see `seal`).
     pub fn box_key(&self) -> crate::seal::BoxKey {
         crate::seal::BoxKey::from_bytes(self.signing_key.to_scalar_bytes())
     }
 }
 
-/// Vérifie une signature Ed25519 donnée en hexadécimal (clé et signature).
+/// Checks an Ed25519 signature given in hexadecimal (key and signature).
 pub fn verify_hex(public_key_hex: &str, message: &[u8], signature_hex: &str) -> bool {
     let key: Option<[u8; 32]> = hex::decode(public_key_hex)
         .ok()
@@ -63,8 +63,8 @@ pub fn verify_hex(public_key_hex: &str, message: &[u8], signature_hex: &str) -> 
         .and_then(|v| v.try_into().ok());
     match (key, sig) {
         (Some(key), Some(sig)) => VerifyingKey::from_bytes(&key)
-            // `verify_strict` : refuse les clés de petit ordre et les
-            // signatures malléables, qu'accepte `verify`.
+            // `verify_strict`: rejects small-order keys and
+            // malleable signatures, which `verify` accepts.
             .is_ok_and(|k| {
                 k.verify_strict(message, &Signature::from_bytes(&sig))
                     .is_ok()
@@ -73,8 +73,8 @@ pub fn verify_hex(public_key_hex: &str, message: &[u8], signature_hex: &str) -> 
     }
 }
 
-/// Clé de signature propre à un usage du service (fiches importées,
-/// partages), gardée dans un fichier lisible par le seul utilisateur.
+/// Signing key specific to a service use (imported listings,
+/// shares), kept in a file readable only by the user.
 pub fn load_or_create(path: &std::path::Path) -> std::io::Result<Identity> {
     if let Ok(raw) = std::fs::read_to_string(path) {
         if let Some(bytes) = hex::decode(raw.trim())
@@ -89,8 +89,8 @@ pub fn load_or_create(path: &std::path::Path) -> std::io::Result<Identity> {
     Ok(id)
 }
 
-/// 8 caractères (32 bits) : avec 4, fabriquer un sosie « alice·4F2A » ne
-/// demandait que quelques dizaines de milliers d'essais (moins d'une seconde).
+/// 8 characters (32 bits): with 4, forging a lookalike "alice·4F2A" only
+/// took a few tens of thousands of attempts (under a second).
 pub fn fingerprint_of(public_key: &[u8; 32]) -> String {
     hex::encode_upper(&public_key[..4])
 }

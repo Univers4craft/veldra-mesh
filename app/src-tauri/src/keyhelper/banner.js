@@ -1,7 +1,7 @@
-// Bandeau de Veldra Mesh sur le site d'un service (fenêtre « Me créer ma
-// clé »). `window.VELDRA` (service, clés, textes, adresse de remise) est posé
-// juste avant par l'application. Rien n'est envoyé nulle part : les clés ne
-// sortent de la page que par l'adresse fictive interceptée par l'application.
+// Veldra Mesh banner on a service's website ("Create my key"
+// window). `window.VELDRA` (service, keys, texts, hand-off address) is set
+// just before by the application. Nothing is sent anywhere: the keys only
+// leave the page through the fictitious address intercepted by the application.
 (() => {
     const cfg = window.VELDRA;
     if (!cfg) return;
@@ -11,7 +11,7 @@
 
     const textOf = (node) => (node.value || node.textContent || '').trim();
 
-    /** Valeurs proches d'un libellé (« Client ID », « API key »…). */
+    /** Values next to a label ("Client ID", "API key"...). */
     function nearLabel(label, pattern) {
         const all = [...document.querySelectorAll('label, th, td, dt, dd, span, div, p, h2, h3, h4, strong, b')];
         for (const el of all) {
@@ -27,7 +27,7 @@
         return null;
     }
 
-    /** Colonne « API key » d'un tableau (page des applications AcoustID). */
+    /** "API key" column of a table (AcoustID applications page). */
     function tableColumn(header, pattern) {
         for (const table of document.querySelectorAll('table')) {
             const heads = [...table.querySelectorAll('th')];
@@ -55,7 +55,7 @@
         return null;
     }
 
-    /** Clés visibles sur la page, par identifiant. */
+    /** Keys visible on the page, by identifier. */
     const FINDERS = {
         tmdb: () => (location.pathname.startsWith('/settings/api')
             ? { tmdb: firstMatch(/\b[0-9a-f]{32}\b/) } : {}),
@@ -133,7 +133,7 @@
         const ui = build();
         window.veldraKeyRefused = () => { refused = true; update(ui); };
         update(ui);
-        // La page de la clé se remplit parfois après le chargement.
+        // The key page sometimes fills in after loading.
         setInterval(() => update(ui), 1500);
     }
 

@@ -1,8 +1,8 @@
-//! Chat et messages privés, côté application.
+//! Chat and private messages, application side.
 //!
-//! L'application signe tout avec l'identité de la session. Les messages
-//! privés sont scellés ici, avant de partir vers le service, et ouverts ici
-//! après la relève : la clé privée ne quitte pas l'application.
+//! The application signs everything with the session identity. Private
+//! messages are sealed here, before leaving for the service, and opened here
+//! after pickup: the private key does not leave the application.
 
 use std::collections::HashMap;
 
@@ -20,7 +20,7 @@ use crate::proxy::service;
 use crate::state::AppState;
 
 const NOT_SIGNED_IN: &str = "Vous n'êtes pas connecté.";
-/// Salon par défaut tant qu'aucune langue n'est choisie.
+/// Default room as long as no language is chosen.
 const DEFAULT_ROOM: &str = "en";
 
 fn now() -> u64 {
@@ -36,7 +36,7 @@ fn room() -> String {
         .unwrap_or_else(|| DEFAULT_ROOM.to_owned())
 }
 
-/// Pièce jointe choisie dans l'interface (octets en base 64).
+/// Attachment chosen in the interface (bytes in base 64).
 #[derive(Deserialize)]
 pub struct NewAttachment {
     name: String,
@@ -57,7 +57,7 @@ pub(crate) fn attachment(new: Option<NewAttachment>) -> CommandResult<Option<Att
         .map_err(|e| e.to_string())
 }
 
-/// Exécute `f` avec la session ouverte (pseudo et identité).
+/// Runs `f` with the open session (username and identity).
 fn with_session<T>(
     state: &State<'_, AppState>,
     f: impl FnOnce(&veldra_core::Session) -> CommandResult<T>,
@@ -66,7 +66,7 @@ fn with_session<T>(
     f(session.as_ref().ok_or(NOT_SIGNED_IN)?)
 }
 
-/// Signe de vie : annonce l'utilisateur (en ligne ou non) à son service.
+/// Sign of life: announces the user (online or not) to their service.
 #[tauri::command]
 pub async fn messaging_heartbeat(online: bool, state: State<'_, AppState>) -> CommandResult<Value> {
     let node = service("GET", "/v1/messagerie/noeud".into(), None).await?;
@@ -89,13 +89,13 @@ pub async fn messaging_people() -> CommandResult<Value> {
     service("GET", "/v1/messagerie/annuaire".into(), None).await
 }
 
-/// Relais Veldra Mesh joints récemment (identifiants anonymes), pour le Maillage.
+/// Veldra Mesh relays reached recently (anonymous identifiers), for the Mesh page.
 #[tauri::command]
 pub async fn mesh_relays() -> CommandResult<Value> {
     service("GET", "/v1/maillage/relais".into(), None).await
 }
 
-/// Derniers messages du salon de l'utilisateur.
+/// Latest messages of the user's room.
 #[tauri::command]
 pub async fn chat_messages() -> CommandResult<Value> {
     let room = room();
@@ -140,9 +140,9 @@ struct Opened {
     message: DirectMessage,
 }
 
-/// Relève la boîte aux lettres et ouvre les messages (après `after`).
-/// Les messages d'une personne bloquée, arrivés après son blocage, sont
-/// refusés : ils ne sont pas montrés et sont effacés de la boîte.
+/// Picks up the mailbox and opens the messages (after `after`).
+/// Messages from a blocked person, arrived after the block, are
+/// refused: they are not shown and are deleted from the mailbox.
 #[tauri::command]
 pub async fn direct_messages(after: i64, state: State<'_, AppState>) -> CommandResult<Value> {
     let (key, me) = with_session(&state, |s| {
@@ -171,7 +171,7 @@ pub async fn direct_messages(after: i64, state: State<'_, AppState>) -> CommandR
             .max()
             .unwrap_or(after);
         let mut refused = Vec::new();
-        // Une enveloppe illisible ou mal signée est simplement ignorée.
+        // An unreadable or badly signed envelope is simply ignored.
         let opened: Vec<Opened> = list
             .iter()
             .filter_map(|v| {
@@ -193,7 +193,7 @@ pub async fn direct_messages(after: i64, state: State<'_, AppState>) -> CommandR
     })
     .await?;
     if !refused.is_empty() {
-        // Au pire, ils restent dans la boîte et seront refusés au prochain relevé.
+        // At worst, they stay in the mailbox and will be refused at the next pickup.
         let _ = service(
             "DELETE",
             format!("/v1/messagerie/boite/{me}"),
@@ -204,7 +204,7 @@ pub async fn direct_messages(after: i64, state: State<'_, AppState>) -> CommandR
     Ok(reply)
 }
 
-/// Personnes bloquées → heure du blocage, d'après `/v1/messagerie/masques`.
+/// Blocked people → time of the block, according to `/v1/messagerie/masques`.
 fn blocked_since(list: &Value) -> HashMap<String, i64> {
     list.as_array()
         .into_iter()
@@ -218,14 +218,14 @@ fn blocked_since(list: &Value) -> HashMap<String, i64> {
         .collect()
 }
 
-/// Message privé à refuser : son auteur est bloqué et il est arrivé après
-/// le blocage. Ceux d'avant restent (l'historique ne disparaît pas), comme
-/// ceux reçus avant la 0.3.5, dont l'heure d'arrivée est inconnue (0).
+/// Private message to refuse: its author is blocked and it arrived after
+/// the block. Those from before stay (history does not disappear), as do
+/// those received before 0.3.5, whose arrival time is unknown (0).
 fn is_refused(blocked: &HashMap<String, i64>, me: &str, from: &str, received: i64) -> bool {
     from != me && received > 0 && blocked.get(from).is_some_and(|at| received >= *at)
 }
 
-/// Efface de ce PC des messages privés (une conversation entière).
+/// Deletes private messages from this PC (a whole conversation).
 #[tauri::command]
 pub async fn direct_forget(rows: Vec<i64>, state: State<'_, AppState>) -> CommandResult<Value> {
     let me = with_session(&state, |s| Ok(s.identity.public_key_hex()))?;
@@ -277,7 +277,7 @@ pub async fn direct_send(
     Ok(json!(message))
 }
 
-/// Nom, taille et lien magnet d'un .torrent reçu en pièce jointe.
+/// Name, size and magnet link of a .torrent received as an attachment.
 #[tauri::command]
 pub async fn torrent_preview(data: String) -> CommandResult<Value> {
     service(
@@ -288,7 +288,7 @@ pub async fn torrent_preview(data: String) -> CommandResult<Value> {
     .await
 }
 
-/// Adresse du salon d'une fiche (l'identifiant passe dans l'URL).
+/// Address of a listing's room (the identifier goes in the URL).
 fn listing_room_path(id: &str) -> CommandResult<String> {
     if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
         Ok(format!("/v1/catalogue/fiche/{id}/salon"))
@@ -297,8 +297,8 @@ fn listing_room_path(id: &str) -> CommandResult<String> {
     }
 }
 
-/// Salon de discussion d'une fiche : son nom (empreinte du torrent ou
-/// identifiant de la fiche) et ses messages.
+/// Chat room of a listing: its name (torrent fingerprint or
+/// listing identifier) and its messages.
 #[tauri::command]
 pub async fn listing_chat(id: String, state: State<'_, AppState>) -> CommandResult<Value> {
     let path = listing_room_path(&id)?;
@@ -308,8 +308,8 @@ pub async fn listing_chat(id: String, state: State<'_, AppState>) -> CommandResu
     Ok(reply)
 }
 
-/// Écrit dans le salon d'une fiche (texte seul). Le service fait la preuve
-/// de travail avant de l'envoyer aux autres.
+/// Writes in the room of a listing (text only). The service does the proof
+/// of work before sending it to the others.
 #[tauri::command]
 pub async fn listing_chat_send(
     id: String,
@@ -329,7 +329,7 @@ pub async fn listing_chat_send(
     Ok(reply)
 }
 
-/// Personnes masquées dans les salons (langue et fiches).
+/// People hidden in the rooms (language and listings).
 #[tauri::command]
 pub async fn chat_hidden() -> CommandResult<Value> {
     service("GET", "/v1/messagerie/masques".into(), None).await
@@ -365,12 +365,12 @@ mod tests {
         let blocked = blocked_since(&json!([{ "user": "bob", "pseudo": "Bob", "at": 1000 }]));
         assert!(is_refused(&blocked, "moi", "bob", 1000));
         assert!(is_refused(&blocked, "moi", "bob", 2000));
-        // L'historique d'avant le blocage reste, et les autres passent.
+        // History from before the block stays, and the others go through.
         assert!(!is_refused(&blocked, "moi", "bob", 999));
         assert!(!is_refused(&blocked, "moi", "alice", 2000));
-        // Arrivé avant la 0.3.5 : heure inconnue, on garde.
+        // Arrived before 0.3.5: unknown time, we keep it.
         assert!(!is_refused(&blocked, "moi", "bob", 0));
-        // Ses propres copies ne sont jamais refusées.
+        // Its own copies are never refused.
         let me_blocked = blocked_since(&json!([{ "user": "moi", "at": 1 }]));
         assert!(!is_refused(&me_blocked, "moi", "moi", 2000));
     }

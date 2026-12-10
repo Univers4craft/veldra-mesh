@@ -1,8 +1,8 @@
-//! Boutique : relais vers l'API locale du service, et schéma d'adresse
-//! `boutique://localhost/<id>` (`http://boutique.localhost/<id>` sous
-//! Windows) qui sert à la page les fichiers des fonds installés et les
-//! captures des logiciels. Seuls les types image et vidéo de la Boutique
-//! passent ; rien n'est jamais interprété ni exécuté.
+//! Shop: relay to the local API of the service, and address scheme
+//! `boutique://localhost/<id>` (`http://boutique.localhost/<id>` on
+//! Windows) that serves the page the files of installed backgrounds and the
+//! screenshots of software. Only the Shop's image and video types
+//! go through; nothing is ever interpreted or executed.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -16,11 +16,11 @@ use crate::commands::CommandResult;
 use crate::proxy::{service, service_timeout};
 
 const UNKNOWN: &str = "Article introuvable.";
-/// Publier un logiciel fabrique son torrent : cela peut être long.
+/// Publishing software builds its torrent: this can take a while.
 const PUBLISH_TIMEOUT: Duration = Duration::from_secs(3600);
 const FILE_TIMEOUT: Duration = Duration::from_secs(60);
-/// Un fichier lu reste en mémoire un moment : une vidéo est demandée par
-/// morceaux (`Range`) et ne doit pas être relue en entier à chaque fois.
+/// A file read stays in memory for a while: a video is requested in
+/// chunks (`Range`) and must not be re-read entirely each time.
 const CACHE_FOR: Duration = Duration::from_secs(60);
 
 fn check_id(id: &str) -> CommandResult<()> {
@@ -60,7 +60,7 @@ pub async fn shop_install(id: String) -> CommandResult<Value> {
     service("POST", format!("/v1/boutique/{id}/installer"), None).await
 }
 
-/// Télécharge les captures d'un logiciel (à l'ouverture de sa fiche).
+/// Downloads the screenshots of a software item (when opening its listing).
 #[tauri::command]
 pub async fn shop_screenshots(id: String) -> CommandResult<Value> {
     check_id(&id)?;
@@ -111,7 +111,7 @@ pub async fn shop_installed() -> CommandResult<Value> {
 type Cached = (String, Instant, String, Arc<Vec<u8>>);
 static CACHE: Mutex<Option<Cached>> = Mutex::new(None);
 
-/// Adresse du service pour un chemin du schéma : `/<id>` ou
+/// Service address for a scheme path: `/<id>` or
 /// `/<id>/capture/<n>`.
 fn service_path(path: &str) -> Option<String> {
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
@@ -146,7 +146,7 @@ fn fetch(path: &str) -> Option<(String, Arc<Vec<u8>>)> {
     Some((mime, bytes))
 }
 
-/// Plage demandée (`Range: bytes=a-b`, `a-` ou `-n`), bornes incluses.
+/// Requested range (`Range: bytes=a-b`, `a-` or `-n`), bounds included.
 fn range(header: &str, len: usize) -> Option<(usize, usize)> {
     let spec = header.trim().strip_prefix("bytes=")?;
     if spec.contains(',') || len == 0 {
@@ -167,7 +167,7 @@ fn status(code: StatusCode) -> Response<Vec<u8>> {
     r
 }
 
-/// Répond à une demande du schéma `boutique`.
+/// Answers a request of the `boutique` scheme.
 pub fn respond(request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let Some((mime, bytes)) = service_path(request.uri().path()).and_then(|p| fetch(&p)) else {
         return status(StatusCode::NOT_FOUND);

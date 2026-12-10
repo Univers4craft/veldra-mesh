@@ -1,8 +1,8 @@
-//! Demandes de films et de séries : un utilisateur demande une œuvre qu'il
-//! ne trouve pas (choisie sur TMDB). La demande est signée par sa clé et
-//! passe de Veldra en Veldra ; quiconque a l'œuvre peut la partager. Dès
-//! qu'une fiche de cette œuvre arrive dans son catalogue, le demandeur est
-//! prévenu par son propre logiciel.
+//! Movie and series requests: a user asks for a work they
+//! cannot find (chosen on TMDB). The request is signed by their key and
+//! travels from one Veldra to another; anyone who has the work can share it. As soon
+//! as a listing of that work arrives in their catalogue, the requester is
+//! notified by their own software.
 
 use serde::{Deserialize, Serialize};
 
@@ -10,12 +10,12 @@ use crate::identity::{verify_hex, Identity};
 
 pub const MAX_TITLE: usize = 200;
 pub const MAX_NAME: usize = 40;
-/// Petite affiche (TMDB, largeur 92) : quelques kilo-octets.
+/// Small poster (TMDB, width 92): a few kilobytes.
 pub const MAX_POSTER_BYTES: usize = 24 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WishBody {
-    /// « movie » ou « tv ».
+    /// "movie" or "tv".
     pub kind: String,
     pub tmdb: u64,
     pub title: String,
@@ -65,14 +65,14 @@ impl WishBody {
         Ok(())
     }
 
-    /// Œuvre au format du catalogue : « tv:1403 », « movie:603 ».
+    /// Work in the catalogue format: "tv:1403", "movie:603".
     pub fn work(&self) -> String {
         format!("{}:{}", self.kind, self.tmdb)
     }
 }
 
 impl Wish {
-    /// Forme et signature : à appeler sur toute demande reçue.
+    /// Form and signature: to be called on every received request.
     pub fn verify(&self) -> bool {
         self.body.validate().is_ok()
             && serde_json::to_vec(&self.body)

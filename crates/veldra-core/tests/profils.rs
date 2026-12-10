@@ -128,7 +128,7 @@ fn pseudo_change() {
     let wrong = store.rename(&key, "alicia", "mauvais-mot-de-passe", &OfflineRegistry);
     assert!(matches!(wrong, Err(ProfileError::WrongPassword)));
 
-    // Changer seulement la casse de son propre pseudo est permis.
+    // Changing only the case of one's own username is allowed.
     let renamed = store
         .rename(&key, "Alice", "motdepasse-solide", &OfflineRegistry)
         .unwrap();
@@ -187,7 +187,7 @@ fn remember_me() {
     remembered.remember(&s, &secrets).unwrap();
     let back = remembered.restore(&store, &secrets).unwrap();
     assert_eq!(back.identity.public_key_hex(), s.identity.public_key_hex());
-    // Le fichier ne contient que la clé publique, jamais la clé privée.
+    // The file contains only the public key, never the private key.
     let raw = std::fs::read_to_string(dir.path().join("remembered")).unwrap();
     assert_eq!(raw, s.identity.public_key_hex());
 

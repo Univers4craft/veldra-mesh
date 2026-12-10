@@ -1,9 +1,9 @@
-//! Sous-catégories du catalogue : genres des films et séries, styles de
-//! musique, types de livres, de documents, de jeux et de logiciels.
+//! Catalogue subcategories: genres of movies and series, music
+//! styles, types of books, documents, games and software.
 //!
-//! Les fiches n'ont pas de champ « genre » imposé : on le déduit de leurs
-//! étiquettes et de leur champ `genres`, en français comme en anglais. Une
-//! fiche peut avoir plusieurs genres.
+//! Listings have no imposed "genre" field: it is deduced from their
+//! tags and their `genres` field, in French as in English. A
+//! listing can have several genres.
 
 use crate::listing::{Category, ListingBody};
 
@@ -72,7 +72,7 @@ const SCREEN: &[Rule] = &[
         &["historical", "historique", "history", "histoire", "period"],
     ),
     ("muet", &["silent", "muet"]),
-    // Visible seulement quand le contenu X est affiché (Réglages ou filtres).
+    // Visible only when adult content is displayed (Settings or filters).
     ("xxx", &["xxx", "adulte", "adult", "nsfw", "18+"]),
 ];
 
@@ -264,7 +264,7 @@ const SOFTWARE: &[Rule] = &[
     ),
 ];
 
-/// Les genres connus d'une catégorie, dans l'ordre d'affichage.
+/// The known genres of a category, in display order.
 pub fn rules(category: Category) -> &'static [Rule] {
     match category {
         Category::Film | Category::Series => SCREEN,
@@ -281,7 +281,7 @@ pub fn is_known(category: Category, genre: &str) -> bool {
     rules(category).iter().any(|(slug, _)| *slug == genre)
 }
 
-/// Genres d'une fiche, d'après ses étiquettes et son champ `genres`.
+/// Genres of a listing, according to its tags and its `genres` field.
 pub fn genres_of(body: &ListingBody) -> Vec<&'static str> {
     let mut hay: Vec<String> = body.tags.iter().map(|t| t.to_lowercase()).collect();
     if let Some(g) = body.details.get("genres") {
@@ -294,7 +294,7 @@ pub fn genres_of(body: &ListingBody) -> Vec<&'static str> {
         .collect()
 }
 
-/// Mot court (« rap », « war ») : mot entier ; mot long : début de mot suffit.
+/// Short word ("rap", "war"): whole word; long word: start of a word is enough.
 fn matches(hay: &str, word: &str) -> bool {
     hay.match_indices(word).any(|(i, _)| {
         let before = hay[..i]
@@ -337,7 +337,7 @@ mod tests {
     }
 
     #[test]
-    fn genres_d_un_film() {
+    fn genres_of_a_film() {
         let b = body(
             Category::Film,
             &["animation", "Horror"],

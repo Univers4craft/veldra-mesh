@@ -1,7 +1,7 @@
-//! Cœur de Veldra : tout ce qui ne dépend pas de l'interface graphique.
+//! Veldra core: everything that does not depend on the graphical interface.
 //!
-//! Ce crate est testable sans fenêtre ni réseau. Le service d'arrière-plan et
-//! le client graphique s'appuient dessus.
+//! This crate is testable without a window or network. The background service and
+//! the graphical client build on it.
 
 pub mod account;
 pub mod attachment;

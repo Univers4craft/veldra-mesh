@@ -1,5 +1,5 @@
-/* Bandeau de Veldra Mesh posé sur le site du service (TMDB, AcoustID, Twitch). Les couleurs reprennent
-   celles de app/ui/css/tokens.css (ce fichier ne peut pas les charger). */
+/* Veldra Mesh banner placed on the service's website (TMDB, AcoustID, Twitch). The colors reuse
+   those of app/ui/css/tokens.css (this file cannot load them). */
 #veldra-bandeau {
     --vb-fond: #161b22;
     --vb-bord: #2a313c;

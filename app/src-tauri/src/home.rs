@@ -1,8 +1,8 @@
-//! Relais vers les routes de l'accueil et des demandes (voir
-//! `veldrad::home::api`) : notifications, suivi de séries, saisons à
-//! compléter, objectifs de partage, doublons et demandes. Le service refait
-//! toutes les validations ; ici on vérifie seulement la forme des valeurs
-//! mises dans une adresse.
+//! Relay to the home and request routes (see
+//! `veldrad::home::api`): notifications, series tracking, seasons to
+//! complete, share goals, duplicates and requests. The service redoes
+//! all validations; here we only check the form of the values
+//! put in an address.
 
 use serde_json::{json, Value};
 
@@ -13,7 +13,7 @@ fn is_hex(value: &str, len: usize) -> bool {
     value.len() == len && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// « tv:1403 » ou « movie:603 ».
+/// "tv:1403" or "movie:603".
 fn is_work(work: &str) -> bool {
     work.split_once(':').is_some_and(|(kind, id)| {
         matches!(kind, "tv" | "movie")
@@ -37,7 +37,7 @@ pub async fn notifications_read() -> CommandResult<Value> {
     service("POST", "/v1/notifications/lues".into(), None).await
 }
 
-/// Retire une notification, ou toutes sans `id`.
+/// Removes a notification, or all without `id`.
 #[tauri::command]
 pub async fn notifications_remove(id: Option<u64>) -> CommandResult<Value> {
     match id {
@@ -82,7 +82,7 @@ pub async fn follows_seen() -> CommandResult<Value> {
     service("POST", "/v1/suivis/vus".into(), None).await
 }
 
-/// Grande image de fond d'une série suivie.
+/// Large background image of a followed series.
 #[tauri::command]
 pub async fn follow_backdrop(work: String) -> CommandResult<Value> {
     if !is_work(&work) {
@@ -106,7 +106,7 @@ pub async fn goals_set(rules: Value) -> CommandResult<Value> {
     service("PUT", "/v1/objectifs".into(), Some(rules)).await
 }
 
-/// Objectif propre à un torrent ; `None` revient à l'objectif général.
+/// Goal specific to a torrent; `None` goes back to the general goal.
 #[tauri::command]
 pub async fn goal_set(id: String, target: Option<Value>) -> CommandResult<Value> {
     if !is_hex(&id, 40) {
@@ -123,7 +123,7 @@ pub async fn duplicates() -> CommandResult<Value> {
     service("GET", "/v1/doublons".into(), None).await
 }
 
-/// Ce que l'utilisateur a déjà d'une fiche, avant de la télécharger.
+/// What the user already has of a listing, before downloading it.
 #[tauri::command]
 pub async fn duplicates_of(id: String) -> CommandResult<Value> {
     if !is_hex(&id, 32) {
@@ -139,7 +139,7 @@ pub async fn wishes_list() -> CommandResult<Value> {
 
 #[tauri::command]
 pub async fn wishes_search(query: String) -> CommandResult<Value> {
-    // Seul le texte encodé passe dans l'adresse.
+    // Only the encoded text goes in the address.
     let q: String = query.chars().take(100).collect();
     let mut encoded = String::new();
     for b in q.trim().bytes() {

@@ -1,8 +1,8 @@
-//! Réglages de l'utilisateur (hors secrets), dans `settings.json`.
+//! User settings (excluding secrets), in `settings.json`.
 //!
-//! Le service les lit et les applique (dossier et débits des téléchargements,
-//! cache) ; le client les lit pour l'apparence. Les clés d'API, elles, vont
-//! dans le trousseau du système, jamais dans ce fichier.
+//! The service reads and applies them (downloads folder and speeds,
+//! cache); the client reads them for the appearance. API keys, for their part, go
+//! in the system keychain, never in this file.
 
 use std::path::PathBuf;
 
@@ -14,26 +14,26 @@ use crate::speed_schedule::{ActiveLimits, SpeedSchedule};
 use crate::{fsutil, paths};
 
 pub const CACHE_MIN_MB: u32 = 400;
-/// Plafond absolu (64 To) ; le vrai plafond dépend du disque, voir
+/// Absolute ceiling (64 TB); the real ceiling depends on the disk, see
 /// [`cache_ceiling_mb`].
 pub const CACHE_MAX_MB: u32 = 64 * 1024 * 1024;
-/// Part du disque toujours laissée libre quand on agrandit l'espace des fiches.
+/// Share of the disk always left free when the listing space is enlarged.
 pub const CACHE_DISK_RESERVE_PERCENT: u64 = 20;
-/// Téléchargements actifs en même temps ; les suivants attendent leur tour.
+/// Downloads active at the same time; the following ones wait their turn.
 pub const MAX_ACTIVE_RANGE: (u8, u8) = (1, 20);
-/// Place à toujours laisser libre sur le disque des téléchargements (Go).
+/// Space to always leave free on the downloads disk (GB).
 pub const DISK_RESERVE_RANGE: (u8, u8) = (1, 50);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Appearance {
-    /// « sombre », « clair » ou « systeme ».
+    /// "sombre", "clair" or "systeme".
     pub theme: String,
-    /// « bleu », « turquoise », « violet », « rose », « orange », « vert ».
+    /// "bleu", "turquoise", "violet", "rose", "orange", "vert".
     pub accent: String,
-    /// « confortable » ou « compacte ».
+    /// "confortable" or "compacte".
     pub density: String,
-    /// « normal » ou « grand ».
+    /// "normal" or "grand".
     pub text_size: String,
     pub animations: bool,
 }
@@ -50,12 +50,12 @@ impl Default for Appearance {
     }
 }
 
-/// Réglages > Affichage.
+/// Settings > Display.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Display {
-    /// Le bouton Agrandir met la fenêtre en vrai plein écran (barre des
-    /// tâches du système cachée).
+    /// The Maximize button puts the window in true full screen (system
+    /// taskbar hidden).
     pub true_fullscreen: bool,
 }
 
@@ -63,46 +63,46 @@ pub struct Display {
 #[serde(default)]
 pub struct Settings {
     pub download_dir: PathBuf,
-    /// Limites en Ko/s ; 0 = illimité.
+    /// Limits in KB/s; 0 = unlimited.
     pub download_limit_kib: u32,
     pub upload_limit_kib: u32,
-    /// Planning de vitesse par heure (désactivé par défaut).
+    /// Speed schedule by hour (disabled by default).
     pub speed_schedule: SpeedSchedule,
-    /// Place réservée aux fiches du catalogue, en Mo.
+    /// Space reserved for catalogue listings, in MB.
     pub cache_limit_mb: u32,
-    /// Ancien réglage en Go, lu une fois puis converti en Mo.
+    /// Former setting in GB, read once then converted to MB.
     #[serde(skip_serializing)]
     pub cache_limit_gb: Option<u8>,
     pub max_active_downloads: u8,
     pub disk_reserve_gb: u8,
-    /// Met en pause (une seule fois) un téléchargement qui contient un
-    /// exécutable alors que sa fiche n'est ni « Logiciel » ni « Jeu ».
+    /// Pauses (only once) a download that contains an
+    /// executable while its listing is neither "Software" nor "Game".
     pub pause_executables: bool,
     pub start_with_pc: bool,
-    /// Fenêtre fermée, les notifications de l'Accueil s'affichent aussi en
-    /// notifications du système (Windows, Linux).
+    /// With the window closed, Home notifications are also shown as
+    /// system notifications (Windows, Linux).
     pub system_notifications: bool,
     pub hide_adult: bool,
-    /// Fiches des partageurs mal notés (réputation, #29) : « jamais »
-    /// cachées, ou cachées dès « pieges » ou dès « douteux ». Elles sont
-    /// toujours rangées en bas du catalogue.
+    /// Listings from badly rated sharers (reputation, #29): "jamais"
+    /// hidden, or hidden from "pieges" or from "douteux". They are
+    /// always placed at the bottom of the catalogue.
     pub hide_publishers: String,
     pub appearance: Appearance,
     pub display: Display,
     pub sources: CatalogueSources,
     pub shares: Vec<SharedFolder>,
     pub network: NetworkSettings,
-    /// Veille des disques (relais seulement, Réglages › Serveur).
+    /// Disk sleep (relay only, Settings › Server).
     #[serde(rename = "veille")]
     pub disk_sleep: crate::disk_sleep::DiskSleep,
-    /// Mises à jour du serveur (relais seulement, Réglages › Serveur).
+    /// Server updates (relay only, Settings › Server).
     #[serde(rename = "relais_maj")]
     pub relay_update: crate::relay_settings::ServerUpdate,
-    /// Ressources du serveur, pour les petits NAS (relais seulement).
+    /// Server resources, for small NAS devices (relay only).
     #[serde(rename = "ressources")]
     pub resources: crate::relay_settings::Resources,
-    /// Page web du serveur (relais seulement). Absente : réglage de
-    /// l'environnement (`VELDRA_PAGE_WEB`, image Docker).
+    /// Server web page (relay only). Absent: setting from
+    /// the environment (`VELDRA_PAGE_WEB`, Docker image).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page_web: Option<crate::relay_settings::PageWeb>,
 }
@@ -119,8 +119,8 @@ impl Default for Settings {
             max_active_downloads: 4,
             disk_reserve_gb: 2,
             pause_executables: true,
-            // La version portable ne s'inscrit pas au démarrage du PC
-            // (activable dans les réglages).
+            // The portable version does not register itself at PC startup
+            // (can be enabled in the settings).
             start_with_pc: !paths::is_portable(),
             system_notifications: true,
             hide_adult: true,
@@ -143,12 +143,12 @@ const ACCENTS: [&str; 6] = ["bleu", "turquoise", "violet", "rose", "orange", "ve
 const DENSITIES: [&str; 2] = ["confortable", "compacte"];
 const TEXT_SIZES: [&str; 2] = ["normal", "grand"];
 const HIDE_PUBLISHERS: [&str; 3] = ["jamais", "pieges", "douteux"];
-/// 1 Go/s : au-delà, une limite n'a plus de sens.
+/// 1 GB/s: beyond that, a limit no longer makes sense.
 const MAX_LIMIT_KIB: u32 = 1024 * 1024;
 
 impl Settings {
-    /// Sources réellement lues : celles de contenu X sont coupées tant que
-    /// le contenu X est masqué.
+    /// Sources actually read: adult content ones are cut off while
+    /// adult content is hidden.
     pub fn active_sources(&self) -> CatalogueSources {
         let mut sources = self.sources.clone();
         if self.hide_adult {
@@ -159,9 +159,9 @@ impl Settings {
         sources
     }
 
-    /// Limites de vitesse en vigueur le jour `weekday` (0 = lundi) à l'heure
-    /// `hour`, heure locale : celles du planning s'il est actif et que la
-    /// case est « limitée », sinon les limites habituelles.
+    /// Speed limits in force on day `weekday` (0 = Monday) at hour
+    /// `hour`, local time: those of the schedule if it is active and the
+    /// cell is "limited", otherwise the usual limits.
     pub fn limits_at(&self, weekday: u32, hour: u32) -> ActiveLimits {
         let plan = &self.speed_schedule;
         if plan.enabled && plan.is_limited(weekday, hour) {
@@ -192,8 +192,8 @@ impl Settings {
         fsutil::write_private(&path(), &json)
     }
 
-    /// Ramène toute valeur hors des choix permis à sa valeur par défaut :
-    /// le fichier peut avoir été modifié à la main.
+    /// Brings any value outside the allowed choices back to its default value:
+    /// the file may have been modified by hand.
     pub fn sanitized(mut self) -> Self {
         let d = Appearance::default();
         let a = &mut self.appearance;
@@ -237,8 +237,8 @@ fn path() -> PathBuf {
     paths::data_dir().join("settings.json")
 }
 
-/// Dossier des téléchargements par défaut. `VELDRA_TELECHARGEMENTS` le
-/// remplace (image Docker : volume `/telechargements`).
+/// Default downloads folder. `VELDRA_TELECHARGEMENTS` replaces
+/// it (Docker image: volume `/telechargements`).
 pub fn default_download_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("VELDRA_TELECHARGEMENTS")
         .map(PathBuf::from)
@@ -252,9 +252,9 @@ pub fn default_download_dir() -> PathBuf {
         .join("Veldra")
 }
 
-/// Espace le plus grand qu'on peut réserver aux fiches, en Mo : la place
-/// libre du disque, plus ce que les fiches occupent déjà, moins une réserve
-/// de 20 % du disque. Jamais moins que le minimum.
+/// Largest space that can be reserved for listings, in MB: the free
+/// space of the disk, plus what listings already occupy, minus a reserve
+/// of 20% of the disk. Never less than the minimum.
 pub fn cache_ceiling_mb(free_bytes: u64, total_bytes: u64, used_bytes: u64) -> u32 {
     let reserve = total_bytes / 100 * CACHE_DISK_RESERVE_PERCENT;
     let room = free_bytes
@@ -271,11 +271,11 @@ mod tests {
     #[test]
     fn cap_depends_on_disk() {
         const GB: u64 = 1024 * 1024 * 1024;
-        // Disque de 1 To avec 800 Go libres : 200 Go restent en réserve.
+        // Disk of 1 TB with 800 GB free: 200 GB remain in reserve.
         assert_eq!(cache_ceiling_mb(800 * GB, 1000 * GB, 0), 600 * 1024);
-        // Ce que les fiches occupent déjà compte comme disponible.
+        // What listings already occupy counts as available.
         assert_eq!(cache_ceiling_mb(800 * GB, 1000 * GB, 10 * GB), 610 * 1024);
-        // Disque presque plein : on garde le minimum.
+        // Almost full disk: we keep the minimum.
         assert_eq!(cache_ceiling_mb(GB, 1000 * GB, 0), CACHE_MIN_MB);
     }
 
@@ -315,7 +315,7 @@ mod tests {
         let s = s.sanitized();
         assert_eq!(s.speed_schedule, SpeedSchedule::default());
         assert!(!s.speed_schedule.enabled);
-        // Planning inactif : les limites habituelles, à toute heure.
+        // Schedule inactive: the usual limits, at any hour.
         for (day, hour) in [(0, 3), (2, 14), (6, 23)] {
             let l = s.limits_at(day, hour);
             assert_eq!((l.download_limit_kib, l.upload_limit_kib), (800, 100));
@@ -333,10 +333,10 @@ mod tests {
         s.speed_schedule.enabled = true;
         s.speed_schedule.download_limit_kib = 300;
         s.speed_schedule.upload_limit_kib = 50;
-        // Grille par défaut : limité de 8 h à 23 h.
-        let jour = s.limits_at(1, 10);
-        assert_eq!((jour.download_limit_kib, jour.upload_limit_kib), (300, 50));
-        assert!(jour.scheduled);
+        // Default grid: limited from 8:00 to 23:00.
+        let day = s.limits_at(1, 10);
+        assert_eq!((day.download_limit_kib, day.upload_limit_kib), (300, 50));
+        assert!(day.scheduled);
         let night = s.limits_at(1, 2);
         assert_eq!((night.download_limit_kib, night.upload_limit_kib), (0, 500));
         assert!(!night.scheduled);

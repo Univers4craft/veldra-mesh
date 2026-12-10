@@ -1,10 +1,10 @@
-//! Fiches du catalogue : la description signée d'un contenu partagé.
+//! Catalogue listings: the signed description of shared content.
 //!
-//! Une fiche est signée par la clé Ed25519 de son publieur. Toute fiche dont
-//! la signature ne correspond pas est rejetée : elle n'est ni stockée, ni
-//! affichée, ni retransmise. Les champs propres à chaque type (artiste d'un
-//! album, saison d'une série…) vont dans `details`, avec des clés connues
-//! listées par `Category::detail_keys`.
+//! A listing is signed by the Ed25519 key of its publisher. Any listing whose
+//! signature does not match is rejected: it is neither stored, nor
+//! displayed, nor relayed. Fields specific to each type (artist of an
+//! album, season of a series...) go in `details`, with known keys
+//! listed by `Category::detail_keys`.
 
 use std::collections::BTreeMap;
 
@@ -16,8 +16,8 @@ pub const FORMAT_VERSION: u32 = 1;
 pub const MAX_TITLE: usize = 200;
 pub const MAX_DESCRIPTION: usize = 4_000;
 pub const MAX_IMAGE_BYTES: usize = 300 * 1024;
-/// Plafonds des autres champs : une fiche reçue du réseau, même bien signée,
-/// ne doit pas pouvoir remplir la mémoire ou le disque.
+/// Ceilings on the other fields: a listing received from the network, even well signed,
+/// must not be able to fill the memory or the disk.
 pub const MAX_TAGS: usize = 40;
 pub const MAX_TAG: usize = 60;
 pub const MAX_DETAILS: usize = 40;
@@ -81,7 +81,7 @@ impl Category {
         Self::ALL.into_iter().find(|c| c.as_str() == value)
     }
 
-    /// Champs propres à chaque catégorie, dans l'ordre d'affichage.
+    /// Fields specific to each category, in display order.
     pub fn detail_keys(self) -> &'static [&'static str] {
         match self {
             Category::Film => &[
@@ -156,7 +156,7 @@ impl Category {
     }
 }
 
-/// Contenu d'une fiche, avant signature.
+/// Content of a listing, before signing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ListingBody {
     pub version: u32,
@@ -170,25 +170,25 @@ pub struct ListingBody {
     pub tags: Vec<String>,
     #[serde(default)]
     pub details: BTreeMap<String, String>,
-    /// Identifiants externes optionnels (tmdb, imdb, musicbrainz, isbn).
+    /// Optional external identifiers (tmdb, imdb, musicbrainz, isbn).
     #[serde(default)]
     pub external_ids: BTreeMap<String, String>,
     pub size_bytes: u64,
-    /// Lien magnet du contenu ; absent pour une fiche de démonstration.
+    /// Magnet link of the content; absent for a demonstration listing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magnet: Option<String>,
-    /// Miniature WebP, encodée en base 16, livrée avec la fiche (jamais un
-    /// lien Internet, qui révélerait l'IP du lecteur à un site tiers).
+    /// WebP thumbnail, encoded in base 16, delivered with the listing (never an
+    /// Internet link, which would reveal the reader's IP to a third-party site).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_hex: Option<String>,
-    /// Déclaration du publieur sur les droits (« domaine public », « CC BY »…).
+    /// Publisher's declaration about rights ("public domain", "CC BY"...).
     pub licence: String,
     pub publisher: String,
     pub publisher_name: String,
     pub published_at: u64,
 }
 
-/// Fiche complète : contenu + signature du publieur.
+/// Complete listing: content + publisher signature.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Listing {
     #[serde(flatten)]
@@ -267,10 +267,10 @@ impl ListingBody {
             && self.publisher.len() == 64
     }
 
-    /// Octets signés : le JSON du contenu, dont l'ordre des champs est fixé
-    /// par la structure et celui des tables par `BTreeMap`.
+    /// Signed bytes: the JSON of the content, whose field order is fixed
+    /// by the structure and that of tables by `BTreeMap`.
     fn signed_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec(self).expect("une fiche se sérialise toujours")
+        serde_json::to_vec(self).expect("a listing always serializes")
     }
 
     pub fn sign(self, identity: &Identity) -> Result<Listing, ListingError> {
@@ -284,7 +284,7 @@ impl ListingBody {
 }
 
 impl Listing {
-    /// Vérifie la forme et la signature. À appeler sur toute fiche reçue.
+    /// Checks the form and the signature. To be called on every received listing.
     pub fn verify(&self) -> Result<(), ListingError> {
         self.body.validate()?;
         crate::identity::verify_hex(
@@ -296,7 +296,7 @@ impl Listing {
         .ok_or(ListingError::Signature)
     }
 
-    /// Identifiant stable : les 16 premiers octets de la signature en hexadécimal.
+    /// Stable identifier: the first 16 bytes of the signature in hexadecimal.
     pub fn id(&self) -> String {
         self.signature.chars().take(32).collect()
     }

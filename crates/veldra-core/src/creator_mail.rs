@@ -1,15 +1,15 @@
-//! « Écrire au créateur » : un mot anonyme que seul le détenteur de la clé
-//! de mise à jour peut lire.
+//! "Write to the creator": an anonymous note that only the holder of the update
+//! key can read.
 //!
-//! - Le mot est scellé pour la clé publique du créateur, déjà connue de
-//!   l'application (voir `release`). Il ne porte ni pseudo ni clé.
-//! - Chaque Veldra garde et repasse toutes les lettres : aucun PC ne se
-//!   distingue de celui du créateur, qui relève comme tout le monde.
-//! - Une preuve de travail (quelques secondes, plus pour une lettre lourde)
-//!   rend coûteux l'envoi en masse. Elle porte sur l'empreinte de la lettre,
-//!   calculée une fois : son coût ne dépend pas du poids de la lettre, mais
-//!   le nombre de bits exigé, lui, grandit avec ce poids (voir `work_bits`).
-//! - Chaque Veldra limite en plus ce qu'il garde (voir le service).
+//! - The note is sealed for the creator's public key, already known to
+//!   the app (see `release`). It carries neither username nor key.
+//! - Each Veldra keeps and passes on all the letters: no PC is
+//!   distinguishable from the creator's, which collects like everyone else.
+//! - A proof of work (a few seconds, more for a heavy letter)
+//!   makes mass sending costly. It covers the fingerprint of the letter,
+//!   computed once: its cost does not depend on the weight of the letter, but
+//!   the number of bits required does grow with that weight (see `work_bits`).
+//! - Each Veldra additionally limits what it keeps (see the service).
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -21,33 +21,33 @@ use crate::Identity;
 
 pub const MAX_TEXT: usize = 4000;
 pub const MAX_IMAGES: usize = 3;
-/// Lettre scellée, en octets (trois images de 400 Ko et le texte).
+/// Sealed letter, in bytes (three 400 KB images and the text).
 pub const MAX_SEALED: usize = 1_700_000;
-/// Une lettre circule 60 jours.
+/// A letter circulates for 60 days.
 pub const TTL: u64 = 60 * 24 * 3600;
-/// Bits à zéro en tête de l'empreinte pour une lettre de 64 Kio au plus
-/// (≈ 32 millions d'essais, une à quelques secondes) ; un bit de plus à chaque
-/// doublement du poids, jusqu'à `MAX_WORK_BITS`. Les lettres de la première
-/// version (20 bits, empreinte sur toute la lettre) ne sont plus acceptées.
-/// Mesure du 05/12 : 23 M essais/s par cœur avec les instructions SHA.
+/// Leading zero bits of the fingerprint for a letter of at most 64 KiB
+/// (~32 million attempts, one to a few seconds); one more bit for each
+/// doubling of the weight, up to `MAX_WORK_BITS`. Letters of the first
+/// version (20 bits, fingerprint over the whole letter) are no longer accepted.
+/// Measured on 05/12: 23 M attempts/s per core with the SHA instructions.
 const WORK_BITS: u32 = if cfg!(test) { 8 } else { 25 };
 const MAX_WORK_BITS: u32 = if cfg!(test) { 10 } else { 28 };
 const WORK_FREE_BYTES: usize = 64 * 1024;
-/// Préfixe de l'empreinte : change avec le format de la preuve de travail.
+/// Fingerprint prefix: changes with the proof-of-work format.
 const WORK_DOMAIN: &[u8] = b"veldra-lettre-createur-v2";
 
-/// Bits exigés pour une lettre scellée de `sealed_bytes` octets.
+/// Bits required for a sealed letter of `sealed_bytes` bytes.
 pub fn work_bits(sealed_bytes: usize) -> u32 {
     work::bits_for(sealed_bytes, WORK_BITS, MAX_WORK_BITS, WORK_FREE_BYTES)
 }
 
-/// Ce que lit le créateur.
+/// What the creator reads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Note {
     pub text: String,
     #[serde(default)]
     pub images: Vec<Attachment>,
-    /// Version de Veldra Mesh de l'expéditeur (utile pour un bug).
+    /// Veldra Mesh version of the sender (useful for a bug).
     #[serde(default)]
     pub version: String,
     pub at: u64,
@@ -88,7 +88,7 @@ impl Note {
         Ok(())
     }
 
-    /// Scelle le mot pour le créateur et fait la preuve de travail.
+    /// Seals the note for the creator and does the proof of work.
     pub fn send(&self) -> Result<Letter, NoteError> {
         self.check()?;
         let key = crate::release::creator_key()
@@ -99,7 +99,7 @@ impl Note {
         Ok(Letter::mine(hex::encode(sealed), self.at))
     }
 
-    /// Ouvre une lettre avec l'identité du créateur.
+    /// Opens a letter with the creator's identity.
     pub fn open(creator: &Identity, letter: &Letter) -> Option<Self> {
         let raw = hex::decode(&letter.sealed).ok()?;
         let note: Self = serde_json::from_slice(&creator.box_key().open(&raw)?).ok()?;
@@ -107,7 +107,7 @@ impl Note {
     }
 }
 
-/// Ce qui circule entre les Veldra : illisible pour eux.
+/// What circulates between Veldra instances: unreadable to them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Letter {
     pub sealed: String,
@@ -116,7 +116,7 @@ pub struct Letter {
 }
 
 impl Letter {
-    /// Cherche le nonce sur tous les cœurs du processeur.
+    /// Searches for the nonce on all processor cores.
     fn mine(sealed: String, at: u64) -> Self {
         let nonce = work::mine(&seed(&sealed, at), work_bits(sealed.len() / 2));
         Self { sealed, at, nonce }
@@ -130,12 +130,12 @@ impl Letter {
         leading_zeros(&self.digest()) >= work_bits(self.sealed.len() / 2)
     }
 
-    /// Identifiant court, pour savoir ce qu'un autre Veldra a déjà.
+    /// Short identifier, to know what another Veldra already has.
     pub fn id(&self) -> String {
         hex::encode(&self.digest()[..16])
     }
 
-    /// Forme, poids, âge et preuve de travail.
+    /// Form, weight, age and proof of work.
     pub fn is_valid(&self, now: u64) -> bool {
         self.sealed.len() % 2 == 0
             && self.sealed.len() / 2 >= seal::OVERHEAD
@@ -147,7 +147,7 @@ impl Letter {
     }
 }
 
-/// Empreinte de la lettre, calculée une fois avant la recherche du nonce.
+/// Fingerprint of the letter, computed once before the nonce search.
 fn seed(sealed: &str, at: u64) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update(WORK_DOMAIN);
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn only_the_creator_reads() {
-        // Le créateur de test scelle pour lui-même, comme le fait `send`.
+        // The test creator seals for themselves, as `send` does.
         let creator = Identity::generate();
         let note = Note {
             text: "Un bug dans le catalogue".into(),

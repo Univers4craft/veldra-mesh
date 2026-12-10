@@ -1,6 +1,6 @@
-//! Point d'entrée du client graphique.
+//! Entry point of the graphical client.
 
-// Pas de console noire derrière la fenêtre sous Windows en version publiée.
+// No black console behind the window on Windows in the published version.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod account;
@@ -37,9 +37,9 @@ mod tv;
 mod update_prompt;
 mod weather;
 
-/// Fenêtre principale, décrite dans `tauri.conf.json` (`create: false`) et
-/// ouverte ici : la version portable garde aussi les données de la page
-/// (préférences d'affichage, cache) dans son dossier `donnees`.
+/// Main window, described in `tauri.conf.json` (`create: false`) and
+/// opened here: the portable version also keeps the page data
+/// (display preferences, cache) in its `donnees` folder.
 fn open_main_window(app: &tauri::App) -> tauri::Result<()> {
     let Some(config) = app.config().app.windows.first().cloned() else {
         return Ok(());
@@ -64,34 +64,34 @@ fn main() {
         tray::run();
         return;
     }
-    // Veldra déjà ouvert (double clic sur veldra.exe, raccourci…) : on ramène
-    // sa fenêtre devant au lieu d'en ouvrir une seconde sur l'écran de
-    // connexion.
+    // Veldra already open (double click on veldra.exe, shortcut...): we bring
+    // its window to the front instead of opening a second one on the
+    // login screen.
     tray_notify::remember_launch();
     if instance::already_open() {
-        app_log::write("fenêtre déjà ouverte : ramenée devant");
+        app_log::write("window already open: brought to the front");
         return;
     }
     app_log::write(&format!(
-        "démarrage de la fenêtre, version {}",
+        "window startup, version {}",
         veldra_core::release::VERSION
     ));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state::AppState::new())
-        // Fichiers des fonds de la Boutique, lus hors du fil de la fenêtre.
+        // Shop background files, read off the window thread.
         .register_asynchronous_uri_scheme_protocol("boutique", |_ctx, request, responder| {
             std::thread::spawn(move || responder.respond(shop::respond(&request)));
         })
-        // Fichiers des téléchargements : visionneuse close, lecture en cours de route.
+        // Download files: closed viewer, playback along the way.
         .register_asynchronous_uri_scheme_protocol("media", |_ctx, request, responder| {
             std::thread::spawn(move || responder.respond(media::respond(&request)));
         })
-        // Fichiers des plugins de la Boutique, pour leur iframe isolée.
+        // Shop plugin files, for their isolated iframe.
         .register_asynchronous_uri_scheme_protocol("plugin", |_ctx, request, responder| {
             std::thread::spawn(move || responder.respond(plugins::respond(&request)));
         })
-        // Fichiers des téléchargements : visionneuse close, lecture en cours de route.
+        // Download files: closed viewer, playback along the way.
         .register_asynchronous_uri_scheme_protocol("media", |_ctx, request, responder| {
             std::thread::spawn(move || responder.respond(media::respond(&request)));
         })
@@ -103,9 +103,9 @@ fn main() {
             instance::serve_focus(app.handle().clone());
             Ok(())
         })
-        // Fermeture avec une mise à jour en attente : le service passe sur la
-        // nouvelle version, qui s'ouvrira la prochaine fois. La fenêtre
-        // principale fermée, l'icône de la barre prend le relais.
+        // Closing with an update pending: the service moves to the
+        // new version, which will open next time. With the main window
+        // closed, the tray icon takes over.
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Resized(_) = event {
                 fullscreen::on_resized(window);
@@ -115,10 +115,10 @@ fn main() {
                     update_prompt::restart_service_if_old();
                 }
                 if window.label() == "main" {
-                    // La fenêtre disparaît tout de suite, mais le processus ne
-                    // s'arrête qu'une fois l'icône de la barre bien lancée :
-                    // sinon (icône impossible), il reste caché et un nouveau
-                    // lancement ramène la fenêtre (voir `instance`).
+                    // The window disappears right away, but the process only
+                    // stops once the tray icon is properly launched:
+                    // otherwise (icon impossible), it stays hidden and a new
+                    // launch brings the window back (see `instance`).
                     use tauri::Manager;
                     api.prevent_close();
                     let _ = window.hide();
@@ -342,25 +342,25 @@ fn main() {
             plugins::save_text_file,
         ])
         .run(context())
-        .expect("impossible de démarrer l'application");
+        .expect("failed to start the application");
 }
 
-/// Configuration de l'application, avec l'interface embarquée : générée à
-/// un seul endroit pour ne l'inclure qu'une fois dans l'exécutable.
+/// Application configuration, with the embedded interface: generated in
+/// a single place so as to include it only once in the executable.
 pub(crate) fn context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
 }
 
-/// WebKitGTK (2.42 et suivants) affiche la page par tampons DMABUF partagés
-/// avec le compositeur. Avec certains pilotes (Intel i915/Mesa, NVIDIA),
-/// sous X11 comme sous Wayland, la grille du catalogue clignote alors
-/// pendant le défilement. Le rendu classique ne présente pas ce défaut.
-/// Une valeur déjà définie par l'utilisateur est respectée.
+/// WebKitGTK (2.42 and later) displays the page through DMABUF buffers shared
+/// with the compositor. With some drivers (Intel i915/Mesa, NVIDIA),
+/// on X11 as on Wayland, the catalogue grid then flickers
+/// while scrolling. Classic rendering does not have this defect.
+/// A value already set by the user is respected.
 #[cfg(target_os = "linux")]
 fn linux_rendering_workaround() {
     const VAR: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
     if std::env::var_os(VAR).is_none() {
-        // Appelé au tout début de `main`, avant le moindre thread.
+        // Called at the very beginning of `main`, before any thread.
         std::env::set_var(VAR, "1");
     }
 }

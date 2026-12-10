@@ -1,6 +1,6 @@
-//! « Écrire au créateur » : le mot est scellé ici, sur ce PC, pour la clé
-//! du créateur ; le service ne voit qu'une lettre illisible qu'il fait
-//! circuler. Le créateur, lui, ouvre les lettres avec sa clé du trousseau.
+//! "Write to the creator": the note is sealed here, on this PC, for the key
+//! of the creator; the service only sees an unreadable letter that it circulates.
+//! The creator opens the letters with their key from the keychain.
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -38,7 +38,7 @@ pub async fn creator_write(text: String, images: Vec<NewAttachment>) -> CommandR
             version: release::current_build().to_string(),
             at: now(),
         };
-        // La preuve de travail prend quelques secondes : hors du fil principal.
+        // The proof of work takes a few seconds: off the main thread.
         note.send().map_err(|e| e.to_string())
     })
     .await?;
@@ -57,7 +57,7 @@ struct Opened {
     note: Note,
 }
 
-/// Lettres reçues, si la clé du créateur est sur ce PC.
+/// Letters received, if the creator's key is on this PC.
 #[tauri::command]
 pub async fn creator_inbox() -> CommandResult<Value> {
     let Some(creator) = blocking(|| Ok(release::stored_creator(&Keychain))).await? else {

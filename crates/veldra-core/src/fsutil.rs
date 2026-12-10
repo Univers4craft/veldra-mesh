@@ -1,4 +1,4 @@
-//! Fichiers privés : lisibles par le seul utilisateur du système.
+//! Private files: readable only by the system user.
 
 use std::fs;
 use std::io::Write;
@@ -17,12 +17,12 @@ pub fn create_private(path: &Path) -> std::io::Result<fs::File> {
 
 #[cfg(not(unix))]
 pub fn create_private(path: &Path) -> std::io::Result<fs::File> {
-    // Sous Windows, le dossier de données de l'application (%APPDATA%) est
-    // déjà réservé à l'utilisateur.
+    // On Windows, the application data folder (%APPDATA%) is
+    // already reserved for the user.
     fs::File::create(path)
 }
 
-/// Écriture atomique d'un fichier privé : fichier temporaire puis renommage.
+/// Atomic write of a private file: temporary file, then rename.
 pub fn write_private(path: &Path, content: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
