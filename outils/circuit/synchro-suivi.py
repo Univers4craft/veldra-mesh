@@ -16,7 +16,7 @@ Lancé toutes les 30 minutes par .forgejo/workflows/suivi.yml (variables
 FORGEJO_URL, FORGEJO_DEPOT, FORGEJO_JETON). À la main, il lit
 ~/.config/veldra-circuit/env (FORGEJO_JETON_FICHIER + FORGEJO_JETON_CLE).
 GitHub (dépôt public, GITHUB_DEPOT, par défaut Veldra-opensource/veldra-mesh)
-est lu sans compte ; GITHUB_TOKEN facultatif.
+est lu sans compte ; SUIVI_GITHUB_JETON facultatif (pas GITHUB_TOKEN : sous Forgejo Actions, c'est le jeton Forgejo).
 
 Usage : synchro-suivi.py [--essai]
 """
@@ -103,8 +103,8 @@ def gh(chemin):
     """Lit toutes les pages d'une liste de l'API GitHub."""
     tout, url = [], f"https://api.github.com/{chemin}"
     entetes = {"Accept": "application/vnd.github+json", "User-Agent": "veldra-synchro-suivi"}
-    if os.environ.get("GITHUB_TOKEN"):
-        entetes["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
+    if os.environ.get("SUIVI_GITHUB_JETON"):
+        entetes["Authorization"] = f"Bearer {os.environ["SUIVI_GITHUB_JETON"]}"
     while url:
         with urllib.request.urlopen(urllib.request.Request(url, headers=entetes), timeout=30) as r:
             tout += json.loads(r.read())
