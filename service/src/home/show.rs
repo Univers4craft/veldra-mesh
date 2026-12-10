@@ -1,7 +1,7 @@
-//! Fiche TMDB d'une série suivie, pour l'appli « Suivi de séries » :
-//! résumé, genres, chaîne, note, état (en cours, terminée…), dernier et
-//! prochain épisode diffusés, saisons, et grande image de fond gardée sur
-//! le disque (`fonds/<id>.jpg`).
+//! TMDB listing of a followed series, for the "Series tracking" app:
+//! summary, genres, network, rating, status (ongoing, ended…), last and
+//! next aired episode, seasons, and large background image kept on
+//! disk (`fonds/<id>.jpg`).
 
 use std::path::{Path, PathBuf};
 
@@ -19,7 +19,7 @@ pub struct Air {
     pub episode: u16,
     #[serde(default)]
     pub name: String,
-    /// « 2026-12-11 ».
+    /// "2026-12-11".
     #[serde(default)]
     pub date: String,
 }
@@ -40,12 +40,12 @@ pub struct Show {
     pub overview: String,
     #[serde(default)]
     pub genres: Vec<String>,
-    /// « en_cours », « terminee », « annulee », « production » ou vide.
+    /// "en_cours", "terminee", "annulee", "production" or empty.
     #[serde(default)]
     pub status: String,
     #[serde(default)]
     pub network: String,
-    /// Note TMDB sur 10, 0 sans votes.
+    /// TMDB rating out of 10, 0 without votes.
     #[serde(default)]
     pub rating: f32,
     #[serde(default)]
@@ -58,7 +58,7 @@ pub struct Show {
     pub next: Option<Air>,
     #[serde(default)]
     pub seasons: Vec<SeasonInfo>,
-    /// Chemin TMDB de l'image de fond (téléchargée une fois).
+    /// TMDB path of the background image (downloaded once).
     #[serde(default, skip_serializing)]
     pub backdrop_path: Option<String>,
 }
@@ -91,7 +91,7 @@ fn air(d: &Value) -> Option<Air> {
     })
 }
 
-/// Réponse de `/tv/{id}` lue.
+/// Read `/tv/{id}` response.
 pub fn parse(d: &Value) -> Show {
     let status = match d["status"].as_str().unwrap_or_default() {
         "Returning Series" => "en_cours",
@@ -148,12 +148,12 @@ fn tv_id(work: &str) -> Option<&str> {
     (!id.is_empty() && id.len() <= 12 && id.bytes().all(|b| b.is_ascii_digit())).then_some(id)
 }
 
-/// Fichier de l'image de fond d'une série.
+/// File of a series' background image.
 pub fn backdrop_file(dir: &Path, work: &str) -> Option<PathBuf> {
     tv_id(work).map(|id| dir.join("fonds").join(format!("{id}.jpg")))
 }
 
-/// Lit la série sur TMDB et garde son image de fond si on ne l'a pas encore.
+/// Reads the series from TMDB and keeps its background image if it is not there yet.
 pub async fn fetch(tmdb: &Tmdb, work: &str, dir: &Path) -> anyhow::Result<Show> {
     let id = tv_id(work).ok_or_else(|| anyhow::anyhow!("série inconnue"))?;
     let d = tmdb.get(&format!("/tv/{id}"), "language=fr-FR").await?;

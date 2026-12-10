@@ -1,10 +1,10 @@
-//! Plugins installés : la liste que l'interface lit au démarrage (manifeste
-//! de chacun), les fichiers servis à leur iframe, et le plugin « à
-//! l'essai » qu'un créateur charge depuis son PC sans le publier.
+//! Installed plugins: the list the interface reads at startup (manifest
+//! of each), the files served to their iframe, and the "trial"
+//! plugin that a creator loads from their PC without publishing it.
 //!
-//! Rien ne s'exécute ici : le service vérifie l'archive et rend ses
-//! fichiers. C'est l'interface qui isole le plugin (iframe sans accès au
-//! reste de la page, voir docs/PLUGINS.md).
+//! Nothing runs here: the service verifies the archive and returns its
+//! files. It is the interface that isolates the plugin (iframe with no access to the
+//! rest of the page, see docs/PLUGINS.md).
 
 use serde_json::{json, Value};
 use veldra_core::shop::plugin::{read_file, read_manifest, Manifest};
@@ -12,8 +12,8 @@ use veldra_core::shop::{Form, Item};
 
 use super::Shop;
 
-/// Identifiant réservé au plugin à l'essai (jamais tiré au hasard : une
-/// publication qui le prendrait ne serait pas servie à sa place).
+/// Identifier reserved for the trial plugin (never drawn at random: a
+/// publication that took it would not be served in its place).
 pub const TEST_ID: &str = "00000000000000000000000000000000";
 const TEST_FILE: &str = "essai.zip";
 
@@ -22,7 +22,7 @@ impl Shop {
         self.dir.join(TEST_FILE)
     }
 
-    /// Octets de l'archive d'un plugin installé, ou de celui à l'essai.
+    /// Bytes of the archive of an installed plugin, or of the trial one.
     fn plugin_bytes(&self, id: &str) -> Option<Vec<u8>> {
         if id == TEST_ID {
             return std::fs::read(self.test_path()).ok();
@@ -31,7 +31,7 @@ impl Shop {
             let store = self.store();
             let item = store.get(id)?;
             let inst = store.installed.get(id)?;
-            // Un plugin retiré de toutes les Veldra ne s'ouvre plus.
+            // A plugin revoked from all Veldra instances no longer opens.
             if item.body.form != Form::Plugin || store.revoked(id, inst.version).is_some() {
                 return None;
             }
@@ -40,7 +40,7 @@ impl Shop {
         std::fs::read(self.package_path(&sha)).ok()
     }
 
-    /// Plugins installés (et celui à l'essai), avec leur manifeste.
+    /// Installed plugins (and the trial one), with their manifest.
     pub fn plugins(&self) -> Vec<Value> {
         let installed: Vec<(Item, String)> = {
             let store = self.store();
@@ -75,15 +75,15 @@ impl Shop {
         read_manifest(&std::fs::read(self.test_path()).ok()?).ok()
     }
 
-    /// Un fichier d'un plugin installé, pour son iframe.
+    /// A file of an installed plugin, for its iframe.
     pub fn plugin_file(&self, id: &str, path: &str) -> Option<(String, Vec<u8>)> {
         let bytes = self.plugin_bytes(id)?;
         let (mime, data) = read_file(&bytes, path)?;
         Some((mime.to_owned(), data))
     }
 
-    /// Charge un plugin à l'essai (remplace le précédent). Il reste sur ce
-    /// PC, n'est envoyé à personne, et s'enlève par `remove_test`.
+    /// Loads a trial plugin (replaces the previous one). It stays on this
+    /// PC, is sent to no one, and is removed by `remove_test`.
     pub fn load_test(&self, bytes: &[u8]) -> Result<Value, String> {
         let manifest = read_manifest(bytes).map_err(str::to_owned)?;
         veldra_core::fsutil::write_private(&self.test_path(), bytes)
@@ -96,8 +96,8 @@ impl Shop {
     }
 }
 
-/// Lecture d'une archive reçue pour une publication : vérifiée, et son
-/// manifeste rendu pour remplir l'article (version, permissions).
+/// Reading of an archive received for a publication: verified, and its
+/// manifest returned to fill in the article (version, permissions).
 pub fn manifest_of(bytes: &[u8]) -> Result<Manifest, String> {
     read_manifest(bytes).map_err(str::to_owned)
 }

@@ -1,12 +1,12 @@
-//! Tunnels WireGuard confiés à NetworkManager (Linux) : voir `wireguard`
-//! pour le réglage « Veldra seul » (table à part et règle par adresse).
+//! WireGuard tunnels entrusted to NetworkManager (Linux): see `wireguard`
+//! for the "Veldra only" setting (separate table and per-address rule).
 
 use std::path::Path;
 use std::process::Stdio;
 
 use super::wireguard::{write_private, Parsed, Tunnel, PREFIX};
 
-/// Table de routage propre aux tunnels de Veldra.
+/// Routing table specific to Veldra's tunnels.
 const TABLE: u32 = 51_820;
 const RULE_PRIORITY: u32 = 31_000;
 
@@ -25,7 +25,7 @@ fn nmcli(args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// Tunnels de Veldra connus de NetworkManager.
+/// Veldra tunnels known to NetworkManager.
 pub fn list() -> Vec<Tunnel> {
     if !cfg!(target_os = "linux") {
         return Vec::new();
@@ -48,7 +48,7 @@ pub fn list() -> Vec<Tunnel> {
 
 fn endpoint_of(name: &str) -> Option<String> {
     let out = nmcli(&["-t", "-f", "wireguard.peers", "connection", "show", name]).ok()?;
-    // « … endpoint=hote:51820 … » : seul le nom du serveur est gardé.
+    // "… endpoint=host:51820 …": only the server name is kept.
     let at = out.find("endpoint=")? + "endpoint=".len();
     let rest = &out[at..];
     let end = rest.find([' ', ',', ';', '\n']).unwrap_or(rest.len());
@@ -57,13 +57,13 @@ fn endpoint_of(name: &str) -> Option<String> {
         .map(|(host, _)| host.to_owned())
 }
 
-/// Confie le tunnel à NetworkManager et le règle pour Veldra seul.
+/// Entrusts the tunnel to NetworkManager and configures it for Veldra only.
 pub fn install(name: &str, text: &str, parsed: &Parsed) -> Result<(), String> {
     if !cfg!(target_os = "linux") {
         return Err("L'import WireGuard n'est pas encore disponible sur ce système. En attendant, lancez le VPN puis choisissez sa carte ci-dessous.".into());
     }
-    // NetworkManager nomme la connexion d'après le fichier : copie privée
-    // sous le bon nom, effacée aussitôt après.
+    // NetworkManager names the connection after the file: private copy
+    // under the right name, deleted right after.
     let dir = private_dir()?;
     let copy = dir.path().join(format!("{name}.conf"));
     write_private(&copy, text)?;
@@ -75,7 +75,7 @@ pub fn install(name: &str, text: &str, parsed: &Parsed) -> Result<(), String> {
         "file",
         path_str(&copy)?,
     ]);
-    drop(dir); // efface la copie et le dossier
+    drop(dir); // deletes the copy and the folder
     imported?;
 
     let rule = format!(
@@ -107,14 +107,14 @@ pub fn install(name: &str, text: &str, parsed: &Parsed) -> Result<(), String> {
         "disabled",
     ]);
     if let Err(e) = configured {
-        // Jamais de tunnel à moitié réglé : il prendrait tout le trafic du PC.
+        // Never a half-configured tunnel: it would take all the PC's traffic.
         let _ = nmcli(&["connection", "delete", name]);
         return Err(e);
     }
     Ok(())
 }
 
-/// Lève le tunnel (s'il est à Veldra).
+/// Brings the tunnel up (if it is Veldra's).
 pub fn up(name: &str) -> Result<(), String> {
     if !name.starts_with(PREFIX) {
         return Err("Ce tunnel n'est pas géré par Veldra.".into());
@@ -122,7 +122,7 @@ pub fn up(name: &str) -> Result<(), String> {
     nmcli(&["connection", "up", name]).map(|_| ())
 }
 
-/// Supprime un tunnel de Veldra.
+/// Removes a Veldra tunnel.
 pub fn remove(name: &str) -> Result<(), String> {
     if !name.starts_with(PREFIX) || !list().iter().any(|t| t.interface == name) {
         return Err("Tunnel introuvable.".into());
@@ -130,9 +130,9 @@ pub fn remove(name: &str) -> Result<(), String> {
     nmcli(&["connection", "delete", name]).map(|_| ())
 }
 
-/// Dossier temporaire au nom imprévisible, accessible à ce compte seul
-/// (0700) : personne d'autre sur le PC ne peut y glisser son propre fichier
-/// avant l'import. Dans le dossier d'exécution de la session s'il existe.
+/// Temporary folder with an unpredictable name, accessible to this account only
+/// (0700): nobody else on the PC can slip their own file in
+/// before the import. In the session's runtime folder if it exists.
 fn private_dir() -> Result<tempfile::TempDir, String> {
     let base = std::env::var_os("XDG_RUNTIME_DIR")
         .map(std::path::PathBuf::from)

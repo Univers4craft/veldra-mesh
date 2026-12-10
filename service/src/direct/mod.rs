@@ -1,19 +1,19 @@
-//! Connexion directe (Réglages › Serveur › « Conteneur Docker / NAS »).
+//! Direct connection (Settings › Server › "Docker container / NAS").
 //!
-//! Dans l'image Docker (voir `docs/DOCKER.md`), le service tourne comme
-//! relais, sans SSH ni systemd. L'application le pilote alors par une petite
-//! API HTTP propre au conteneur (`ecoute`), à part de l'API locale :
+//! In the Docker image (see `docs/DOCKER.md`), the service runs as a
+//! relay, without SSH or systemd. The application then drives it through a small
+//! HTTP API specific to the container (`listen`), separate from the local API:
 //!
-//! - elle n'écoute que si `VELDRA_CONNEXION_DIRECTE` est donné ;
-//! - elle ne répond qu'aux adresses du réseau local (privées, `100.64.0.0/10`
-//!   de Tailscale et des CGNAT, IPv6 locales `fc00::/7`), jamais à Internet ;
-//! - chaque demande est signée (HMAC-SHA256) avec le jeton du conteneur,
-//!   datée et à usage unique : le jeton ne circule jamais sur le réseau, et
-//!   une demande captée ne peut pas être rejouée. Les réponses sont signées
-//!   de même, l'application refuse celles qui ne le sont pas.
+//! - it only listens if `VELDRA_CONNEXION_DIRECTE` is given;
+//! - it only answers local network addresses (private, `100.64.0.0/10`
+//!   of Tailscale and CGNATs, local IPv6 `fc00::/7`), never the Internet;
+//! - each request is signed (HMAC-SHA256) with the container's token,
+//!   dated and single-use: the token never travels over the network, and
+//!   a captured request cannot be replayed. The responses are signed
+//!   the same way, and the application refuses those that are not.
 //!
-//! Les routes (`/v1/direct/…`) sont celles du relais piloté par SSH : état,
-//! réglages, journal et redémarrage.
+//! The routes (`/v1/direct/…`) are those of the SSH-driven relay: status,
+//! settings, log and restart.
 
 pub mod listen;
 
@@ -21,22 +21,22 @@ use std::net::IpAddr;
 
 use sha2::{Digest, Sha256};
 
-/// Port par défaut de la connexion directe (TCP).
+/// Default port of the direct connection (TCP).
 pub const DEFAULT_PORT: u16 = 47_820;
-/// Préfixe des routes.
+/// Route prefix.
 pub const PREFIX: &str = "/v1/direct";
-/// En-têtes de la signature.
+/// Signature headers.
 pub const H_DATE: &str = "X-Veldra-Date";
 pub const H_NONCE: &str = "X-Veldra-Nonce";
 pub const H_SIGNATURE: &str = "X-Veldra-Signature";
-/// Écart d'horloge toléré entre le PC et le conteneur, en secondes.
+/// Tolerated clock difference between the PC and the container, in seconds.
 pub const MAX_SKEW: u64 = 300;
-/// Longueur minimale d'un jeton donné à la main (`VELDRA_JETON`).
+/// Minimum length of a token given by hand (`VELDRA_JETON`).
 pub const MIN_TOKEN_LEN: usize = 32;
 
-/// Vrai pour une adresse du réseau local : privée (10/8, 172.16/12,
-/// 192.168/16), partagée `100.64.0.0/10` (Tailscale, CGNAT), boucle locale,
-/// ou IPv6 locale unique (`fc00::/7`). Jamais une adresse d'Internet.
+/// True for a local network address: private (10/8, 172.16/12,
+/// 192.168/16), shared `100.64.0.0/10` (Tailscale, CGNAT), loopback,
+/// or unique local IPv6 (`fc00::/7`). Never an Internet address.
 pub fn local_address(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
@@ -75,7 +75,7 @@ fn body_hash(body: &[u8]) -> String {
     hex::encode(Sha256::digest(body))
 }
 
-/// Signature d'une demande.
+/// Signature of a request.
 pub fn sign_request(
     token: &str,
     method: &str,
@@ -91,7 +91,7 @@ pub fn sign_request(
     hex::encode(hmac(token.as_bytes(), text.as_bytes()))
 }
 
-/// Signature d'une réponse : liée à la demande par son nonce.
+/// Signature of a response: tied to the request by its nonce.
 pub fn sign_response(token: &str, nonce: &str, status: u16, body: &[u8]) -> String {
     let text = format!(
         "veldra-direct-1-reponse\n{nonce}\n{status}\n{}",
@@ -100,7 +100,7 @@ pub fn sign_response(token: &str, nonce: &str, status: u16, body: &[u8]) -> Stri
     hex::encode(hmac(token.as_bytes(), text.as_bytes()))
 }
 
-/// Comparaison en temps constant.
+/// Constant-time comparison.
 pub fn same(a: &str, b: &str) -> bool {
     a.len() == b.len()
         && a.bytes()
@@ -115,7 +115,7 @@ pub fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// Nonce aléatoire : 16 octets en hexadécimal.
+/// Random nonce: 16 bytes in hexadecimal.
 pub fn new_nonce() -> String {
     use rand_core::{OsRng, RngCore};
     let mut bytes = [0u8; 16];
@@ -127,7 +127,7 @@ pub fn valid_nonce(nonce: &str) -> bool {
     nonce.len() == 32 && nonce.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Jeton acceptable : assez long, sans espace ni caractère de contrôle.
+/// Acceptable token: long enough, with no space or control character.
 pub fn valid_token(token: &str) -> bool {
     (MIN_TOKEN_LEN..=256).contains(&token.len()) && token.bytes().all(|b| b.is_ascii_graphic())
 }
@@ -138,13 +138,13 @@ mod tests {
 
     #[test]
     fn hmac_rfc4231() {
-        // RFC 4231, cas 2.
+        // RFC 4231, case 2.
         let mac = hmac(b"Jefe", b"what do ya want for nothing?");
         assert_eq!(
             hex::encode(mac),
             "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
         );
-        // Cas 6 : clé plus longue qu'un bloc.
+        // Case 6: key longer than a block.
         let mac = hmac(
             &[0xaa; 131],
             b"Test Using Larger Than Block-Size Key - Hash Key First",

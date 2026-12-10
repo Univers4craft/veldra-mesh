@@ -1,14 +1,14 @@
-//! Œuvre de chaque fiche (« tv:1403 », « movie:603 », d'après TMDB), pour
-//! regrouper tous les torrents d'une même série ou d'un même film. Gardée
-//! dans une petite table à part : la retrouver dans `fiches.json` obligerait
-//! à relire toutes les fiches.
+//! Work of each listing ("tv:1403", "movie:603", according to TMDB), to
+//! group all the torrents of the same series or movie. Kept
+//! in a small separate table: finding it in `fiches.json` would require
+//! re-reading all the listings.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use veldra_core::listing::{Category, ListingBody};
 
 use super::Catalogue;
 
-/// Œuvre d'une fiche signée (identifiant TMDB inscrit par son éditeur).
+/// Work of a signed listing (TMDB identifier entered by its publisher).
 pub fn of_body(b: &ListingBody) -> Option<String> {
     let kind = match b.category {
         Category::Series => "tv",
@@ -19,7 +19,7 @@ pub fn of_body(b: &ListingBody) -> Option<String> {
     (id > 0).then(|| format!("{kind}:{id}"))
 }
 
-/// « tv:1403 » ou « movie:603 » ; rien d'autre n'est accepté en recherche.
+/// "tv:1403" or "movie:603"; nothing else is accepted in search.
 pub fn is_valid(work: &str) -> bool {
     work.split_once(':').is_some_and(|(kind, id)| {
         matches!(kind, "tv" | "movie")
@@ -29,7 +29,7 @@ pub fn is_valid(work: &str) -> bool {
     })
 }
 
-/// Range (ou retire) l'œuvre de la fiche `id`.
+/// Stores (or removes) the work of listing `id`.
 pub fn set(db: &Connection, id: &str, work: Option<&str>) -> rusqlite::Result<()> {
     match work {
         Some(work) => db.execute(
@@ -54,8 +54,8 @@ impl Catalogue {
         )
     }
 
-    /// Remplissage unique, à la mise à jour : fiches signées puis compléments
-    /// reçus (qui l'emportent, comme à l'affichage).
+    /// One-time backfill, at update: signed listings then received complements
+    /// (which take precedence, as at display time).
     pub(super) fn index_all_works(&self) -> rusqlite::Result<()> {
         self.db.execute_batch(
             "INSERT OR REPLACE INTO fiche_works (id, work)
@@ -73,7 +73,7 @@ impl Catalogue {
         )
     }
 
-    /// L'œuvre connue pour la fiche `id`.
+    /// The work known for listing `id`.
     pub fn work_of(&self, id: &str) -> rusqlite::Result<Option<String>> {
         self.db
             .query_row("SELECT work FROM fiche_works WHERE id = ?1", [id], |r| {

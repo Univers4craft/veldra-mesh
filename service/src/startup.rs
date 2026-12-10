@@ -1,8 +1,8 @@
-//! Démarrage surveillé : chaque étape est notée. Un démarrage qui n'a pas
-//! abouti au bout de `LIMIT` est figé (une étape en attend une autre) : on
-//! note l'étape dans le journal et le service s'arrête, puis repart
-//! (systemd sous Linux, la fenêtre sous Windows). Un démarrage normal prend
-//! quelques secondes.
+//! Supervised startup: each step is recorded. A startup that has not
+//! completed after `LIMIT` is stuck (one step is waiting on another): the
+//! step is written to the log and the service exits, then restarts
+//! (systemd on Linux, the window on Windows). A normal startup takes
+//! a few seconds.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;

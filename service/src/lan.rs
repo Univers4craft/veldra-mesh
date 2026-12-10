@@ -1,14 +1,14 @@
-//! Découverte des autres Veldra du réseau local (même box).
+//! Discovery of the other Veldra instances on the local network (same router).
 //!
-//! Deux PC de la même maison sortent sur Internet avec la même adresse
-//! publique : au rendez-vous DHT, l'autre passe pour ce PC lui-même, et la
-//! plupart des box ne savent pas renvoyer vers l'intérieur une connexion
-//! adressée à leur propre adresse publique. Chaque service crie donc aussi,
-//! sur le réseau local seulement (diffusion UDP), le port de son serveur de
-//! fiches. Les services entendus sont ajoutés à la liste des pairs.
+//! Two PCs in the same home reach the Internet with the same public
+//! address: at the DHT rendezvous, the other one looks like this PC itself, and
+//! most routers cannot route back inside a connection
+//! addressed to their own public address. Each service therefore also shouts,
+//! on the local network only (UDP broadcast), the port of its listing
+//! server. The services heard are added to the peer list.
 //!
-//! Seules des adresses privées (192.168.x.x, 10.x.x.x…) sont retenues, et
-//! un pair qui se tait plus de quelques minutes est oublié.
+//! Only private addresses (192.168.x.x, 10.x.x.x...) are kept, and
+//! a peer that stays silent for more than a few minutes is forgotten.
 
 use std::collections::{HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
@@ -18,14 +18,14 @@ use std::time::{Duration, Instant};
 
 use crate::peers::PeerList;
 
-/// Port UDP de la diffusion locale.
+/// UDP port of the local broadcast.
 pub const LAN_PORT: u16 = 47_815;
 const PREFIX: &str = "veldra-lan:v1:";
 const SHOUT_EVERY: Duration = Duration::from_secs(30);
 const FORGET_AFTER: Duration = Duration::from_secs(150);
-/// Veldra retenus au plus sur le réseau local. Une maison en a quelques-uns ;
-/// sans limite, un appareil du réseau pourrait remplir la liste des pairs de
-/// fausses annonces et couper ce PC des vrais pairs.
+/// Veldra instances kept at most on the local network. A home has a few;
+/// without a limit, a device on the network could fill the peer list with
+/// fake announcements and cut this PC off from the real peers.
 const MAX_LAN_PEERS: usize = 8;
 
 fn heard_ips() -> &'static Mutex<HashSet<Ipv4Addr>> {
@@ -33,19 +33,19 @@ fn heard_ips() -> &'static Mutex<HashSet<Ipv4Addr>> {
     IPS.get_or_init(Mutex::default)
 }
 
-/// Vrai si cette adresse privée est celle d'un Veldra entendu sur le réseau
-/// local : seules celles-là peuvent être appelées, jamais le reste du réseau.
+/// True if this private address is that of a Veldra heard on the local
+/// network: only those can be called, never the rest of the network.
 pub fn is_lan_peer(ip: Ipv4Addr) -> bool {
     heard_ips().lock().is_ok_and(|s| s.contains(&ip))
 }
 
-/// Démarre la diffusion et l'écoute dans leur propre fil. Sans le port
-/// (déjà pris, réseau absent), le service continue sans découverte locale.
+/// Starts the broadcast and the listening in their own thread. Without the port
+/// (already taken, no network), the service continues without local discovery.
 pub fn start(found: PeerList, listing_port: u16) {
     let socket = match UdpSocket::bind((Ipv4Addr::UNSPECIFIED, LAN_PORT)) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("réseau local : port {LAN_PORT} indisponible ({e})");
+            eprintln!("local network: port {LAN_PORT} unavailable ({e})");
             return;
         }
     };
@@ -85,8 +85,8 @@ fn run(socket: &UdpSocket, found: &PeerList, me: &str, listing_port: u16) {
     }
 }
 
-/// Lit un cri reçu : le pair (adresse d'envoi, port annoncé), sauf si c'est
-/// ce service lui-même ou une adresse qui n'est pas du réseau local.
+/// Reads a received shout: the peer (sending address, announced port), unless it is
+/// this service itself or an address that is not on the local network.
 fn parse(packet: &[u8], from: Ipv4Addr, me: &str) -> Option<SocketAddrV4> {
     let text = std::str::from_utf8(packet).ok()?.strip_prefix(PREFIX)?;
     let (id, port) = text.split_once(':')?;
@@ -95,9 +95,9 @@ fn parse(packet: &[u8], from: Ipv4Addr, me: &str) -> Option<SocketAddrV4> {
     (id != me && local && port >= 1024).then(|| SocketAddrV4::new(from, port))
 }
 
-/// Retient un pair entendu. Une adresse ne compte qu'une fois (son dernier
-/// port annoncé), et la liste est bornée : un nouveau venu n'entre que s'il
-/// reste de la place, ceux déjà connus se rafraîchissent toujours.
+/// Remembers a heard peer. An address counts only once (its latest
+/// announced port), and the list is bounded: a newcomer gets in only if
+/// there is room left, those already known are always refreshed.
 fn hear(heard: &mut HashMap<SocketAddrV4, Instant>, peer: SocketAddrV4, at: Instant) {
     heard.retain(|p, _| p.ip() != peer.ip() || *p == peer);
     if heard.contains_key(&peer) || heard.len() < MAX_LAN_PEERS {
@@ -105,8 +105,8 @@ fn hear(heard: &mut HashMap<SocketAddrV4, Instant>, peer: SocketAddrV4, at: Inst
     }
 }
 
-/// Range les pairs locaux dans la liste commune, à côté de ceux du DHT
-/// (qui sont tous publics), et retire ceux qui se sont tus.
+/// Puts the local peers in the shared list, next to those from the DHT
+/// (which are all public), and removes those that went silent.
 fn merge(found: &PeerList, heard: &HashMap<SocketAddrV4, Instant>) {
     let Ok(mut list) = found.write() else {
         return;
@@ -119,7 +119,7 @@ fn merge(found: &PeerList, heard: &HashMap<SocketAddrV4, Instant>) {
     }
 }
 
-/// Identifiant de ce lancement, pour reconnaître ses propres cris.
+/// Id of this launch, to recognize its own shouts.
 fn instance_id() -> String {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -138,7 +138,7 @@ mod tests {
         let ip = Ipv4Addr::new(192, 168, 1, 20);
         let peer = parse(b"veldra-lan:v1:abc:47812", ip, "moi");
         assert_eq!(peer, Some(SocketAddrV4::new(ip, 47812)));
-        // Son propre cri, une adresse publique, un port réservé : ignorés.
+        // Its own shout, a public address, a reserved port: ignored.
         assert_eq!(parse(b"veldra-lan:v1:moi:47812", ip, "moi"), None);
         assert_eq!(
             parse(b"veldra-lan:v1:abc:47812", Ipv4Addr::new(8, 8, 8, 8), "moi"),
@@ -153,13 +153,13 @@ mod tests {
         let mut heard = HashMap::new();
         let now = Instant::now();
         let ip = Ipv4Addr::new(192, 168, 1, 66);
-        // Mille ports annoncés par la même machine : une seule place.
+        // A thousand ports announced by the same machine: a single slot.
         for port in 1024..2024 {
             hear(&mut heard, SocketAddrV4::new(ip, port), now);
         }
         assert_eq!(heard.len(), 1);
         assert!(heard.contains_key(&SocketAddrV4::new(ip, 2023)));
-        // Des adresses (usurpées) en nombre : bornées.
+        // Many (spoofed) addresses: bounded.
         for last in 1..=200u8 {
             hear(
                 &mut heard,
@@ -168,7 +168,7 @@ mod tests {
             );
         }
         assert_eq!(heard.len(), MAX_LAN_PEERS);
-        // Un pair déjà connu se rafraîchit même liste pleine.
+        // A peer already known is refreshed even when the list is full.
         let later = now + Duration::from_secs(60);
         hear(&mut heard, SocketAddrV4::new(ip, 2023), later);
         assert_eq!(heard[&SocketAddrV4::new(ip, 2023)], later);

@@ -1,19 +1,19 @@
-//! Salons des fiches : une petite discussion propre à chaque fiche du
-//! catalogue (qualité, version, sous-titres…).
+//! Listing rooms: a small discussion specific to each listing of the
+//! catalog (quality, version, subtitles…).
 //!
-//! - Le salon d'une fiche est l'empreinte de son torrent, ou à défaut
-//!   l'identifiant de la fiche : la même cible que les notes et avis.
-//! - Les messages sont ceux du chat (signés par l'identité de l'auteur,
-//!   scellés de service à service, donc portés par Iroh comme le reste),
-//!   en texte seul. Ils sont gardés sur le disque (500 par salon, 180 jours,
-//!   50 000 en tout) pour qu'une discussion survive à la journée.
-//! - Chaque message porte une preuve de travail, liée au message lui-même :
-//!   elle reste vérifiable quand l'historique passe par un autre service.
-//! - Un message écrit part tout de suite vers les services en ligne qui
-//!   connaissent les salons de fiche ; un service qui ouvre un salon relève
-//!   en plus son historique chez ses pairs.
-//! - Le courrier venu d'ailleurs est limité à l'heure, par provenance et
-//!   par auteur (voir `quota`). Un auteur masqué n'est plus montré ni gardé.
+//! - A listing's room is the fingerprint of its torrent, or failing that
+//!   the listing's identifier: the same target as ratings and reviews.
+//! - Messages are those of the chat (signed by the author's identity,
+//!   sealed from service to service, hence carried by Iroh like the rest),
+//!   plain text only. They are kept on disk (500 per room, 180 days,
+//!   50,000 in total) so that a discussion outlives the day.
+//! - Each message carries a proof of work, tied to the message itself:
+//!   it stays verifiable when the history goes through another service.
+//! - A written message goes out right away to the online services that
+//!   know the listing rooms; a service that opens a room also
+//!   fetches its history from its peers.
+//! - Mail coming from elsewhere is limited per hour, by origin and
+//!   by author (see `quota`). A hidden author is no longer shown or kept.
 
 use std::collections::HashMap;
 
@@ -25,28 +25,28 @@ use super::quota::Limits;
 use super::store::Store;
 use super::{now, Letter, Messaging};
 
-/// Messages gardés par salon (les plus anciens partent).
+/// Messages kept per room (the oldest go).
 const KEEP_PER_ROOM: i64 = 500;
-/// Un message plus vieux est oublié, et refusé s'il arrive.
+/// An older message is forgotten, and refused if it arrives.
 pub const MAX_AGE: u64 = 180 * 24 * 3600;
-/// Tous salons confondus.
+/// All rooms combined.
 const MAX_TOTAL: i64 = 50_000;
-/// Historique envoyé à un autre service.
+/// History sent to another service.
 pub const BACKLOG: usize = 200;
-/// Services prévenus d'un nouveau message, au plus.
+/// Services notified of a new message, at most.
 const MAX_NODES: usize = 200;
-/// Un salon ouvert dans l'application est suivi (historique relevé chez
-/// les pairs) pendant ce délai.
+/// A room opened in the application is followed (history fetched from
+/// peers) for this duration.
 const WATCH_FOR: u64 = 30 * 60;
 
-/// ≈ un million d'essais : une fraction de seconde sur un PC, au moment
-/// d'envoyer.
+/// ≈ one million tries: a fraction of a second on a PC, at the time
+/// of sending.
 const WORK_BITS: u32 = if cfg!(test) { 6 } else { 20 };
-/// Préfixe de l'empreinte : change avec le format de la preuve.
+/// Fingerprint prefix: changes with the proof format.
 const WORK_DOMAIN: &[u8] = b"veldra-salon-fiche-v1";
 
-/// Venus des autres services, à l'heure : 300 messages par provenance,
-/// 30 par auteur (tous salons confondus).
+/// Coming from other services, per hour: 300 messages per origin,
+/// 30 per author (all rooms combined).
 pub const LIMITS: Limits = Limits {
     per_source_letters: 300,
     per_source_bytes: 4 * 1024 * 1024,
@@ -54,7 +54,7 @@ pub const LIMITS: Limits = Limits {
     per_recipient_bytes: 512 * 1024,
 };
 
-/// Message d'un salon de fiche et sa preuve de travail.
+/// Message of a listing room and its proof of work.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListingChat {
     pub message: ChatMessage,
@@ -72,13 +72,13 @@ fn work_seed(message: &ChatMessage) -> [u8; 32] {
 }
 
 impl ListingChat {
-    /// Fait la preuve de travail (bloquant : une fraction de seconde).
+    /// Does the proof of work (blocking: a fraction of a second).
     pub fn make(message: ChatMessage) -> Self {
         let nonce = veldra_core::work::mine(&work_seed(&message), WORK_BITS);
         Self { message, nonce }
     }
 
-    /// Bien signé, d'un salon de fiche, pas trop vieux, avec sa preuve.
+    /// Properly signed, from a listing room, not too old, with its proof.
     pub fn is_valid(&self, now: u64) -> bool {
         is_listing_room(&self.message.room)
             && now.saturating_sub(self.message.sent_at) <= MAX_AGE
@@ -87,12 +87,12 @@ impl ListingChat {
     }
 }
 
-/// Personne masquée par l'utilisateur.
+/// Person hidden by the user.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct Hidden {
     pub user: String,
     pub pseudo: String,
-    /// Heure du blocage : les messages privés reçus après sont refusés.
+    /// Time of the block: private messages received after it are refused.
     pub at: u64,
 }
 
@@ -123,7 +123,7 @@ impl Store {
             .map(|r| r.is_some())
     }
 
-    /// Range un message déjà vérifié ; faux s'il était déjà là.
+    /// Stores an already verified message; false if it was already there.
     fn listing_add(&self, chat: &ListingChat, now: u64) -> rusqlite::Result<bool> {
         let m = &chat.message;
         let json = serde_json::to_string(chat).unwrap_or_default();
@@ -148,7 +148,7 @@ impl Store {
         Ok(added && self.listing_holds(&m.id)?)
     }
 
-    /// Les `limit` derniers messages d'un salon, du plus ancien au plus récent.
+    /// The last `limit` messages of a room, from oldest to newest.
     fn listing_recent(&self, room: &str, limit: usize) -> rusqlite::Result<Vec<ListingChat>> {
         let mut stmt = self.db.prepare(
             "SELECT json FROM (SELECT json, sent_at, rowid AS r FROM salon_fiche
@@ -167,7 +167,7 @@ impl Store {
             "INSERT OR REPLACE INTO masques (user, pseudo, at) VALUES (?1, ?2, ?3)",
             params![user, pseudo, now as i64],
         )?;
-        // Ses messages déjà gardés partent aussi.
+        // Their already kept messages go too.
         self.db
             .execute("DELETE FROM salon_fiche WHERE author = ?1", [user])?;
         Ok(())
@@ -194,18 +194,18 @@ impl Store {
     }
 }
 
-/// Ce que le service garde en mémoire pour les salons de fiche.
+/// What the service keeps in memory for the listing rooms.
 #[derive(Default)]
 pub(super) struct ListingState {
-    /// Salons ouverts récemment dans l'application (salon → heure).
+    /// Rooms opened recently in the application (room → time).
     watched: HashMap<String, u64>,
-    /// Services qui connaissent les salons de fiche (clé de nœud → heure).
+    /// Services that know the listing rooms (node key → time).
     nodes: HashMap<String, u64>,
 }
 
 impl Messaging {
-    /// Message écrit sur ce PC : preuve de travail, gardé ici, puis envoyé
-    /// aux services en ligne qui connaissent les salons de fiche.
+    /// Message written on this PC: proof of work, kept here, then sent
+    /// to the online services that know the listing rooms.
     pub fn post_listing(&self, message: ChatMessage) -> Result<ListingChat, &'static str> {
         let now = now();
         if !is_listing_room(&message.room) || !message.is_valid(now) {
@@ -229,8 +229,8 @@ impl Messaging {
         Ok(chat)
     }
 
-    /// Message reçu d'un autre service (`source` : sa provenance, pour les
-    /// quotas ; `None` pour un historique demandé par ce service).
+    /// Message received from another service (`source`: its origin, for the
+    /// quotas; `None` for a history requested by this service).
     pub(super) fn receive_listing(&self, chat: ListingChat, source: Option<&str>) -> bool {
         let now = now();
         if !chat.is_valid(now) {
@@ -261,9 +261,9 @@ impl Messaging {
         store.listing_add(&chat, now).unwrap_or(false)
     }
 
-    /// Messages d'un salon pour l'application (sans les personnes
-    /// masquées). Le salon est alors suivi : son historique est relevé
-    /// chez les pairs.
+    /// Messages of a room for the application (without the hidden
+    /// people). The room is then followed: its history is fetched
+    /// from peers.
     pub fn listing_messages(&self, room: &str) -> Vec<ChatMessage> {
         if !is_listing_room(room) {
             return Vec::new();
@@ -294,7 +294,7 @@ impl Messaging {
             .collect()
     }
 
-    /// Historique d'un salon, pour un autre service.
+    /// History of a room, for another service.
     pub(super) fn listing_backlog(&self, room: &str) -> Vec<ListingChat> {
         self.store
             .lock()
@@ -303,7 +303,7 @@ impl Messaging {
             .unwrap_or_default()
     }
 
-    /// Salons ouverts récemment sur ce PC.
+    /// Rooms opened recently on this PC.
     pub(super) fn watched_listings(&self, now: u64) -> Vec<String> {
         self.listings
             .lock()
@@ -315,7 +315,7 @@ impl Messaging {
             .unwrap_or_default()
     }
 
-    /// Un service a dit connaître les salons de fiche.
+    /// A service said it knows the listing rooms.
     pub(super) fn listing_node_seen(&self, node: &str, now: u64) {
         if let Ok(mut f) = self.listings.lock() {
             if f.nodes.len() >= 10_000 {
@@ -325,7 +325,7 @@ impl Messaging {
         }
     }
 
-    /// Services en ligne qui connaissent les salons de fiche.
+    /// Online services that know the listing rooms.
     fn listing_nodes(&self, _now: u64) -> Vec<String> {
         let online = self
             .directory
@@ -342,8 +342,8 @@ impl Messaging {
             .collect()
     }
 
-    /// Masque une personne : ses messages ne sont plus montrés (salons de
-    /// langue et de fiche) ni gardés.
+    /// Hides a person: their messages are no longer shown (language
+    /// and listing rooms) or kept.
     pub fn hide(&self, user: &str, pseudo: &str) -> Result<(), &'static str> {
         if !is_hex_key(user) {
             return Err("Personne inconnue.");
@@ -376,7 +376,7 @@ impl Messaging {
             .unwrap_or_default()
     }
 
-    /// Clés des personnes masquées.
+    /// Keys of the hidden people.
     pub(super) fn hidden_users(&self) -> Vec<String> {
         self.hidden().into_iter().map(|h| h.user).collect()
     }
@@ -397,15 +397,15 @@ mod tests {
         let room = "ab".repeat(20);
         let c = chat(&alice, &room, "VOSTFR ?", now());
         assert!(c.is_valid(now()));
-        // La preuve d'un message ne sert pas pour un autre.
+        // A message's proof does not serve for another.
         let other = chat(&alice, &room, "autre", now());
         assert_ne!(work_seed(&c.message), work_seed(&other.message));
         let mut moved = c.clone();
         moved.message.text = "changé".into();
         assert!(!moved.is_valid(now()));
-        // Un salon de langue n'est pas un salon de fiche.
+        // A language room is not a listing room.
         assert!(!chat(&alice, "fr", "x", now()).is_valid(now()));
-        // Trop vieux.
+        // Too old.
         assert!(!chat(&alice, &room, "x", now() - MAX_AGE - 10).is_valid(now()));
     }
 
@@ -422,21 +422,21 @@ mod tests {
             ));
         }
         assert_eq!(kept, LIMITS.per_recipient_letters);
-        // Un autre auteur passe encore.
+        // Another author still gets through.
         let hello = chat(&bob, &room, "salut", now());
         assert!(m.receive_listing(hello.clone(), Some("1.2.3.0/24")));
-        // Déjà gardé : ni recompté ni dupliqué.
+        // Already kept: neither recounted nor duplicated.
         assert!(!m.receive_listing(hello, Some("1.2.3.0/24")));
         assert_eq!(m.listing_messages(&room).len(), 31);
         assert_eq!(m.watched_listings(now()), vec![room.clone()]);
-        // Bob masqué : ses messages disparaissent et ne reviennent pas.
+        // Bob hidden: his messages disappear and do not come back.
         m.hide(&bob.public_key_hex(), "bob").unwrap();
         assert_eq!(m.listing_messages(&room).len(), 30);
         assert!(!m.receive_listing(chat(&bob, &room, "re", now()), None));
         assert_eq!(m.hidden().len(), 1);
         m.unhide(&bob.public_key_hex()).unwrap();
         assert!(m.receive_listing(chat(&bob, &room, "re", now()), None));
-        // Sans preuve valide : refusé.
+        // Without a valid proof: refused.
         let mut forged = chat(&bob, &room, "x", now());
         forged.nonce = forged.nonce.wrapping_add(1);
         while veldra_core::work::check(&work_seed(&forged.message), forged.nonce, WORK_BITS) {

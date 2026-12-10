@@ -1,15 +1,15 @@
-//! Stockage en lecture seule pour les torrents de Mes partages.
+//! Read-only storage for the torrents of My shares.
 //!
-//! Le moteur ouvre d'habitude chaque fichier en lecture-écriture (et le crée
-//! s'il manque). Pour un partage, l'appli n'a jamais à écrire : on ouvre en
-//! lecture seule, ce qui marche aussi sur des fichiers qui ne sont pas à
-//! l'utilisateur (bibliothèque Jellyfin, partage réseau…) et ne peut ni
-//! créer ni abîmer un fichier.
+//! The engine usually opens each file read-write (and creates it
+//! if missing). For a share, the app never has to write: we open read-only,
+//! which also works on files that do not belong to the
+//! user (Jellyfin library, network share...) and can neither
+//! create nor damage a file.
 //!
-//! Le stockage par défaut de la session choisit selon l'empreinte : partage
-//! connu → lecture seule dans son dossier, sinon stockage normal
-//! (téléchargements). Les partages sont enregistrés avant que la session ne
-//! recharge ses torrents au démarrage.
+//! The session's default storage chooses according to the fingerprint: known share
+//! → read-only in its folder, otherwise normal storage
+//! (downloads). Shares are registered before the session
+//! reloads its torrents at startup.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -21,7 +21,7 @@ use librqbit::storage::filesystem::FilesystemStorageFactory;
 use librqbit::storage::{BoxStorageFactory, StorageFactory, StorageFactoryExt, TorrentStorage};
 use librqbit::{ManagedTorrentShared, TorrentMetadata};
 
-/// Dossier de sortie de chaque partage, par empreinte.
+/// Output folder of each share, by fingerprint.
 pub type ShareFolders = Arc<RwLock<HashMap<Id20, PathBuf>>>;
 
 #[derive(Clone)]
@@ -56,9 +56,9 @@ impl StorageFactory for Factory {
         self.clone().boxed()
     }
 
-    /// La sauvegarde de session du moteur n'accepte que le stockage sur
-    /// disque normal ; le nôtre en est un (mêmes fichiers, mêmes dossiers),
-    /// et c'est lui qui servira à la relecture au démarrage.
+    /// The engine's session backup only accepts normal on-disk
+    /// storage; ours is one (same files, same folders),
+    /// and it is the one that will serve for the reload at startup.
     fn is_type_id(&self, type_id: std::any::TypeId) -> bool {
         type_id == std::any::TypeId::of::<FilesystemStorageFactory>()
             || type_id == std::any::TypeId::of::<Self>()
@@ -67,7 +67,7 @@ impl StorageFactory for Factory {
 
 struct ReadOnly {
     folder: PathBuf,
-    /// `None` : fichier de remplissage (que des zéros, absent du disque).
+    /// `None`: filler file (only zeros, absent from disk).
     files: Vec<Option<Arc<File>>>,
 }
 
@@ -161,8 +161,8 @@ fn read_at(f: &File, mut offset: u64, mut buf: &mut [u8]) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Dossier de sortie d'un partage pour le moteur : le dossier lui-même pour
-/// un torrent à plusieurs fichiers, le parent pour un fichier seul.
+/// Output folder of a share for the engine: the folder itself for
+/// a multi-file torrent, the parent for a single file.
 pub fn output_folder(path: &Path, multi_file: bool) -> Option<PathBuf> {
     if multi_file {
         Some(path.to_owned())

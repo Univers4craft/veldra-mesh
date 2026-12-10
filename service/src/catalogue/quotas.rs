@@ -1,6 +1,6 @@
-//! Ce que le catalogue sait des clés de publication pour les quotas (voir
-//! `crate::quotas`) : tampons de preuve de travail reçus ou calculés, et
-//! nombre de fiches gardées par clé.
+//! What the catalogue knows about publishing keys for quotas (see
+//! `crate::quotas`): proof-of-work stamps received or computed, and
+//! number of listings kept per key.
 
 use std::collections::BTreeMap;
 
@@ -20,15 +20,15 @@ impl Catalogue {
         )
     }
 
-    /// Garde le tampon s'il est valide et meilleur que celui déjà connu.
-    /// Renvoie le nombre de bits retenu pour la clé.
+    /// Keeps the stamp if it is valid and better than the one already known.
+    /// Returns the number of bits retained for the key.
     pub fn record_key_work(&self, publisher: &str, nonce: u64) -> rusqlite::Result<u32> {
         let bits = veldra_core::key_work::bits(publisher, nonce);
         let known = self.key_work(publisher)?.map_or(0, |(_, b)| b);
         if bits > known {
             self.db.execute(
                 "INSERT OR REPLACE INTO key_work (publisher, nonce, bits) VALUES (?1, ?2, ?3)",
-                // SQLite n'a que des entiers signés : le nonce y est rangé tel quel.
+                // SQLite only has signed integers: the nonce is stored there as is.
                 params![publisher, nonce as i64, bits],
             )?;
             return Ok(bits);
@@ -36,7 +36,7 @@ impl Catalogue {
         Ok(known)
     }
 
-    /// Tampon connu pour cette clé : (nonce, bits).
+    /// Known stamp for this key: (nonce, bits).
     pub fn key_work(&self, publisher: &str) -> rusqlite::Result<Option<(u64, u32)>> {
         self.db
             .query_row(
@@ -47,7 +47,7 @@ impl Catalogue {
             .optional()
     }
 
-    /// Tampons à joindre à une page de fiches, pour leurs publieurs.
+    /// Stamps to attach to a page of listings, for their publishers.
     pub fn key_works_for<'a>(
         &self,
         publishers: impl IntoIterator<Item = &'a str>,
@@ -61,7 +61,7 @@ impl Catalogue {
             .collect()
     }
 
-    /// Fiches gardées sur ce PC pour cette clé, toutes origines confondues.
+    /// Listings kept on this PC for this key, all origins combined.
     pub fn count_by_publisher(&self, publisher: &str) -> rusqlite::Result<u64> {
         self.db.query_row(
             "SELECT COUNT(*) FROM fiches WHERE publisher = ?1",
@@ -70,8 +70,8 @@ impl Catalogue {
         )
     }
 
-    /// Clés de ce PC (fiches qui ne viennent pas de pairs) et leur nombre de
-    /// fiches transmissibles.
+    /// Keys of this PC (listings that do not come from peers) and their number of
+    /// transmissible listings.
     pub fn own_publishers(&self) -> rusqlite::Result<Vec<(String, u64)>> {
         let mut stmt = self.db.prepare(
             "SELECT publisher, COUNT(*) FROM fiches
@@ -94,7 +94,7 @@ mod tests {
         let c = Catalogue::in_memory().unwrap();
         let key = veldra_core::Identity::generate().public_key_hex();
         assert_eq!(c.key_work(&key).unwrap(), None);
-        // Un tampon sans valeur n'est pas gardé.
+        // A worthless stamp is not kept.
         let weak = (0..)
             .find(|n| veldra_core::key_work::bits(&key, *n) == 0)
             .unwrap();

@@ -1,7 +1,7 @@
-//! Routes de l'API locale du calendrier.
+//! Routes of the local calendar API.
 //!
 //! - `GET /v1/calendrier?mois=AAAA-MM&sources=tmdb,tvmaze&pays=FR&langue=fr-FR`
-//! - `POST /v1/calendrier/evenements` : ajoute (ou modifie, avec `id`) un événement.
+//! - `POST /v1/calendrier/evenements`: adds (or edits, with `id`) an event.
 //! - `DELETE /v1/calendrier/evenements/<id>`
 
 use std::sync::Arc;
@@ -54,7 +54,7 @@ pub fn route(
     }
 }
 
-/// Code de pays (« FR ») ou de langue (« fr-FR ») : lettres et tiret seulement.
+/// Country code ("FR") or language code ("fr-FR"): letters and hyphen only.
 fn clean_code(text: &str, len: usize) -> Option<String> {
     (text.len() == len && text.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-'))
         .then(|| text.to_owned())

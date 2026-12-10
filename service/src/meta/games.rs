@@ -1,5 +1,5 @@
-//! Jeux : IGDB, avec les clés Twitch de l'utilisateur (Réglages › Clés
-//! d'API). Sans elles, les jeux ne sont pas complétés.
+//! Games: IGDB, with the user's Twitch keys (Settings › API
+//! keys). Without them, games are not completed.
 
 use serde_json::Value;
 use veldra_core::keychain::Keychain;
@@ -16,15 +16,15 @@ const COVER: &str = "https://images.igdb.com/igdb/image/upload/t_cover_big";
 pub struct Igdb {
     client_id: String,
     token: String,
-    /// Moment de la dernière requête : IGDB en accepte 4 par seconde.
+    /// Time of the last request: IGDB accepts 4 per second.
     last: tokio::sync::Mutex<Option<std::time::Instant>>,
 }
 
-/// Écart entre deux requêtes IGDB (4 par seconde au plus).
+/// Gap between two IGDB requests (4 per second at most).
 const GAP: std::time::Duration = std::time::Duration::from_millis(260);
 
 impl Igdb {
-    /// Jeton d'accès obtenu avec les clés du trousseau ; `None` sans clés.
+    /// Access token obtained with the keychain keys; `None` without keys.
     pub async fn from_keychain(client: &Client) -> Option<Self> {
         let (id, secret) = tokio::task::spawn_blocking(|| {
             Some((
@@ -49,8 +49,8 @@ impl Igdb {
         })
     }
 
-    /// Attend juste ce qu'il faut depuis la requête précédente : le temps de
-    /// réponse compte déjà dans l'écart.
+    /// Waits just what is needed since the previous request: the response
+    /// time already counts in the gap.
     async fn pace(&self) {
         let mut last = self.last.lock().await;
         if let Some(t) = *last {
@@ -62,7 +62,7 @@ impl Igdb {
         *last = Some(std::time::Instant::now());
     }
 
-    /// Sorties de jeux attendus entre deux horodatages (calendrier).
+    /// Game releases expected between two timestamps (calendar).
     pub async fn release_dates(
         &self,
         client: &Client,
@@ -85,8 +85,8 @@ impl Igdb {
             .await
     }
 
-    /// Cherche le jeu sous son titre nettoyé, puis sans « Deluxe
-    /// Edition »… ou sans sous-titre ; s'arrête au premier trouvé.
+    /// Searches the game under its cleaned title, then without "Deluxe
+    /// Edition"... or without a subtitle; stops at the first one found.
     pub async fn lookup(&self, client: &Client, raw: &str) -> anyhow::Result<Option<Info>> {
         for title in candidates(raw).into_iter().take(3) {
             let search: String = title.chars().filter(|c| *c != '"' && *c != '\\').collect();
@@ -113,8 +113,8 @@ impl Igdb {
     }
 }
 
-/// Ressemblance entre le titre cherché et un jeu, sous son nom ou l'un de
-/// ses autres noms (titres traduits, abréviations).
+/// Similarity between the searched title and a game, under its name or one of
+/// its other names (translated titles, abbreviations).
 fn score(title: &str, game: &Value) -> f64 {
     let wanted = normalized(title);
     let alternatives = game["alternative_names"].as_array().into_iter().flatten();
@@ -125,7 +125,7 @@ fn score(title: &str, game: &Value) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// Le jeu qui ressemble le plus au titre, s'il ressemble assez.
+/// The game that looks most like the title, if it looks enough like it.
 fn best(json: &Value, title: &str) -> Option<Info> {
     let g = json
         .as_array()?

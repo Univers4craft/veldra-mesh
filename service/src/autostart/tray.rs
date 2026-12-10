@@ -1,13 +1,13 @@
-//! Icône de la barre (`veldra --barre`) lancée à l'ouverture de session.
-//! Inscrite et retirée en même temps que le démarrage automatique du
-//! service, mais toujours au niveau de la session : elle a besoin du bureau.
+//! Tray icon (`veldra --barre`) launched at session start.
+//! Registered and removed together with the service's automatic startup,
+//! but always at session level: it needs the desktop.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 const ARG: &str = "--barre";
 
-/// Le client graphique est livré à côté de `veldrad`.
+/// The graphical client is shipped next to `veldrad`.
 fn app_exe(service: &Path) -> Option<PathBuf> {
     let name = if cfg!(windows) {
         "veldra.exe"
@@ -18,7 +18,7 @@ fn app_exe(service: &Path) -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
-/// Sans client graphique à côté du service, il n'y a rien à inscrire.
+/// Without a graphical client next to the service, there is nothing to register.
 pub fn install(service: &Path) -> io::Result<()> {
     match app_exe(service) {
         Some(app) => imp::install(&app),
@@ -49,7 +49,7 @@ mod imp {
             super::ARG
         );
         let path = entry_path()?;
-        fs::create_dir_all(path.parent().expect("chemin avec parent"))?;
+        fs::create_dir_all(path.parent().expect("path with parent"))?;
         fs::write(path, entry)
     }
 
@@ -104,13 +104,13 @@ mod imp {
 
     const LABEL: &str = "org.veldra.barre";
 
-    /// Agent launchd lancé à l'ouverture de session, sans relance.
+    /// launchd agent launched at session start, without restart.
     pub fn install(app: &Path) -> io::Result<()> {
         if translocated(app) {
             return Ok(());
         }
         let path = agent_path(LABEL)?;
-        fs::create_dir_all(path.parent().expect("chemin avec parent"))?;
+        fs::create_dir_all(path.parent().expect("path with parent"))?;
         fs::write(&path, plist(LABEL, app, super::ARG, false))
     }
 

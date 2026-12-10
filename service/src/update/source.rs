@@ -1,13 +1,13 @@
-//! Réglages › Mises à jour : d'où viennent les nouvelles versions, et si
-//! elles s'installent seules. Gardé dans `maj/source.json`.
+//! Settings › Updates: where new versions come from, and whether
+//! they install on their own. Kept in `maj/source.json`.
 //!
-//! - GitHub (par défaut) : les Releases du dépôt ; si GitHub ne répond pas,
-//!   les autres Veldra servent de secours, avec la même signature vérifiée.
-//! - Pair à pair : seulement les autres Veldra.
-//! - Désactivées.
+//! - GitHub (default): the repository Releases; if GitHub does not answer,
+//!   the other Veldra instances serve as a fallback, with the same verified signature.
+//! - Peer to peer: only the other Veldra instances.
+//! - Disabled.
 //!
-//! Par défaut, une nouvelle version est téléchargée et vérifiée, puis
-//! attend que l'utilisateur clique sur « Installer » (`auto` = faux).
+//! By default, a new version is downloaded and verified, then
+//! waits for the user to click "Install" (`auto` = false).
 
 use std::path::{Path, PathBuf};
 
@@ -44,7 +44,7 @@ impl Source {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Choice {
     pub source: Source,
-    /// Installer sans demander (faux par défaut).
+    /// Install without asking (false by default).
     #[serde(default)]
     pub auto: bool,
 }
@@ -53,8 +53,8 @@ pub fn file(dir: &Path) -> PathBuf {
     dir.join("source.json")
 }
 
-/// Choix gardé ; GitHub et validation manuelle s'il n'y en a pas ou s'il
-/// est illisible.
+/// Saved choice; GitHub and manual validation if there is none or if it
+/// is unreadable.
 pub fn load(file: &Path) -> Choice {
     std::fs::read(file)
         .ok()
@@ -99,7 +99,7 @@ mod tests {
                 auto: true
             }
         );
-        // Fichier d'une version d'avant : pas de champ `auto`.
+        // File from an earlier version: no `auto` field.
         std::fs::write(&f, "{\"source\":\"pair\"}").unwrap();
         assert_eq!(
             load(&f),

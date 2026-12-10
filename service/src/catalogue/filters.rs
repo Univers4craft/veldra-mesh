@@ -1,16 +1,16 @@
-//! Filtres avancés du catalogue (panneau « Filtres ») : taille, origine,
-//! ancienneté, éditeur, mots exclus, et tout ce qui se lit dans le nom du
-//! torrent (qualité, langue, codec, source, son, HDR, épisode ou saison).
+//! Advanced catalogue filters ("Filters" panel): size, origin,
+//! age, publisher, excluded words, and everything that is read in the
+//! torrent name (quality, language, codec, source, sound, HDR, episode or season).
 //!
-//! Les valeurs reçues du client ne vont jamais dans le SQL : chaque option
-//! est une clé connue qui renvoie des motifs fixes, passés en paramètres.
+//! Values received from the client never go into the SQL: each option
+//! is a known key that returns fixed patterns, passed as parameters.
 
 use rusqlite::types::Value;
 use serde::Deserialize;
 
-/// Ce qui est lu dans le nom ou la licence passe par `fiche_search` (nom
-/// du torrent en minuscules, résumé présent, licence et mots-clés), rempli
-/// à l'ajout de chaque fiche : jamais la fiche entière, image comprise.
+/// What is read in the name or the licence goes through `fiche_search` (lowercase
+/// torrent name, summary present, licence and keywords), filled
+/// when each listing is added: never the whole listing, image included.
 const IN_SEARCH: &str = "f.id IN (SELECT id FROM fiche_search WHERE";
 
 #[derive(Debug, Default, Deserialize)]
@@ -18,23 +18,23 @@ const IN_SEARCH: &str = "f.id IN (SELECT id FROM fiche_search WHERE";
 pub struct Advanced {
     pub size_min_mb: Option<u64>,
     pub size_max_mb: Option<u64>,
-    /// « archive », « pair », « moi », « perso ».
+    /// "archive", "pair", "moi", "perso".
     pub origins: Vec<String>,
-    /// « moi » : seulement mes fiches (mes partages) ; « autres » : toutes
-    /// sauf les miennes ; absent : tout.
+    /// "moi": only my listings (my shares); "autres": all
+    /// except mine; absent: everything.
     pub owner: Option<String>,
     pub with_image: bool,
     pub with_description: bool,
-    /// Ajoutées depuis moins de N jours.
+    /// Added less than N days ago.
     pub added_days: Option<u32>,
-    /// Une partie du pseudo de l'éditeur.
+    /// Part of the publisher's nickname.
     pub publisher: String,
-    /// Clés exactes de partageurs (Chaînes suivies), 200 au plus.
+    /// Exact sharer keys (followed Channels), 200 at most.
     pub publisher_keys: Vec<String>,
-    /// Fiches précises (« À voir plus tard »), 500 au plus. Une fiche
-    /// remplacée depuis par une nouvelle version est suivie jusqu'à elle.
+    /// Specific listings ("Watch later"), 500 at most. A listing
+    /// since replaced by a new version is followed up to it.
     pub ids: Vec<String>,
-    /// Mots à exclure du titre, séparés par des espaces.
+    /// Words to exclude from the title, separated by spaces.
     pub exclude: String,
     pub quality: Vec<String>,
     pub language: Vec<String>,
@@ -42,12 +42,12 @@ pub struct Advanced {
     pub source: Vec<String>,
     pub audio: Vec<String>,
     pub hdr: Vec<String>,
-    /// « episode » ou « saison ».
+    /// "episode" or "saison".
     pub kind: Option<String>,
     pub licence: Vec<String>,
 }
 
-/// Motifs (LIKE, en minuscules) de chaque option lue dans le nom.
+/// Patterns (LIKE, lowercase) of each option read in the name.
 fn patterns(group: &str, key: &str) -> &'static [&'static str] {
     match (group, key) {
         ("quality", "2160p") => &["%2160p%", "%4k%", "%uhd%"],
@@ -106,7 +106,7 @@ fn licence_patterns(key: &str) -> &'static [&'static str] {
     }
 }
 
-/// Ajoute les conditions de `a` à la requête.
+/// Adds the conditions of `a` to the query.
 pub fn push(a: &Advanced, now: u64, filters: &mut Vec<String>, args: &mut Vec<Value>) {
     if let Some(min) = a.size_min_mb {
         filters.push("f.size_bytes >= ?".into());
@@ -213,7 +213,7 @@ pub fn push(a: &Advanced, now: u64, filters: &mut Vec<String>, args: &mut Vec<Va
     }
 }
 
-/// Une condition « l'un des motifs de l'une des options choisies ».
+/// A condition "one of the patterns of one of the chosen options".
 fn any_of(
     keys: &[String],
     lookup: impl Fn(&str) -> &'static [&'static str],
@@ -239,10 +239,10 @@ fn escape_like(text: &str) -> String {
         .replace('_', "\\_")
 }
 
-/// « Afficher › Mes fiches / Les autres ». Une fiche est à moi si elle est
-/// publiée sur ce PC (`origin = 'moi'`) ou signée d'une de mes clés `own` :
-/// mes fiches revenues par les pairs (autre PC, ancienne installation,
-/// seedbox) ont `origin = 'pair'` et passaient avant dans « Les autres ».
+/// "Show › My listings / Others". A listing is mine if it is
+/// published on this PC (`origin = 'moi'`) or signed by one of my `own` keys:
+/// my listings coming back from peers (other PC, old install,
+/// seedbox) have `origin = 'pair'` and used to count under "Others".
 pub fn push_owner(a: &Advanced, own: &[String], filters: &mut Vec<String>, args: &mut Vec<Value>) {
     let keys = vec!["?"; own.len()].join(", ");
     match a.owner.as_deref() {
@@ -272,7 +272,7 @@ mod tests {
         push(&a, 0, &mut f, &mut args);
         assert_eq!(f.len(), 2);
         assert!(f.iter().all(|c| !c.contains("DROP") && !c.contains("1=1")));
-        assert_eq!(args.len(), 2); // les deux motifs de 1080p
+        assert_eq!(args.len(), 2); // the two patterns of 1080p
     }
 
     #[test]
@@ -293,7 +293,7 @@ mod tests {
         assert_eq!(cond(Some("autres")), ["f.origin != 'moi'"]);
         assert!(cond(None).is_empty());
         assert!(cond(Some("x' OR 1=1")).is_empty());
-        // Avec mes clés : mes fiches revenues des pairs comptent comme miennes.
+        // With my keys: my listings coming back from peers count as mine.
         let a = Advanced {
             owner: Some("autres".into()),
             ..Advanced::default()

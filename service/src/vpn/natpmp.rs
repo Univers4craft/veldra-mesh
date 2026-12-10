@@ -1,22 +1,22 @@
-//! Redirection de port du VPN (Réglages › VPN) : NAT-PMP, RFC 6886.
+//! VPN port forwarding (Settings › VPN): NAT-PMP, RFC 6886.
 //!
-//! Derrière un VPN, personne ne peut se connecter au moteur torrent, sauf si
-//! le VPN ouvre un port pour nous. Proton VPN (et d'autres) le font par
-//! NAT-PMP : on demande un port à la passerelle du VPN (10.2.0.1 chez
-//! Proton), elle répond avec un numéro qu'elle choisit, valable 60 s, à
-//! renouveler. Ce numéro change à chaque reconnexion du VPN.
+//! Behind a VPN, nobody can connect to the torrent engine, unless
+//! the VPN opens a port for us. Proton VPN (and others) do it through
+//! NAT-PMP: we ask the VPN gateway for a port (10.2.0.1 at
+//! Proton), it answers with a number it chooses, valid 60 s, to be
+//! renewed. This number changes at each VPN reconnection.
 //!
-//! - Au démarrage du service, avant le moteur torrent, une demande rapide
-//!   (quelques secondes au plus) donne le port : le moteur écoute dessus et
-//!   l'annonce aux trackers et au DHT, à la place du port des réglages.
-//! - Ensuite, la demande est renouvelée toutes les 45 s. Si le VPN donne un
-//!   autre port (reconnexion), le service redémarre aussitôt pour l'écouter
-//!   et l'annoncer : le moteur ne sait pas changer de port en marche. Au
-//!   plus un redémarrage toutes les 10 minutes.
-//! - Tous les paquets partent de l'adresse du VPN, liés à sa carte, et ne
-//!   vont qu'à sa passerelle (une adresse privée).
-//! - Un VPN qui ne répond pas (pas de NAT-PMP, option coupée chez le
-//!   fournisseur) ne change rien : le moteur garde le port des réglages.
+//! - At service startup, before the torrent engine, a quick request
+//!   (a few seconds at most) gives the port: the engine listens on it and
+//!   announces it to the trackers and the DHT, instead of the settings port.
+//! - Then, the request is renewed every 45 s. If the VPN gives a
+//!   different port (reconnection), the service restarts right away to listen on it
+//!   and announce it: the engine cannot change port while running. At
+//!   most one restart every 10 minutes.
+//! - All packets leave from the VPN address, bound to its card, and only
+//!   go to its gateway (a private address).
+//! - A VPN that does not answer (no NAT-PMP, option turned off at the
+//!   provider) changes nothing: the engine keeps the settings port.
 
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicU16, Ordering};
@@ -28,40 +28,40 @@ use veldra_core::network::NetworkSettings;
 use veldra_core::settings::Settings;
 
 const NATPMP_PORT: u16 = 5351;
-/// Durée demandée pour chaque ouverture, comme le conseille Proton VPN.
+/// Duration requested for each opening, as Proton VPN advises.
 const LIFETIME_SECS: u32 = 60;
 const RENEW_EVERY: Duration = Duration::from_secs(45);
-/// Sans réponse du VPN, on réessaie moins souvent.
+/// Without an answer from the VPN, we retry less often.
 const RETRY_EVERY: Duration = Duration::from_secs(120);
-/// Entre deux redémarrages du service pour un nouveau port, au moins.
+/// Between two service restarts for a new port, at least.
 const RESTART_GAP_SECS: u64 = 600;
-/// Attentes successives d'une réponse (la RFC double à partir de 250 ms).
+/// Successive waits for an answer (the RFC doubles starting at 250 ms).
 const WAITS_MS: [u64; 4] = [250, 500, 1_000, 2_000];
 
-/// Port que le moteur torrent écoute parce que le VPN l'a ouvert (0 : aucun).
+/// Port the torrent engine listens on because the VPN opened it (0: none).
 static IN_USE: AtomicU16 = AtomicU16::new(0);
 static STATUS: Mutex<Option<Status>> = Mutex::new(None);
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Status {
-    /// « desactive », « sans_vpn », « recherche », « actif »,
-    /// « indisponible » ou « a_appliquer » (nouveau port, redémarrage retenu).
+    /// "desactive", "sans_vpn", "recherche", "actif",
+    /// "indisponible" or "a_appliquer" (new port, restart held back).
     pub state: &'static str,
-    /// Dernier port donné par le VPN.
+    /// Last port given by the VPN.
     pub port: Option<u16>,
-    /// Port que le moteur torrent écoute et annonce.
+    /// Port the torrent engine listens on and announces.
     pub listening_port: u16,
-    /// Adresse publique du VPN, si sa passerelle la donne.
+    /// Public address of the VPN, if its gateway gives it.
     pub public_ip: Option<String>,
     pub gateway: Option<String>,
-    /// Secondes depuis le dernier renouvellement réussi.
+    /// Seconds since the last successful renewal.
     pub renewed_secs_ago: Option<u64>,
-    /// Pourquoi ça ne marche pas, en clair.
+    /// Why it does not work, plainly.
     pub detail: String,
 }
 
-/// Port d'écoute du moteur torrent : celui ouvert par le VPN, sinon celui
-/// des réglages.
+/// Listening port of the torrent engine: the one opened by the VPN, otherwise the one
+/// from the settings.
 pub fn torrent_port(network: &NetworkSettings) -> u16 {
     match IN_USE.load(Ordering::Relaxed) {
         0 => network.torrent_port,
@@ -69,7 +69,7 @@ pub fn torrent_port(network: &NetworkSettings) -> u16 {
     }
 }
 
-/// État pour Réglages › VPN.
+/// State for Settings › VPN.
 pub fn status(network: &NetworkSettings) -> Status {
     let mut status = STATUS
         .lock()
@@ -113,8 +113,8 @@ fn set(status: Status) {
     *STATUS.lock().unwrap_or_else(|e| e.into_inner()) = Some(status);
 }
 
-/// Au démarrage du service, après `vpn::init` et avant le moteur torrent :
-/// demande le port au VPN. Rend le port retenu pour le moteur.
+/// At service startup, after `vpn::init` and before the torrent engine:
+/// asks the VPN for the port. Returns the port kept for the engine.
 pub fn startup(network: &NetworkSettings) -> Option<u16> {
     let state = initial_state(network);
     if state != "recherche" {
@@ -124,20 +124,20 @@ pub fn startup(network: &NetworkSettings) -> Option<u16> {
     let target = target(network)?;
     match ask(&target, None) {
         Ok(found) => {
-            eprintln!("VPN : port {} ouvert par le VPN", found.port);
+            eprintln!("VPN: port {} opened by the VPN", found.port);
             IN_USE.store(found.port, Ordering::Relaxed);
             record(&target, &found, "actif");
             Some(found.port)
         }
         Err(e) => {
-            eprintln!("VPN : pas de port ouvert par le VPN ({e})");
+            eprintln!("VPN: no port opened by the VPN ({e})");
             failed(&target, e, None);
             None
         }
     }
 }
 
-/// Renouvelle l'ouverture et suit ses changements (fil à part).
+/// Renews the opening and follows its changes (separate thread).
 pub fn start(settings: Arc<RwLock<Settings>>) {
     let network = settings
         .read()
@@ -180,7 +180,7 @@ pub fn start(settings: Arc<RwLock<Settings>>) {
                         }
                     }
                     Err(e) => {
-                        eprintln!("VPN : renouvellement du port impossible ({e})");
+                        eprintln!("VPN: port renewal impossible ({e})");
                         failed(&target, e, last);
                     }
                 }
@@ -188,8 +188,8 @@ pub fn start(settings: Arc<RwLock<Settings>>) {
         });
 }
 
-/// Au plus un redémarrage pour un nouveau port toutes les 10 minutes,
-/// noté sur le disque pour survivre au redémarrage lui-même.
+/// At most one restart for a new port every 10 minutes,
+/// noted on disk to survive the restart itself.
 fn restart_allowed() -> bool {
     let file = veldra_core::paths::data_dir().join("vpn-port-relance");
     let now = SystemTime::now()
@@ -236,7 +236,7 @@ fn failed(target: &Target, detail: String, last: Option<u16>) {
     });
 }
 
-/// Où envoyer les demandes : de l'adresse du VPN vers sa passerelle.
+/// Where to send the requests: from the VPN address to its gateway.
 struct Target {
     local: Ipv4Addr,
     gateway: Ipv4Addr,
@@ -252,7 +252,7 @@ fn target(network: &NetworkSettings) -> Option<Target> {
     Some(Target { local, gateway })
 }
 
-/// Première adresse du /24 du VPN : 10.2.0.2 → 10.2.0.1 (Proton VPN).
+/// First address of the VPN's /24: 10.2.0.2 → 10.2.0.1 (Proton VPN).
 fn default_gateway(local: Ipv4Addr) -> Ipv4Addr {
     let [a, b, c, _] = local.octets();
     Ipv4Addr::new(a, b, c, 1)
@@ -264,8 +264,8 @@ struct Found {
     public_ip: Option<Ipv4Addr>,
 }
 
-/// Demande l'ouverture en UDP puis en TCP (le même port chez Proton) ;
-/// `wanted` : le port qu'on a déjà, à garder si possible.
+/// Asks for the opening over UDP then TCP (the same port at Proton);
+/// `wanted`: the port we already have, to keep if possible.
 fn ask(target: &Target, wanted: Option<u16>) -> Result<Found, String> {
     let socket = UdpSocket::bind((target.local, 0))
         .map_err(|e| format!("adresse du VPN inutilisable ({e})"))?;
@@ -277,16 +277,16 @@ fn ask(target: &Target, wanted: Option<u16>) -> Result<Found, String> {
     ask_on(&socket, wanted)
 }
 
-/// Les trois demandes, sur un socket déjà relié à la passerelle.
+/// The three requests, on a socket already bound to the gateway.
 fn ask_on(socket: &UdpSocket, wanted: Option<u16>) -> Result<Found, String> {
     let port = wanted.unwrap_or(0);
     let udp = exchange(socket, &mapping_request(1, port.max(1), port))?;
     let udp = parse_mapping(&udp, 1)?;
-    // Le TCP suit le port obtenu en UDP.
+    // The TCP follows the port obtained over UDP.
     let tcp = exchange(socket, &mapping_request(2, udp, udp))?;
     let tcp = parse_mapping(&tcp, 2)?;
     if tcp != udp {
-        eprintln!("VPN : ports différents en UDP ({udp}) et en TCP ({tcp}), TCP retenu");
+        eprintln!("VPN: different UDP ({udp}) and TCP ({tcp}) ports, TCP kept");
     }
     let public_ip = exchange(socket, &[0, 0])
         .ok()
@@ -297,7 +297,7 @@ fn ask_on(socket: &UdpSocket, wanted: Option<u16>) -> Result<Found, String> {
     })
 }
 
-/// Envoie `request` et attend la réponse, en réessayant (RFC 6886 § 3.1).
+/// Sends `request` and waits for the answer, retrying (RFC 6886 § 3.1).
 fn exchange(socket: &UdpSocket, request: &[u8]) -> Result<Vec<u8>, String> {
     let mut buf = [0u8; 64];
     for wait in WAITS_MS {
@@ -308,7 +308,7 @@ fn exchange(socket: &UdpSocket, request: &[u8]) -> Result<Vec<u8>, String> {
         let until = Instant::now() + Duration::from_millis(wait);
         while Instant::now() < until {
             match socket.recv(&mut buf) {
-                // Une réponse à cette demande-là (même code d'opération).
+                // A reply to that request (same operation code).
                 Ok(n) if n >= 2 && buf[1] == 128 + request[1] => return Ok(buf[..n].to_vec()),
                 Ok(_) => continue,
                 Err(_) => break,
@@ -318,7 +318,7 @@ fn exchange(socket: &UdpSocket, request: &[u8]) -> Result<Vec<u8>, String> {
     Err("le VPN ne répond pas en NAT-PMP : activez la redirection de port chez votre fournisseur (Proton VPN : « Redirection de port », serveur P2P)".into())
 }
 
-/// Demande d'ouverture : opcode 1 (UDP) ou 2 (TCP).
+/// Opening request: opcode 1 (UDP) or 2 (TCP).
 fn mapping_request(opcode: u8, internal: u16, external: u16) -> [u8; 12] {
     let mut r = [0u8; 12];
     r[1] = opcode;
@@ -411,8 +411,8 @@ mod tests {
         );
     }
 
-    /// Passerelle NAT-PMP factice qui change de port, comme Proton VPN à
-    /// une reconnexion.
+    /// NAT-PMP fake gateway that changes port, like Proton VPN on
+    /// a reconnection.
     #[test]
     fn follows_the_gateway_port() {
         let gateway = UdpSocket::bind("127.0.0.1:0").unwrap();

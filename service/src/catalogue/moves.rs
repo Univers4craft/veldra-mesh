@@ -1,14 +1,14 @@
-//! Identifiants qui ont changé : l'identifiant d'une fiche est le début de
-//! sa signature, donc une fiche de ce PC refaite (infos TMDB, rangement,
-//! dossier relu) en change. La liste déjà affichée, une notification ou un
-//! lien gardent l'ancien : il mène encore à la fiche, jamais à « Fiche
-//! introuvable ».
+//! Identifiers that changed: a listing's identifier is the start of
+//! its signature, so a listing of this PC that is redone (TMDB info, sorting,
+//! folder re-read) gets a new one. The already displayed list, a notification or a
+//! link keep the old one: it still leads to the listing, never to "Listing
+//! not found".
 
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::Catalogue;
 
-/// Durée de vie d'un ancien identifiant (90 jours).
+/// Lifetime of an old identifier (90 days).
 const KEEP_SECS: i64 = 90 * 86_400;
 
 impl Catalogue {
@@ -30,8 +30,8 @@ impl Catalogue {
         Ok(())
     }
 
-    /// Identifiant actuel de la fiche `id` : lui-même s'il existe (ou s'il
-    /// n'a jamais changé), sinon celui de sa nouvelle version.
+    /// Current identifier of listing `id`: itself if it exists (or if it
+    /// never changed), otherwise that of its new version.
     pub fn current_id(&self, id: &str) -> rusqlite::Result<String> {
         let exists: bool = self.db.query_row(
             "SELECT EXISTS (SELECT 1 FROM fiches WHERE id = ?1)",
@@ -41,8 +41,8 @@ impl Catalogue {
         if exists {
             return Ok(id.to_owned());
         }
-        // Base d'avant cette table (lecteur ouvert avant la mise à jour) :
-        // pas d'ancien identifiant connu.
+        // Database from before this table (reader opened before the update):
+        // no known old identifier.
         let moved: Option<String> = self
             .db
             .query_row(
@@ -56,8 +56,8 @@ impl Catalogue {
     }
 }
 
-/// Avant de remplacer la fiche de `source` par `new_id` : son identifiant
-/// actuel, et ceux qui menaient déjà à lui, mènent désormais à `new_id`.
+/// Before replacing the listing of `source` by `new_id`: its current
+/// identifier, and those that already led to it, now lead to `new_id`.
 pub(super) fn record(db: &Connection, source: Option<&str>, new_id: &str) -> rusqlite::Result<()> {
     let Some(source) = source else {
         return Ok(());
@@ -111,7 +111,7 @@ mod tests {
         let c = Catalogue::in_memory().unwrap();
         let first = body(&key, Category::Other).sign(&key).unwrap();
         c.insert(&first, "moi").unwrap();
-        // Rangée en série, puis complétée par TMDB : deux nouvelles signatures.
+        // Sorted into series, then completed by TMDB: two new signatures.
         let second = body(&key, Category::Series).sign(&key).unwrap();
         c.insert(&second, "moi").unwrap();
         let mut third = body(&key, Category::Series);
@@ -125,7 +125,7 @@ mod tests {
             assert_eq!(id, third.id());
             assert_eq!(c.get(&id).unwrap().unwrap().id, third.id());
         }
-        // Fiche retirée : ses anciens identifiants ne mènent plus nulle part.
+        // Listing removed: its old identifiers no longer lead anywhere.
         c.remove_id(&third.id()).unwrap();
         assert_eq!(c.current_id(&first.id()).unwrap(), first.id());
         assert_eq!(c.current_id("inconnu").unwrap(), "inconnu");

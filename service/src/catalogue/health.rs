@@ -1,66 +1,66 @@
-//! Santé des torrents du catalogue : vivant ou mort, d'après le DHT.
+//! Health of the catalogue's torrents: alive or dead, according to the DHT.
 //!
-//! Chaque PC relève lui-même quelques torrents à la fois (voir
-//! `crate::sante`) et partage ses relevés avec les autres Veldra. Un relevé
-//! « vivant » venu d'un pair suffit à garder une fiche affichée ; un relevé
-//! « mort » venu d'un pair ne cache jamais rien : il fait seulement passer
-//! ce torrent en tête de nos propres relevés. Une fiche est cachée (pas
-//! supprimée) quand le dernier relevé de ce PC n'a trouvé aucune source et
-//! que personne ne l'a vue vivante depuis `GRACE` : soit après deux relevés
-//! vides, soit `GRACE` après un seul. Elle réapparaît dès qu'on la revoit
-//! vivante.
+//! Each PC probes a few torrents at a time (see
+//! `crate::health`) and shares its probes with the other Veldra nodes. An
+//! "alive" probe from a peer is enough to keep a listing displayed; a
+//! "dead" probe from a peer never hides anything: it only moves
+//! that torrent to the front of our own probes. A listing is hidden (not
+//! deleted) when the last probe of this PC found no source and
+//! nobody has seen it alive since `GRACE`: either after two empty
+//! probes, or `GRACE` after a single one. It reappears as soon as it is seen
+//! alive again.
 //!
-//! Les fiches d'Archive.org (toujours servies par leurs serveurs) et celles
-//! de l'utilisateur ne sont jamais cachées.
+//! Archive.org listings (always served by their servers) and those
+//! of the user are never hidden.
 
 use rusqlite::{params, OptionalExtension};
 
 use super::Catalogue;
 
-/// Délai sans aucune source vue avant de cacher une fiche : une heure, pour
-/// que le catalogue ne montre pas longtemps des torrents vides (elle revient
-/// dès qu'une source réapparaît).
+/// Delay without any source seen before hiding a listing: one hour, so
+/// that the catalogue does not show empty torrents for long (it comes back
+/// as soon as a source reappears).
 pub const GRACE: u64 = 3600;
-/// Relevés de ce PC sans aucune source avant de cacher (un relevé DHT peut
-/// rater les pairs une fois).
+/// Probes of this PC without any source before hiding (a DHT probe can
+/// miss the peers once).
 const MISSES: u32 = 2;
-/// Vivant vu il y a moins de ça (par nous ou un pair) : pas besoin de relever.
+/// Seen alive less than this ago (by us or a peer): no need to probe.
 pub const FRESH: u64 = 24 * 3600;
-/// Nombre de sources annoncé par un pair au-delà duquel on le ramène (un
-/// pair malveillant ne fait pas afficher « 4 milliards de sources »).
+/// Number of sources announced by a peer above which it is capped (a
+/// malicious peer must not get "4 billion sources" displayed).
 const MAX_REPORTED: u32 = 10_000;
-/// Après un premier relevé vide, on revérifie au bout d'une heure.
+/// After a first empty probe, we recheck after an hour.
 const CONFIRM_AFTER: u64 = 3600;
-/// Une fiche cachée est relevée de nouveau deux fois par jour.
+/// A hidden listing is probed again twice a day.
 const RECHECK_HIDDEN: u64 = 12 * 3600;
 
-/// Relevé partagé avec les autres Veldra.
+/// Probe shared with the other Veldra nodes.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Observation {
-    /// Empreinte du torrent (40 caractères hexadécimaux, minuscules).
+    /// Torrent fingerprint (40 lowercase hexadecimal characters).
     pub h: String,
-    /// Sources vues sur le DHT.
+    /// Sources seen on the DHT.
     pub n: u32,
-    /// Date du relevé (secondes).
+    /// Date of the probe (seconds).
     pub t: u64,
 }
 
-/// Santé d'un torrent telle que la fiche l'affiche.
+/// Health of a torrent as the listing displays it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ListingHealth {
-    /// Sources vues sur le DHT au dernier relevé, le nôtre ou celui d'un
-    /// pair s'il est plus récent.
+    /// Sources seen on the DHT at the last probe, ours or that of a
+    /// peer if more recent.
     pub peers: u32,
-    /// Date du dernier relevé (0 : jamais relevé, seulement signalé).
+    /// Date of the last probe (0: never probed, only reported).
     pub checked_at: u64,
-    /// Dernière fois qu'on l'a vu vivant (ce PC ou un pair), 0 si jamais.
+    /// Last time it was seen alive (this PC or a peer), 0 if never.
     pub alive_at: u64,
-    /// `peers` et `checked_at` viennent du relevé d'un autre Veldra.
+    /// `peers` and `checked_at` come from the probe of another Veldra node.
     pub by_peer: bool,
 }
 
 impl Catalogue {
-    /// Dernier relevé connu du torrent d'une fiche, s'il y en a un.
+    /// Last known probe of a listing's torrent, if there is one.
     pub fn health_of(&self, id: &str) -> Option<ListingHealth> {
         self.db
             .query_row(
@@ -75,12 +75,12 @@ impl Catalogue {
                     let checked_at = r.get::<_, i64>(1)?.max(0) as u64;
                     let reported: u32 = r.get(3)?;
                     let reported_at = r.get::<_, i64>(4)?.max(0) as u64;
-                    // Fiche d'un autre partageur : ce PC ne la relève pas
-                    // tant qu'un pair l'a vue vivante récemment (`FRESH`).
-                    // On montre alors le nombre de sources de ce pair.
-                    // Un pair peut annoncer n'importe quel nombre : notre
-                    // propre relevé passe toujours avant, sauf s'il date de
-                    // plus de `FRESH` par rapport à celui du pair.
+                    // Listing from another sharer: this PC does not probe it
+                    // as long as a peer saw it alive recently (`FRESH`).
+                    // We then show that peer's source count.
+                    // A peer can announce any number: our
+                    // own probe always comes first, unless it is older than
+                    // `FRESH` compared to the peer's.
                     let by_peer = reported > 0
                         && reported_at > checked_at
                         && (checked_at == 0 || reported_at > checked_at + FRESH);
@@ -124,7 +124,7 @@ impl Catalogue {
                  JOIN fiches f ON f.id = h.id
                  WHERE t.hidden = 1 AND f.origin NOT IN ('archive', 'moi');",
         )?;
-        // Bases créées avant le nombre de sources des pairs.
+        // Databases created before the peers' source count.
         let _ = self.db.execute(
             "ALTER TABLE torrent_health ADD COLUMN reported_peers INTEGER NOT NULL DEFAULT 0",
             [],
@@ -136,7 +136,7 @@ impl Catalogue {
         Ok(())
     }
 
-    /// Résultat d'un relevé DHT fait par ce PC.
+    /// Result of a DHT probe made by this PC.
     pub fn record_check(&self, hash: &str, peers: u32, now: u64) -> rusqlite::Result<()> {
         let alive = peers > 0;
         self.db.execute(
@@ -152,9 +152,9 @@ impl Catalogue {
         self.refresh_hidden_of(hash, now)
     }
 
-    /// Relevé demandé depuis la fiche (bouton « Vérifier ») : la personne
-    /// a regardé elle-même, un relevé vide vaut donc confirmation. La fiche
-    /// est cachée aussitôt, sauf si quelqu'un l'a vue vivante depuis `GRACE`.
+    /// Probe requested from the listing ("Check" button): the person
+    /// looked themselves, so an empty probe counts as confirmation. The listing
+    /// is hidden immediately, unless someone saw it alive since `GRACE`.
     pub fn record_manual_check(&self, hash: &str, peers: u32, now: u64) -> rusqlite::Result<()> {
         self.record_check(hash, peers, now)?;
         if peers == 0 {
@@ -167,7 +167,7 @@ impl Catalogue {
         Ok(())
     }
 
-    /// Torrents d'une fiche (empreintes en minuscules).
+    /// Torrents of a listing (lowercase fingerprints).
     pub fn listing_torrents(&self, id: &str) -> rusqlite::Result<Vec<String>> {
         let mut stmt = self
             .db
@@ -176,10 +176,10 @@ impl Catalogue {
         rows.collect()
     }
 
-    /// Peut-on chercher le torrent de cette fiche sur le DHT ? Pas pour les
-    /// fiches de l'utilisateur, les fiches de démonstration ni celles taguées
-    /// « prive » : les chercher dirait au DHT qu'on s'intéresse à ce torrent
-    /// (même règle que `health_todo`, qui ne les relève jamais).
+    /// Can the torrent of this listing be searched on the DHT? Not for the
+    /// user's listings, demo listings, nor those tagged
+    /// "prive": searching them would tell the DHT we are interested in this torrent
+    /// (same rule as `health_todo`, which never probes them).
     pub fn health_checkable(&self, id: &str) -> rusqlite::Result<bool> {
         self.db.query_row(
             "SELECT EXISTS (SELECT 1 FROM fiches f
@@ -191,7 +191,7 @@ impl Catalogue {
         )
     }
 
-    /// La fiche est-elle cachée du catalogue parce que son torrent est mort ?
+    /// Is the listing hidden from the catalogue because its torrent is dead?
     pub fn is_hidden(&self, id: &str) -> rusqlite::Result<bool> {
         self.db.query_row(
             "SELECT EXISTS (SELECT 1 FROM hidden_fiches WHERE id = ?1)",
@@ -200,9 +200,9 @@ impl Catalogue {
         )
     }
 
-    /// Relevés reçus d'un pair. Seuls ceux des torrents du catalogue sont
-    /// gardés, et une date dans le futur est ramenée à maintenant. Renvoie
-    /// le nombre de fiches qui réapparaissent.
+    /// Probes received from a peer. Only those of the catalogue's torrents are
+    /// kept, and a date in the future is brought back to now. Returns
+    /// the number of listings that reappear.
     pub fn record_reports(&self, list: &[Observation], now: u64) -> rusqlite::Result<usize> {
         let tx = self.db.unchecked_transaction()?;
         let mut back = 0;
@@ -256,8 +256,8 @@ impl Catalogue {
         Ok(())
     }
 
-    /// Recalcule toutes les fiches cachées (le délai de grâce passe aussi
-    /// sans nouveau relevé). Renvoie le nombre de changements.
+    /// Recomputes all hidden listings (the grace period also passes
+    /// without a new probe). Returns the number of changes.
     pub fn refresh_hidden(&self, now: u64) -> rusqlite::Result<usize> {
         self.db.execute(
             &format!("UPDATE torrent_health SET hidden = {HIDDEN} WHERE hidden != {HIDDEN}"),
@@ -269,9 +269,9 @@ impl Catalogue {
         )
     }
 
-    /// Torrents à relever par ce PC, les plus utiles d'abord : ceux qu'un pair
-    /// dit morts, ceux à confirmer après un relevé vide, les fiches cachées
-    /// (pour les faire revenir), puis ceux dont personne n'a de nouvelles.
+    /// Torrents to probe by this PC, the most useful first: those a peer
+    /// says are dead, those to confirm after an empty probe, hidden listings
+    /// (to bring them back), then those nobody has news of.
     pub fn health_todo(&self, now: u64, limit: u32) -> rusqlite::Result<Vec<String>> {
         let now = now as i64;
         let mut stmt = self.db.prepare_cached(
@@ -311,10 +311,10 @@ impl Catalogue {
         rows.collect()
     }
 
-    /// Relevés faits par ce PC après `after`, pour les autres Veldra.
-    /// Seulement ceux des torrents de fiches transmissibles (même règle que
-    /// la recherche publique : pas de démo, pas de tag « prive ») : un hash lu
-    /// dans un dossier de .torrent sans fiche publique ne sort jamais d'ici.
+    /// Probes made by this PC after `after`, for the other Veldra nodes.
+    /// Only those of the torrents of transmissible listings (same rule as
+    /// the public search: no demo, no "prive" tag): a hash read
+    /// in a .torrent folder without a public listing never leaves here.
     pub fn own_checks_since(&self, after: u64, limit: u32) -> rusqlite::Result<Vec<Observation>> {
         let mut stmt = self.db.prepare_cached(
             "SELECT t.hash, t.peers, t.checked_at FROM torrent_health t
@@ -336,8 +336,8 @@ impl Catalogue {
         rows.collect()
     }
 
-    /// Vrai si ce torrent a été vu vivant (par ce PC ou un pair) il y a
-    /// moins de `max_age` secondes.
+    /// True if this torrent was seen alive (by this PC or a peer) less than
+    /// `max_age` seconds ago.
     pub fn seen_alive_within(&self, hash: &str, max_age: u64, now: u64) -> bool {
         self.db
             .query_row(
@@ -351,16 +351,16 @@ impl Catalogue {
             .is_some_and(|at| at > 0 && (at as u64) + max_age >= now)
     }
 
-    /// Nombre de fiches cachées parce que leur torrent est mort.
+    /// Number of listings hidden because their torrent is dead.
     pub fn hidden_count(&self) -> rusqlite::Result<u32> {
         self.db
             .query_row("SELECT COUNT(*) FROM hidden_fiches", [], |r| r.get(0))
     }
 }
 
-/// Condition « cachée » (paramètres : ?2 = maintenant moins la grâce,
-/// ?3 = relevés vides exigés) : dernier relevé vide, personne ne l'a vue
-/// vivante depuis la grâce, et le vide est confirmé ou dure depuis la grâce.
+/// "Hidden" condition (parameters: ?2 = now minus the grace,
+/// ?3 = empty probes required): last probe empty, nobody has seen it
+/// alive since the grace, and the emptiness is confirmed or has lasted since the grace.
 const HIDDEN: &str = "(misses > 0 AND checked_at >= alive_at AND alive_at < ?2
      AND (misses >= ?3 OR checked_at < ?2))";
 
@@ -371,7 +371,7 @@ mod tests {
 
     const NOW: u64 = 2_000_000_000;
 
-    /// Catalogue d'essai avec une fiche reçue d'un pair, qui a un torrent.
+    /// Test catalogue with a listing received from a peer, which has a torrent.
     fn setup() -> (Catalogue, String, String) {
         let c = Catalogue::in_memory().unwrap();
         crate::testdata::seed(&c).unwrap();
@@ -422,17 +422,17 @@ mod tests {
             (12, NOW - 60, NOW - 60)
         );
         assert!(h.by_peer);
-        // Un relevé plus ancien d'un autre pair ne remplace pas le nombre.
+        // An older probe from another peer does not replace the count.
         c.record_reports(&[obs(3, NOW - 600)], NOW).unwrap();
         assert_eq!(c.get(&id).unwrap().unwrap().health.unwrap().peers, 12);
-        // Notre propre relevé, plus récent, l'emporte.
+        // Our own, more recent probe wins.
         c.record_check(&hash, 5, NOW).unwrap();
         let h = c.get(&id).unwrap().unwrap().health.unwrap();
         assert_eq!((h.peers, h.checked_at, h.by_peer), (5, NOW, false));
-        // Un pair juste après ne remplace pas notre relevé récent…
+        // A peer just after does not replace our recent probe...
         c.record_reports(&[obs(9, NOW + 10)], NOW + 20).unwrap();
         assert_eq!(c.get(&id).unwrap().unwrap().health.unwrap().peers, 5);
-        // … seulement quand le nôtre est trop vieux, et le nombre est borné.
+        // ... only when ours is too old, and the count is capped.
         let later = NOW + FRESH + 10;
         c.record_reports(&[obs(u32::MAX, later)], later).unwrap();
         let h = c.get(&id).unwrap().unwrap().health.unwrap();
@@ -469,7 +469,7 @@ mod tests {
         c.record_check(&hash, 0, NOW + 3600).unwrap();
         assert!(!visible(&c, &id));
         assert_eq!(c.hidden_count().unwrap(), 1);
-        // La fiche reste ouvrable directement.
+        // The listing stays directly openable.
         assert!(c.get(&id).unwrap().is_some());
         let back = c
             .record_reports(
@@ -541,7 +541,7 @@ mod tests {
         c.record_check(&hash, 0, NOW + 60).unwrap();
         c.record_check(&hash, 0, NOW + 1800).unwrap();
         assert!(visible(&c, &id));
-        // La grâce passée, sans nouvelles : cachée.
+        // Grace period over, no news: hidden.
         c.refresh_hidden(NOW + GRACE + 1).unwrap();
         assert!(!visible(&c, &id));
     }
@@ -616,10 +616,10 @@ mod tests {
     #[test]
     fn private_or_listingless_torrents_are_neither_shared_nor_probed() {
         let (c, _, _) = setup();
-        // Un torrent lu dans un dossier, sans fiche au catalogue.
+        // A torrent read in a folder, without a listing in the catalogue.
         let orphan = "fedcba9876543210fedcba9876543210fedcba98".to_owned();
         c.record_check(&orphan, 3, NOW).unwrap();
-        // Une fiche privée reçue d'un pair.
+        // A private listing received from a peer.
         let (_, sample) = c.since(0, 1).unwrap().remove(0);
         let key = veldra_core::Identity::generate();
         let private = "1111111111111111111111111111111111111111".to_owned();

@@ -1,16 +1,16 @@
-//! Partageurs masqués : tout ce qu'une clé a publié disparaît du catalogue
-//! de ce PC, n'est plus retransmis aux autres et n'est plus accepté.
+//! Masked sharers: everything a key published disappears from this PC's
+//! catalogue, is no longer passed on to others and is no longer accepted.
 //!
-//! Le masque porte sur la clé de publication, pas sur le pseudo (n'importe
-//! qui peut prendre le même). Il reste sur ce PC ; le retirer laisse les
-//! fiches revenir aux relevés suivants.
+//! The mask applies to the publishing key, not to the nickname (anyone
+//! can take the same one). It stays on this PC; removing it lets the
+//! listings come back on the next syncs.
 
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 
 use super::{fingerprint_hex, Catalogue};
 
-/// Un partageur masqué, pour Réglages › Catalogue.
+/// A masked sharer, for Settings › Catalogue.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct Masked {
     pub publisher: String,
@@ -37,9 +37,9 @@ pub(crate) fn is_key(publisher: &str) -> bool {
 }
 
 impl Catalogue {
-    /// Masque `publisher` et retire ses fiches. Refusé pour une clé qui signe
-    /// des fiches de ce PC (ses propres partages ou sources). Renvoie le
-    /// nombre de fiches retirées.
+    /// Masks `publisher` and removes its listings. Refused for a key that signs
+    /// listings of this PC (its own shares or sources). Returns the
+    /// number of listings removed.
     pub fn mask_publisher(&self, publisher: &str, name: &str, now: u64) -> Result<usize, String> {
         if !is_key(publisher) {
             return Err("Partageur inconnu.".into());
@@ -51,7 +51,7 @@ impl Catalogue {
         {
             return Err("Ce sont vos propres fiches : elles ne peuvent pas être masquées.".into());
         }
-        // Le nom vient de l'appli ; à défaut, celui de ses fiches.
+        // The name comes from the app; failing that, that of its listings.
         let known: Option<String> = self
             .db
             .query_row(
@@ -72,16 +72,16 @@ impl Catalogue {
                 params![publisher, name, now as i64],
             )
             .map_err(|e| e.to_string())?;
-        // Ses compléments greffés sur les fiches des autres partent aussi.
+        // Its complements grafted on other people's listings go away too.
         self.db
             .execute(
                 "DELETE FROM complements WHERE lower(publisher) = ?1",
                 [publisher],
             )
             .map_err(|e| e.to_string())?;
-        // Ses avis aussi, et leur poids sur la réputation des autres.
+        // Its reviews too, and their weight on the reputation of others.
         self.drop_reviews_of(publisher).map_err(|e| e.to_string())?;
-        // `lower` : des fiches gardées avant le refus des clés en majuscules.
+        // `lower`: listings kept before uppercase keys were refused.
         let removed = self
             .remove_where("lower(publisher) = ?1", publisher)
             .map_err(|e| e.to_string())?;
@@ -89,7 +89,7 @@ impl Catalogue {
         Ok(removed)
     }
 
-    /// Ne masque plus `publisher` : ses fiches reviendront avec les relevés.
+    /// No longer masks `publisher`: its listings will come back with the syncs.
     pub fn unmask_publisher(&self, publisher: &str) -> rusqlite::Result<bool> {
         Ok(self.db.execute(
             "DELETE FROM masked_publishers WHERE publisher = ?1",
@@ -105,7 +105,7 @@ impl Catalogue {
         )
     }
 
-    /// Partageurs masqués, du plus récent au plus ancien.
+    /// Masked sharers, from most recent to oldest.
     pub fn masked_publishers(&self) -> rusqlite::Result<Vec<Masked>> {
         let mut stmt = self
             .db
@@ -175,9 +175,9 @@ mod tests {
         let key = spam.public_key_hex();
         assert_eq!(c.mask_publisher(&key, "ignoré", 10), Ok(2));
         assert_eq!(total(&c), 1);
-        // Plus retransmises : seule la fiche de l'autre partageur part.
+        // No longer passed on: only the other sharer's listing goes out.
         assert_eq!(c.since(0, 10).unwrap().len(), 1);
-        // Plus acceptées.
+        // No longer accepted.
         assert!(c.insert(&listing(&spam, "Piège 3"), "pair").is_err());
         let list = c.masked_publishers().unwrap();
         assert_eq!(list.len(), 1);
@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(list[0].publisher_name, "Spammeur");
         assert!(!list[0].publisher_fingerprint.is_empty());
 
-        // Retour en arrière : ses fiches sont de nouveau acceptées.
+        // Going back: its listings are accepted again.
         assert!(c.unmask_publisher(&key).unwrap());
         assert!(c.masked_publishers().unwrap().is_empty());
         c.insert(&listing(&spam, "Piège 3"), "pair").unwrap();
@@ -198,7 +198,7 @@ mod tests {
         let spam = Identity::generate();
         c.insert(&listing(&spam, "Piège 1"), "pair").unwrap();
         c.mask_publisher(&spam.public_key_hex(), "", 10).unwrap();
-        // Même clé écrite en majuscules : signature valide, mais refusée.
+        // Same key written in uppercase: valid signature, but refused.
         let mut body = listing(&spam, "Piège 2").body;
         body.publisher = spam.public_key_hex().to_ascii_uppercase();
         let upper = body.sign(&spam).unwrap();
@@ -239,7 +239,7 @@ mod tests {
         assert!(c.complement_for(&target.id()).unwrap().is_none());
         assert_eq!(c.insert_complement(&complement(2, false)), Ok(false));
         assert_eq!(c.insert_complement(&complement(3, true)), Ok(false));
-        // La fiche de l'autre partageur reste.
+        // The other sharer's listing stays.
         assert_eq!(total(&c), 1);
     }
 

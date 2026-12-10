@@ -1,25 +1,25 @@
 #!/bin/sh
-# Relais Veldra Mesh : installation et pilotage sur un serveur Debian/Ubuntu.
+# Veldra Mesh relay: installation and control on a Debian/Ubuntu server.
 #
-# Ce script est envoyé par l'application Veldra Mesh (Réglages › Serveur)
-# par SSH ; il n'y a aucune interface web. Installé, il devient la commande
-# « veldra-relais » que l'application appelle ensuite toute seule.
+# This script is sent by the Veldra Mesh application (Settings › Server)
+# over SSH; there is no web interface. Once installed, it becomes the
+# "veldra-relais" command that the application then calls by itself.
 #
-#   veldra-relais installer <binaire>   installe (ou met à jour) veldrad et le service
-#   veldra-relais etat                  état du relais (JSON)
-#   veldra-relais config                lit les réglages (JSON) sur l'entrée
-#   veldra-relais journal [lignes]      fin du journal
-#   veldra-relais torznab [action]      Torznab du relais : etat, cle, lan-oui, lan-non
+#   veldra-relais installer <binaire>   installs (or updates) veldrad and the service
+#   veldra-relais etat                  relay state (JSON)
+#   veldra-relais config                reads the settings (JSON) from standard input
+#   veldra-relais journal [lignes]      end of the log
+#   veldra-relais torznab [action]      relay Torznab: etat, cle, lan-oui, lan-non
 #   veldra-relais demarrer|arreter|redemarrer|seance
 #   veldra-relais maj verifier|installer|precedente
-#   veldra-relais cle-export | cle-import   (clé du serveur, JSON sur l'entrée/la sortie)
-#   veldra-relais compte   (compte de la page web, JSON sur l'entrée)
-#   veldra-relais page-web (allume/coupe la page web, JSON sur l'entrée)
+#   veldra-relais cle-export | cle-import   (server key, JSON on input/output)
+#   veldra-relais compte   (web page account, JSON on input)
+#   veldra-relais page-web (turns the web page on/off, JSON on input)
 #   veldra-relais desinstaller [--donnees]
 #
-# En root : utilisateur système « veldra-relais », service système.
-# Sinon : tout reste dans le compte de l'utilisateur (service systemd
-# utilisateur, maintenu après la déconnexion par « linger »).
+# As root: system user "veldra-relais", system service.
+# Otherwise: everything stays in the user's account (user systemd
+# service, kept running after logout by "linger").
 set -eu
 
 UNIT=veldra-relais
@@ -30,8 +30,8 @@ if [ "$(id -u)" = 0 ]; then
     RHOME=/var/lib/veldra-relais
     BIN=/usr/local/bin/veldra-relais
     UNIT_FILE=/etc/systemd/system/$UNIT.service
-    # Journal dans un dossier de root : le compte du relais ne peut pas y
-    # glisser de lien symbolique (systemd et ce script l'ouvrent en root).
+    # Log in a root-owned folder: the relay account cannot slip
+    # a symbolic link in there (systemd and this script open it as root).
     LOG_DIR=/var/log/veldra-relais
 else
     MODE=utilisateur
@@ -53,7 +53,7 @@ ctl() {
     if [ "$MODE" = systeme ]; then systemctl "$@"; else systemctl --user "$@"; fi
 }
 
-# veldrad lancé sous le compte du relais (mêmes fichiers que le service).
+# veldrad launched under the relay account (same files as the service).
 veldrad() {
     if [ "$MODE" = systeme ]; then
         runuser -u "$RUSER" -- env HOME="$RHOME" VELDRA_RELAIS=1 "$DIR/veldrad" "$@"
@@ -69,7 +69,7 @@ raccourcir_journal() {
     fi
 }
 
-# Ouvre les ports dans ufw s'il est actif (root seulement).
+# Opens the ports in ufw if it is active (root only).
 ouvrir_ports() {
     [ "$MODE" = systeme ] || return 0
     command -v ufw > /dev/null 2>&1 || return 0
@@ -78,17 +78,17 @@ ouvrir_ports() {
     [ $# -eq 3 ] || return 0
     ufw allow "$1/tcp" > /dev/null && ufw allow "$2/tcp" > /dev/null && ufw allow "$3/udp" > /dev/null \
         && etape "Ports $1/tcp, $2/tcp et $3/udp ouverts dans ufw"
-    # Iroh : connexions directes (UDP du port de fiches) et découverte
-    # d'adresse du relais (port de fiches + 5).
+    # Iroh: direct connections (UDP of the listings port) and relay
+    # address discovery (listings port + 5).
     ufw allow "$1/udp" > /dev/null && ufw allow "$(($1 + 5))/udp" > /dev/null \
         && etape "Ports Iroh $1/udp et $(($1 + 5))/udp ouverts dans ufw"
 }
 
-# Page web du serveur (port $1, accès $2), si ufw est actif (root
-# seulement) : « public » ouvre le port (HTTPS) ; « reseau » ne l'ouvre
-# qu'aux réseaux locaux et à Tailscale ; « tunnel » ou coupée retire ces
-# règles. En « reseau », le service refuse de toute façon les adresses non
-# locales ; en « tunnel », il n'écoute que sur 127.0.0.1.
+# Server web page (port $1, access $2), if ufw is active (root
+# only): "public" opens the port (HTTPS); "reseau" opens it
+# only to local networks and Tailscale; "tunnel" or off removes these
+# rules. In "reseau", the service refuses non-local addresses
+# anyway; in "tunnel", it only listens on 127.0.0.1.
 pare_feu_page_web() {
     [ "$MODE" = systeme ] || return 0
     command -v ufw > /dev/null 2>&1 || return 0
@@ -114,8 +114,8 @@ pare_feu_page_web() {
     esac
 }
 
-# Garde le service utilisateur allumé après la déconnexion SSH. Le mot de
-# passe, s'il est donné, arrive sur l'entrée standard (jamais en argument).
+# Keeps the user service on after the SSH logout. The
+# password, if given, arrives on standard input (never as an argument).
 garder_allume() {
     [ "$MODE" = utilisateur ] || return 0
     command -v loginctl > /dev/null 2>&1 || { etape "AVERTISSEMENT loginctl absent"; return 0; }
@@ -192,7 +192,7 @@ installer() {
         chmod 755 "$LOG_DIR"
     fi
     touch "$LOG"
-    # Le relais se met à jour lui-même par le réseau : son dossier lui appartient.
+    # The relay updates itself over the network: its folder belongs to it.
     if [ "$MODE" = systeme ]; then chown -R "$RUSER:" "$DIR"; fi
     etape "Fichiers installés dans $DIR"
     ecrire_service

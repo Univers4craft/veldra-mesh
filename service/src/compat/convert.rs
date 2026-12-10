@@ -1,5 +1,5 @@
-//! Préparation d'une copie lisible avec FFmpeg, avec sa progression. Le
-//! fichier d'origine n'est jamais modifié.
+//! Preparation of a playable copy with FFmpeg, with its progress. The
+//! original file is never modified.
 
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -8,7 +8,7 @@ use std::process::Stdio;
 use super::install::tool;
 use super::probe::{Plan, Probe};
 
-/// Arguments FFmpeg selon le plan.
+/// FFmpeg arguments according to the plan.
 pub fn args(p: &Probe, input: &Path, output: &Path) -> Vec<String> {
     let mut a: Vec<String> = ["-hide_banner", "-nostdin", "-y", "-i"]
         .map(String::from)
@@ -32,7 +32,7 @@ pub fn args(p: &Probe, input: &Path, output: &Path) -> Vec<String> {
                 "21",
                 "-pix_fmt",
                 "yuv420p",
-                // Au plus 1080p : une 4K se lirait mal et serait longue à convertir.
+                // At most 1080p: a 4K would play poorly and take long to convert.
                 "-vf",
                 "scale='min(1920,iw)':-2",
             ]
@@ -63,7 +63,7 @@ pub fn args(p: &Probe, input: &Path, output: &Path) -> Vec<String> {
     a
 }
 
-/// Lance la conversion ; `progress` reçoit l'avancement (0 à 1).
+/// Starts the conversion; `progress` receives the advancement (0 to 1).
 pub fn run(
     p: &Probe,
     input: &Path,
@@ -76,7 +76,7 @@ pub fn run(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut child = cmd.spawn()?;
-    // Les messages d'erreur sont lus à part, pour ne pas bloquer FFmpeg.
+    // Error messages are read separately, so as not to block FFmpeg.
     let stderr = child.stderr.take();
     let errors = std::thread::spawn(move || {
         let mut tail = Vec::new();

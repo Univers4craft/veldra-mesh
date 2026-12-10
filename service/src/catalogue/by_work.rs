@@ -1,28 +1,28 @@
-//! Fiches d'une œuvre (série ou film TMDB), lues par l'index des œuvres :
-//! suivi des séries, saisons à compléter, demandes, doublons.
+//! Listings of a work (TMDB series or movie), read through the works index:
+//! series tracking, seasons to complete, requests, duplicates.
 
 use rusqlite::OptionalExtension;
 use serde::Serialize;
 
 use super::Catalogue;
 
-/// Une fiche d'une œuvre, avec le nom de son torrent.
+/// A listing of a work, with the name of its torrent.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct WorkListing {
     pub id: String,
     pub title: String,
-    /// Nom du torrent (minuscules), ou le titre à défaut.
+    /// Torrent name (lowercase), or the title by default.
     pub name: String,
     pub published_at: u64,
     pub size_bytes: u64,
     pub has_image: bool,
 }
 
-/// Fiches gardées au plus par œuvre (une série très partagée en a des centaines).
+/// Listings kept at most per work (a widely shared series has hundreds).
 const MAX_PER_WORK: u32 = 2000;
 
 impl Catalogue {
-    /// Fiches d'une œuvre, les plus récentes d'abord.
+    /// Listings of a work, most recent first.
     pub fn work_listings(&self, work: &str) -> rusqlite::Result<Vec<WorkListing>> {
         let mut stmt = self.db.prepare_cached(
             "SELECT f.id, f.title, coalesce(s.name, lower(f.title)), f.published_at,
@@ -47,7 +47,7 @@ impl Catalogue {
         rows.collect()
     }
 
-    /// Une fiche de l'œuvre, de préférence avec une image (pour l'affiche).
+    /// A listing of the work, preferably with an image (for the poster).
     pub fn work_cover(&self, work: &str) -> rusqlite::Result<Option<String>> {
         self.db
             .query_row(
@@ -59,7 +59,7 @@ impl Catalogue {
             .optional()
     }
 
-    /// Titre et catégorie d'une fiche.
+    /// Title and category of a listing.
     pub fn title_of(&self, id: &str) -> rusqlite::Result<Option<(String, String)>> {
         self.db
             .query_row(
@@ -135,8 +135,8 @@ mod tests {
         assert_eq!(c.category_of_hash(&"0".repeat(40)).unwrap(), None);
     }
 
-    /// Une fausse fiche « Logiciel » publiée par un pair pour la même
-    /// empreinte ne fait pas taire l'alerte des exécutables.
+    /// A fake "Software" listing published by a peer for the same
+    /// fingerprint does not silence the executables alert.
     #[test]
     fn strictest_category_for_a_fingerprint() {
         let c = Catalogue::in_memory().unwrap();

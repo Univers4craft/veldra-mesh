@@ -1,8 +1,8 @@
-//! Ce que l'application fait sur le serveur : installer ou mettre à jour le
-//! relais, lire son état et son journal, changer ses réglages, le démarrer,
-//! l'arrêter ou le désinstaller. Aucune donnée de l'utilisateur n'est mise
-//! dans une ligne de commande : les seules valeurs envoyées passent par
-//! l'entrée standard (réglages en JSON, mot de passe pour `sudo`).
+//! What the application does on the server: install or update the
+//! relay, read its state and log, change its settings, start it,
+//! stop it or uninstall it. No user data is put
+//! on a command line: the only values sent go through
+//! standard input (settings as JSON, password for `sudo`).
 
 use std::sync::{Arc, Mutex};
 
@@ -15,17 +15,17 @@ use crate::peers::PeerList;
 use crate::relay::RelayConfig;
 use crate::update::Updater;
 
-/// Script d'installation et de pilotage, installé comme `veldra-relais`.
+/// Install and control script, installed as `veldra-relais`.
 const SCRIPT: &str = include_str!("veldra-relais.sh");
 
-/// Le script tel qu'envoyé au serveur : fins de ligne LF uniquement. Compilé
-/// sur Windows, le fichier peut arriver en CRLF (git core.autocrlf) ; le \r
-/// collé à « set -eu » fait échouer sh/dash (« set: Illegal option - »).
+/// The script as sent to the server: LF line endings only. Compiled
+/// on Windows, the file may arrive as CRLF (git core.autocrlf); the \r
+/// stuck to "set -eu" makes sh/dash fail ("set: Illegal option - ").
 fn script_lf() -> String {
     SCRIPT.replace("\r\n", "\n")
 }
 
-/// Trouve la commande `veldra-relais` (compte utilisateur ou système).
+/// Finds the `veldra-relais` command (user or system account).
 fn relay(args: &str) -> String {
     format!(
         "R=\"$HOME/.local/bin/veldra-relais\"; [ -x \"$R\" ] || R=/usr/local/bin/veldra-relais; \
@@ -33,15 +33,15 @@ fn relay(args: &str) -> String {
     )
 }
 
-/// Tâche longue en cours ou terminée (installation, désinstallation).
+/// Long task in progress or finished (installation, uninstallation).
 #[derive(Clone, Default, Serialize)]
 pub struct Job {
-    /// « installation » ou « desinstallation ».
+    /// "installation" or "desinstallation".
     pub kind: &'static str,
     pub running: bool,
     pub ok: bool,
     pub steps: Vec<String>,
-    /// Envoi du service : octets envoyés / total.
+    /// Service upload: bytes sent / total.
     pub sent: u64,
     pub total: u64,
     pub error: Option<String>,
@@ -66,8 +66,8 @@ fn step(text: impl Into<String>) {
     update_job(|j| j.steps.push(text));
 }
 
-/// Ouvre une session, retient l'empreinte à la première connexion. Tout ce
-/// qui touche à la session passe par le moteur réservé au SSH (`ssh::runtime`).
+/// Opens a session, retains the fingerprint at the first connection. All that
+/// touches the session goes through the engine reserved for SSH (`ssh::runtime`).
 fn open(config: &mut Config) -> Result<Session, String> {
     let secrets = super::secrets(config)?;
     let session = ssh::runtime().block_on(ssh::connect(config, &secrets))?;
@@ -83,7 +83,7 @@ fn close(session: Session) {
     ssh::runtime().block_on(session.close());
 }
 
-/// Une commande sur le serveur, connexion comprise.
+/// A command on the server, connection included.
 fn once(command: &str, input: Option<&[u8]>) -> Result<(Config, Output), String> {
     let mut config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
     let session = open(&mut config)?;
@@ -92,7 +92,7 @@ fn once(command: &str, input: Option<&[u8]>) -> Result<(Config, Output), String>
     Ok((config, out?))
 }
 
-/// Le serveur enregistré, s'il s'agit d'un conteneur (connexion directe).
+/// The registered server, if it is a container (direct connection).
 fn container() -> Option<Config> {
     super::load().filter(|c| c.kind == Kind::Direct)
 }
@@ -100,7 +100,7 @@ fn container() -> Option<Config> {
 const NOT_FOR_CONTAINER: &str =
     "Un conteneur Docker se met à jour et se supprime depuis le NAS (voir docs/DOCKER.md).";
 
-/// Teste la connexion : système du serveur et empreinte de sa clé.
+/// Tests the connection: server system and key fingerprint.
 pub fn test() -> Result<Value, String> {
     if let Some(config) = container() {
         let state = super::direct::call(ssh::runtime(), &config, "GET", "etat", None)?;
@@ -124,7 +124,7 @@ pub fn test() -> Result<Value, String> {
     }))
 }
 
-/// État du relais (JSON du script), ou `{"installed": false}`.
+/// State of the relay (JSON of the script), or `{"installed": false}`.
 pub fn state() -> Result<Value, String> {
     if let Some(config) = container() {
         let mut state = super::direct::call(ssh::runtime(), &config, "GET", "etat", None)?;
@@ -170,8 +170,8 @@ pub fn app_log() -> Result<String, String> {
     Ok(out.stdout)
 }
 
-/// Ports à ouvrir dans le pare-feu du serveur : pour tous (`tcp`, `udp`)
-/// ou pour les réseaux locaux et Tailscale seulement (`tcp_local`).
+/// Ports to open in the server's firewall: for everyone (`tcp`, `udp`)
+/// or for local networks and Tailscale only (`tcp_local`).
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct FirewallPorts {
     #[serde(default)]
@@ -182,9 +182,9 @@ pub struct FirewallPorts {
     pub tcp_local: Vec<u16>,
 }
 
-/// Script qui ouvre les ports dans ufw ou firewalld, en root, ou avec sudo
-/// (sans mot de passe, ou avec celui de la connexion, lu sur l'entrée
-/// standard). Seuls des nombres entrent dans le script.
+/// Script that opens the ports in ufw or firewalld, as root, or with sudo
+/// (without a password, or with the connection's, read from standard
+/// input). Only numbers go into the script.
 fn firewall_script(ports: &FirewallPorts) -> String {
     let list = |v: &[u16]| v.iter().map(u16::to_string).collect::<Vec<_>>().join(" ");
     format!(
@@ -232,9 +232,9 @@ echo AUCUN
     )
 }
 
-/// Ouvre les ports du relais dans le pare-feu du serveur (SSH seulement :
-/// un NAS ou un conteneur se règle depuis le NAS). Réponse : l'outil trouvé
-/// (`ufw`, `firewalld`), `aucun`, ou `droits` s'il faut être administrateur.
+/// Opens the relay ports in the server's firewall (SSH only:
+/// a NAS or a container is configured from the NAS). Answer: the tool found
+/// (`ufw`, `firewalld`), `aucun`, or `droits` if administrator is needed.
 pub fn open_firewall(ports: &FirewallPorts) -> Result<Value, String> {
     if container().is_some() {
         return Err(
@@ -304,8 +304,8 @@ pub fn action(action: &str) -> Result<(), String> {
     check(&out)
 }
 
-/// Clé du serveur : ses fichiers d'identité, pour la sauvegarde. Par la
-/// connexion directe, ils arrivent chiffrés avec le jeton du conteneur.
+/// Server key: its identity files, for the backup. Through
+/// the direct connection, they arrive encrypted with the container's token.
 pub fn export_keys() -> Result<veldra_core::server_key::ServerKeys, String> {
     let mut keys: veldra_core::server_key::ServerKeys = if let Some(config) = container() {
         let value = super::direct::call(ssh::runtime(), &config, "GET", "cle", None)?;
@@ -321,7 +321,7 @@ pub fn export_keys() -> Result<veldra_core::server_key::ServerKeys, String> {
     keys.checked().map_err(|e| e.to_string())
 }
 
-/// Remet une sauvegarde de la clé sur le serveur, qui redémarre.
+/// Puts a backup of the key back on the server, which restarts.
 pub fn import_keys(keys: &veldra_core::server_key::ServerKeys) -> Result<(), String> {
     if let Some(config) = container() {
         let value = veldra_core::server_key::seal_for_transport(keys, &super::token(&config)?)
@@ -334,8 +334,8 @@ pub fn import_keys(keys: &veldra_core::server_key::ServerKeys) -> Result<(), Str
     check(&out)
 }
 
-/// Envoie au serveur le compte de sa page web (pseudo et clé tirée du mot
-/// de passe, jamais le mot de passe).
+/// Sends the server its web page account (nickname and key derived from the
+/// password, never the password).
 pub fn push_account(account: &veldra_core::web_account::WebAccount) -> Result<(), String> {
     let json = serde_json::to_vec(account).map_err(|e| e.to_string())?;
     if let Some(config) = container() {
@@ -350,9 +350,9 @@ pub fn push_account(account: &veldra_core::web_account::WebAccount) -> Result<()
     check(&out)
 }
 
-/// Allume ou coupe la page web du serveur, avec son accès (« public »,
-/// « reseau », « tunnel »). Le serveur redémarre pour la prendre ; le
-/// compte de l'application lui est renvoyé.
+/// Turns the server's web page on or off, with its access ("public",
+/// "reseau", "tunnel"). The server restarts to take it; the
+/// application's account is sent back to it.
 pub fn set_web_page(page: &veldra_core::relay_settings::PageWeb) -> Result<(), String> {
     let page = page.clone().sanitized();
     if !page.active || !page.tunnel() {
@@ -379,8 +379,8 @@ pub fn set_web_page(page: &veldra_core::relay_settings::PageWeb) -> Result<(), S
     Ok(())
 }
 
-/// Adresse à ouvrir pour la page web du serveur, d'après son état : par le
-/// tunnel SSH (ouvert ici au besoin), ou directement.
+/// Address to open for the server's web page, from its state: through the
+/// SSH tunnel (opened here if needed), or directly.
 pub fn web_page_url() -> Result<String, String> {
     let config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
     let state = state()?;
@@ -400,7 +400,7 @@ pub fn web_page_url() -> Result<String, String> {
     })
 }
 
-/// Torznab du relais : `etat`, `cle` (nouvelle clé), `lan-oui`, `lan-non`.
+/// Relay Torznab: `etat`, `cle` (new key), `lan-oui`, `lan-non`.
 pub fn torznab(action: &str) -> Result<Value, String> {
     let action = match action {
         "etat" | "cle" | "lan-oui" | "lan-non" => action,
@@ -426,7 +426,7 @@ fn check(out: &Output) -> Result<(), String> {
     }
 }
 
-/// Lance une tâche longue dans son propre fil ; refusée si une autre tourne.
+/// Starts a long task in its own thread; refused if another is running.
 fn spawn_job(
     kind: &'static str,
     work: impl FnOnce() -> Result<(), String> + Send + 'static,
@@ -456,7 +456,7 @@ fn spawn_job(
         .map_err(|e| e.to_string())
 }
 
-/// Installe le relais, ou le remet à la version de ce PC s'il est déjà là.
+/// Installs the relay, or puts it back to the version of this PC if it is already there.
 pub fn install(
     rt: tokio::runtime::Handle,
     updater: Arc<Updater>,
@@ -507,7 +507,7 @@ fn install_on(
         return Err(out.error());
     }
     step("Installation du service…");
-    // Le mot de passe ne sert qu'à « sudo loginctl enable-linger » si besoin.
+    // The password is only used for "sudo loginctl enable-linger" if needed.
     let mut password = Vec::new();
     let mut cmd =
         "sh \"$HOME/.veldra-relais.sh\" installer \"$HOME/.veldra-relais-envoi\"".to_owned();
@@ -541,13 +541,13 @@ fn secrets_for(config: &Config) -> Result<super::Secrets, String> {
     super::secrets(config)
 }
 
-/// Essais : secrets donnés par l'environnement, sans trousseau.
+/// Trials: secrets given by the environment, without keychain.
 #[cfg(test)]
 fn secrets_for(_: &Config) -> Result<super::Secrets, String> {
     Ok(tests::env_secrets())
 }
 
-/// Lignes du script traduites quand elles demandent une action.
+/// Script lines translated when they ask for an action.
 fn explain(line: &str) -> String {
     match line {
         "AVERTISSEMENT linger" => "Attention : le relais s'arrêtera à la déconnexion. \
@@ -576,8 +576,8 @@ fn platform_of(uname: &str) -> Result<String, String> {
     Ok(format!("linux-{arch}"))
 }
 
-/// Le service à envoyer : celui de ce PC s'il tourne sur le même système,
-/// sinon celui de la dernière version publiée, demandé aux autres Veldra.
+/// The service to send: this PC's if it runs on the same system,
+/// otherwise the latest published version's, requested from the other Veldra instances.
 fn binary_for(
     rt: &tokio::runtime::Handle,
     platform: &str,
@@ -660,10 +660,10 @@ mod tests {
         }
     }
 
-    /// Installation réelle sur un serveur d'essai (conteneur Ubuntu/Debian
-    /// avec systemd et sshd). Lancé seulement à la main :
-    /// VELDRA_TEST_SSH=hôte:port:utilisateur VELDRA_TEST_SSH_PASSWORD=…
-    /// VELDRA_TEST_BINAIRE=target/release/veldrad cargo test -- --ignored vrai_serveur
+    /// Real installation on a trial server (Ubuntu/Debian container
+    /// with systemd and sshd). Run by hand only:
+    /// VELDRA_TEST_SSH=host:port:user VELDRA_TEST_SSH_PASSWORD=…
+    /// VELDRA_TEST_BINAIRE=target/release/veldrad cargo test -- --ignored real_server
     #[test]
     #[ignore]
     fn real_server() {
@@ -687,14 +687,14 @@ mod tests {
         let session = ssh::runtime()
             .block_on(ssh::connect(&config, &secrets))
             .unwrap();
-        println!("empreinte {}", session.fingerprint);
+        println!("fingerprint {}", session.fingerprint);
         *JOB.lock().unwrap() = Some(Job::default());
         let result = install_on(&session, &config, &|_| Ok(binary.clone()));
         println!("{:#?}", job().unwrap().steps);
         result.unwrap();
         for cmd in ["etat", "journal 20"] {
             let out = run(&session, &relay(cmd), None).unwrap();
-            println!("{cmd} ({}) : {}\n{}", out.code, out.stdout, out.stderr);
+            println!("{cmd} ({}): {}\n{}", out.code, out.stdout, out.stderr);
             assert!(out.ok());
         }
         let mut relay_config: RelayConfig = {
@@ -705,7 +705,7 @@ mod tests {
         relay_config.cache_limit_mb = 2048;
         let json = serde_json::to_vec(&relay_config).unwrap();
         let out = run(&session, &relay("config"), Some(&json)).unwrap();
-        println!("config : {} {}", out.stdout, out.stderr);
+        println!("config: {} {}", out.stdout, out.stderr);
         assert!(out.ok());
         let out = run(&session, &relay("etat"), None).unwrap();
         assert!(

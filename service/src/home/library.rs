@@ -1,15 +1,15 @@
-//! Rangement des téléchargements terminés façon Plex / Jellyfin / Kodi
-//! (Réglages › Téléchargements). Chaque téléchargement fini reçoit une
-//! place lisible par un serveur multimédia, dans un dossier racine :
-//! « Vidéos/Films/Dune (2021)/Dune (2021).mkv »,
-//! « Vidéos/Séries/Pioneer One/Saison 1/Pioneer One - S01E03.mkv »…
+//! Organizing finished downloads Plex / Jellyfin / Kodi style
+//! (Settings › Downloads). Each finished download gets a
+//! place readable by a media server, in a root folder:
+//! "Vidéos/Films/Dune (2021)/Dune (2021).mkv",
+//! "Vidéos/Séries/Pioneer One/Saison 1/Pioneer One - S01E03.mkv"…
 //!
-//! Les fichiers ne sont ni copiés ni déplacés : ce sont des liens physiques
-//! (même contenu sur le disque, aucune place en plus), si bien que le
-//! torrent continue d'être partagé depuis son dossier d'origine. Un lien
-//! physique exige le même disque : sinon, rien n'est fait et l'interface
-//! le dit. Après le rangement, Jellyfin ou Plex peut être prévenu (adresse
-//! et clé gardées dans `rangement.json`, sur ce PC seulement).
+//! The files are neither copied nor moved: they are hard links
+//! (same content on the disk, no extra space), so that the
+//! torrent keeps being shared from its original folder. A hard
+//! link requires the same disk: otherwise, nothing is done and the interface
+//! says so. After organizing, Jellyfin or Plex can be notified (address
+//! and key kept in `rangement.json`, on this PC only).
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
@@ -20,7 +20,7 @@ use veldra_core::fsutil;
 
 use crate::release_name;
 
-/// Groupes rangés, et leur modèle de dossier par défaut.
+/// Groups organized, and their default folder template.
 pub const GROUPS: [&str; 5] = ["films", "series", "musique", "livres", "programmes"];
 
 fn default_template(model: &str, group: &str) -> &'static str {
@@ -38,11 +38,11 @@ fn default_template(model: &str, group: &str) -> &'static str {
 #[serde(default)]
 pub struct MediaServer {
     pub enabled: bool,
-    /// « jellyfin » (Emby aussi) ou « plex ».
+    /// "jellyfin" (Emby too) or "plex".
     pub kind: String,
-    /// Adresse du serveur, par exemple « http://192.168.1.20:8096 ».
+    /// Server address, for example "http://192.168.1.20:8096".
     pub url: String,
-    /// Clé d'API (Jellyfin) ou jeton (Plex). Jamais renvoyée à l'interface.
+    /// API key (Jellyfin) or token (Plex). Never returned to the interface.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub token: String,
 }
@@ -62,12 +62,12 @@ impl Default for MediaServer {
 #[serde(default)]
 pub struct Config {
     pub enabled: bool,
-    /// « plex » (vaut aussi pour Jellyfin et Emby), « kodi » ou « perso ».
+    /// "plex" (also valid for Jellyfin and Emby), "kodi" or "perso".
     pub model: String,
-    /// Dossier racine ; vide : « Médiathèque » dans le dossier de
-    /// téléchargement (même disque, pour les liens physiques).
+    /// Root folder; empty: "Médiathèque" in the download
+    /// folder (same disk, for hard links).
     pub root: String,
-    /// Modèles du mode « perso », par groupe.
+    /// Templates of the "perso" mode, per group.
     pub templates: BTreeMap<String, String>,
     pub server: MediaServer,
 }
@@ -103,10 +103,10 @@ impl Config {
     }
 }
 
-/// Ce qu'on sait du téléchargement pour le ranger.
+/// What is known about the download in order to organize it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Meta {
-    /// Catégorie de la fiche (« film », « serie »…), ou devinée.
+    /// Category of the listing ("film", "serie"…), or guessed.
     pub category: String,
     pub title: String,
     pub year: Option<u16>,
@@ -118,7 +118,7 @@ pub struct Meta {
 }
 
 impl Meta {
-    /// D'après le seul nom du torrent (sans fiche au catalogue).
+    /// From the torrent name alone (without a catalogue listing).
     pub fn from_name(name: &str) -> Self {
         let r = release_name::parse(name);
         Self {
@@ -153,7 +153,7 @@ fn group_of(category: &str) -> Option<&'static str> {
     }
 }
 
-/// Nom de fichier ou de dossier sans caractère interdit (Windows compris).
+/// File or folder name without forbidden characters (Windows included).
 pub fn clean(part: &str) -> String {
     let s: String = part
         .chars()
@@ -176,7 +176,7 @@ pub fn clean(part: &str) -> String {
     }
 }
 
-/// Dossier relatif d'après le modèle, chaque morceau nettoyé.
+/// Relative folder from the template, each piece cleaned.
 pub fn folder(template: &str, m: &Meta) -> PathBuf {
     let unknown = |v: &Option<String>| v.clone().filter(|s| !s.trim().is_empty());
     let mut out = PathBuf::new();
@@ -199,7 +199,7 @@ pub fn folder(template: &str, m: &Meta) -> PathBuf {
             );
         s = match m.year {
             Some(y) => s.replace("{Année}", &y.to_string()),
-            // « Dune ({Année}) » sans année : « Dune ».
+            // "Dune ({Année})" without a year: "Dune".
             None => s.replace(" ({Année})", "").replace("{Année}", ""),
         };
         out.push(clean(&s));
@@ -218,7 +218,7 @@ fn ext(path: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// Suffixe de langue d'un sous-titre : « film.fr.srt » → « .fr ».
+/// Language suffix of a subtitle: "film.fr.srt" → ".fr".
 fn lang_suffix(path: &str) -> String {
     let stem = Path::new(path)
         .file_stem()
@@ -234,7 +234,7 @@ fn lang_suffix(path: &str) -> String {
     }
 }
 
-/// Chemin relatif sûr (aucun « .. », rien d'absolu), morceaux nettoyés.
+/// Safe relative path (no "..", nothing absolute), pieces cleaned.
 fn safe_rel(path: &str) -> PathBuf {
     Path::new(path)
         .components()
@@ -245,8 +245,8 @@ fn safe_rel(path: &str) -> PathBuf {
         .collect()
 }
 
-/// Où va chaque fichier : (chemin dans le torrent, chemin relatif à la
-/// racine). Vide si la catégorie ne se range pas.
+/// Where each file goes: (path in the torrent, path relative to the
+/// root). Empty if the category is not organized.
 pub fn plan(config: &Config, m: &Meta, files: &[(String, u64)]) -> Vec<(String, PathBuf)> {
     let Some(group) = group_of(&m.category) else {
         return Vec::new();
@@ -256,7 +256,7 @@ pub fn plan(config: &Config, m: &Meta, files: &[(String, u64)]) -> Vec<(String, 
         .iter()
         .filter(|(p, _)| VIDEO.contains(&ext(p).as_str()))
         .collect();
-    // Vidéo principale : la plus grosse (les « sample » restent à part).
+    // Main video: the largest (the "sample" ones stay apart).
     let main = videos
         .iter()
         .max_by_key(|(_, size)| *size)
@@ -294,8 +294,8 @@ pub fn plan(config: &Config, m: &Meta, files: &[(String, u64)]) -> Vec<(String, 
             };
             let rel = match name {
                 Some(n) => dir.join(clean(&n)),
-                // Le reste garde sa place dans le torrent (sans le dossier
-                // de tête, qui porte le nom du torrent).
+                // The rest keeps its place in the torrent (without the top
+                // folder, which carries the torrent name).
                 None => {
                     let inner = safe_rel(p);
                     let mut parts = inner.components();
@@ -313,7 +313,7 @@ pub fn plan(config: &Config, m: &Meta, files: &[(String, u64)]) -> Vec<(String, 
         .collect()
 }
 
-/// Exemple affiché sous les réglages.
+/// Example shown under the settings.
 pub fn preview(config: &Config, m: &Meta, files: &[(String, u64)]) -> Vec<String> {
     plan(config, m, files)
         .into_iter()
@@ -321,7 +321,7 @@ pub fn preview(config: &Config, m: &Meta, files: &[(String, u64)]) -> Vec<String
         .collect()
 }
 
-/// Pour l'interface : le modèle de chaque groupe et un exemple de rangement.
+/// For the interface: the template of each group and an example of organization.
 #[derive(Debug, Serialize)]
 pub struct Example {
     pub group: &'static str,
@@ -409,7 +409,7 @@ pub fn examples(config: &Config) -> Vec<Example> {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Done {
-    /// Torrents déjà rangés.
+    /// Torrents already organized.
     hashes: BTreeMap<String, u64>,
 }
 
@@ -420,12 +420,12 @@ pub struct Library {
     done_file: Option<PathBuf>,
 }
 
-/// Résultat d'un rangement.
+/// Result of an organization.
 #[derive(Debug, Default, Serialize)]
 pub struct Outcome {
     pub linked: u32,
     pub already: u32,
-    /// Fichiers impossibles à lier (autre disque…), avec la raison.
+    /// Files that cannot be linked (another disk…), with the reason.
     pub failed: Vec<String>,
 }
 
@@ -463,8 +463,8 @@ impl Library {
             .clone()
     }
 
-    /// Nouveaux réglages. Un jeton vide garde l'ancien (il n'est jamais
-    /// renvoyé à l'interface).
+    /// New settings. An empty token keeps the old one (it is never
+    /// returned to the interface).
     pub fn set_config(&self, mut new: Config) -> Result<(), String> {
         if !["plex", "kodi", "perso"].contains(&new.model.as_str()) {
             return Err("Modèle inconnu.".into());
@@ -520,8 +520,8 @@ impl Library {
         }
     }
 
-    /// Range un téléchargement : `folder` est son dossier sur le disque,
-    /// `files` ses fichiers (chemin dans le torrent, taille).
+    /// Organizes a download: `folder` is its folder on the disk,
+    /// `files` its files (path in the torrent, size).
     pub fn organize(
         &self,
         hash: &str,
@@ -556,7 +556,7 @@ impl Library {
         out
     }
 
-    /// Prévient Jellyfin ou Plex qu'il y a du nouveau.
+    /// Notifies Jellyfin or Plex that there is something new.
     pub async fn refresh_server(&self) -> anyhow::Result<()> {
         let s = self.config().server;
         anyhow::ensure!(

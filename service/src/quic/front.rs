@@ -1,19 +1,19 @@
-//! Porte d'entrée du port de fiches (TCP 47812).
+//! Front door of the listings port (TCP 47812).
 //!
-//! Le même port sert deux choses :
-//! - le serveur HTTP de fiches, gardé pour les anciennes versions de Veldra
-//!   Mesh qui ne parlent pas encore Iroh ;
-//! - le relais Iroh, quand ce PC est joignable depuis Internet (chemins
-//!   `/relay`, `/ping`… du relais).
+//! The same port serves two things:
+//! - the HTTP listings server, kept for the old versions of Veldra
+//!   Mesh that do not speak Iroh yet;
+//! - the Iroh relay, when this PC is reachable from the Internet (the relay's
+//!   `/relay`, `/ping`… paths).
 //!
-//! La porte lit le début de chaque connexion et l'aiguille. Le serveur HTTP
-//! n'écoute plus que sur 127.0.0.1 : pour qu'il sache qui l'appelle, chaque
-//! connexion qu'on lui passe est notée ici (port local → origine réelle).
-//! Les requêtes venues par Iroh (voir `tunnel`) sont notées de la même façon,
-//! avec l'identifiant Iroh, vérifié par la poignée de main QUIC.
+//! The door reads the start of each connection and routes it. The HTTP server
+//! only listens on 127.0.0.1: for it to know who is calling, each
+//! connection passed to it is noted here (local port → real origin).
+//! Requests coming through Iroh (see `tunnel`) are noted the same way,
+//! with the Iroh identifier, verified by the QUIC handshake.
 //!
-//! Chaque connexion relayée est coupée après un long silence dans les deux
-//! sens : un pair qui cesse de lire ne bloque plus un fil du serveur HTTP.
+//! Each relayed connection is cut after a long silence in both
+//! directions: a peer that stops reading no longer blocks a thread of the HTTP server.
 
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -24,15 +24,15 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-/// Silence (dans les deux sens) au bout duquel une connexion est coupée.
+/// Silence (in both directions) after which a connection is cut.
 pub const IDLE: Duration = Duration::from_secs(120);
-/// Délai pour recevoir le début de la requête.
+/// Delay to receive the start of the request.
 const FIRST_BYTES: Duration = Duration::from_secs(15);
-/// Connexions ouvertes en même temps par la porte, au plus.
+/// Connections opened at the same time by the door, at most.
 const MAX_OPEN: usize = 2048;
-/// Connexions au serveur HTTP de fiches ouvertes en même temps par une même
-/// adresse. Le serveur n'a que quelques fils : sans limite, une seule
-/// machine qui ouvre des connexions sans jamais lire les bloquerait tous.
+/// Connections to the HTTP listings server open at the same time from a single
+/// address. The server has only a few threads: without a limit, a single
+/// machine opening connections without ever reading would block them all.
 const MAX_HTTP_PER_IP: usize = 4;
 
 fn per_ip() -> &'static Mutex<HashMap<std::net::IpAddr, usize>> {
@@ -40,7 +40,7 @@ fn per_ip() -> &'static Mutex<HashMap<std::net::IpAddr, usize>> {
     MAP.get_or_init(Mutex::default)
 }
 
-/// Place réservée pour une adresse ; rendue quand le garde est lâché.
+/// Slot reserved for an address; given back when the guard is dropped.
 struct IpSlot(std::net::IpAddr);
 
 impl IpSlot {
@@ -68,12 +68,12 @@ impl Drop for IpSlot {
     }
 }
 
-/// D'où vient une connexion passée au serveur HTTP local.
+/// Where a connection passed to the local HTTP server comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
-    /// Directement d'Internet ou du réseau local (ancienne voie HTTP).
+    /// Directly from the Internet or the local network (old HTTP route).
     Direct(SocketAddr),
-    /// Par Iroh, depuis ce pair (identifiant vérifié).
+    /// Through Iroh, from this peer (verified identifier).
     Iroh([u8; 32]),
 }
 
@@ -84,18 +84,18 @@ fn origins() -> &'static Mutex<HashMap<u16, Origin>> {
 
 static OPEN: AtomicU64 = AtomicU64::new(0);
 
-/// Origine réelle d'une requête reçue par le serveur HTTP local.
+/// Real origin of a request received by the local HTTP server.
 pub fn origin(remote: Option<&SocketAddr>) -> Option<Origin> {
     let remote = remote?;
     if !remote.ip().is_loopback() {
-        // Ne devrait plus arriver : le serveur n'écoute que sur 127.0.0.1.
+        // Should no longer happen: the server only listens on 127.0.0.1.
         return Some(Origin::Direct(*remote));
     }
     origins().lock().ok()?.get(&remote.port()).copied()
 }
 
-/// Ouvre une connexion vers le serveur HTTP local en notant son origine.
-/// L'origine est oubliée quand le garde est lâché.
+/// Opens a connection to the local HTTP server, noting its origin.
+/// The origin is forgotten when the guard is dropped.
 pub async fn connect_internal(
     internal: SocketAddr,
     from: Origin,
@@ -109,7 +109,7 @@ pub async fn connect_internal(
     Ok((stream, Noted(port)))
 }
 
-/// Garde qui retire une origine notée.
+/// Guard that removes a noted origin.
 pub struct Noted(u16);
 
 impl Drop for Noted {
@@ -120,10 +120,10 @@ impl Drop for Noted {
     }
 }
 
-/// Adresse du relais local, s'il tourne (lue à chaque connexion).
+/// Address of the local relay, if it is running (read on each connection).
 pub type RelayTarget = Arc<dyn Fn() -> Option<SocketAddr> + Send + Sync>;
 
-/// Écoute le port public et aiguille chaque connexion.
+/// Listens on the public port and routes each connection.
 pub fn start(
     rt: &tokio::runtime::Handle,
     port: u16,
@@ -186,7 +186,7 @@ async fn route(
     Ok(())
 }
 
-/// Lit (sans les consommer) les premiers octets de la requête.
+/// Reads (without consuming them) the first bytes of the request.
 async fn peek_head(stream: &TcpStream) -> std::io::Result<Vec<u8>> {
     let mut buf = [0u8; 32];
     loop {
@@ -194,7 +194,7 @@ async fn peek_head(stream: &TcpStream) -> std::io::Result<Vec<u8>> {
         if n == 0 {
             return Err(std::io::ErrorKind::UnexpectedEof.into());
         }
-        // Assez pour reconnaître la méthode et le chemin, ou la ligne entière.
+        // Enough to recognize the method and the path, or the whole line.
         if n >= 24 || buf[..n].contains(&b'\n') {
             return Ok(buf[..n].to_vec());
         }
@@ -215,7 +215,7 @@ fn address_does_not_take_all_threads() {
     assert!(IpSlot::take(ip).is_some());
 }
 
-/// Chemins servis par le relais Iroh (voir iroh-relay).
+/// Paths served by the Iroh relay (see iroh-relay).
 pub fn is_relay_request(head: &[u8]) -> bool {
     let line = head
         .split(|b| *b == b'\r' || *b == b'\n')
@@ -229,7 +229,7 @@ pub fn is_relay_request(head: &[u8]) -> bool {
         && matches!(path, b"/relay" | b"/derp" | b"/ping" | b"/generate_204")
 }
 
-/// Copie dans les deux sens jusqu'à la fin, une erreur ou un long silence.
+/// Copies in both directions until the end, an error or a long silence.
 pub async fn pipe<R1, W1, R2, W2>(
     mut a_read: R1,
     mut a_write: W1,
@@ -322,7 +322,7 @@ mod tests {
 
     #[tokio::test]
     async fn gate_routes_http_and_relay() {
-        // Faux serveur HTTP et faux relais : chacun répond son nom.
+        // Fake HTTP server and fake relay: each answers its own name.
         async fn named(name: &'static str) -> SocketAddr {
             let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let addr = l.local_addr().unwrap();

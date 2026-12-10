@@ -1,5 +1,5 @@
-//! Séries et animés que TMDB n'a pas trouvés : TVmaze, puis AniList pour
-//! les animés (tous deux sans clé).
+//! Series and anime that TMDB did not find: TVmaze, then AniList for
+//! anime (both without a key).
 
 use serde_json::{json, Value};
 

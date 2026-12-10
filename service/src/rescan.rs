@@ -1,17 +1,17 @@
-//! Rescan complet de la base, lancé depuis Réglages › Sources du catalogue.
+//! Full rescan of the database, started from Settings › Catalogue sources.
 //!
-//! Le travail lui-même est fait par les passages habituels de TMDB
-//! (`enrich`) et des autres sources (`meta`), en arrière-plan : le rescan
-//! efface les essais des fiches incomplètes (voir `catalogue::rescan`), qui
-//! passent ensuite après les nouvelles fiches. Aucune demande de
-//! l'interface n'attend le verrou d'écriture : le lancement et l'annulation
-//! se font dans une tâche à part, l'avancement se lit sur une connexion de
-//! lecture.
+//! The work itself is done by the usual TMDB passes
+//! (`enrich`) and those of the other sources (`meta`), in the background: the rescan
+//! clears the attempts of incomplete listings (see `catalogue::rescan`), which
+//! then come after the new listings. No request from
+//! the interface waits for the write lock: starting and cancelling
+//! happen in a separate task, progress is read on a read
+//! connection.
 //!
-//! Le rescan est clos quand toutes ses fiches ont été reprises, ou quand un
-//! passage complet de TMDB puis des autres sources s'est terminé depuis son
-//! lancement (les fiches restantes n'ont pas pu être cherchées : source
-//! injoignable, fiche disparue…).
+//! The rescan is over when all its listings have been reprocessed, or when a
+//! complete TMDB pass followed by one of the other sources has finished since
+//! it started (the remaining listings could not be searched: unreachable
+//! source, listing gone...).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -23,11 +23,11 @@ use crate::api::{Reply, Services};
 use crate::catalogue::{Catalogue, RescanProgress};
 use crate::import::text::now;
 
-/// Clé de ce PC, pour trier ses fiches « Autre » (donnée par `meta`).
+/// Key of this PC, to sort its "Other" listings (given by `meta`).
 static MINE: OnceLock<String> = OnceLock::new();
-/// Lancement en cours (liste des fiches pas encore écrite).
+/// Start in progress (listing list not yet written).
 static PREPARING: AtomicBool = AtomicBool::new(false);
-/// Dernier passage réussi de TMDB (début, fin) et des autres sources (début).
+/// Last successful TMDB pass (start, end) and of the other sources (start).
 static TMDB_BEGAN: AtomicU64 = AtomicU64::new(0);
 static TMDB_ENDED: AtomicU64 = AtomicU64::new(0);
 static META_BEGAN: AtomicU64 = AtomicU64::new(0);
@@ -42,7 +42,7 @@ pub fn set_mine(publisher_hex: String) {
     let _ = MINE.set(publisher_hex);
 }
 
-/// À appeler à la fin de chaque passage de TMDB ou des autres sources.
+/// To be called at the end of each pass of TMDB or of the other sources.
 pub fn pass_done(catalogue: &Mutex<Catalogue>, pass: Pass, began: u64, ok: bool) {
     if ok {
         match pass {
@@ -61,7 +61,7 @@ pub fn pass_done(catalogue: &Mutex<Catalogue>, pass: Pass, began: u64, ok: bool)
     };
     if p.active() && is_over(&p) {
         if let Err(e) = cat.rescan_finish(now()) {
-            eprintln!("rescan : {e}");
+            eprintln!("rescan: {e}");
         }
     }
 }
@@ -75,7 +75,7 @@ fn is_over(p: &RescanProgress) -> bool {
     p.done >= p.total || (tmdb_began >= p.started_at && meta_began >= tmdb_ended)
 }
 
-/// Routes `/v1/catalogue/rescan` ; `None` pour les autres adresses.
+/// Routes `/v1/catalogue/rescan`; `None` for the other addresses.
 pub fn route(s: &Services, request: &Request) -> Option<Reply> {
     let url = request.url();
     let path = url.split('?').next().unwrap_or(url);
@@ -94,8 +94,8 @@ pub fn route(s: &Services, request: &Request) -> Option<Reply> {
 }
 
 fn status(s: &Services) -> Reply {
-    // Compte sur toute la base : lecture longue, jamais sur les connexions
-    // réservées à l'ouverture des fiches.
+    // Counts over the whole database: long read, never on the connections
+    // reserved for opening listings.
     let progress = s
         .readers
         .heavy()
@@ -145,12 +145,12 @@ fn start(s: &Services) {
         PREPARING.store(false, Ordering::Release);
         match begun {
             Ok(Ok(total)) => {
-                eprintln!("rescan complet : {total} fiches à reprendre");
+                eprintln!("full rescan: {total} listings to reprocess");
                 wake_enrich.notify_one();
                 wake_meta.notify_one();
             }
-            Ok(Err(e)) => eprintln!("rescan : {e}"),
-            Err(e) => eprintln!("rescan : {e}"),
+            Ok(Err(e)) => eprintln!("rescan: {e}"),
+            Err(e) => eprintln!("rescan: {e}"),
         }
     });
 }
@@ -160,7 +160,7 @@ fn cancel(s: &Services) {
     s.rt.spawn_blocking(move || {
         if let Ok(cat) = catalogue.lock() {
             if let Err(e) = cat.rescan_cancel(now()) {
-                eprintln!("rescan : {e}");
+                eprintln!("rescan: {e}");
             }
         }
     });
@@ -180,7 +180,7 @@ mod tests {
             cancelled: false,
         };
         assert!(!is_over(&p));
-        // TMDB repasse en entier depuis le lancement, puis les autres sources.
+        // TMDB goes through everything again since the start, then the other sources.
         TMDB_BEGAN.store(1_010, Ordering::Relaxed);
         TMDB_ENDED.store(1_100, Ordering::Relaxed);
         META_BEGAN.store(1_005, Ordering::Relaxed);

@@ -1,11 +1,11 @@
-//! Pseudos réservés sur le réseau (voir `veldra_core::registry`).
+//! Nicknames reserved on the network (see `veldra_core::registry`).
 //!
-//! Une réservation est rangée dans le DHT (BEP 44, valeur modifiable) à une
-//! adresse tirée du pseudo lui-même : n'importe quel Veldra peut donc la
-//! retrouver à partir du seul pseudo. La valeur est la réservation signée
-//! par le propriétaire ; seule une signature valide compte. Ce service
-//! redépose toutes les heures les réservations des comptes de ce PC, car le
-//! DHT oublie une valeur au bout de quelques heures.
+//! A reservation is stored in the DHT (BEP 44, mutable value) at an
+//! address derived from the nickname itself: any Veldra instance can therefore
+//! find it from the nickname alone. The value is the reservation signed
+//! by the owner; only a valid signature counts. This service
+//! republishes every hour the reservations of this PC's accounts, because the
+//! DHT forgets a value after a few hours.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -41,7 +41,7 @@ impl Pseudos {
         let _ = thread::Builder::new()
             .name("pseudos".into())
             .spawn(move || loop {
-                // Laisse le temps au nœud de rejoindre le réseau.
+                // Give the node time to join the network.
                 thread::sleep(Duration::from_secs(60));
                 worker.republish();
                 crate::disk_sleep::pause_blocking(REPUBLISH_EVERY);
@@ -49,8 +49,8 @@ impl Pseudos {
         me
     }
 
-    /// Propriétaire actuel du pseudo (clé publique), ou `None` s'il est libre
-    /// ou si le réseau n'a pas répondu à temps.
+    /// Current owner of the nickname (public key), or `None` if it is free
+    /// or if the network did not answer in time.
     pub fn owner(&self, normalized: &str) -> Option<String> {
         if let Some(c) = self.mine.lock().ok()?.get(normalized) {
             return Some(c.k.clone());
@@ -58,7 +58,7 @@ impl Pseudos {
         self.lookup(normalized).map(|c| c.k)
     }
 
-    /// Garde la réservation d'un compte de ce PC et la dépose tout de suite.
+    /// Keeps the reservation of an account of this PC and publishes it right away.
     pub fn reserve(&self, claim: Claim) -> Result<(), String> {
         if !claim.verify() {
             return Err("Réservation invalide.".into());
@@ -89,7 +89,7 @@ impl Pseudos {
         }
     }
 
-    /// Réservation valide la plus récente trouvée dans le DHT.
+    /// Most recent valid reservation found in the DHT.
     fn lookup(&self, normalized: &str) -> Option<Claim> {
         let key = signer(normalized).verifying_key().to_bytes();
         let dht = self.dht.clone();
@@ -111,9 +111,9 @@ impl Pseudos {
     }
 }
 
-/// Clé d'écriture de l'adresse d'un pseudo : tirée du pseudo, donc connue
-/// de tous. Elle ne fait que situer la valeur ; c'est la signature du
-/// propriétaire, dans la valeur, qui fait foi.
+/// Write key of a nickname's address: derived from the nickname, hence known
+/// to everyone. It only locates the value; it is the owner's signature,
+/// inside the value, that is authoritative.
 fn signer(normalized: &str) -> SigningKey {
     let seed: [u8; 32] = Sha256::digest(format!("veldra:pseudo:v1:{normalized}")).into();
     SigningKey::from_bytes(&seed)
@@ -123,13 +123,13 @@ fn put(dht: &Dht, claim: &Claim) {
     let Ok(value) = serde_json::to_vec(claim) else {
         return;
     };
-    // Numéro de version = l'heure : un nouveau dépôt remplace toujours l'ancien.
+    // Version number = the time: a new publication always replaces the old one.
     let seq = crate::import::text::now() as i64;
     let item = MutableItem::new(signer(&claim.n), &value, seq, None);
     #[allow(deprecated)]
     let result = dht.put_mutable(item, None);
     if let Err(e) = result {
-        eprintln!("pseudo « {} » : dépôt impossible ({e})", claim.n);
+        eprintln!("nickname \"{}\": publication failed ({e})", claim.n);
     }
 }
 
@@ -142,8 +142,8 @@ mod tests {
     fn reservation_is_found_by_pseudo() {
         let testnet = mainline::Testnet::builder(10).build().unwrap();
         let dht = || {
-            // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
-            // Windows un nœud tout neuf rate sinon parfois son premier dépôt.
+            // On 127.0.0.1 like the testnet, and bootstrapped before use: on
+            // Windows a brand-new node sometimes misses its first publication otherwise.
             let dht = Dht::builder()
                 .bootstrap(&testnet.bootstrap)
                 .bind_address(std::net::Ipv4Addr::LOCALHOST)
@@ -151,7 +151,7 @@ mod tests {
                 .unwrap();
             #[allow(deprecated)]
             let bootstrapped_ok = dht.bootstrapped();
-            assert!(bootstrapped_ok, "amorçage sur le testnet");
+            assert!(bootstrapped_ok, "bootstrap on the testnet");
             dht
         };
         let dir = tempfile::tempdir().unwrap();
@@ -162,7 +162,7 @@ mod tests {
         put(&a.dht, &claim);
         assert_eq!(b.owner("dams"), Some(id.public_key_hex()));
         assert_eq!(b.owner("personne"), None);
-        // Un autre ne peut pas réserver un pseudo déjà pris.
+        // Another one cannot reserve an already taken nickname.
         let other = Claim::new("dams", &Identity::generate(), 20);
         assert!(b.reserve(other).is_err());
     }

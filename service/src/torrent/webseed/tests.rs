@@ -7,7 +7,7 @@ use crate::torrent::supervisor::{tick, Limits};
 
 const PIECE: usize = 16 * 1024;
 
-/// Contenu varié : chaque morceau a sa propre empreinte.
+/// Varied content: each piece has its own fingerprint.
 fn data(len: usize, seed: u8) -> Vec<u8> {
     (0..len)
         .map(|i| (i * 31 % 251) as u8 ^ seed ^ (i >> 12) as u8)
@@ -18,7 +18,7 @@ fn b(s: &str) -> Value {
     Value::Bytes(s.as_bytes().to_vec())
 }
 
-/// .torrent à plusieurs fichiers, avec ses sources web.
+/// .torrent with several files, with its web sources.
 fn torrent(name: &str, files: &[(&str, &[u8])], seeds: Value) -> Vec<u8> {
     let all: Vec<u8> = files.iter().flat_map(|(_, d)| d.iter().copied()).collect();
     let pieces: Vec<u8> = all.chunks(PIECE).flat_map(sha1).collect();
@@ -45,8 +45,8 @@ fn torrent(name: &str, files: &[(&str, &[u8])], seeds: Value) -> Vec<u8> {
     bencode::encode(&Value::Dict(root))
 }
 
-/// Petit serveur web qui sert `files` (chemin d'adresse → contenu) et
-/// comprend les requêtes `Range`, comme les serveurs d'Archive.org.
+/// Small web server that serves `files` (address path → content) and
+/// understands `Range` requests, like the Archive.org servers.
 struct Server {
     url: String,
     hits: Arc<AtomicUsize>,
@@ -127,7 +127,7 @@ fn lit_les_sources_web() {
     );
     assert_eq!(l.files[1].disk, PathBuf::from("doc").join("notes.txt"));
 
-    // Un seul fichier : l'adresse est celle du fichier, sauf si elle finit par « / ».
+    // A single file: the address is the file's one, unless it ends with "/".
     let mut info = BTreeMap::new();
     info.insert(b"name".to_vec(), b("a.iso"));
     info.insert(b"length".to_vec(), Value::Int(3));
@@ -145,7 +145,7 @@ fn lit_les_sources_web() {
         "https://miroir.org/iso/a.iso"
     );
 
-    // Morceaux démesurés (.torrent piégé) : refusé.
+    // Oversized pieces (booby-trapped .torrent): refused.
     let mut huge = root.clone();
     if let Some(Value::Dict(info)) = huge.get_mut(b"info".as_slice()) {
         info.insert(b"piece length".to_vec(), Value::Int(1 << 40));
@@ -183,9 +183,9 @@ fn pieces_spanning_two_files() {
     assert_eq!(l.wanted_pieces(Some(&[2])), vec![1, 2]);
 }
 
-/// Deux sources dont une morte, un morceau déjà sur le disque, un fichier
-/// modifié sur le site : tout le reste arrive, vérifié, et rien de faux
-/// n'est écrit.
+/// Two sources, one of them dead, a piece already on disk, a file
+/// modified on the site: everything else arrives, verified, and nothing false
+/// is written.
 #[test]
 fn completes_from_web_sources() {
     let dir = temp("run");
@@ -207,13 +207,13 @@ fn completes_from_web_sources() {
         ("/items/item/z/b.ogv".into(), z.clone()),
     ]);
     let mut l = layout(&t).unwrap().unwrap();
-    // Source morte en premier : elle est écartée après quelques échecs.
+    // Dead source first: it is discarded after a few failures.
     l.seeds = vec![
         "http://127.0.0.1:9/".into(),
         format!("{}/items", server.url),
     ];
     let l = Arc::new(l);
-    // Le premier morceau est déjà là (reçu d'un pair avant).
+    // The first piece is already there (received from a peer earlier).
     write_piece(&l, &dir, 0, &a[..PIECE]).unwrap();
     assert!(piece_on_disk(&l, &dir, 0));
 
@@ -227,7 +227,7 @@ fn completes_from_web_sources() {
         pieces.clone(),
         job.clone(),
     ));
-    // meta.xml (modifié) est dans le morceau 3 : jamais écrit.
+    // meta.xml (modified) is in piece 3: never written.
     assert_eq!(
         outcome,
         Outcome {
@@ -272,8 +272,8 @@ fn cancels_cleanly() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// De bout en bout avec le moteur : personne ne partage, le superviseur
-/// passe aux sources web, puis le moteur revérifie et termine.
+/// End to end with the engine: nobody shares, the supervisor
+/// switches to the web sources, then the engine rechecks and finishes.
 #[test]
 fn supervisor_finishes_a_torrent_without_peers() {
     let root = temp("moteur");
@@ -348,11 +348,11 @@ fn supervisor_finishes_a_torrent_without_peers() {
     let start = Instant::now();
     tick(&engine, &limits, start);
     assert_eq!(state(&hash).web_host, None, "pas encore de source web");
-    // Une minute plus tard, toujours rien : les sources web prennent le relais.
+    // A minute later, still nothing: the web sources take over.
     tick(&engine, &limits, start + WEB_AFTER + Duration::from_secs(1));
     assert!(
         wait(&|| state(&hash).state == "termine", 60),
-        "pas terminé : {:?}",
+        "not finished: {:?}",
         state(&hash).state
     );
     let out = root.join("dl").join("item");
@@ -366,8 +366,8 @@ fn supervisor_finishes_a_torrent_without_peers() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// Un arrêt du service pendant le rajout au moteur : le téléchargement est
-/// repris au démarrage suivant au lieu de disparaître.
+/// A service stop during the re-add to the engine: the download is
+/// resumed at the next startup instead of disappearing.
 #[test]
 fn interrupted_add_resumed_at_startup() {
     let root = temp("reprise");
@@ -404,13 +404,13 @@ fn interrupted_add_resumed_at_startup() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// Essai réel sur un torrent d'Archive.org (réseau nécessaire) :
-/// `VELDRA_WEB_ITEM=<identifiant> cargo test -p veldrad essai_reel -- --ignored --nocapture`
+/// Real trial on an Archive.org torrent (network required):
+/// `VELDRA_WEB_ITEM=<identifier> cargo test -p veldrad real_trial -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn real_trial_archive_org() {
     let item = std::env::var("VELDRA_WEB_ITEM").unwrap_or_else(|_| "Penal_Code_1932".into());
-    let dir = temp("reel");
+    let dir = temp("real");
     let rt = tokio::runtime::Runtime::new().unwrap();
     let client = reqwest::Client::builder()
         .timeout(REQUEST_TIMEOUT)
@@ -420,9 +420,9 @@ fn real_trial_archive_org() {
     let bytes = rt
         .block_on(async { client.get(&url).send().await?.bytes().await })
         .unwrap();
-    let l = Arc::new(layout(&bytes).unwrap().expect("sources web"));
+    let l = Arc::new(layout(&bytes).unwrap().expect("web sources"));
     println!(
-        "{} fichiers, {} octets, sources {:?}",
+        "{} files, {} bytes, sources {:?}",
         l.files.len(),
         l.total,
         l.seeds
@@ -437,7 +437,7 @@ fn real_trial_archive_org() {
         job.clone(),
     ));
     println!(
-        "{outcome:?} en {:?}, {} / {} octets vérifiés",
+        "{outcome:?} in {:?}, {} / {} bytes verified",
         started.elapsed(),
         job.done(),
         l.total

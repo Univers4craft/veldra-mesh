@@ -1,18 +1,18 @@
-//! Autres sources d'infos que TMDB, pour que chaque catégorie ait son
-//! affiche et son résumé :
-//! - musique : MusicBrainz, Cover Art Archive, TheAudioDB, Deezer, iTunes ;
-//! - livres : Google Books (clé facultative), Open Library ;
-//! - logiciels : Wikidata, Chocolatey, Flathub ;
-//! - documents : la presse sur Wikidata, sinon les sources des livres ;
-//! - jeux : IGDB (clés Twitch de l'utilisateur, si enregistrées), Steam ;
-//! - séries et animés que TMDB n'a pas trouvés : TVmaze et AniList (sans clé).
+//! Info sources other than TMDB, so that each category has its
+//! poster and summary:
+//! - music: MusicBrainz, Cover Art Archive, TheAudioDB, Deezer, iTunes;
+//! - books: Google Books (optional key), Open Library;
+//! - software: Wikidata, Chocolatey, Flathub;
+//! - documents: press on Wikidata, otherwise the book sources;
+//! - games: IGDB (the user's Twitch keys, if saved), Steam;
+//! - series and anime that TMDB did not find: TVmaze and AniList (no key).
 //!
-//! Chaque source a son rythme et se met de côté si elle refuse (`pace`).
+//! Each source has its own pace and sets itself aside if it refuses (`pace`).
 //!
-//! Seules les fiches de ce PC sont complétées (elles sont re-signées et
-//! repartent ainsi chez les pairs). Comme pour TMDB, une fiche non trouvée
-//! est retentée après 30 jours ou quand la version de la recherche change.
-//! Seul le titre de l'œuvre part vers ces services.
+//! Only the listings of this PC are completed (they are re-signed and
+//! thus go back out to peers). As with TMDB, a listing that was not found
+//! is retried after 30 days or when the search version changes.
+//! Only the title of the work goes to these services.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -47,19 +47,19 @@ mod stores;
 mod wikidata;
 
 const FIRST_PASS_AFTER: Duration = Duration::from_secs(90);
-/// Sans nouvelle fiche, un passage de sécurité (voir `arrivals`).
+/// Without a new listing, a safety pass (see `arrivals`).
 const PASS_EVERY: Duration = Duration::from_secs(20 * 60);
-/// Après un passage raté (sources injoignables), nouvel essai bientôt.
+/// After a failed pass (sources unreachable), retry soon.
 const RETRY_SOON: Duration = Duration::from_secs(120);
 const BATCH: u32 = 40;
-/// Version 3 : plusieurs sources par catégorie (Deezer, TheAudioDB, iTunes,
-/// Google Books, Chocolatey, Flathub, presse sur Wikidata), les fiches
-/// incomplètes sont toutes retentées.
+/// Version 3: several sources per category (Deezer, TheAudioDB, iTunes,
+/// Google Books, Chocolatey, Flathub, press on Wikidata), all
+/// incomplete listings are retried.
 const VERSION: u32 = 3;
-/// Jeux : version 4, la boutique Steam complète IGDB (ou le remplace).
+/// Games: version 4, the Steam shop completes IGDB (or replaces it).
 const GAMES_VERSION: u32 = 4;
 const RETRY_AFTER: Duration = Duration::from_secs(30 * 24 * 3600);
-/// Noms de ces sources dans l'onglet Scan.
+/// Names of these sources in the Scan tab.
 pub const SCAN_IDS: [&str; 5] = ["musicbrainz", "openlibrary", "tvmaze", "igdb", "wikidata"];
 
 fn scan_id(category: Category) -> Option<&'static str> {
@@ -73,16 +73,16 @@ fn scan_id(category: Category) -> Option<&'static str> {
     }
 }
 
-/// Ce qu'une source a trouvé.
+/// What a source found.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Info {
-    /// Identifiant chez la source : (« musicbrainz », « … »).
+    /// Identifier at the source: ("musicbrainz", "...").
     pub id: (&'static str, String),
     pub title: String,
     pub overview: String,
     pub year: Option<u16>,
     pub genres: Vec<String>,
-    /// Artiste, auteur ou studio.
+    /// Artist, author or studio.
     pub creator: Option<(&'static str, String)>,
     pub image_url: Option<String>,
 }
@@ -116,8 +116,8 @@ impl Client {
             .map_err(|e| e.without_url())?)
     }
 
-    /// Comme `json`, mais une requête refusée (4xx autre que 429 : titre
-    /// que la source ne sait pas lire) vaut « rien trouvé ».
+    /// Like `json`, but a refused request (4xx other than 429: title
+    /// the source cannot parse) counts as "nothing found".
     async fn json_or_none(
         &self,
         request: reqwest::RequestBuilder,
@@ -170,9 +170,9 @@ impl Client {
     }
 }
 
-/// Source saturée (429, ou 503 chez MusicBrainz) : on attend ce qu'elle
-/// demande (Retry-After, 5 à 30 s) avant de rendre l'erreur, pour que la
-/// requête suivante ne tombe pas aussitôt dans le même refus.
+/// Saturated source (429, or 503 at MusicBrainz): we wait as long as it
+/// asks (Retry-After, 5 to 30 s) before returning the error, so that the
+/// next request does not immediately hit the same refusal.
 async fn busy(response: &reqwest::Response) -> anyhow::Result<()> {
     let status = response.status();
     if status != reqwest::StatusCode::TOO_MANY_REQUESTS
@@ -190,9 +190,9 @@ async fn busy(response: &reqwest::Response) -> anyhow::Result<()> {
     anyhow::bail!("trop de requêtes")
 }
 
-/// Formats que le catalogue sait afficher (JPEG, PNG, WebP) : une icône
-/// SVG ou ICO serait gardée sans jamais s'afficher, et empêcherait une
-/// autre source de fournir une vraie image.
+/// Formats the catalogue can display (JPEG, PNG, WebP): an SVG
+/// or ICO icon would be kept without ever being displayed, and would prevent
+/// another source from providing a real image.
 fn shown(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xff, 0xd8, 0xff])
         || bytes.starts_with(&[0x89, b'P', b'N', b'G'])
@@ -215,7 +215,7 @@ pub fn start(
             let began = now();
             let result = pass(&catalogue, &key).await;
             if let Err(e) = &result {
-                eprintln!("infos (autres sources) : {e:#}");
+                eprintln!("info (other sources): {e:#}");
             }
             crate::rescan::pass_done(&catalogue, crate::rescan::Pass::Meta, began, result.is_ok());
             let next = if result.is_err() {
@@ -242,10 +242,10 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
     for id in SCAN_IDS {
         crate::scan::begin(id, true);
     }
-    // « Autre » d'abord : une fiche rangée passe ensuite par sa source.
+    // "Other" first: a sorted listing then goes through its own source.
     match reclassify::pass(catalogue, key, &client, igdb.as_ref()).await {
-        Ok(n) if n > 0 => eprintln!("catégorie « Autre » : {n} fiches rangées"),
-        Err(e) => eprintln!("catégorie « Autre » : {e:#}"),
+        Ok(n) if n > 0 => eprintln!("\"Other\" category: {n} listings sorted"),
+        Err(e) => eprintln!("\"Other\" category: {e:#}"),
         _ => {}
     }
     let mut sources = sources::Sources::new(&client, igdb.as_ref()).await;
@@ -253,7 +253,7 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
     let mut completed = 0;
     loop {
         let retry_before = now().saturating_sub(RETRY_AFTER.as_secs());
-        // Les jeux ont toujours une source (Steam), clés IGDB ou non.
+        // Games always have a source (Steam), IGDB keys or not.
         let list =
             lock(catalogue)?.missing_meta(BATCH, VERSION, GAMES_VERSION, retry_before, true)?;
         if list.is_empty() {
@@ -270,7 +270,7 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
             if let Some(id) = scan_id {
                 crate::scan::item(id, b.category.as_str(), &b.title);
             }
-            // Service injoignable : on réessaiera au prochain passage.
+            // Service unreachable: we will retry on the next pass.
             let Ok(found) = sources.lookup(b.category, &raw).await else {
                 failed += 1;
                 continue;
@@ -293,8 +293,8 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
                 for info in &found.infos {
                     apply(&mut body, info, image.take());
                 }
-                // Jeux : le nom officiel remplace le nom de torrent
-                // (« TEKKEN.8-Mephisto » → « Tekken 8 »).
+                // Games: the official name replaces the torrent name
+                // ("TEKKEN.8-Mephisto" → "Tekken 8").
                 let official = found.infos[0].title.trim();
                 if body.category == Category::Game && !official.is_empty() {
                     body.title = clip(official, 200);
@@ -316,19 +316,19 @@ async fn pass(catalogue: &Arc<Mutex<Catalogue>>, key: &Identity) -> anyhow::Resu
             };
             cat.mark_tried(&format!("{META_TRIED_PREFIX}{source}"), now(), version)?;
         }
-        // Rien n'a répondu : les mêmes fiches reviendraient aussitôt, en
-        // boucle. On s'arrête là, le prochain passage les reprendra.
+        // Nothing answered: the same listings would come straight back, in a
+        // loop. We stop here, the next pass will pick them up.
         if failed == total {
             anyhow::bail!("sources d'infos injoignables");
         }
     }
     if completed > 0 {
-        eprintln!("infos (autres sources) : {completed} fiches complétées");
+        eprintln!("info (other sources): {completed} listings completed");
     }
     Ok(())
 }
 
-/// Rythmes de toutes les sources, remis à zéro à chaque passage.
+/// Paces of all sources, reset at each pass.
 fn all_paces() -> [&'static pace::Pace; 10] {
     [
         &music::PACE,
@@ -350,7 +350,7 @@ fn lock(catalogue: &Mutex<Catalogue>) -> anyhow::Result<std::sync::MutexGuard<'_
         .map_err(|_| anyhow::anyhow!("catalogue verrouillé"))
 }
 
-/// Ajoute à une fiche ce qui lui manque, sans rien écraser.
+/// Adds to a listing what it is missing, without overwriting anything.
 pub fn apply(body: &mut ListingBody, found: &Info, image: Option<Vec<u8>>) {
     if body.description.trim().is_empty() && !found.overview.trim().is_empty() {
         body.description = clip(&strip_html(&found.overview), MAX_DESCRIPTION);
@@ -379,7 +379,7 @@ pub fn apply(body: &mut ListingBody, found: &Info, image: Option<Vec<u8>>) {
     }
 }
 
-/// Texte brut d'un résumé en HTML (TVmaze, AniList).
+/// Plain text of an HTML summary (TVmaze, AniList).
 fn strip_html(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_tag = false;
@@ -400,7 +400,7 @@ fn strip_html(text: &str) -> String {
         .join(" ")
 }
 
-/// Mots d'un titre, en minuscules, sans accents ni ponctuation.
+/// Words of a title, lowercase, without accents or punctuation.
 fn words(text: &str) -> Vec<String> {
     let folded: String = text
         .to_lowercase()
@@ -423,8 +423,8 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Part des mots du titre trouvé présents dans la recherche, et
-/// inversement : 1.0 quand les deux titres ont les mêmes mots.
+/// Share of the words of the found title present in the search, and
+/// vice versa: 1.0 when both titles have the same words.
 pub fn similarity(query: &str, found: &str) -> f64 {
     let (q, f) = (words(query), words(found));
     if q.is_empty() || f.is_empty() {
@@ -435,7 +435,7 @@ pub fn similarity(query: &str, found: &str) -> f64 {
     in_q.min(in_f)
 }
 
-/// Titre à chercher : nom de release nettoyé (sans qualité, groupe…).
+/// Title to search for: cleaned release name (without quality, group...).
 fn clean(raw: &str) -> crate::release_name::Release {
     crate::release_name::parse(raw)
 }

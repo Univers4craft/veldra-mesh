@@ -1,11 +1,11 @@
-//! Durée de partage choisie pour un téléchargement : « partager 2 jours »,
-//! « 7 jours », « jusqu'au 15 décembre »… Le compte commence quand le
-//! téléchargement est fini. Une fois la durée écoulée, le superviseur met
-//! le torrent en pause : il ne s'envoie plus à personne, et les fichiers
-//! restent sur le disque. « Repartager » relance le compte depuis zéro.
+//! Share duration chosen for a download: "share for 2 days",
+//! "7 days", "until December 15"… The count starts when the
+//! download is finished. Once the duration has elapsed, the supervisor pauses
+//! the torrent: it is no longer sent to anyone, and the files
+//! stay on disk. "Reshare" restarts the count from zero.
 //!
-//! Sans choix, un téléchargement se partage sans fin (comme avant). Tout
-//! est gardé sur ce PC, dans `veldra-duree-partage.json`.
+//! With no choice, a download is shared endlessly (as before). All of it
+//! is kept on this PC, in `veldra-duree-partage.json`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -14,17 +14,17 @@ use serde::{Deserialize, Serialize};
 use veldra_core::fsutil;
 
 const DAY: i64 = 24 * 3600;
-/// Plus long choix permis : un an.
+/// Longest allowed choice: one year.
 pub const MAX_DAYS: u32 = 365;
 
-/// Ce que l'utilisateur a choisi.
+/// What the user chose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Limit {
-    /// Tant de jours après la fin du téléchargement.
+    /// That many days after the end of the download.
     #[serde(rename = "jours")]
     Days(u32),
-    /// Jusqu'à cette date (secondes Unix).
+    /// Until this date (Unix seconds).
     #[serde(rename = "jusqua")]
     Until(i64),
 }
@@ -32,15 +32,15 @@ pub enum Limit {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     pub limit: Option<Limit>,
-    /// Fin du téléchargement, ou dernier « Repartager ».
+    /// End of the download, or last "Reshare".
     pub finished_at: Option<i64>,
-    /// Durée écoulée : mis en pause par le superviseur.
+    /// Duration elapsed: paused by the supervisor.
     #[serde(default)]
     pub ended: bool,
 }
 
 impl Entry {
-    /// Moment où le partage s'arrête, s'il est connu.
+    /// Moment when the share stops, if known.
     pub fn deadline(&self) -> Option<i64> {
         match self.limit? {
             Limit::Days(d) => self.finished_at.map(|f| f + i64::from(d) * DAY),
@@ -49,14 +49,14 @@ impl Entry {
     }
 }
 
-/// Ce que l'interface affiche sur la ligne du téléchargement.
+/// What the interface displays on the download's row.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SeedInfo {
-    /// Nombre de jours choisis (absent pour une date).
+    /// Number of days chosen (absent for a date).
     pub days: Option<u32>,
-    /// Date choisie (« jusqu'au… »).
+    /// Date chosen ("until…").
     pub until: Option<i64>,
-    /// Fin du partage, une fois le téléchargement fini.
+    /// End of the share, once the download is finished.
     pub deadline: Option<i64>,
     pub finished_at: Option<i64>,
     pub ended: bool,
@@ -107,8 +107,8 @@ impl SeedTimes {
         self.entries.get(hash).is_some_and(|e| e.ended)
     }
 
-    /// Nouveau choix. `None` : partager sans fin. Rend vrai si le torrent,
-    /// arrêté par une durée écoulée, doit repartir.
+    /// New choice. `None`: share endlessly. Returns true if the torrent,
+    /// stopped by an elapsed duration, must restart.
     pub fn set(&mut self, hash: &str, limit: Option<Limit>, now: i64) -> bool {
         let e = self.entries.entry(hash.to_owned()).or_default();
         e.limit = limit;
@@ -123,7 +123,7 @@ impl SeedTimes {
         restart
     }
 
-    /// « Repartager » : le compte repart de maintenant.
+    /// "Reshare": the count restarts from now.
     pub fn reshare(&mut self, hash: &str, now: i64) {
         if let Some(e) = self.entries.get_mut(hash) {
             if e.ended {
@@ -137,9 +137,9 @@ impl SeedTimes {
         }
     }
 
-    /// Relevé du superviseur. `finished` : empreintes des téléchargements
-    /// finis. Rend celles dont la durée vient de s'écouler, à mettre en
-    /// pause.
+    /// Supervisor pass. `finished`: fingerprints of the finished
+    /// downloads. Returns those whose duration has just elapsed, to be
+    /// paused.
     pub fn tick(&mut self, finished: &[String], now: i64) -> Vec<String> {
         let mut changed = false;
         let mut stop = Vec::new();
@@ -161,7 +161,7 @@ impl SeedTimes {
         stop
     }
 
-    /// Oublie un téléchargement retiré.
+    /// Forgets a removed download.
     pub fn forget(&mut self, hash: &str) {
         if self.entries.remove(hash).is_some() {
             self.save();
@@ -173,16 +173,16 @@ impl SeedTimes {
         match serde_json::to_vec(&self.entries) {
             Ok(json) => {
                 if let Err(e) = fsutil::write_private(file, &json) {
-                    eprintln!("durées de partage non enregistrées : {e}");
+                    eprintln!("share durations not saved: {e}");
                 }
             }
-            Err(e) => eprintln!("durées de partage non enregistrées : {e}"),
+            Err(e) => eprintln!("share durations not saved: {e}"),
         }
     }
 }
 
-/// Lit le choix envoyé par l'interface : `{"days": 7}`, `{"until": 1765…}`
-/// ou `{}` pour « sans fin ».
+/// Reads the choice sent by the interface: `{"days": 7}`, `{"until": 1765…}`
+/// or `{}` for "endless".
 pub fn parse(days: Option<u32>, until: Option<i64>, now: i64) -> Result<Option<Limit>, String> {
     match (days, until) {
         (Some(_), Some(_)) => Err("Choisissez une durée ou une date, pas les deux.".into()),
@@ -223,7 +223,7 @@ mod tests {
             vec!["aa".to_string()]
         );
         assert!(s.is_ended("aa"));
-        // Une seule fois.
+        // Only once.
         assert!(s.tick(&["aa".into()], 1000 + 3 * DAY).is_empty());
     }
 
@@ -247,7 +247,7 @@ mod tests {
         s.tick(&["aa".into()], DAY);
         assert!(s.set("aa", Some(Limit::Days(7)), DAY + 10));
         assert!(!s.is_ended("aa"));
-        // Sans fin : repart aussi.
+        // Endless: restarts too.
         s.tick(&["aa".into()], 7 * DAY);
         assert!(s.set("aa", None, 8 * DAY));
         assert!(s.info("aa").is_none());

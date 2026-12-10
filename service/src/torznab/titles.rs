@@ -1,12 +1,12 @@
-//! Autres façons d'écrire le titre demandé par Prowlarr, Radarr ou Sonarr,
-//! essayées quand la question telle quelle trouve peu de fiches :
+//! Other ways of writing the title requested by Prowlarr, Radarr or Sonarr,
+//! tried when the question as is finds few listings:
 //!
-//! - variantes locales : chiffres romains ↔ arabes (« Frozen II » ↔
-//!   « Frozen 2 »), sans les petits mots (« The », « La », « and »…) ;
-//! - titres de l'œuvre sur TMDB (si une clé est rangée dans Réglages › Clés
-//!   API) : titre français, anglais, original et titres alternatifs, trouvés
-//!   par l'identifiant TMDB ou IMDb joint, ou par une recherche du titre.
-//!   « La Reine des Neiges 2 » donne ainsi « Frozen II ».
+//! - local variants: Roman numerals ↔ Arabic (“Frozen II” ↔
+//!   “Frozen 2”), without the small words (“The”, “La”, “and”…);
+//! - titles of the work on TMDB (if a key is stored in Settings › API
+//!   Keys): French, English, original and alternative titles, found
+//!   by the attached TMDB or IMDb identifier, or by a title search.
+//!   “La Reine des Neiges 2” thus gives “Frozen II”.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -16,23 +16,23 @@ use serde_json::Value;
 
 use crate::tmdb::{normalize, Tmdb};
 
-/// Titres d'une œuvre gardés au plus.
+/// Titles of a work kept at most.
 const MAX_TITLES: usize = 8;
-/// Réponses de TMDB gardées en mémoire, et combien de temps.
+/// TMDB answers kept in memory, and for how long.
 const CACHE_MAX: usize = 500;
 const CACHE_TTL: Duration = Duration::from_secs(24 * 3600);
-/// Pays dont les titres alternatifs comptent (catalogue surtout français
-/// et anglais).
+/// Countries whose alternative titles count (catalogue mostly French
+/// and English).
 const COUNTRIES: [&str; 6] = ["FR", "BE", "CA", "CH", "US", "GB"];
 const LANGUAGES: [&str; 2] = ["fr", "en"];
 
 const ROMAN: [&str; 9] = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-/// Petits mots qu'un titre peut omettre ou placer ailleurs.
+/// Small words that a title may omit or place elsewhere.
 const SMALL: [&str; 14] = [
     "the", "a", "an", "le", "la", "les", "l", "un", "une", "and", "et", "of", "de", "des",
 ];
 
-/// Variantes locales de la question, sans elle-même ni doublon.
+/// Local variants of the question, without itself or duplicates.
 pub fn variants(text: &str) -> Vec<String> {
     let loose = without_small_words(text);
     let mut out: Vec<String> = Vec::new();
@@ -49,8 +49,8 @@ pub fn variants(text: &str) -> Vec<String> {
     out
 }
 
-/// Chiffres romains et arabes échangés (« Frozen II » ↔ « Frozen 2 ») ;
-/// rien s'il n'y a aucun nombre de 2 à 10 dans la question.
+/// Roman and Arabic numerals swapped (“Frozen II” ↔ “Frozen 2”);
+/// nothing if there is no number from 2 to 10 in the question.
 pub fn numeral_variant(text: &str) -> Option<String> {
     let mut changed = false;
     let words: Vec<String> = text
@@ -71,8 +71,8 @@ pub fn numeral_variant(text: &str) -> Option<String> {
     changed.then(|| words.join(" "))
 }
 
-/// La question sans ponctuation ni petits mots (« The Lord of the Rings: »
-/// → « Lord Rings ») ; rien si elle ne change pas ou ne garde aucun mot.
+/// The question without punctuation or small words (“The Lord of the Rings:”
+/// → “Lord Rings”); nothing if it does not change or keeps no word.
 fn without_small_words(text: &str) -> Option<String> {
     let all: Vec<&str> = text
         .split(|c: char| !c.is_alphanumeric())
@@ -86,8 +86,8 @@ fn without_small_words(text: &str) -> Option<String> {
     (!kept.is_empty() && kept.len() < all.len()).then(|| kept.join(" "))
 }
 
-/// Forme de comparaison de deux titres : accents, ponctuation, petits mots
-/// et chiffres romains n'y comptent plus.
+/// Comparison form of two titles: accents, punctuation, small words
+/// and Roman numerals no longer count there.
 pub fn same_title(a: &str, b: &str) -> bool {
     let key = |s: &str| -> String {
         normalize(s)
@@ -115,27 +115,27 @@ fn push_unique(out: &mut Vec<String>, asked: &str, v: String) {
     }
 }
 
-/// Ce qu'on sait de l'œuvre demandée.
+/// What is known about the requested work.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Media {
     Movie,
     Tv,
-    /// `t=search` : film ou série.
+    /// `t=search`: movie or series.
     Any,
 }
 
-/// Ce que TMDB peut chercher.
+/// What TMDB can search.
 pub struct Lookup<'a> {
     pub media: Media,
     pub tmdb: Option<u64>,
-    /// « tt0133093 ».
+    /// “tt0133093”.
     pub imdb: Option<&'a str>,
     pub text: &'a str,
     pub year: Option<u16>,
 }
 
-/// Titres de l'œuvre sur TMDB, autres que la question. Vide sans clé TMDB,
-/// sans réponse sûre, ou si TMDB ne répond pas.
+/// Titles of the work on TMDB, other than the question. Empty without a TMDB key,
+/// without a sure answer, or if TMDB does not answer.
 pub fn tmdb_titles(look: &Lookup) -> Vec<String> {
     let key = format!(
         "{:?}|{:?}|{:?}|{}|{:?}",
@@ -179,9 +179,9 @@ fn cache() -> &'static Cache {
     CACHE.get_or_init(Default::default)
 }
 
-/// `None` : TMDB injoignable ou sans clé (rien n'est gardé en mémoire).
+/// `None`: TMDB unreachable or without key (nothing is kept in memory).
 fn fetch(look: &Lookup) -> Option<Vec<String>> {
-    // Les tests ne touchent ni au trousseau ni au réseau.
+    // The tests touch neither the keychain nor the network.
     if cfg!(test) {
         return None;
     }
@@ -235,7 +235,7 @@ fn fetch(look: &Lookup) -> Option<Vec<String>> {
     })
 }
 
-/// Résultat de `/find` (IMDb → TMDB).
+/// Result of `/find` (IMDb → TMDB).
 fn from_find(v: &Value, media: Media) -> Option<(&'static str, u64)> {
     let movie = v["movie_results"][0]["id"].as_u64().map(|id| ("movie", id));
     let tv = v["tv_results"][0]["id"].as_u64().map(|id| ("tv", id));
@@ -245,9 +245,9 @@ fn from_find(v: &Value, media: Media) -> Option<(&'static str, u64)> {
     }
 }
 
-/// Premier résultat d'une recherche TMDB dont un titre est bien celui
-/// demandé (accents, ponctuation, petits mots et chiffres romains mis à
-/// part) : pas d'œuvre au hasard.
+/// First result of a TMDB search whose title is indeed the one
+/// requested (accents, punctuation, small words and Roman numerals set
+/// aside): no work at random.
 fn pick(v: &Value, media: Media, asked: &str) -> Option<(&'static str, u64)> {
     v["results"].as_array()?.iter().take(10).find_map(|r| {
         let kind = match (media, r["media_type"].as_str()) {
@@ -267,9 +267,9 @@ fn pick(v: &Value, media: Media, asked: &str) -> Option<(&'static str, u64)> {
     })
 }
 
-/// Titres d'une fiche TMDB (`/movie/{id}` ou `/tv/{id}` avec
-/// `translations,alternative_titles`) : anglais, original, traductions
-/// française et anglaise, titres alternatifs des pays retenus.
+/// Titles of a TMDB listing (`/movie/{id}` or `/tv/{id}` with
+/// `translations,alternative_titles`): English, original, French and
+/// English translations, alternative titles of the selected countries.
 fn titles_of(v: &Value) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut add = |t: Option<&str>| {

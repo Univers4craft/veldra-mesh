@@ -1,10 +1,10 @@
-//! Partie publique de la Boutique, sur le serveur des pairs :
-//! - `GET /v1/boutique` : index des articles connus (id, version, date) ;
-//! - `GET /v1/boutique/article/<id>` : un article signé ;
-//! - `GET /v1/boutique/paquet/<sha256>` : un paquet, s'il est ici ;
-//! - `GET /v1/boutique/retraits` : la liste de retrait des plugins, signée.
+//! Public part of the Shop, on the peers server:
+//! - `GET /v1/boutique`: index of known articles (id, version, date);
+//! - `GET /v1/boutique/article/<id>`: a signed article;
+//! - `GET /v1/boutique/paquet/<sha256>`: a package, if it is here;
+//! - `GET /v1/boutique/retraits`: the signed plugin revocation list.
 //!
-//! On relaie les articles des autres pour qu'ils se répandent.
+//! We relay the articles of others so that they spread.
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -15,11 +15,11 @@ use veldra_core::shop::is_hex;
 use super::fetch::IndexEntry;
 use super::Shop;
 
-/// Paquets envoyés en même temps, au plus : chacun a son propre fil.
+/// Packages sent at the same time, at most: each has its own thread.
 const MAX_SENDING: usize = 4;
 
-/// Répond aux routes `/v1/boutique…` ; rend la requête si elle n'en est
-/// pas une. `enabled` : l'échange avec les pairs est permis.
+/// Answers the `/v1/boutique…` routes; returns the request if it is not
+/// one of them. `enabled`: exchange with peers is allowed.
 pub fn handle(shop: &Arc<Shop>, request: Request, enabled: bool) -> Option<Request> {
     let url = request.url().to_owned();
     if url != "/v1/boutique" && !url.starts_with("/v1/boutique/") {
@@ -78,17 +78,17 @@ pub fn handle(shop: &Arc<Shop>, request: Request, enabled: bool) -> Option<Reque
         let _ = request.respond(Response::from_string("").with_status_code(503));
         return None;
     }
-    // Un gros fichier ne bloque pas les autres demandes.
+    // A large file does not block the other requests.
     let b = shop.clone();
     std::thread::spawn(move || {
-        let octets =
-            Header::from_bytes("Content-Type", "application/octet-stream").expect("en-tête valide");
-        let _ = request.respond(Response::from_file(file).with_header(octets));
+        let content_type =
+            Header::from_bytes("Content-Type", "application/octet-stream").expect("valid header");
+        let _ = request.respond(Response::from_file(file).with_header(content_type));
         b.serving.fetch_sub(1, Ordering::SeqCst);
     });
     None
 }
 
 fn json() -> Header {
-    Header::from_bytes("Content-Type", "application/json").expect("en-tête valide")
+    Header::from_bytes("Content-Type", "application/json").expect("valid header")
 }

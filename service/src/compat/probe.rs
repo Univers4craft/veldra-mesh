@@ -1,6 +1,6 @@
-//! Ce que contient une vidéo (ffprobe) et ce qu'il faut faire pour qu'un
-//! lecteur intégré ou une télé la lise : rien, la réemballer en MP4 (rapide,
-//! sans perte), ou la convertir en H.264 + AAC.
+//! What a video contains (ffprobe) and what must be done for a
+//! built-in player or a TV to play it: nothing, repackage it as MP4 (fast,
+//! lossless), or convert it to H.264 + AAC.
 
 use std::path::Path;
 
@@ -9,35 +9,35 @@ use serde_json::Value;
 
 use super::install::tool;
 
-/// Vidéos lues partout (WebView2, WebKitGTK, télés).
+/// Videos played everywhere (WebView2, WebKitGTK, TVs).
 const VIDEO_OK: [&str; 3] = ["h264", "vp8", "vp9"];
 const AUDIO_OK: [&str; 4] = ["aac", "mp3", "opus", "vorbis"];
-/// Conteneurs lus directement par le lecteur intégré.
+/// Containers played directly by the built-in player.
 const CONTAINER_OK: [&str; 4] = ["mp4", "m4v", "webm", "m4a"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Plan {
-    /// Déjà lisible.
+    /// Already playable.
     Direct,
-    /// Même images et même son, dans un emballage MP4.
+    /// Same pictures and same sound, in an MP4 wrapper.
     Remux,
-    /// Son à convertir seulement (DTS, AC3…) : rapide.
+    /// Sound to convert only (DTS, AC3…): fast.
     Audio,
-    /// Images à convertir (HEVC, 10 bits, MPEG-4…) : plus long.
+    /// Pictures to convert (HEVC, 10 bits, MPEG-4…): slower.
     Video,
 }
 
 #[derive(Debug, Clone)]
 pub struct Probe {
     pub plan: Plan,
-    /// Piste vidéo et piste audio retenues (index ffprobe).
+    /// Selected video track and audio track (ffprobe index).
     pub video: Option<usize>,
     pub audio: Option<usize>,
     pub duration_secs: f64,
 }
 
-/// Analyse le fichier ; `lang` : langue préférée pour le son (« fr »…).
+/// Analyzes the file; `lang`: preferred language for the sound ("fr"…).
 pub fn probe(file: &Path, lang: &str) -> anyhow::Result<Probe> {
     let ffprobe = tool("ffprobe").ok_or_else(|| anyhow::anyhow!("ffprobe absent"))?;
     let mut cmd = veldra_core::process::command(ffprobe);
@@ -79,7 +79,7 @@ pub fn plan(json: &Value, ext: &str, lang: &str) -> Probe {
         streams
             .iter()
             .filter(|s| s["codec_type"] == kind)
-            // Pochettes (images jointes) : pas une vraie vidéo.
+            // Cover art (attached images): not a real video.
             .filter(|s| s["disposition"]["attached_pic"] != 1)
             .collect()
     };
@@ -105,7 +105,7 @@ pub fn plan(json: &Value, ext: &str, lang: &str) -> Probe {
                 p.contains("10") || p.contains("12") || p.contains("422") || p.contains("444")
             }));
     let audio_ok = audio.is_none() || AUDIO_OK.contains(&codec(audio).as_str());
-    // Le son retenu n'est pas le premier : le lecteur prendrait le premier.
+    // The retained sound is not the first one: the player would take the first.
     let first_audio = audios.first().copied();
     let audio_is_first = index(audio) == index(first_audio);
     let plan = if !video_ok {

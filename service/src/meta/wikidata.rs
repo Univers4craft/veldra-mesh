@@ -1,8 +1,8 @@
-//! Wikidata (sans clé), commun aux logiciels, à la presse et aux livres :
-//! on cherche le nom, on relit en UNE requête toutes les entités proches
-//! trouvées, et l'on garde la première qui est bien du genre voulu, d'après
-//! sa nature (P31), ses propriétés ou, à défaut, sa description. Le résumé
-//! vient de Wikipédia (en français, sinon en anglais).
+//! Wikidata (no key), shared by software, press and books:
+//! we search the name, re-read in ONE request all the nearby entities
+//! found, and keep the first one that is really of the wanted kind, based on
+//! its nature (P31), its properties or, failing that, its description. The summary
+//! comes from Wikipedia (in French, otherwise in English).
 
 use serde_json::Value;
 
@@ -11,24 +11,24 @@ use super::{similarity, Client, Info};
 
 const API: &str = "https://www.wikidata.org/w/api.php";
 const FILE: &str = "https://commons.wikimedia.org/wiki/Special:FilePath/";
-/// Wikidata refuse (429) les rafales : 3 requêtes par seconde au plus.
+/// Wikidata refuses (429) bursts: 3 requests per second at most.
 pub static PACE: Pace = Pace::new(330);
 
-/// Ce qu'on cherche sur Wikidata.
+/// What we search for on Wikidata.
 pub struct Kind {
     pub source: &'static str,
-    /// Natures (P31) acceptées.
+    /// Accepted natures (P31).
     pub classes: &'static [&'static str],
-    /// Natures (P31) refusées même si le reste convient (jeux vidéo pour
-    /// un logiciel).
+    /// Rejected natures (P31) even if the rest fits (video games for
+    /// software).
     pub reject: &'static [&'static str],
-    /// Propriétés qui suffisent à dire qu'il s'agit du bon genre.
+    /// Properties that are enough to say it is the right kind.
     pub props: &'static [&'static str],
-    /// Mots de la description qui le disent aussi.
+    /// Description words that say it too.
     pub words: &'static [&'static str],
-    /// Propriété du créateur (développeur, éditeur, auteur) et son rôle.
+    /// Property of the creator (developer, publisher, author) and its role.
     pub creator: (&'static str, &'static str),
-    /// Ressemblance minimale entre le nom cherché et le libellé.
+    /// Minimum similarity between the searched name and the label.
     pub min_similarity: f64,
 }
 
@@ -61,7 +61,7 @@ pub async fn find(
             continue;
         };
         let mut info = describe(client, id, e, kind).await;
-        // Libellé seulement en d'autres langues : le nom cherché.
+        // Label only in other languages: the searched name.
         if info.title.trim().is_empty() {
             info.title = candidate.clone();
         }
@@ -70,7 +70,7 @@ pub async fn find(
     Ok(None)
 }
 
-/// Identifiants des résultats dont le nom ou un alias ressemble assez.
+/// Identifiers of the results whose name or an alias is similar enough.
 async fn search(client: &Client, name: &str, kind: &Kind) -> anyhow::Result<Vec<String>> {
     let found = get(
         client,
@@ -103,7 +103,7 @@ fn close_hits(found: &Value, name: &str, min: f64) -> Vec<String> {
         .collect()
 }
 
-/// L'entité est du genre voulu.
+/// The entity is of the wanted kind.
 fn fits(e: &Value, kind: &Kind) -> bool {
     let natures: Vec<&str> = e["claims"]["P31"]
         .as_array()
@@ -163,7 +163,7 @@ async fn describe(client: &Client, id: &str, e: &Value, kind: &Kind) -> Info {
     }
 }
 
-/// Résumé de l'article Wikipédia lié, en français sinon en anglais.
+/// Summary of the linked Wikipedia article, in French otherwise in English.
 async fn summary(client: &Client, e: &Value) -> String {
     for (site, host) in [("frwiki", "fr"), ("enwiki", "en")] {
         let Some(title) = e["sitelinks"][site]["title"].as_str() else {
@@ -172,9 +172,9 @@ async fn summary(client: &Client, e: &Value) -> String {
         let mut url = url::Url::parse(&format!(
             "https://{host}.wikipedia.org/api/rest_v1/page/summary/"
         ))
-        .expect("adresse valide");
+        .expect("valid address");
         url.path_segments_mut()
-            .expect("adresse de base")
+            .expect("base address")
             .pop_if_empty()
             .push(&title.replace(' ', "_"));
         PACE.wait().await;
@@ -197,7 +197,7 @@ async fn get(client: &Client, query: &[(&str, &str)]) -> anyhow::Result<Value> {
 }
 
 fn text_in(map: &Value) -> Option<String> {
-    // « mul » : libellé commun à toutes les langues (noms propres).
+    // "mul": label common to all languages (proper names).
     ["fr", "en", "mul"]
         .iter()
         .find_map(|l| map[*l]["value"].as_str().map(str::to_owned))
@@ -216,17 +216,17 @@ fn claim_item(e: &Value, prop: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// « +2001-02-01T00:00:00Z » → 2001.
+/// "+2001-02-01T00:00:00Z" → 2001.
 fn claim_year(e: &Value, prop: &str) -> Option<u16> {
     let time = e["claims"][prop][0]["mainsnak"]["datavalue"]["value"]["time"].as_str()?;
     time.trim_start_matches('+').get(..4)?.parse().ok()
 }
 
-/// Vignette PNG de 400 px (les logos sont souvent en SVG).
+/// 400 px PNG thumbnail (logos are often SVG).
 fn image_url(file: &str) -> String {
-    let mut url = url::Url::parse(FILE).expect("adresse valide");
+    let mut url = url::Url::parse(FILE).expect("valid address");
     url.path_segments_mut()
-        .expect("adresse de base")
+        .expect("base address")
         .pop_if_empty()
         .push(&file.replace(' ', "_"));
     url.query_pairs_mut().append_pair("width", "400");

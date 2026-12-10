@@ -1,10 +1,10 @@
-//! Plusieurs sources pour une même fiche : on interroge la principale, puis
-//! les suivantes tant qu'il manque l'image (et le résumé, quand la
-//! catégorie en a). Chaque source ajoute ce qui manque sans rien écraser.
+//! Several sources for the same listing: the main one is queried, then
+//! the following ones as long as the image is missing (and the summary, when the
+//! category has one). Each source adds what is missing without overwriting anything.
 //!
-//! Erreurs : seule la source principale compte. Si elle n'a pas répondu et
-//! qu'aucune autre n'a trouvé, la fiche sera retentée au prochain passage ;
-//! une source d'appoint en panne ne bloque jamais le catalogue.
+//! Errors: only the main source counts. If it did not answer and
+//! no other found anything, the listing will be retried on the next pass;
+//! a failing backup source never blocks the catalogue.
 
 use super::Info;
 
@@ -15,8 +15,8 @@ pub struct Chain {
 }
 
 impl Chain {
-    /// `want_overview` : la catégorie attend un résumé (livres, logiciels,
-    /// jeux) et pas seulement une image (musique).
+    /// `want_overview`: the category expects a summary (books, software,
+    /// games) and not only an image (music).
     pub fn new(want_overview: bool) -> Self {
         Self {
             infos: Vec::new(),
@@ -34,8 +34,8 @@ impl Chain {
         }
     }
 
-    /// Titre de la première trouvaille, pour chercher les autres sources
-    /// sous le nom officiel plutôt que sous le nom du fichier.
+    /// Title of the first find, to search the other sources
+    /// under the official name rather than under the file name.
     pub fn title(&self) -> Option<&str> {
         self.infos.first().map(|i| i.title.as_str())
     }
@@ -44,7 +44,7 @@ impl Chain {
         self.infos.iter().any(|i| i.image_url.is_some())
     }
 
-    /// Plus rien à demander : image et, si besoin, résumé trouvés.
+    /// Nothing more to ask: image and, if needed, summary found.
     pub fn done(&self) -> bool {
         let image = self.infos.iter().any(|i| i.image_url.is_some());
         let overview = self.infos.iter().any(|i| !i.overview.trim().is_empty());

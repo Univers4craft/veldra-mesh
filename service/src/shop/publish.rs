@@ -1,8 +1,8 @@
-//! Publication d'un article depuis ce PC, signé avec la clé de partage.
+//! Publication of an article from this PC, signed with the share key.
 //!
-//! Un fond arrive en base 64 dans la requête. Un logiciel est un fichier ou
-//! un dossier de ce PC : on en fabrique le torrent, partagé en lecture seule
-//! comme Mes partages, et l'article porte son magnet.
+//! A background arrives in base 64 in the request. A piece of software is a file or
+//! a folder of this PC: its torrent is built, shared read-only
+//! like My shares, and the article carries its magnet.
 
 use std::io::Read;
 use std::path::PathBuf;
@@ -34,10 +34,10 @@ pub struct Publish {
     preview_b64: String,
     #[serde(default)]
     package_b64: Option<String>,
-    /// Facultatif : sinon le pseudo d'un partage, ou « Anonyme ».
+    /// Optional: otherwise the nickname of a share, or "Anonymous".
     #[serde(default)]
     publisher_name: Option<String>,
-    // Logiciel seulement.
+    // Software only.
     #[serde(default)]
     path: Option<PathBuf>,
     #[serde(default)]
@@ -61,8 +61,8 @@ fn sha256(bytes: &[u8]) -> String {
 }
 
 impl Shop {
-    /// Publie un article (nouvelle version si `id` est à moi) et le renvoie
-    /// signé. Pour un logiciel, attend la fabrication du torrent.
+    /// Publishes an article (new version if `id` is mine) and returns it
+    /// signed. For software, waits for the torrent to be built.
     pub fn publish(self: &Arc<Self>, p: Publish) -> Result<Item, String> {
         let (id, version) = self.next_version(p.id.as_deref(), p.form)?;
         let mut body = ItemBody {
@@ -110,7 +110,7 @@ impl Shop {
             body.platforms = p.platforms;
             body.software_version = p.software_version.trim().to_owned();
             body.content_sha256 = p.content_sha256.filter(|h| !h.is_empty());
-            // Contrôle complet avant de lire tout le dossier.
+            // Full check before reading the whole folder.
             body.magnet = Some("magnet:?xt=urn:btih:0".into());
             body.validate().map_err(str::to_owned)?;
             let path = p
@@ -157,7 +157,7 @@ impl Shop {
         Ok(item)
     }
 
-    /// Identifiant et numéro de la version à publier.
+    /// Identifier and number of the version to publish.
     fn next_version(&self, id: Option<&str>, form: Form) -> Result<(String, u32), String> {
         let Some(id) = id.filter(|i| !i.is_empty()) else {
             return Ok((new_id(), 1));
@@ -196,8 +196,8 @@ impl Shop {
             .collect()
     }
 
-    /// Fabrique et partage le torrent d'un logiciel. Renvoie le magnet,
-    /// l'empreinte du torrent et, pour un fichier seul, son SHA-256.
+    /// Builds and shares the torrent of a piece of software. Returns the magnet,
+    /// the torrent fingerprint and, for a single file, its SHA-256.
     fn seed_software(
         &self,
         id: &str,

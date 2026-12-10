@@ -1,6 +1,6 @@
-//! Essai de bout en bout avec une fausse télé DLNA. Il faut une adresse
-//! privée sur ce PC (la fausse télé y écoute) : lancé à la main avec
-//! `VELDRA_TELE_IP=192.168.x.y cargo test -p veldrad cast::essai -- --ignored`.
+//! End-to-end trial with a fake DLNA TV. It needs a private
+//! address on this PC (the fake TV listens there): run by hand with
+//! `VELDRA_TELE_IP=192.168.x.y cargo test -p veldrad cast::trial -- --ignored`.
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpStream};
@@ -43,7 +43,7 @@ fn sends_a_video_to_a_fake_tv() {
         root.join("t"),
     )
     .unwrap();
-    // Le fichier est déjà là : le moteur le vérifie et le trouve complet.
+    // The file is already there: the engine checks it and finds it complete.
     let opts = AddTorrentOptions {
         output_folder: Some(folder.to_string_lossy().into_owned()),
         overwrite: true,
@@ -56,7 +56,7 @@ fn sends_a_video_to_a_fake_tv() {
     )
     .unwrap();
 
-    // Fausse télé : description UPnP et commandes SOAP enregistrées.
+    // Fake TV: UPnP description and recorded SOAP commands.
     let tv = tiny_http::Server::http((ip, 0)).unwrap();
     let port = tv.server_addr().to_ip().unwrap().port();
     let soap = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -85,7 +85,7 @@ fn sends_a_video_to_a_fake_tv() {
     let set = calls
         .iter()
         .find(|c| c.contains("SetAVTransportURI"))
-        .expect("adresse envoyée");
+        .expect("address sent");
     assert!(
         calls.iter().any(|c| c.contains("<u:Play")),
         "lecture lancée"
@@ -94,7 +94,7 @@ fn sends_a_video_to_a_fake_tv() {
     let url = &set[start..set[start..].find('<').unwrap() + start];
     assert!(url.starts_with(&format!("http://{ip}:")), "{url}");
 
-    // La télé lit un passage du milieu.
+    // The TV reads a passage from the middle.
     let parsed = url::Url::parse(url).unwrap();
     let mut s = TcpStream::connect((ip, parsed.port().unwrap())).unwrap();
     write!(
@@ -111,7 +111,7 @@ fn sends_a_video_to_a_fake_tv() {
     assert!(head.contains("bytes 1000000-1000099/5000000"));
     assert_eq!(&raw[split + 4..], &data[1_000_000..1_000_100]);
 
-    // Une adresse inventée est refusée.
+    // An invented address is refused.
     let mut s = TcpStream::connect((ip, parsed.port().unwrap())).unwrap();
     write!(
         s,

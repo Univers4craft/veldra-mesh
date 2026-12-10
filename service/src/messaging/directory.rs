@@ -1,7 +1,7 @@
-//! Annuaire : qui est joignable, sur quel service, et qui est en ligne.
+//! Directory: who is reachable, on which service, and who is online.
 //!
-//! Les utilisateurs de ce PC s'y inscrivent par l'API locale ; ceux des autres
-//! PC arrivent par les échanges entre services. Rien n'est écrit sur le disque.
+//! Users of this PC register here through the local API; those on other
+//! PCs arrive through exchanges between services. Nothing is written to disk.
 
 use std::collections::HashMap;
 use std::net::SocketAddrV4;
@@ -9,17 +9,17 @@ use std::net::SocketAddrV4;
 use serde::Serialize;
 use veldra_core::messaging::Presence;
 
-/// Un service distant qu'on n'a plus entendu depuis ce délai est hors ligne.
+/// A remote service not heard from for this long is offline.
 const SILENT_AFTER: u64 = 10 * 60;
-/// L'application envoie un signe de vie chaque minute ; au-delà, hors ligne.
+/// The app sends a heartbeat every minute; beyond that, offline.
 const LOCAL_SILENT_AFTER: u64 = 3 * 60;
 
-/// Comment joindre le service d'un utilisateur.
+/// How to reach a user's service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
-    /// Sur ce PC.
+    /// On this PC.
     Local,
-    /// Service joignable à cette adresse.
+    /// Service reachable at this address.
     Direct(SocketAddrV4),
 }
 
@@ -30,7 +30,7 @@ struct Entry {
     seen: u64,
 }
 
-/// Ce que l'application affiche d'un utilisateur.
+/// What the app displays about a user.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Person {
     pub user: String,
@@ -38,7 +38,7 @@ pub struct Person {
     pub room: String,
     pub online: bool,
     pub local: bool,
-    /// Joint seulement par un relais Iroh (box fermée, CGNAT).
+    /// Reached only through an Iroh relay (closed router, CGNAT).
     pub relayed: bool,
 }
 
@@ -48,8 +48,8 @@ pub struct Directory {
 }
 
 impl Directory {
-    /// Inscrit (ou rafraîchit) un utilisateur de ce PC. La présence doit
-    /// déjà avoir été vérifiée.
+    /// Registers (or refreshes) a user of this PC. The presence must
+    /// already have been verified.
     pub fn set_local(&mut self, presence: Presence, online: bool, now: u64) {
         let user = presence.user.clone();
         self.entries.insert(
@@ -63,8 +63,8 @@ impl Directory {
         );
     }
 
-    /// Range les utilisateurs annoncés par un autre service. Un utilisateur
-    /// de ce PC n'est jamais remplacé par une annonce venue d'ailleurs.
+    /// Stores the users announced by another service. A user
+    /// of this PC is never replaced by an announcement coming from elsewhere.
     pub fn merge_remote(
         &mut self,
         route: SocketAddrV4,
@@ -73,11 +73,11 @@ impl Directory {
     ) {
         for (presence, online) in users {
             if let Some(e) = self.entries.get(&presence.user) {
-                // La route n'est pas signée : c'est l'adresse de qui a donné
-                // la présence. Une présence déjà connue ne change donc de
-                // route que si elle est plus récente ; sinon n'importe qui
-                // pourrait la republier telle quelle depuis son adresse et
-                // recevoir le courrier de cet utilisateur.
+                // The route is not signed: it is the address of whoever supplied
+                // the presence. An already known presence therefore changes
+                // route only if it is newer; otherwise anyone
+                // could republish it as is from their address and
+                // receive that user's mail.
                 let newer = presence.expires > e.presence.expires;
                 let refresh =
                     presence.expires == e.presence.expires && e.route == Route::Direct(route);
@@ -98,7 +98,7 @@ impl Directory {
         }
     }
 
-    /// Oublie les présences expirées et éteint ce qui ne donne plus signe de vie.
+    /// Forgets expired presences and turns off whatever no longer shows a heartbeat.
     pub fn prune(&mut self, now: u64) {
         self.entries.retain(|_, e| e.presence.expires > now);
         for e in self.entries.values_mut() {
@@ -112,7 +112,7 @@ impl Directory {
         }
     }
 
-    /// Utilisateurs d'autres PC en ligne.
+    /// Online users of other PCs.
     pub fn online_remote(&self) -> usize {
         self.entries
             .values()
@@ -140,7 +140,7 @@ impl Directory {
         list
     }
 
-    /// Présences des utilisateurs de ce PC, à annoncer aux autres services.
+    /// Presences of this PC's users, to announce to the other services.
     pub fn local(&self) -> Vec<(Presence, bool)> {
         self.entries
             .values()
@@ -155,7 +155,7 @@ impl Directory {
             .is_some_and(|e| e.route == Route::Local)
     }
 
-    /// Salons où un utilisateur de ce PC est en ligne.
+    /// Rooms where a user of this PC is online.
     pub fn local_rooms(&self) -> Vec<String> {
         let mut rooms: Vec<String> = self
             .entries
@@ -168,15 +168,15 @@ impl Directory {
         rooms
     }
 
-    /// Service d'un utilisateur : sa clé de nœud et sa route.
+    /// A user's service: its node key and its route.
     pub fn node_of(&self, user: &str) -> Option<(String, Route)> {
         self.entries
             .get(user)
             .map(|e| (e.presence.node.clone(), e.route))
     }
 
-    /// Autres services où quelqu'un est en ligne dans ce salon (un seul envoi
-    /// par service, même s'il héberge plusieurs comptes).
+    /// Other services where someone is online in this room (a single send
+    /// per service, even if it hosts several accounts).
     pub fn remote_nodes_in(&self, room: &str) -> Vec<String> {
         let mut nodes: Vec<String> = self
             .entries
@@ -189,7 +189,7 @@ impl Directory {
         nodes
     }
 
-    /// Autres services où quelqu'un est en ligne, quel que soit son salon.
+    /// Other services where someone is online, whatever their room.
     pub fn online_remote_nodes(&self) -> Vec<String> {
         let mut nodes: Vec<String> = self
             .entries
@@ -202,8 +202,8 @@ impl Directory {
         nodes
     }
 
-    /// Adresses des autres services connus (y compris ceux qui se sont
-    /// annoncés d'eux-mêmes sans être passés par le rendez-vous).
+    /// Addresses of the other known services (including those that
+    /// announced themselves without going through the rendezvous).
     pub fn remote_routes(&self) -> Vec<SocketAddrV4> {
         self.entries
             .values()
@@ -214,7 +214,7 @@ impl Directory {
             .collect()
     }
 
-    /// Adresse connue d'un service distant.
+    /// Known address of a remote service.
     pub fn route_of_node(&self, node: &str) -> Option<Route> {
         self.entries
             .values()
@@ -262,13 +262,13 @@ mod tests {
         let thief: SocketAddrV4 = "5.6.7.8:47812".parse().unwrap();
         let p = presence(&bob, "bob", "fr", &node);
         d.merge_remote(real, [(p.clone(), true)], NOW);
-        // La même présence, republiée telle quelle par un autre : refusée.
+        // The same presence, republished as is by someone else: refused.
         d.merge_remote(thief, [(p.clone(), true)], NOW);
         assert_eq!(d.route_of_node(&node), Some(Route::Direct(real)));
-        // Le vrai service la redonne : signe de vie accepté.
+        // The real service gives it again: heartbeat accepted.
         d.merge_remote(real, [(p, true)], NOW + 60);
         assert_eq!(d.route_of_node(&node), Some(Route::Direct(real)));
-        // Une présence plus récente peut changer d'adresse (nouvelle box).
+        // A newer presence can change address (new router).
         let moved: SocketAddrV4 = "9.9.9.9:47812".parse().unwrap();
         let newer = Presence::new(&bob, "bob", "fr", &node, NOW + 120);
         d.merge_remote(moved, [(newer, true)], NOW + 120);
@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(d.remote_nodes_in("fr"), vec!["aa".repeat(32)]);
         let dave = Identity::generate();
         d.set_local(presence(&dave, "dave", "fr", &"dd".repeat(32)), true, NOW);
-        assert_eq!(d.online_remote(), 3, "ce PC n'est pas compté");
+        assert_eq!(d.online_remote(), 3, "this PC is not counted");
         d.prune(NOW + SILENT_AFTER + 1);
         assert!(d.remote_nodes_in("fr").is_empty());
         assert_eq!(d.online_remote(), 0);

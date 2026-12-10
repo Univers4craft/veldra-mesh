@@ -1,18 +1,18 @@
-//! Trackers ajoutés à la main par l'utilisateur à un torrent déjà en
-//! partage ou en téléchargement (issue #62).
+//! Trackers added by hand by the user to a torrent already being
+//! shared or downloaded (issue #62).
 //!
-//! - Toujours un geste de l'utilisateur, torrent par torrent : le logiciel
-//!   n'ajoute jamais de tracker de lui-même.
-//! - Les trackers ajoutés restent sur ce PC : ni le `.torrent` publié, ni la
-//!   fiche, ni l'empreinte ne changent, et ils ne sont jamais transmis aux
-//!   autres Veldra (une adresse d'annonce peut contenir une clé
-//!   personnelle). La liste est gardée dans `trackers-perso.json`, lisible
-//!   par le seul utilisateur.
-//! - Le moteur ne sait pas changer les trackers d'un torrent en route : le
-//!   torrent est retiré puis remis aussitôt, avec la même partie « info »,
-//!   le même dossier, les mêmes fichiers choisis et le même état de pause.
-//!   La reprise rapide évite de tout relire.
-//! - Les torrents privés restent refusés (#6).
+//! - Always a user action, torrent by torrent: the software
+//!   never adds a tracker on its own.
+//! - The added trackers stay on this PC: neither the published `.torrent`, nor the
+//!   listing, nor the fingerprint change, and they are never sent to the
+//!   other Veldra instances (an announce address may contain a personal
+//!   key). The list is kept in `trackers-perso.json`, readable
+//!   by the user only.
+//! - The engine cannot change the trackers of a running torrent: the
+//!   torrent is removed then put back immediately, with the same "info" part,
+//!   the same folder, the same selected files and the same pause state.
+//!   The fast resume avoids rereading everything.
+//! - Private torrents remain refused (#6).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -25,13 +25,13 @@ use veldra_core::paths;
 use super::scrape::{self, TrackerState};
 use super::{parse_hash, Engine};
 
-/// Trackers ajoutés au plus par torrent.
+/// Trackers added at most per torrent.
 const MAX_PER_TORRENT: usize = 30;
-/// Longueur maximale d'une adresse d'annonce.
+/// Maximum length of an announce address.
 const MAX_URL: usize = 1024;
 const FILE: &str = "trackers-perso.json";
 
-/// Trackers ajoutés, par empreinte (minuscules).
+/// Added trackers, by fingerprint (lowercase).
 type Personal = BTreeMap<String, BTreeSet<String>>;
 
 fn store() -> &'static Mutex<Personal> {
@@ -52,13 +52,13 @@ fn path() -> PathBuf {
 fn save(list: &Personal) {
     if let Ok(bytes) = serde_json::to_vec_pretty(list) {
         if let Err(e) = veldra_core::fsutil::write_private(&path(), &bytes) {
-            eprintln!("trackers ajoutés : enregistrement impossible ({e})");
+            eprintln!("added trackers: cannot save ({e})");
         }
     }
 }
 
-/// Adresse d'annonce acceptée (http, https ou udp), écrite comme le moteur
-/// l'écrira. Une erreur lisible sinon.
+/// Accepted announce address (http, https or udp), written as the engine
+/// will write it. A readable error otherwise.
 pub fn normalize(url: &str) -> Result<String, String> {
     let url = url.trim();
     if url.is_empty() || url.len() > MAX_URL || url.chars().any(char::is_whitespace) {
@@ -88,8 +88,8 @@ fn shorten(url: &str) -> String {
     s
 }
 
-/// Sépare un texte collé (une adresse par ligne, ou séparées par des
-/// espaces ou des virgules).
+/// Splits a pasted text (one address per line, or separated by
+/// spaces or commas).
 pub fn split(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || c == ',')
         .map(str::trim)
@@ -105,7 +105,7 @@ impl Engine {
             .ok_or_else(|| anyhow::anyhow!("Torrent introuvable."))
     }
 
-    /// Trackers du torrent, ceux ajoutés à la main marqués `personal`.
+    /// Trackers of the torrent, the ones added by hand marked `personal`.
     pub fn trackers(&self, hash: &str) -> anyhow::Result<Vec<TrackerState>> {
         let h = self.any_handle(hash)?;
         let personal = store()
@@ -122,12 +122,12 @@ impl Engine {
                 ..Default::default()
             })
             .collect();
-        // Ceux du torrent d'abord, puis les ajoutés ; dans l'ordre alphabétique.
+        // The torrent's own first, then the added ones; in alphabetical order.
         list.sort_by(|a, b| a.personal.cmp(&b.personal).then(a.url.cmp(&b.url)));
         Ok(list)
     }
 
-    /// Ajoute des trackers (texte collé : une adresse par ligne).
+    /// Adds trackers (pasted text: one address per line).
     pub fn add_trackers(&self, hash: &str, text: &str) -> anyhow::Result<Vec<TrackerState>> {
         let hash = hash.to_lowercase();
         let asked = split(text);
@@ -166,7 +166,7 @@ impl Engine {
         self.trackers(&hash)
     }
 
-    /// Retire un tracker ajouté à la main (ceux du torrent restent).
+    /// Removes a tracker added by hand (the torrent's own stay).
     pub fn remove_tracker(&self, hash: &str, url: &str) -> anyhow::Result<Vec<TrackerState>> {
         let hash = hash.to_lowercase();
         let url = normalize(url).map_err(anyhow::Error::msg)?;
@@ -196,7 +196,7 @@ impl Engine {
         self.trackers(&hash)
     }
 
-    /// Demande à chaque tracker son état pour ce torrent (bouton « Vérifier »).
+    /// Asks each tracker for its state for this torrent ("Check" button).
     pub fn check_trackers(&self, hash: &str) -> anyhow::Result<Vec<TrackerState>> {
         let mut list = self.trackers(hash)?;
         let id = parse_hash(hash)?.0;
@@ -217,7 +217,7 @@ impl Engine {
         Ok(list)
     }
 
-    /// Retire puis remet le torrent avec ces trackers.
+    /// Removes then puts the torrent back with these trackers.
     fn reload(
         &self,
         h: &Arc<ManagedTorrent>,
@@ -263,7 +263,7 @@ impl Engine {
                 .await
             {
                 Ok(_) => Ok(()),
-                // Échec : on remet le torrent tel qu'il était.
+                // Failure: we put the torrent back as it was.
                 Err(e) => {
                     let _ = self
                         .session

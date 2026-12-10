@@ -1,8 +1,8 @@
-//! Connexion SSH au serveur de l'utilisateur (russh, sans OpenSSH installé).
+//! SSH connection to the user's server (russh, without OpenSSH installed).
 //!
-//! La clé du serveur est retenue à la première connexion (comme
-//! `known_hosts`) ; si elle change ensuite, on refuse de se connecter tant
-//! que l'utilisateur ne l'a pas acceptée dans Réglages › Serveur.
+//! The server key is remembered on the first connection (like
+//! `known_hosts`); if it changes afterwards, we refuse to connect until
+//! the user has accepted it in Settings › Server.
 
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -14,14 +14,14 @@ use russh::{ChannelMsg, Disconnect};
 use super::{Auth, Config, Secrets};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-/// Connexion et identification comprises : au-delà, on abandonne au lieu
-/// de laisser l'application attendre (et le serveur compter une connexion
-/// restée sans identification, que sshd pénalise).
+/// Connection and authentication included: beyond this, we give up instead
+/// of letting the application wait (and the server count a connection
+/// left unauthenticated, which sshd penalizes).
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(30);
-/// Bloc envoyé à la fois (binaire du relais) : de quoi suivre la progression.
+/// Block sent at a time (relay binary): enough to follow the progress.
 const CHUNK: usize = 256 * 1024;
 
-/// Empreinte vue pendant la connexion, et celle qu'on attendait.
+/// Fingerprint seen during the connection, and the one that was expected.
 struct Checker {
     expected: Option<String>,
     seen: Arc<Mutex<Option<String>>>,
@@ -51,11 +51,11 @@ impl client::Handler for Checker {
 
 pub struct Session {
     handle: Handle<Checker>,
-    /// Empreinte de la clé du serveur (`SHA256:…`).
+    /// Fingerprint of the server key (`SHA256:…`).
     pub fingerprint: String,
 }
 
-/// Résultat d'une commande lancée sur le serveur.
+/// Result of a command run on the server.
 pub struct Output {
     pub code: u32,
     pub stdout: String,
@@ -67,8 +67,8 @@ impl Output {
         self.code == 0
     }
 
-    /// Message d'erreur lisible : la ligne « ERREUR … » du script, sinon la
-    /// fin de la sortie d'erreur.
+    /// Readable error message: the "ERREUR …" line of the script, otherwise the
+    /// end of the error output.
     pub fn error(&self) -> String {
         let all = format!("{}\n{}", self.stdout, self.stderr);
         let lower = all.to_lowercase();
@@ -95,11 +95,11 @@ impl Output {
     }
 }
 
-/// Moteur réservé aux échanges avec le serveur (sessions SSH, conteneur en
-/// connexion directe). Celui des torrents peut rester occupé longtemps
-/// (lectures disque) : la réponse du serveur n'y était alors plus lue et
-/// « Enregistrer et se connecter » attendait plusieurs minutes. Une session
-/// doit être menée de bout en bout sur ce moteur-ci.
+/// Engine reserved for exchanges with the server (SSH sessions, container in
+/// direct connection). The torrent one can stay busy for a long time
+/// (disk reads): the server's answer was then no longer read and
+/// "Save and connect" waited several minutes. A session
+/// must be driven from end to end on this engine.
 pub fn runtime() -> &'static tokio::runtime::Handle {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RUNTIME
@@ -109,7 +109,7 @@ pub fn runtime() -> &'static tokio::runtime::Handle {
                 .thread_name("veldra-serveur")
                 .enable_all()
                 .build()
-                .expect("moteur des connexions SSH")
+                .expect("SSH connections engine")
         })
         .handle()
 }
@@ -156,8 +156,8 @@ async fn login(config: &Config, secrets: &Secrets) -> Result<Session, String> {
                 .await
                 .map_err(|e| e.to_string())?
                 .success();
-            // Certains serveurs n'acceptent le mot de passe que par
-            // « keyboard-interactive » (PAM) : on répond à leurs questions.
+            // Some servers only accept the password through
+            // "keyboard-interactive" (PAM): we answer their questions.
             ok || keyboard_interactive(&mut handle, &user, &secrets.password).await
         }
         Auth::Key => {
@@ -184,8 +184,8 @@ async fn login(config: &Config, secrets: &Secrets) -> Result<Session, String> {
     })
 }
 
-/// Mot de passe donné en « keyboard-interactive » : chaque question cachée
-/// (« Password: ») reçoit le mot de passe ; au plus trois tours.
+/// Password given in "keyboard-interactive": each hidden question
+/// ("Password: ") receives the password; three rounds at most.
 async fn keyboard_interactive(handle: &mut Handle<Checker>, user: &str, password: &str) -> bool {
     use russh::client::KeyboardInteractiveAuthResponse as R;
     let Ok(mut reply) = handle
@@ -225,8 +225,8 @@ fn connect_error(e: &russh::Error) -> String {
 }
 
 impl Session {
-    /// Lance `command`, envoie `input` sur son entrée puis attend la fin.
-    /// `progress` reçoit le nombre d'octets déjà envoyés.
+    /// Runs `command`, sends `input` on its input then waits for the end.
+    /// `progress` receives the number of bytes already sent.
     pub async fn run(
         &self,
         command: &str,
@@ -270,8 +270,8 @@ impl Session {
         })
     }
 
-    /// Ouvre un tunnel vers `127.0.0.1:port` sur le serveur (« direct-tcpip »,
-    /// comme `ssh -L`). `from` : port local d'où vient la connexion.
+    /// Opens a tunnel to `127.0.0.1:port` on the server ("direct-tcpip",
+    /// like `ssh -L`). `from`: local port the connection comes from.
     pub async fn forward(
         &self,
         port: u16,
@@ -290,7 +290,7 @@ impl Session {
         Ok(channel.into_stream())
     }
 
-    /// La connexion est-elle encore ouverte ?
+    /// Is the connection still open?
     pub fn alive(&self) -> bool {
         !self.handle.is_closed()
     }

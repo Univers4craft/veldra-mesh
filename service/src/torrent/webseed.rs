@@ -1,26 +1,26 @@
-//! Sources web d'un torrent (BEP 19, clé `url-list`) : quand aucun pair
-//! n'envoie de données, les morceaux sont demandés en HTTP (requêtes
-//! `Range`) aux adresses données par le .torrent, puis vérifiés un par un
-//! par leur empreinte SHA-1 avant d'être écrits.
+//! Web sources of a torrent (BEP 19, `url-list` key): when no peer
+//! sends data, the pieces are requested over HTTP (`Range`
+//! requests) from the addresses given by the .torrent, then verified one by one
+//! against their SHA-1 hash before being written.
 //!
-//! C'est le cas des torrents d'Archive.org : leurs fichiers sont servis par
-//! les serveurs d'Archive.org, mais presque personne ne les partage en
-//! pair à pair. Le moteur (librqbit) ne connaît pas les sources web ; sans
-//! ce module, ces téléchargements restaient à 0 %.
+//! This is the case for Archive.org torrents: their files are served by
+//! Archive.org's servers, but almost nobody shares them
+//! peer to peer. The engine (librqbit) does not know web sources; without
+//! this module, these downloads stayed at 0%.
 //!
-//! Déroulé, piloté par le superviseur :
-//! 1. un téléchargement qui a des sources web et qui n'avance pas (rien de
-//!    vérifié depuis une minute, ou moins de 100 Kio/s) est mis en attente
-//!    « web » dans le moteur ;
-//! 2. les morceaux manquants sont lus sur le disque (déjà bons : gardés),
-//!    sinon demandés aux sources web, vérifiés puis écrits à leur place ;
-//! 3. le torrent est rendu au moteur, qui revérifie tous les fichiers :
-//!    il passe à « Terminé » et se partage ensuite en pair à pair.
+//! Flow, driven by the supervisor:
+//! 1. a download that has web sources and is not progressing (nothing
+//!    verified for a minute, or under 100 KiB/s) is put on "web"
+//!    hold in the engine;
+//! 2. the missing pieces are read from disk (already good: kept),
+//!    otherwise requested from the web sources, verified then written in place;
+//! 3. the torrent is handed back to the engine, which re-verifies all the files:
+//!    it goes to "Finished" and is then shared peer to peer.
 //!
-//! Un morceau dont l'empreinte ne correspond chez aucune source n'est jamais
-//! écrit (fichier modifié sur le site depuis la création du torrent) : il
-//! reste à recevoir des pairs. Les adresses passent par `safe_http` (jamais
-//! le réseau local) et rien ne part quand le VPN est coupé.
+//! A piece whose hash matches no source is never
+//! written (file modified on the site since the torrent was created): it
+//! remains to be received from peers. Addresses go through `safe_http` (never
+//! the local network) and nothing goes out when the VPN is cut.
 
 use std::collections::VecDeque;
 use std::fs::OpenOptions;
@@ -38,50 +38,50 @@ use crate::bencode::{self, Value};
 use super::watch::Hold;
 use super::{parse_hash, Engine};
 
-/// Sans données vérifiées depuis ce délai, on passe aux sources web.
+/// Without verified data for this long, we switch to the web sources.
 pub const WEB_AFTER: Duration = Duration::from_secs(60);
-/// Débit moyen (vérifié) en dessous duquel les pairs sont jugés trop lents.
+/// Average (verified) speed below which peers are judged too slow.
 pub const WEB_SLOW_BPS: u64 = 100 * 1024;
-/// Nouvel essai après des sources injoignables.
+/// Retry after unreachable sources.
 const RETRY_UNREACHABLE: Duration = Duration::from_secs(10 * 60);
-/// Nouvel essai quand seuls des morceaux modifiés sur le site manquent.
+/// Retry when only pieces modified on the site are missing.
 const RETRY_STALE: Duration = Duration::from_secs(6 * 60 * 60);
-/// Morceaux demandés en même temps.
+/// Pieces requested at the same time.
 const WORKERS: usize = 4;
-/// Échecs d'affilée avant d'écarter une source.
+/// Consecutive failures before dropping a source.
 const MAX_FAILS: u32 = 3;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
-/// Taille de morceau maximale acceptée (BitTorrent n'en utilise pas de plus
-/// grosse) : un .torrent piégé ne peut pas faire réserver des gigaoctets.
+/// Maximum accepted piece size (BitTorrent does not use a bigger one):
+/// a booby-trapped .torrent cannot make us reserve gigabytes.
 const MAX_PIECE: u64 = 64 * 1024 * 1024;
 
-/// Fichier du torrent, à sa place dans le flux continu des données.
+/// File of the torrent, at its place in the continuous data stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WebFile {
     pub offset: u64,
     pub len: u64,
-    /// `nom/dossier/fichier`, chaque partie encodée pour une adresse.
+    /// `name/folder/file`, each part encoded for an address.
     pub url_path: String,
-    /// Fichier de remplissage (BEP 47) : des zéros, jamais demandés.
+    /// Padding file (BEP 47): zeros, never requested.
     pub padding: bool,
-    /// Chemin sur le disque, relatif au dossier du téléchargement.
+    /// Path on disk, relative to the download folder.
     pub disk: PathBuf,
 }
 
-/// Ce qu'il faut savoir d'un torrent pour le télécharger en HTTP.
+/// What must be known about a torrent to download it over HTTP.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     pub piece_length: u64,
     pub total: u64,
     pub hashes: Vec<[u8; 20]>,
     pub files: Vec<WebFile>,
-    /// Torrent à plusieurs fichiers (adresse = source + nom + chemin).
+    /// Multi-file torrent (address = source + name + path).
     pub multi: bool,
-    /// Adresses http(s) de la clé `url-list`.
+    /// http(s) addresses from the `url-list` key.
     pub seeds: Vec<String>,
 }
 
-/// Lit les sources web d'un .torrent. `None` s'il n'en a aucune.
+/// Reads the web sources of a .torrent. `None` if it has none.
 pub fn layout(torrent: &[u8]) -> anyhow::Result<Option<Layout>> {
     let Value::Dict(root) = bencode::decode(torrent)? else {
         anyhow::bail!(".torrent illisible");
@@ -124,7 +124,7 @@ pub fn layout(torrent: &[u8]) -> anyhow::Result<Option<Layout>> {
     anyhow::ensure!(pieces.len() % 20 == 0, "empreintes illisibles");
     let hashes: Vec<[u8; 20]> = pieces
         .chunks_exact(20)
-        .map(|c| c.try_into().expect("20 octets"))
+        .map(|c| c.try_into().expect("20 bytes"))
         .collect();
 
     let mut files = Vec::new();
@@ -201,7 +201,7 @@ pub fn layout(torrent: &[u8]) -> anyhow::Result<Option<Layout>> {
     }))
 }
 
-/// Encodage d'une partie de chemin pour une adresse (RFC 3986).
+/// Encoding of a path part for an address (RFC 3986).
 fn encode(part: &[u8]) -> String {
     let mut out = String::with_capacity(part.len());
     for &b in part {
@@ -214,7 +214,7 @@ fn encode(part: &[u8]) -> String {
     out
 }
 
-/// Morceau d'un fichier couvert par un morceau du torrent.
+/// Piece of a file covered by a torrent piece.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Segment {
     pub file: usize,
@@ -223,7 +223,7 @@ pub struct Segment {
 }
 
 impl Layout {
-    /// Adresse d'un fichier chez une source (BEP 19).
+    /// Address of a file at a source (BEP 19).
     pub fn url(&self, seed: &str, file: &WebFile) -> String {
         if self.multi || seed.ends_with('/') {
             let sep = if seed.ends_with('/') { "" } else { "/" };
@@ -238,7 +238,7 @@ impl Layout {
         self.piece_length.min(self.total.saturating_sub(start))
     }
 
-    /// Fichiers couverts par un morceau, dans l'ordre.
+    /// Files covered by a piece, in order.
     pub fn segments(&self, piece: usize) -> Vec<Segment> {
         let start = piece as u64 * self.piece_length;
         let end = start + self.piece_len(piece);
@@ -258,7 +258,7 @@ impl Layout {
             .collect()
     }
 
-    /// Morceaux à télécharger : tous, ou ceux des fichiers choisis.
+    /// Pieces to download: all, or those of the chosen files.
     pub fn wanted_pieces(&self, only_files: Option<&[usize]>) -> Vec<usize> {
         (0..self.hashes.len())
             .filter(|&p| match only_files {
@@ -276,7 +276,7 @@ fn sha1(data: &[u8]) -> [u8; 20] {
     sha1_smol::Sha1::from(data).digest().bytes()
 }
 
-/// Morceau déjà présent et correct sur le disque.
+/// Piece already present and correct on disk.
 pub fn piece_on_disk(layout: &Layout, folder: &Path, piece: usize) -> bool {
     let mut data = Vec::with_capacity(layout.piece_len(piece) as usize);
     for seg in layout.segments(piece) {
@@ -297,7 +297,7 @@ pub fn piece_on_disk(layout: &Layout, folder: &Path, piece: usize) -> bool {
     sha1(&data) == layout.hashes[piece]
 }
 
-/// Écrit un morceau vérifié à sa place.
+/// Writes a verified piece in place.
 pub fn write_piece(
     layout: &Layout,
     folder: &Path,
@@ -327,12 +327,12 @@ pub fn write_piece(
     Ok(())
 }
 
-/// Résultat de la demande d'un morceau à une source.
+/// Result of requesting a piece from a source.
 enum Fetch {
     Ok(Vec<u8>),
-    /// Reçu, mais l'empreinte ne correspond pas.
+    /// Received, but the hash does not match.
     Mismatch,
-    /// Source injoignable ou réponse inattendue.
+    /// Source unreachable or unexpected answer.
     Failed(String),
 }
 
@@ -384,7 +384,7 @@ async fn fetch_range(
     let status = resp.status().as_u16();
     match status {
         206 => {
-            // Le serveur doit renvoyer exactement la plage demandée.
+            // The server must return exactly the requested range.
             let range = resp
                 .headers()
                 .get(reqwest::header::CONTENT_RANGE)
@@ -414,21 +414,21 @@ async fn fetch_range(
     Ok(out)
 }
 
-/// Téléchargement web en cours, suivi par l'interface.
+/// Web download in progress, tracked by the UI.
 #[derive(Debug)]
 pub struct Job {
-    /// Octets à obtenir (morceaux voulus).
+    /// Bytes to obtain (wanted pieces).
     pub total: u64,
-    /// Octets vérifiés : déjà sur le disque ou reçus et contrôlés.
+    /// Verified bytes: already on disk or received and checked.
     done: AtomicU64,
     cancelled: AtomicBool,
-    /// Octets reçus, pour le débit (dernières secondes).
+    /// Bytes received, for the speed (last seconds).
     samples: Mutex<VecDeque<(Instant, u64)>>,
     received: AtomicU64,
-    /// Débit maximum (octets/s), 0 = libre.
+    /// Maximum speed (bytes/s), 0 = unlimited.
     limit_bps: u64,
     started: Instant,
-    /// Hôte de la première source, pour l'affichage.
+    /// Host of the first source, for display.
     pub host: String,
 }
 
@@ -458,7 +458,7 @@ impl Job {
         self.done.load(Ordering::Relaxed)
     }
 
-    /// Débit sur les dix dernières secondes, en octets par seconde.
+    /// Speed over the last ten seconds, in bytes per second.
     pub fn speed(&self) -> u64 {
         let now = Instant::now();
         let mut s = self.samples.lock().unwrap_or_else(|e| e.into_inner());
@@ -492,14 +492,14 @@ impl Job {
     }
 }
 
-/// Bilan d'un passage par les sources web.
+/// Outcome of a pass over the web sources.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Outcome {
-    /// Morceaux reçus et écrits.
+    /// Pieces received and written.
     pub written: u32,
-    /// Morceaux dont l'empreinte ne correspond chez aucune source.
+    /// Pieces whose hash matches no source.
     pub stale: u32,
-    /// Morceaux restés sans réponse (sources injoignables).
+    /// Pieces left unanswered (unreachable sources).
     pub failed: u32,
 }
 
@@ -509,7 +509,7 @@ impl Outcome {
     }
 }
 
-/// Complète sur le disque les morceaux voulus, depuis les sources web.
+/// Completes the wanted pieces on disk, from the web sources.
 pub async fn run(
     client: reqwest::Client,
     layout: Arc<Layout>,
@@ -567,7 +567,7 @@ pub async fn run(
                                 job.done.fetch_add(len, Ordering::Relaxed);
                             }
                             Ok(Err(e)) => {
-                                eprintln!("source web : écriture impossible ({e}), arrêt");
+                                eprintln!("web source: write failed ({e}), stopping");
                                 o.failed += 1;
                                 job.cancel();
                             }
@@ -593,9 +593,9 @@ enum Got {
     Failed,
 }
 
-/// Essaie les sources une à une, en commençant par une différente selon le
-/// morceau pour répartir la charge. Une source qui échoue plusieurs fois
-/// d'affilée est écartée.
+/// Tries the sources one by one, starting with a different one depending on the
+/// piece to spread the load. A source that fails several times
+/// in a row is dropped.
 async fn get_piece(
     client: &reqwest::Client,
     layout: &Layout,
@@ -621,14 +621,14 @@ async fn get_piece(
             Fetch::Mismatch => mismatches += 1,
             Fetch::Failed(e) => {
                 if !job.is_cancelled() {
-                    eprintln!("source web {} : morceau {piece} : {e}", layout.seeds[i]);
+                    eprintln!("web source {}: piece {piece}: {e}", layout.seeds[i]);
                     fails[i].fetch_add(1, Ordering::Relaxed);
                 }
             }
         }
     }
-    // Une source a bien envoyé le morceau, mais il ne correspond pas : le
-    // fichier a changé sur le site depuis la création du torrent.
+    // A source did send the piece, but it does not match: the
+    // file changed on the site since the torrent was created.
     if mismatches > 0 {
         Got::Stale
     } else {
@@ -636,7 +636,7 @@ async fn get_piece(
     }
 }
 
-/// Jamais d'adresse du réseau local (les essais, eux, servent en local).
+/// Never a local network address (the tests, however, serve locally).
 fn allowed(url: &reqwest::Url) -> bool {
     cfg!(test) || crate::safe_http::url_allowed(url)
 }
@@ -654,7 +654,7 @@ fn http_client() -> reqwest::Result<reqwest::Client> {
         .build()
 }
 
-/// Hôte affiché d'une adresse (« archive.org »).
+/// Displayed host of an address ("archive.org").
 fn host_of(url: &str) -> String {
     reqwest::Url::parse(url)
         .ok()
@@ -666,7 +666,7 @@ fn host_of(url: &str) -> String {
 }
 
 impl Engine {
-    /// Sources web d'un téléchargement, avec les chemins réels du moteur.
+    /// Web sources of a download, with the engine's real paths.
     pub(crate) fn web_layout(h: &ManagedTorrent) -> Option<Layout> {
         let (bytes, disk) = h
             .with_metadata(|m| {
@@ -680,8 +680,8 @@ impl Engine {
             })
             .ok()?;
         let mut layout = layout(&bytes).ok().flatten()?;
-        // Le moteur peut avoir corrigé un nom (caractères interdits sous
-        // Windows) : on écrit là où il lira.
+        // The engine may have corrected a name (characters forbidden on
+        // Windows): we write where it will read.
         if disk.len() == layout.files.len() {
             for (f, d) in layout.files.iter_mut().zip(disk) {
                 f.disk = d;
@@ -690,8 +690,8 @@ impl Engine {
         Some(layout)
     }
 
-    /// Met le téléchargement de côté dans le moteur et le complète depuis
-    /// ses sources web.
+    /// Puts the download aside in the engine and completes it from
+    /// its web sources.
     pub(crate) fn start_web(&self, h: Arc<ManagedTorrent>, layout: Layout, limit_bps: u64) {
         let hash = h.info_hash().as_string();
         let only = h.only_files();
@@ -707,7 +707,7 @@ impl Engine {
         let client = match http_client() {
             Ok(c) => c,
             Err(e) => {
-                eprintln!("source web : client HTTP impossible ({e})");
+                eprintln!("web source: HTTP client unavailable ({e})");
                 self.end_web(
                     &hash,
                     &h,
@@ -723,7 +723,7 @@ impl Engine {
         let engine = self.clone();
         let folder = h.output_folder().to_path_buf();
         eprintln!(
-            "{hash} : téléchargement depuis {} ({} morceaux)",
+            "{hash}: download from {} ({} pieces)",
             job.host,
             pieces.len()
         );
@@ -735,12 +735,12 @@ impl Engine {
         });
     }
 
-    /// Fin d'un passage web : le moteur reprend la main.
+    /// End of a web pass: the engine takes over again.
     fn end_web(&self, hash: &str, h: &Arc<ManagedTorrent>, job: &Arc<Job>, outcome: Outcome) {
-        eprintln!("{hash} : sources web terminées ({outcome:?})");
+        eprintln!("{hash}: web sources finished ({outcome:?})");
         {
             let mut w = self.watch();
-            // Pause ou retrait voulus pendant ce temps : rien à rendre.
+            // Pause or removal requested in the meantime: nothing to hand back.
             if job.is_cancelled() && !w.web.get(hash).is_some_and(|j| Arc::ptr_eq(j, job)) {
                 return;
             }
@@ -764,10 +764,10 @@ impl Engine {
             return;
         }
         if outcome.written > 0 {
-            // Le moteur ne sait pas que des morceaux sont arrivés : on le
-            // lui redonne pour qu'il revérifie les fichiers.
+            // The engine does not know that pieces arrived: we hand it
+            // back so that it re-verifies the files.
             if let Err(e) = self.readd(h) {
-                eprintln!("{hash} : reprise par le moteur impossible ({e:#})");
+                eprintln!("{hash}: engine resume failed ({e:#})");
                 if self.session.get(TorrentIdOrHash::Hash(id)).is_some() {
                     self.restart(h);
                 }
@@ -778,14 +778,14 @@ impl Engine {
         self.watch().release(hash);
     }
 
-    /// Retire le torrent du moteur (en gardant les fichiers) et le rajoute :
-    /// les fichiers sont revérifiés à l'ajout.
+    /// Removes the torrent from the engine (keeping the files) and re-adds it:
+    /// the files are re-verified on add.
     ///
-    /// Le rajout peut échouer un moment (état du moteur non écrit sur le
-    /// disque…). Le téléchargement ne doit jamais disparaître pour autant :
-    /// il reste affiché, le rajout est retenté de plus en plus espacé, et
-    /// son .torrent est gardé sur le disque pour un rajout au prochain
-    /// démarrage si le service s'arrête entre-temps.
+    /// The re-add can fail for a while (engine state not written to
+    /// disk...). The download must never disappear because of that:
+    /// it stays displayed, the re-add is retried with growing delays,
+    /// and its .torrent is kept on disk for a re-add at the next
+    /// startup if the service stops in the meantime.
     fn readd(&self, h: &Arc<ManagedTorrent>) -> anyhow::Result<()> {
         let bytes = h.with_metadata(|m| m.torrent_bytes.clone())?;
         let hash = h.info_hash().as_string();
@@ -828,10 +828,10 @@ impl Engine {
                             pending.remove(&hash);
                             true
                         }
-                        // Retiré par l'utilisateur pendant ce temps.
+                        // Removed by the user in the meantime.
                         Err(_) if !pending.contains_key(&hash) => true,
                         Err(e) => {
-                            eprintln!("{hash} : rajout au moteur impossible ({e:#}), nouvel essai");
+                            eprintln!("{hash}: engine re-add failed ({e:#}), retrying");
                             if let Some(p) = pending.get_mut(&hash) {
                                 p.error = (attempt >= 2).then(|| format!("{e:#}"));
                             }
@@ -853,7 +853,7 @@ impl Engine {
     }
 }
 
-/// Délais entre deux rajouts au moteur.
+/// Delays between two re-adds to the engine.
 const READD_WAITS: [Duration; 5] = [
     Duration::from_millis(500),
     Duration::from_secs(2),
@@ -862,8 +862,8 @@ const READD_WAITS: [Duration; 5] = [
     Duration::from_secs(60),
 ];
 
-/// .torrent et dossier d'un téléchargement en cours de rajout au moteur,
-/// gardés sur le disque jusqu'à ce que le moteur l'ait repris.
+/// .torrent and folder of a download being re-added to the engine,
+/// kept on disk until the engine has taken it back.
 pub(crate) struct Saved {
     torrent: PathBuf,
     folder: PathBuf,
@@ -891,8 +891,8 @@ impl Saved {
     }
 }
 
-/// Au démarrage : rajoute les téléchargements qu'un arrêt a laissés hors du
-/// moteur pendant leur rajout. Les fichiers sont revérifiés.
+/// At startup: re-adds the downloads that a stop left outside the
+/// engine during their re-add. Files are re-verified.
 pub(crate) fn readd_leftovers(
     session: &Arc<librqbit::Session>,
     rt: &tokio::runtime::Handle,
@@ -924,10 +924,10 @@ pub(crate) fn readd_leftovers(
                 ..Default::default()
             };
             match rt.block_on(session.add_torrent(AddTorrent::from_bytes(bytes), Some(opts))) {
-                Ok(_) => eprintln!("{hash} : repris par le moteur après un arrêt"),
-                // Gardé : nouvel essai au prochain démarrage.
+                Ok(_) => eprintln!("{hash}: resumed by the engine after a stop"),
+                // Kept: retry at the next startup.
                 Err(e) => {
-                    eprintln!("{hash} : reprise impossible ({e:#})");
+                    eprintln!("{hash}: resume failed ({e:#})");
                     continue;
                 }
             }

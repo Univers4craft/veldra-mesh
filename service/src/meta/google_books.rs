@@ -1,8 +1,8 @@
-//! Livres : Google Books, très fourni en éditions françaises, avec
-//! couverture et résumé de l'éditeur. Répond sans clé (quota partagé plus
-//! serré) ; une clé personnelle, facultative, se saisit dans Réglages ›
-//! Clés d'API. Elle part en paramètre, comme Google le demande, jamais
-//! ailleurs.
+//! Books: Google Books, very well stocked in French editions, with
+//! cover and publisher summary. Answers without a key (shared quota
+//! tighter); an optional personal key is entered in Settings ›
+//! API keys. It is sent as a parameter, as Google requires, never
+//! anywhere else.
 
 use serde_json::Value;
 use veldra_core::keychain::Keychain;
@@ -15,7 +15,7 @@ use super::{Client, Info};
 const API: &str = "https://www.googleapis.com/books/v1/volumes";
 pub static PACE: Pace = Pace::new(400);
 
-/// Clé de l'utilisateur, lue une fois par passage.
+/// The user's key, read once per pass.
 pub async fn key() -> Option<String> {
     tokio::task::spawn_blocking(|| ApiKey::GoogleBooks.get(&Keychain).ok().flatten())
         .await
@@ -56,7 +56,7 @@ fn best(json: &Value, title: &str) -> Option<Info> {
         matches(title, &found, &authors(v))
             || matches(title, v["title"].as_str().unwrap_or_default(), &authors(v))
     });
-    // Parmi les éditions qui conviennent, celle qui a résumé et couverture.
+    // Among the suitable editions, the one that has a summary and a cover.
     let rank = |item: &&Value| {
         let v = &item["volumeInfo"];
         u8::from(v["description"].is_string()) + u8::from(v["imageLinks"].is_object())
@@ -107,7 +107,7 @@ fn authors(v: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// Couverture en https, sans le coin corné ajouté par Google.
+/// Cover over https, without the folded corner added by Google.
 fn cover(links: &Value) -> Option<String> {
     let url = links["thumbnail"]
         .as_str()

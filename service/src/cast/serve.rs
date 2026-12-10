@@ -1,7 +1,7 @@
-//! Serveur de vidéos pour les télés du réseau local. La télé lit la vidéo
-//! à une adresse secrète et temporaire (`/<jeton>/<nom>`), par plages
-//! (`Range`) pour pouvoir avancer et reculer. Seuls les appareils du réseau
-//! local sont servis, et seulement les fichiers envoyés depuis Veldra.
+//! Video server for the TVs of the local network. The TV reads the video
+//! at a secret, temporary address (`/<token>/<name>`), by ranges
+//! (`Range`) so that it can seek forward and back. Only devices of the local
+//! network are served, and only files sent from Veldra.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -17,16 +17,16 @@ use veldra_core::network::CAST_PORT;
 use crate::torrent::files::kind_of;
 use crate::torrent::Engine;
 
-/// Une adresse donnée à la télé reste valable ce temps-là.
+/// An address given to the TV stays valid for this long.
 const VALID_FOR: Duration = Duration::from_secs(12 * 3600);
-/// Lectures servies en même temps, au plus (une télé en ouvre quelques-unes).
+/// Simultaneous reads served, at most (a TV opens a few of them).
 const MAX_READING: usize = 32;
 static READING: AtomicUsize = AtomicUsize::new(0);
 
 struct Grant {
     torrent: String,
     index: usize,
-    /// Copie lisible (langue du son) au lieu du fichier d'origine.
+    /// Playable copy (audio language) instead of the original file.
     compat: Option<String>,
     expires: Instant,
 }
@@ -36,7 +36,7 @@ fn grants() -> &'static Mutex<HashMap<String, Grant>> {
     G.get_or_init(Mutex::default)
 }
 
-/// Démarre le serveur (une fois) et renvoie son port.
+/// Starts the server (once) and returns its port.
 pub fn ensure(engine: &Engine) -> anyhow::Result<u16> {
     static PORT: OnceLock<u16> = OnceLock::new();
     if let Some(p) = PORT.get() {
@@ -55,15 +55,15 @@ pub fn ensure(engine: &Engine) -> anyhow::Result<u16> {
         .name("tele".into())
         .spawn(move || {
             for request in server.incoming_requests() {
-                // Un appareil du réseau qui ouvre des connexions sans fin ne
-                // crée pas un fil pour chacune.
+                // A device on the network that opens endless connections does not
+                // create a thread for each one.
                 if READING.load(Ordering::Relaxed) >= MAX_READING {
                     status(request, 503);
                     continue;
                 }
                 let engine = engine.clone();
                 READING.fetch_add(1, Ordering::Relaxed);
-                // Une télé garde la connexion pendant tout le film.
+                // A TV keeps the connection open for the whole movie.
                 let spawned = std::thread::Builder::new()
                     .name("tele-lecture".into())
                     .spawn(move || {
@@ -78,7 +78,7 @@ pub fn ensure(engine: &Engine) -> anyhow::Result<u16> {
     Ok(*PORT.get_or_init(|| port))
 }
 
-/// Nouvelle adresse secrète pour un fichier.
+/// New secret address for a file.
 pub fn grant(torrent: &str, index: usize, compat: Option<&str>) -> String {
     let mut bytes = [0u8; 16];
     OsRng.fill_bytes(&mut bytes);
@@ -158,7 +158,7 @@ fn answer(engine: &Engine, request: Request) {
         Some(None) => return status(request, 416),
     };
     let len = if total == 0 { 0 } else { end - start + 1 };
-    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("en-tête valide");
+    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("valid header");
     let mut headers = vec![
         header("Content-Type", mime),
         header("Accept-Ranges", "bytes"),
@@ -193,7 +193,7 @@ fn answer(engine: &Engine, request: Request) {
     ));
 }
 
-/// Plage `bytes=a-b`, `a-` ou `-n`, bornes incluses.
+/// Range `bytes=a-b`, `a-` or `-n`, inclusive bounds.
 fn range(header: &str, total: u64) -> Option<(u64, u64)> {
     let spec = header.trim().strip_prefix("bytes=")?;
     if spec.contains(',') || total == 0 {
@@ -208,14 +208,14 @@ fn range(header: &str, total: u64) -> Option<(u64, u64)> {
     (start <= end && start < total).then_some((start, end))
 }
 
-/// Lit le fichier morceau par morceau, à mesure que la télé le demande.
+/// Reads the file piece by piece, as the TV asks for it.
 struct Pieces {
     ready: Option<std::path::PathBuf>,
     engine: Engine,
     torrent: String,
     index: usize,
     pos: u64,
-    /// Fin exclue.
+    /// End excluded.
     end: u64,
     buf: Vec<u8>,
     at: usize,

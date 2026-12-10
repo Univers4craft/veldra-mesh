@@ -1,5 +1,5 @@
-//! Côté conteneur de la connexion directe : écoute, vérification des
-//! signatures et routes du relais (voir le module parent).
+//! Container side of the direct connection: listening, signature
+//! verification and relay routes (see the parent module).
 
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
@@ -15,17 +15,17 @@ use veldra_core::{fsutil, paths};
 use super::{H_DATE, H_NONCE, H_SIGNATURE, MAX_SKEW, PREFIX};
 use crate::relay::RelayConfig;
 
-/// Fichier du jeton, dans le dossier des données.
+/// Token file, in the data folder.
 const TOKEN_FILE: &str = "jeton-direct";
-/// Taille maximale d'une demande.
+/// Maximum size of a request.
 const MAX_BODY: u64 = 256 * 1024;
-/// Lignes du journal renvoyées à l'application.
+/// Log lines returned to the application.
 const LOG_LINES: usize = 300;
-/// Nonces retenus au plus (au-delà, les plus vieux sont oubliés).
+/// Maximum number of nonces kept (beyond that, the oldest are forgotten).
 const MAX_NONCES: usize = 10_000;
 
-/// Port d'écoute, si la connexion directe est demandée :
-/// `VELDRA_CONNEXION_DIRECTE=1` (port 47820) ou un numéro de port.
+/// Listening port, if the direct connection is requested:
+/// `VELDRA_CONNEXION_DIRECTE=1` (port 47820) or a port number.
 pub fn port() -> Option<u16> {
     let raw = std::env::var("VELDRA_CONNEXION_DIRECTE").ok()?;
     match raw.trim() {
@@ -35,7 +35,7 @@ pub fn port() -> Option<u16> {
     }
 }
 
-/// Jeton donné par `VELDRA_JETON`, ou déjà créé dans le dossier des données.
+/// Token given by `VELDRA_JETON`, or already created in the data folder.
 fn existing_token() -> std::io::Result<Option<String>> {
     if let Ok(t) = std::env::var("VELDRA_JETON") {
         let t = t.trim().to_owned();
@@ -54,9 +54,9 @@ fn existing_token() -> std::io::Result<Option<String>> {
         .filter(|t| super::valid_token(t)))
 }
 
-/// Jeton du conteneur : `VELDRA_JETON` s'il est donné, sinon celui créé au
-/// premier lancement dans le dossier des données (lisible par ce compte seul).
-/// Vrai en second quand il vient d'être créé.
+/// Container token: `VELDRA_JETON` if given, otherwise the one created at
+/// first launch in the data folder (readable by this account only).
+/// True as the second value when it has just been created.
 fn token() -> std::io::Result<(String, bool)> {
     if let Some(t) = existing_token()? {
         return Ok((t, false));
@@ -69,8 +69,8 @@ fn token() -> std::io::Result<(String, bool)> {
     Ok((t, true))
 }
 
-/// `veldrad jeton` : affiche le jeton à coller dans l'application. Ne le crée
-/// jamais : c'est le service qui le fait, sous son propre compte.
+/// `veldrad jeton`: prints the token to paste into the application. Never creates
+/// it: the service does that, under its own account.
 pub fn print_token() -> std::io::Result<()> {
     match existing_token()? {
         Some(t) => {
@@ -83,13 +83,13 @@ pub fn print_token() -> std::io::Result<()> {
     }
 }
 
-/// Dossier des partages du conteneur (`VELDRA_PARTAGES`), s'il existe.
+/// Folder of the container's shares (`VELDRA_PARTAGES`), if it exists.
 pub fn share_root() -> Option<PathBuf> {
     let root = PathBuf::from(std::env::var_os("VELDRA_PARTAGES")?);
     (root.is_absolute() && root.is_dir()).then_some(root)
 }
 
-/// Sous-dossiers du dossier des partages, triés par nom.
+/// Subfolders of the shares folder, sorted by name.
 pub fn share_folders(root: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(root) else {
         return Vec::new();
@@ -105,8 +105,8 @@ pub fn share_folders(root: &Path) -> Vec<PathBuf> {
     list
 }
 
-/// Vrai si `path` est un sous-dossier direct de `root`, sans lien qui en
-/// sorte.
+/// True if `path` is a direct subfolder of `root`, with no link that
+/// leads out of it.
 pub fn inside(root: &Path, path: &Path) -> bool {
     if path.parent() != Some(root) {
         return false;
@@ -117,7 +117,7 @@ pub fn inside(root: &Path, path: &Path) -> bool {
     }
 }
 
-/// Lance l'écoute, si elle est demandée. Sans jeton valable, rien n'écoute.
+/// Starts listening, if requested. Without a valid token, nothing listens.
 pub fn start() {
     let Some(port) = port() else {
         return;
@@ -125,28 +125,28 @@ pub fn start() {
     let token = match token() {
         Ok((t, created)) => {
             if created {
-                eprintln!("connexion directe : nouveau jeton créé (à coller dans Réglages › Serveur) : {t}");
+                eprintln!("direct connection: new token created (to paste in Settings › Server): {t}");
             } else {
-                eprintln!("connexion directe : jeton affiché par « veldrad jeton »");
+                eprintln!("direct connection: token shown by `veldrad jeton`");
             }
             t
         }
         Err(e) => {
-            eprintln!("connexion directe désactivée : {e}");
+            eprintln!("direct connection disabled: {e}");
             return;
         }
     };
-    // IPv6 et IPv4 ensemble si possible, sinon IPv4 seulement.
+    // IPv6 and IPv4 together if possible, otherwise IPv4 only.
     let server = Server::http(SocketAddr::from((Ipv6Addr::UNSPECIFIED, port)))
         .or_else(|_| Server::http(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))));
     let server = match server {
         Ok(s) => Arc::new(s),
         Err(e) => {
-            eprintln!("connexion directe : port {port} indisponible : {e}");
+            eprintln!("direct connection: port {port} unavailable: {e}");
             return;
         }
     };
-    eprintln!("connexion directe : écoute sur le port {port} (réseau local seulement)");
+    eprintln!("direct connection: listening on port {port} (local network only)");
     let guard = Arc::new(Guard::new(token));
     for _ in 0..2 {
         let (server, guard) = (server.clone(), guard.clone());
@@ -173,7 +173,7 @@ impl Guard {
         }
     }
 
-    /// Vérifie la signature ; renvoie le nonce de la demande.
+    /// Verifies the signature; returns the nonce of the request.
     fn check(&self, request: &Request, body: &[u8], now: u64) -> Result<String, &'static str> {
         let get = |name: &'static str| {
             request
@@ -218,7 +218,7 @@ impl Guard {
 }
 
 fn handle(mut request: Request, guard: &Guard) {
-    // Jamais de réponse à Internet : on coupe sans rien dire.
+    // Never answer to the Internet: we cut off without saying anything.
     let local = request
         .remote_addr()
         .is_some_and(|a| super::local_address(a.ip()));
@@ -262,7 +262,7 @@ fn handle(mut request: Request, guard: &Guard) {
 
 fn respond(request: Request, guard: &Guard, nonce: Option<&str>, code: u16, value: Value) {
     let body = value.to_string().into_bytes();
-    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("en-tête valide");
+    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("valid header");
     let mut response = Response::from_data(body.clone())
         .with_status_code(code)
         .with_header(header("Content-Type", "application/json"));
@@ -288,7 +288,7 @@ fn route(method: &Method, url: &str, body: &[u8]) -> Routed {
             settings
                 .save()
                 .map_err(|e| (500, format!("Réglages non enregistrés : {e}")))?;
-            eprintln!("connexion directe : réglages reçus, redémarrage");
+            eprintln!("direct connection: settings received, restarting");
             Ok((json!({ "saved": true }), true))
         }
         (Method::Get, "/cle") => {
@@ -329,14 +329,14 @@ fn route(method: &Method, url: &str, body: &[u8]) -> Routed {
         (Method::Put, "/pageweb") => {
             let page: veldra_core::relay_settings::PageWeb =
                 serde_json::from_slice(body).map_err(|_| (400, "Réglage invalide.".to_owned()))?;
-            // Pas de SSH vers un conteneur : la page sert sur le réseau local.
+            // No SSH to a container: the page serves on the local network.
             let page = veldra_core::relay_settings::PageWeb {
                 access: "reseau".into(),
                 ..page
             };
             crate::web_page::configure(page)
                 .map_err(|e| (500, format!("Réglage non enregistré : {e}")))?;
-            eprintln!("connexion directe : page web réglée, redémarrage");
+            eprintln!("direct connection: web page set, restarting");
             Ok((json!({ "saved": true }), true))
         }
         (Method::Get, "/journal") => Ok((json!({ "text": app_log() }), false)),
@@ -360,7 +360,7 @@ fn route(method: &Method, url: &str, body: &[u8]) -> Routed {
                 serde_json::from_slice(body).map_err(|_| (400, "Demande invalide.".to_owned()))?;
             match ask.action.as_str() {
                 "redemarrer" => {
-                    eprintln!("connexion directe : redémarrage demandé");
+                    eprintln!("direct connection: restart requested");
                     Ok((json!({ "done": true }), true))
                 }
                 "seance" if crate::disk_sleep::run_now() => Ok((json!({ "done": true }), false)),
@@ -380,7 +380,7 @@ fn route(method: &Method, url: &str, body: &[u8]) -> Routed {
     }
 }
 
-/// Fin du journal tenu par le lanceur du conteneur (`VELDRA_JOURNAL`).
+/// End of the log kept by the container launcher (`VELDRA_JOURNAL`).
 fn app_log() -> String {
     let Some(path) = std::env::var_os("VELDRA_JOURNAL").map(PathBuf::from) else {
         return "Journal : « docker logs » sur le NAS.".into();

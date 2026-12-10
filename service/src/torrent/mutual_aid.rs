@@ -1,6 +1,6 @@
-//! Côté moteur de l'entraide entre Veldra (voir `partageurs`) : savoir si
-//! ce PC partage un torrent en ce moment, et brancher sur un téléchargement
-//! les partageurs trouvés parmi les Veldra connectés.
+//! Engine side of mutual aid between Veldra instances (see `sharers`): knowing whether
+//! this PC is sharing a torrent right now, and plugging into a download
+//! the sharers found among the connected Veldra instances.
 
 use std::net::SocketAddr;
 
@@ -9,8 +9,8 @@ use librqbit::{AddTorrent, AddTorrentOptions, Magnet};
 
 use super::{parse_hash, Engine};
 
-/// Réglages d'un ajout encore à la recherche de ses métadonnées : une
-/// seconde recherche, avec le partageur trouvé, part des mêmes.
+/// Settings of an add still searching for its metadata: a
+/// second search, with the sharer found, starts from the same ones.
 #[derive(Clone, Debug)]
 pub struct Relaunch {
     pub output_folder: Option<String>,
@@ -18,9 +18,9 @@ pub struct Relaunch {
 }
 
 impl Engine {
-    /// Port des torrents si ce PC partage ce torrent en ce moment : il
-    /// tourne (pas en pause), a déjà des morceaux vérifiés, n'est pas privé,
-    /// et le port des torrents est ouvert ici.
+    /// Torrent port if this PC is sharing this torrent right now: it
+    /// is running (not paused), already has verified pieces, is not private,
+    /// and the torrent port is open here.
     pub fn sharing_port(&self, hash: &str) -> Option<u16> {
         if !self.listening {
             return None;
@@ -36,17 +36,17 @@ impl Engine {
         (live.get_approx_have_bytes() > 0).then_some(port)
     }
 
-    /// Port des torrents de ce PC, s'il écoute.
+    /// This PC's torrent port, if it is listening.
     pub fn torrent_port(&self) -> Option<u16> {
         self.listening
             .then(|| self.session.listen_addr().map(|a| a.port()))
             .flatten()
     }
 
-    /// Branche ces adresses sur le torrent. En cours : ajoutées tout de
-    /// suite. Encore sans métadonnées : une seconde recherche part avec ces
-    /// pairs, qui les donnent ; la première finit alors en « déjà présent ».
-    /// Rend le nombre d'adresses confiées au moteur.
+    /// Plugs these addresses into the torrent. In progress: added right
+    /// away. Still without metadata: a second search starts with these
+    /// peers, which provide them; the first then ends as "already present".
+    /// Returns the number of addresses handed to the engine.
     pub fn add_peers(&self, hash: &str, addrs: &[SocketAddr]) -> usize {
         let Ok(id) = parse_hash(hash) else {
             return 0;
@@ -60,7 +60,7 @@ impl Engine {
                 .filter(|a| live.add_peer(**a).unwrap_or(false))
                 .count();
         }
-        // Une seule seconde recherche à la fois : rendue si elle échoue.
+        // Only one second search at a time: given back if it fails.
         let relaunch = {
             let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
             match pending.get_mut(hash) {
@@ -88,8 +88,8 @@ impl Engine {
                 session.add_torrent(AddTorrent::from_url(magnet), Some(opts)),
             )
             .await;
-            // L'entrée « en attente » reste : la recherche d'origine la
-            // retire à son retour, sans quoi elle croirait à une annulation.
+            // The "pending" entry stays: the original search
+            // removes it when it returns, otherwise it would think it was cancelled.
             let still_wanted = {
                 let mut pending = pending.lock().unwrap_or_else(|e| e.into_inner());
                 match pending.get_mut(&key) {
@@ -102,7 +102,7 @@ impl Engine {
                     None => false,
                 }
             };
-            // Annulé pendant ce temps : on retire ce qui vient d'arriver.
+            // Cancelled in the meantime: we remove what just arrived.
             if let Ok(Ok(librqbit::AddTorrentResponse::Added(_, _))) = added {
                 if !still_wanted {
                     let _ = session.delete(TorrentIdOrHash::Hash(id), false).await;
@@ -131,9 +131,9 @@ mod tests {
         }
     }
 
-    /// De bout en bout : un PC partage ; un autre, qui ne trouve personne,
-    /// reçoit son adresse et télécharge, que les métadonnées soient déjà
-    /// là (torrent en cours) ou pas encore (lien magnet en recherche).
+    /// End to end: one PC shares; another, which finds nobody,
+    /// receives its address and downloads, whether the metadata is already
+    /// there (running torrent) or not yet (magnet link being searched).
     #[test]
     fn found_sharer_is_hooked_to_the_download() {
         let root = std::env::temp_dir().join(format!("veldra-entraide-{}", std::process::id()));
@@ -163,12 +163,12 @@ mod tests {
         rt_s.block_on(seeder.seed(&folder, Arc::new(crate::maketorrent::Progress::default())))
             .unwrap();
         let port = seeder.session.listen_addr().unwrap().port();
-        wait_for("partage prêt", || seeder.sharing_port(&hash) == Some(port));
+        wait_for("share ready", || seeder.sharing_port(&hash) == Some(port));
         assert_eq!(seeder.sharing_port(&"b".repeat(40)), None);
         let peer: SocketAddr = ([127, 0, 0, 1], port).into();
 
-        // Lien magnet sans métadonnées ni pair : une seconde recherche part
-        // avec le partageur trouvé.
+        // Magnet link without metadata or peer: a second search starts
+        // with the sharer found.
         let rt = tokio::runtime::Runtime::new().unwrap();
         let magnet_side = Engine::start_in(
             rt.handle().clone(),
@@ -184,9 +184,9 @@ mod tests {
         assert_eq!(
             magnet_side.add_peers(&hash, &[peer]),
             0,
-            "une seule seconde recherche à la fois"
+            "only one second search at a time"
         );
-        wait_for("téléchargement par magnet", || {
+        wait_for("download by magnet", || {
             magnet_side
                 .list()
                 .iter()
@@ -197,7 +197,7 @@ mod tests {
             300_000
         );
 
-        // Torrent en cours sans personne : le pair est ajouté tout de suite.
+        // Running torrent with nobody: the peer is added right away.
         let live_side = Engine::start_in(
             rt.handle().clone(),
             &settings("l"),
@@ -221,14 +221,14 @@ mod tests {
                 .get(TorrentIdOrHash::Hash(parse_hash(&hash).unwrap()))
                 .is_some_and(|h| h.live().is_some())
         });
-        // Sans le pair donné, rien n'arrive.
+        // Without the given peer, nothing arrives.
         std::thread::sleep(Duration::from_secs(2));
         assert!(live_side
             .list()
             .iter()
             .all(|t| t.id != hash || t.progress < 1.0));
         assert_eq!(live_side.add_peers(&hash, &[peer]), 1);
-        wait_for("téléchargement en cours", || {
+        wait_for("download in progress", || {
             live_side
                 .list()
                 .iter()

@@ -1,6 +1,6 @@
-//! « Voir la bande-annonce » : l'adresse YouTube de la bande-annonce d'un
-//! film ou d'une série. Quand l'œuvre est reconnue par TMDB, c'est la vidéo
-//! qu'il indique ; sinon, une recherche YouTube sur le titre et l'année.
+//! "Watch the trailer": the YouTube address of the trailer of a
+//! movie or series. When the work is recognized by TMDB, it is the video
+//! it indicates; otherwise, a YouTube search on the title and year.
 
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ const WATCH: &str = "https://www.youtube.com/watch?v=";
 const SEARCH: &str = "https://www.youtube.com/results";
 const WAIT: Duration = Duration::from_secs(8);
 
-/// Adresse à ouvrir pour la fiche, dans la langue `lang` (« fr », « en »…).
+/// Address to open for the listing, in the language `lang` ("fr", "en"...).
 pub async fn url(body: &ListingBody, lang: &str) -> String {
     if let Some(found) = from_tmdb(body, lang).await {
         return found;
@@ -39,8 +39,8 @@ async fn from_tmdb(body: &ListingBody, lang: &str) -> Option<String> {
     best_video(&videos, lang).map(|key| format!("{WATCH}{key}"))
 }
 
-/// La meilleure vidéo YouTube : bande-annonce officielle dans la langue
-/// voulue d'abord, puis en anglais, puis un teaser.
+/// The best YouTube video: official trailer in the requested language
+/// first, then in English, then a teaser.
 fn best_video(videos: &Value, lang: &str) -> Option<String> {
     let list = videos["results"].as_array()?;
     list.iter()
@@ -85,7 +85,7 @@ fn search_url(body: &ListingBody, lang: &str) -> String {
     }
     terms.push(' ');
     terms.push_str(word);
-    let mut url = url::Url::parse(SEARCH).expect("adresse valide");
+    let mut url = url::Url::parse(SEARCH).expect("valid address");
     url.query_pairs_mut().append_pair("search_query", &terms);
     url.into()
 }

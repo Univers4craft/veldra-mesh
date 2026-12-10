@@ -1,19 +1,19 @@
-//! Recherche chez les autres Veldra.
+//! Search among the other Veldra instances.
 //!
-//! Quand une recherche trouve peu de fiches sur ce PC, l'interface demande
-//! au service de poser la question à une vingtaine de Veldra connectés.
-//! Chacun répond avec au plus `MAX_RESULTS` fiches signées, prises dans ce
-//! qu'il transmet déjà au relevé (jamais ses sources personnelles). Les
-//! fiches reçues passent par le même contrôle que le relevé (signature,
-//! quota par clé, voir `peers::admit`), entrent au catalogue avec l'origine
-//! « pair », et l'interface relance sa recherche.
+//! When a search finds few listings on this PC, the UI asks
+//! the service to put the question to about twenty connected Veldra instances.
+//! Each answers with at most `MAX_RESULTS` signed listings, taken from what
+//! it already passes on when polled (never its personal sources). The
+//! listings received go through the same check as polling (signature,
+//! per-key quota, see `peers::admit`), enter the catalog with the origin
+//! "peer", and the UI reruns its search.
 //!
-//! Limites anti-abus :
-//! - côté serveur, `PER_ADDRESS` recherches par minute et par demandeur
-//!   (son adresse IP, ou son identifiant Iroh vérifié quand la demande
-//!   arrive par le tunnel), et `GLOBAL` en tout ; au-delà, réponse 429 ;
-//! - côté demandeur, une recherche distante à la fois, au plus une toutes
-//!   les `MIN_GAP`, et la même question n'est pas reposée avant `REPEAT`.
+//! Anti-abuse limits:
+//! - server side, `PER_ADDRESS` searches per minute and per requester
+//!   (its IP address, or its verified Iroh id when the request
+//!   arrives through the tunnel), and `GLOBAL` overall; beyond that, a 429 answer;
+//! - requester side, one remote search at a time, at most one every
+//!   `MIN_GAP`, and the same question is not asked again before `REPEAT`.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::net::IpAddr;
@@ -28,55 +28,55 @@ use veldra_core::settings::Settings;
 use crate::catalogue::{Catalogue, Readers};
 use crate::peers::PeerList;
 
-/// Fiches au plus dans une réponse.
+/// Listings at most in one answer.
 pub const MAX_RESULTS: u32 = 100;
-/// Veldra interrogés au plus pour une recherche.
+/// Veldra instances queried at most for one search.
 pub const MAX_PEERS: usize = 20;
-/// Longueur maximale d'une question (en caractères).
+/// Maximum length of a question (in characters).
 const MAX_QUERY: usize = 100;
 const PER_ADDRESS: usize = 10;
 const GLOBAL: usize = 120;
 const WINDOW: Duration = Duration::from_secs(60);
 const PEER_TIMEOUT: Duration = Duration::from_secs(6);
-/// Attente totale au plus, réponses des pairs comprises : au-delà, la
-/// recherche rend la main même si un pair ou le catalogue traîne.
+/// Total wait at most, peer answers included: beyond that, the
+/// search hands control back even if a peer or the catalog drags.
 const DEADLINE: Duration = Duration::from_secs(7);
-/// Attente de plus, au plus, pour faire entrer les fiches déjà reçues.
-/// Le reste entre ensuite en arrière-plan (`Outcome::pending`).
+/// Additional wait at most, to let the already received listings in.
+/// The rest then enters in the background (`Outcome::pending`).
 const ADMIT_WAIT: Duration = Duration::from_secs(2);
 const MIN_GAP: Duration = Duration::from_secs(3);
 const REPEAT: Duration = Duration::from_secs(2 * 60);
-/// Taille maximale d'une réponse : 100 fiches avec leur miniature.
+/// Maximum size of an answer: 100 listings with their thumbnail.
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 static READERS: OnceLock<Readers> = OnceLock::new();
 
-/// Connexions de lecture réservées aux recherches des autres Veldra : elles
-/// ne prennent jamais celles de l'interface.
+/// Read connections reserved for the searches of other Veldra instances: they
+/// never take those of the UI.
 pub fn init(readers: Readers) {
     let _ = READERS.set(readers);
 }
 
-/// Connexions de lecture des demandes des autres Veldra (voir `init`).
+/// Read connections for the requests of other Veldra instances (see `init`).
 pub fn readers() -> Option<&'static Readers> {
     READERS.get()
 }
 
-/// Réponse d'un Veldra à une recherche.
+/// Answer of a Veldra to a search.
 #[derive(Serialize, Deserialize, Default)]
 struct Answer {
     #[serde(rename = "fiches")]
     listings: Vec<Listing>,
-    /// Tampons de preuve de travail des clés des fiches (voir `quotas`).
+    /// Proof of work stamps of the listing keys (see `quotas`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[serde(rename = "cles")]
     keys: BTreeMap<String, u64>,
 }
 
-// ---------------------------------------------------------------- serveur
+// ---------------------------------------------------------------- server
 
-/// Qui pose la question : une adresse IP (voie HTTP directe) ou un pair
-/// Iroh (identifiant vérifié par le tunnel).
+/// Who asks the question: an IP address (direct HTTP path) or an Iroh
+/// peer (id verified by the tunnel).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Caller {
     Address(IpAddr),
@@ -84,9 +84,9 @@ enum Caller {
 }
 
 impl Caller {
-    /// Demandeur d'une requête reçue par le serveur de fiches. Toutes les
-    /// requêtes arrivent de 127.0.0.1 (porte d'entrée ou tunnel Iroh) :
-    /// l'origine réelle est celle notée par `quic::front`.
+    /// Requester of a request received by the listing server. All
+    /// requests arrive from 127.0.0.1 (front door or Iroh tunnel):
+    /// the real origin is the one noted by `quic::front`.
     fn of(request: &Request) -> Option<Self> {
         match crate::quic::front::origin(request.remote_addr())? {
             crate::quic::front::Origin::Direct(a) if !a.ip().is_loopback() => {
@@ -98,7 +98,7 @@ impl Caller {
     }
 }
 
-/// Fenêtres glissantes des recherches reçues.
+/// Sliding windows of the received searches.
 #[derive(Default)]
 struct Limiter {
     all: VecDeque<Instant>,
@@ -137,7 +137,7 @@ fn limiter() -> &'static Mutex<Limiter> {
     LIMITER.get_or_init(Default::default)
 }
 
-/// Question lue dans l'adresse `/v1/recherche?q=…&cat=…`.
+/// Question read from the address `/v1/recherche?q=...&cat=...`.
 fn parse(url: &str) -> Option<(String, Option<Category>)> {
     let query = url.strip_prefix("/v1/recherche?")?;
     let mut q = None;
@@ -153,13 +153,13 @@ fn parse(url: &str) -> Option<(String, Option<Category>)> {
     (q.chars().count() >= 2 && q.chars().count() <= MAX_QUERY).then_some((q, cat))
 }
 
-/// Répond aux recherches des autres Veldra ; rend la requête si elle ne
-/// les concerne pas. `enabled` : l'échange avec les pairs est activé.
+/// Answers the searches of other Veldra instances; returns the request if it does not
+/// concern them. `enabled`: exchange with peers is enabled.
 pub fn handle(request: Request, enabled: bool) -> Option<Request> {
     if !request.url().starts_with("/v1/recherche?") {
         return Some(request);
     }
-    let json = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let json = Header::from_bytes("Content-Type", "application/json").expect("valid header");
     let reply = |request: Request, code: u16, body: String| {
         let _ = request.respond(
             Response::from_string(body)
@@ -200,21 +200,21 @@ pub fn handle(request: Request, enabled: bool) -> Option<Request> {
     None
 }
 
-// ---------------------------------------------------------------- demandeur
+// ---------------------------------------------------------------- requester
 
-/// Bilan d'une recherche distante, pour l'interface.
+/// Outcome of a remote search, for the UI.
 #[derive(Serialize, Default, Debug, PartialEq, Eq)]
 pub struct Outcome {
-    /// Veldra interrogés.
+    /// Veldra instances queried.
     pub asked: usize,
-    /// Veldra qui ont répondu.
+    /// Veldra instances that answered.
     pub answered: usize,
-    /// Nouvelles fiches entrées au catalogue.
+    /// New listings entered into the catalog.
     pub added: usize,
-    /// Des fiches reçues entrent encore au catalogue, en arrière-plan.
+    /// Some received listings are still entering the catalog, in the background.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pending: bool,
-    /// Pas de recherche : échange coupé, trop tôt, ou déjà posée.
+    /// No search: exchange cut, too early, or already asked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skipped: Option<&'static str>,
 }
@@ -230,13 +230,13 @@ fn recent() -> &'static Mutex<Recent> {
     RECENT.get_or_init(Default::default)
 }
 
-/// Une seule recherche distante à la fois.
+/// Only one remote search at a time.
 fn running() -> &'static Mutex<()> {
     static RUNNING: OnceLock<Mutex<()>> = OnceLock::new();
     RUNNING.get_or_init(Default::default)
 }
 
-/// Vrai si cette question peut partir maintenant (et la note comme posée).
+/// True if this question can go out now (and records it as asked).
 fn may_ask(key: &str, now: Instant) -> Result<(), &'static str> {
     let mut r = recent().lock().map_err(|_| "occupe")?;
     if r.last.is_some_and(|t| now.duration_since(t) < MIN_GAP) {
@@ -251,8 +251,8 @@ fn may_ask(key: &str, now: Instant) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Pose la question aux Veldra connectés et fait entrer les fiches reçues.
-/// Rend la main en `DEADLINE` + `ADMIT_WAIT` au plus, quoi qu'il arrive.
+/// Asks the question to the connected Veldra instances and lets the received listings in.
+/// Hands control back within `DEADLINE` + `ADMIT_WAIT` at most, whatever happens.
 pub fn ask(
     peers: &PeerList,
     catalogue: &Arc<Mutex<Catalogue>>,
@@ -293,11 +293,11 @@ fn skipped(why: &'static str) -> Outcome {
     }
 }
 
-/// Interroge `addresses`. Les réponses sont attendues sur un moteur
-/// asynchrone à part, créé pour l'occasion : un moteur principal saturé
-/// (Iroh, torrents) ne peut plus bloquer la recherche, ce qui la laissait
-/// « occupée » pendant des minutes. Les fiches reçues entrent au catalogue
-/// sur un fil à part, au fil des réponses : l'interface les voit arriver.
+/// Queries `addresses`. The answers are awaited on a separate
+/// async runtime, created for the occasion: a saturated main runtime
+/// (Iroh, torrents) can no longer block the search, which used to leave it
+/// "busy" for minutes. The received listings enter the catalog
+/// on a separate thread, as the answers come in: the UI sees them arrive.
 fn ask_addresses(
     addresses: &[String],
     catalogue: &Arc<Mutex<Catalogue>>,
@@ -329,7 +329,7 @@ fn ask_addresses(
     }
     let path = path.finish();
 
-    // Entrée au catalogue, sur son propre fil.
+    // Entry into the catalog, on its own thread.
     let (answers, inbox) = std::sync::mpsc::channel::<Answer>();
     let (finished, done) = std::sync::mpsc::channel::<()>();
     let added = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -395,7 +395,7 @@ async fn fetch(client: &reqwest::Client, url: &str) -> anyhow::Result<Answer> {
     Ok(serde_json::from_slice(&raw)?)
 }
 
-/// Mélange (Fisher-Yates) : chaque recherche interroge d'autres Veldra.
+/// Shuffle (Fisher-Yates): each search queries other Veldra instances.
 fn shuffle<T>(list: &mut [T]) {
     use rand_core::RngCore;
     for i in (1..list.len()).rev() {
@@ -434,15 +434,15 @@ mod tests {
         }
         assert!(!l.allow(Some(a), t));
         assert!(l.allow(Some(Caller::Address("203.0.113.2".parse().unwrap())), t));
-        // Chaque pair Iroh a sa propre fenêtre, même s'ils passent tous par
-        // le même tunnel local.
+        // Each Iroh peer has its own window, even if they all go through
+        // the same local tunnel.
         let p = Caller::Peer([7; 32]);
         for _ in 0..PER_ADDRESS {
             assert!(l.allow(Some(p), t));
         }
         assert!(!l.allow(Some(p), t));
         assert!(l.allow(Some(Caller::Peer([8; 32])), t));
-        // Une minute plus tard, la fenêtre est libre.
+        // A minute later, the window is free.
         assert!(l.allow(Some(a), t + WINDOW));
         let mut g = Limiter::default();
         for _ in 0..GLOBAL {
@@ -463,8 +463,8 @@ mod tests {
         assert_eq!(may_ask("autre-question", t + MIN_GAP * 2), Ok(()));
     }
 
-    /// Une requête passée par le tunnel Iroh est comptée pour son pair, pas
-    /// pour 127.0.0.1.
+    /// A request that went through the Iroh tunnel is counted for its peer, not
+    /// for 127.0.0.1.
     #[test]
     fn requester_is_the_iroh_peer_not_the_tunnel() {
         use tokio::io::AsyncWriteExt;
@@ -492,7 +492,7 @@ mod tests {
         assert_eq!(caller, Some(Caller::Peer(id)));
     }
 
-    /// Un Veldra sert ses fiches ; un autre les trouve par la recherche.
+    /// One Veldra serves its listings; another finds them through the search.
     #[test]
     fn a_veldra_finds_the_listings_of_another() {
         let dir = tempfile::tempdir().unwrap();
@@ -525,7 +525,7 @@ mod tests {
         assert_eq!(outcome.answered, 1);
         assert!(outcome.added >= 1);
         assert!(b.lock().unwrap().contains(&sample.id()).unwrap());
-        // Reposée : rien de neuf, rien en double.
+        // Retried: nothing new, nothing duplicated.
         let again = ask_addresses(&[addr], &b, &word, None);
         assert_eq!(again.added, 0);
     }

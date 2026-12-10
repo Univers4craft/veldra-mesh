@@ -1,13 +1,13 @@
-//! Index des listes du catalogue, construits en arrière-plan.
+//! Catalogue list indexes, built in the background.
 //!
-//! Les colonnes `adult`, `origin` et `added_at` sont rangées après `json`,
-//! qui contient l'image : pour les lire, SQLite parcourt toute la fiche.
-//! Les compteurs et la liste du catalogue relisaient ainsi des gigaoctets
-//! (20 s à plusieurs minutes sur une grosse base). Ces index leur servent
-//! seuls. Les construire relit une fois toute la base (plusieurs minutes) :
-//! c'est fait sur une connexion à part, après le démarrage, pour ne jamais
-//! bloquer le service. Coupé en route (arrêt du PC), c'est refait au
-//! démarrage suivant.
+//! The columns `adult`, `origin` and `added_at` are stored after `json`,
+//! which contains the image: to read them, SQLite goes through the whole listing.
+//! The counters and the catalogue list therefore re-read gigabytes
+//! (20 s to several minutes on a large database). These indexes serve them
+//! alone. Building them re-reads the whole database once (several minutes):
+//! it is done on a separate connection, after startup, so as to never
+//! block the service. Cut off midway (PC shutdown), it is redone at the
+//! next startup.
 
 use std::path::{Path, PathBuf};
 
@@ -23,39 +23,39 @@ const INDEXES: &[(&str, &str)] = &[
         "fiches_par_id",
         "CREATE INDEX IF NOT EXISTS fiches_par_id ON fiches(id, adult, origin)",
     ),
-    // Genres (sous-catégories) : les fiches du genre sont retrouvées par
-    // leur id, et triées ou filtrées sans relire la fiche (voir `search`).
+    // Genres (subcategories): the listings of the genre are found by
+    // their id, and sorted or filtered without re-reading the listing (see `search`).
     (
         "fiches_par_id_tri",
         "CREATE INDEX IF NOT EXISTS fiches_par_id_tri
              ON fiches(id, category, adult, added_at, year, size_bytes, title, origin)",
     ),
-    // Comptage des fiches de ce PC par clé (`own_publishers`), refait au
-    // début de chaque relevé des pairs. Sans cet index il relisait toute la
-    // base (85 s mesurées sur 100 000 fiches) en tenant le catalogue : le
-    // serveur de fiches ne répondait plus, et les relais venus relever ce
-    // PC n'y apparaissaient pas dans le Maillage.
+    // Count of this PC's listings per key (`own_publishers`), redone at the
+    // start of each peer sync. Without this index it re-read the whole
+    // database (85 s measured on 100,000 listings) while holding the catalogue: the
+    // listing server no longer answered, and the relays that came to probe this
+    // PC did not appear there in the Mesh.
     (
         "fiches_propres",
         "CREATE INDEX IF NOT EXISTS fiches_propres ON fiches(publisher, origin, demo)",
     ),
 ];
 
-/// Lance la construction des index manquants sur leur propre fil.
+/// Starts building the missing indexes on their own thread.
 pub fn build_in_background(path: &Path) {
     let path = path.to_owned();
     let _ = std::thread::Builder::new()
         .name("index-catalogue".into())
         .spawn(move || {
             if let Err(e) = build(&path) {
-                eprintln!("index du catalogue : {e}");
+                eprintln!("catalogue index: {e}");
             }
         });
 }
 
 fn build(path: &PathBuf) -> rusqlite::Result<()> {
     let db = Connection::open(path)?;
-    // L'import ou un pair peut écrire en même temps : on attend son tour.
+    // The import or a peer may write at the same time: we wait our turn.
     db.busy_timeout(std::time::Duration::from_secs(120))?;
     let mut built = false;
     for (name, sql) in INDEXES {
@@ -70,14 +70,14 @@ fn build(path: &PathBuf) -> rusqlite::Result<()> {
         let start = std::time::Instant::now();
         db.execute_batch(sql)?;
         eprintln!(
-            "index du catalogue {name} construit en {} s",
+            "catalogue index {name} built in {} s",
             start.elapsed().as_secs()
         );
         built = true;
     }
     if built {
-        // Statistiques rapides (échantillon) : sans elles, SQLite ne choisit
-        // pas toujours les nouveaux index.
+        // Quick statistics (sample): without them, SQLite does not always choose
+        // the new indexes.
         db.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE fiches;")?;
     }
     Ok(())
@@ -108,7 +108,7 @@ mod tests {
         }
     }
 
-    /// Page d'un genre : choisie sur les index seuls, quel que soit le tri.
+    /// Page of a genre: chosen on the indexes alone, whatever the sort.
     #[test]
     fn genre_page_without_reading_listings() {
         let dir = tempfile::tempdir().unwrap();

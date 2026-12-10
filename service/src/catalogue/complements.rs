@@ -1,16 +1,16 @@
-//! Compléments TMDB des fiches d'autres éditeurs (voir
-//! `veldra_core::complement`) : rangés à part, transmis aux pairs comme les
-//! fiches, et fusionnés à l'affichage quand la fiche signée n'a pas l'info.
+//! TMDB complements of listings from other publishers (see
+//! `veldra_core::complement`): stored separately, passed on to peers like
+//! listings, and merged at display time when the signed listing lacks the info.
 
 use rusqlite::{params, OptionalExtension};
 use veldra_core::complement::Complement;
 
 use super::Catalogue;
 
-/// Au plus quelques éditeurs différents par fiche : un pair ne peut pas
-/// remplir le catalogue de compléments concurrents.
+/// At most a few different publishers per listing: a peer cannot
+/// fill the catalogue with competing complements.
 const MAX_PER_LISTING: i64 = 3;
-/// Avance d'horloge tolérée sur la date d'un complément.
+/// Clock advance tolerated on the date of a complement.
 const MAX_CLOCK_SKEW: u64 = 24 * 3600;
 
 impl Catalogue {
@@ -26,20 +26,20 @@ impl Catalogue {
         )
     }
 
-    /// Range un complément vérifié, s'il vise une fiche reçue d'un pair (les
-    /// fiches de ce PC ont leurs propres infos). Un complément
-    /// plus ancien du même éditeur est remplacé ; un plus récent est gardé.
+    /// Stores a verified complement, if it targets a listing received from a peer (the
+    /// listings of this PC have their own info). An older complement
+    /// from the same publisher is replaced; a more recent one is kept.
     pub fn insert_complement(&self, c: &Complement) -> Result<bool, String> {
         c.verify().map_err(|e| e.to_string())?;
         let b = &c.body;
         let db = &self.db;
-        // Clé en minuscules seulement (voir `insert`), et pas d'un partageur
-        // masqué.
+        // Lowercase key only (see `insert`), and not from a hidden
+        // sharer.
         if !super::masked::is_key(&b.publisher) || self.is_masked(&b.publisher).unwrap_or(false) {
             return Ok(false);
         }
-        // Date dans le futur : refusée, pour qu'aucun éditeur ne passe devant
-        // les autres en trichant sur l'heure.
+        // Date in the future: refused, so that no publisher gets ahead of
+        // the others by cheating on the time.
         if b.published_at > crate::import::text::now() + MAX_CLOCK_SKEW {
             return Ok(false);
         }
@@ -78,7 +78,7 @@ impl Catalogue {
             Some(_) => {}
         }
         let json = serde_json::to_string(c).map_err(|e| e.to_string())?;
-        // REPLACE donne une nouvelle ligne : le curseur des pairs la revoit.
+        // REPLACE gives a new row: the peers' cursor sees it again.
         db.execute(
             "INSERT OR REPLACE INTO complements (fiche_id, publisher, published_at, json)
              VALUES (?1, ?2, ?3, ?4)",
@@ -92,7 +92,7 @@ impl Catalogue {
         Ok(true)
     }
 
-    /// Complément le plus récent d'une fiche.
+    /// Most recent complement of a listing.
     pub fn complement_for(&self, listing_id: &str) -> rusqlite::Result<Option<Complement>> {
         let json: Option<String> = self
             .db
@@ -106,7 +106,7 @@ impl Catalogue {
         Ok(json.and_then(|j| serde_json::from_str(&j).ok()))
     }
 
-    /// Compléments transmissibles après le curseur `after` (numéro de ligne).
+    /// Transmissible complements after the cursor `after` (row number).
     pub fn complements_since(
         &self,
         after: i64,
@@ -124,7 +124,7 @@ impl Catalogue {
             .collect())
     }
 
-    /// Retire les compléments dont la fiche a disparu.
+    /// Removes the complements whose listing has disappeared.
     pub(super) fn drop_orphan_complements(&self) -> rusqlite::Result<usize> {
         self.db.execute(
             "DELETE FROM complements WHERE fiche_id NOT IN (SELECT id FROM fiches)",
@@ -169,29 +169,29 @@ mod tests {
             c.db.query_row("SELECT id FROM fiches LIMIT 1", [], |r| r.get(0))
                 .unwrap();
         let key = Identity::generate();
-        // Fiche de ce PC : pas de complément venu d'ailleurs.
+        // Listing from this PC: no complement coming from elsewhere.
         assert_eq!(c.insert_complement(&complement(&id, &key, 1)), Ok(false));
         c.db.execute_batch("UPDATE fiches SET origin = 'pair'")
             .unwrap();
-        // Date dans le futur : refusé.
+        // Date in the future: refused.
         let future = crate::import::text::now() + 10 * 24 * 3600;
         assert_eq!(
             c.insert_complement(&complement(&id, &key, future)),
             Ok(false)
         );
-        // Fiche inconnue : ignoré.
+        // Unknown listing: ignored.
         let unknown = complement(&"0".repeat(32), &key, 1);
         assert_eq!(c.insert_complement(&unknown), Ok(false));
-        // Fiche connue : rangé, puis remplacé par plus récent seulement.
+        // Known listing: stored, then replaced by a more recent one only.
         assert_eq!(c.insert_complement(&complement(&id, &key, 2)), Ok(true));
         assert_eq!(c.insert_complement(&complement(&id, &key, 1)), Ok(false));
         assert_eq!(c.insert_complement(&complement(&id, &key, 3)), Ok(true));
         assert_eq!(c.complement_for(&id).unwrap().unwrap().body.published_at, 3);
-        // Falsifié : refusé.
+        // Forged: refused.
         let mut bad = complement(&id, &key, 9);
         bad.body.overview = "Autre".into();
         assert!(c.insert_complement(&bad).is_err());
-        // Pas plus de trois éditeurs par fiche.
+        // No more than three publishers per listing.
         for _ in 0..5 {
             let _ = c.insert_complement(&complement(&id, &Identity::generate(), 4));
         }
@@ -200,7 +200,7 @@ mod tests {
                 .unwrap();
         assert_eq!(n, MAX_PER_LISTING);
         assert_eq!(c.complements_since(0, 10).unwrap().len(), 3);
-        // La fiche disparaît : ses compléments aussi.
+        // The listing disappears: its complements too.
         c.remove_id(&id).unwrap();
         assert!(c.complement_for(&id).unwrap().is_none());
     }

@@ -1,9 +1,9 @@
-//! Clé d'épisode d'un nom de torrent (« S01E02 », « S01 » pour une saison
-//! entière) et choix de la qualité voulue.
+//! Episode key of a torrent name ("S01E02", "S01" for a whole
+//! season) and choice of the wanted quality.
 
 use crate::release_name;
 
-/// Saison et épisode d'un nom ; `None` pour l'épisode d'une saison entière.
+/// Season and episode of a name; `None` for the episode of a whole season.
 pub fn parse(name: &str) -> Option<(u16, Option<u16>)> {
     let r = release_name::parse(name);
     Some((r.season?, r.episode))
@@ -16,12 +16,12 @@ pub fn key(season: u16, episode: Option<u16>) -> String {
     }
 }
 
-/// Clé d'épisode d'un nom, s'il en a une.
+/// Episode key of a name, if it has one.
 pub fn key_of(name: &str) -> Option<String> {
     parse(name).map(|(s, e)| key(s, e))
 }
 
-/// Qualités proposées (vide : n'importe laquelle).
+/// Offered qualities (empty: any).
 pub const QUALITIES: [&str; 4] = ["", "720p", "1080p", "2160p"];
 
 pub fn matches_quality(name: &str, quality: &str) -> bool {
@@ -33,7 +33,7 @@ pub fn matches_quality(name: &str, quality: &str) -> bool {
     }
 }
 
-/// Vrai si `have` (épisodes et saisons entières possédés) couvre l'épisode.
+/// True if `have` (episodes and whole seasons owned) covers the episode.
 pub fn owned(have: &std::collections::BTreeSet<String>, season: u16, episode: u16) -> bool {
     have.contains(&key(season, Some(episode))) || have.contains(&key(season, None))
 }

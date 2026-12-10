@@ -1,4 +1,4 @@
-//! Réponses Torznab : capacités (`t=caps`), résultats (flux RSS) et erreurs.
+//! Torznab responses: capabilities (`t=caps`), results (RSS feed) and errors.
 
 use std::fmt::Write;
 
@@ -9,10 +9,10 @@ pub const XML: &str = "application/xml; charset=utf-8";
 pub const RSS: &str = "application/rss+xml; charset=utf-8";
 const HEAD: &str = r#"<?xml version="1.0" encoding="UTF-8"?>"#;
 
-/// Sous-catégorie annoncée : numéro et nom.
+/// Announced subcategory: number and name.
 type Sub = (u32, &'static str);
 
-/// Catégories annoncées (numéros standard de Newznab/Torznab).
+/// Announced categories (standard Newznab/Torznab numbers).
 const CATEGORIES: [(u32, &str, &[Sub]); 7] = [
     (2000, "Movies", &[]),
     (5000, "TV", &[]),
@@ -113,8 +113,8 @@ fn item(out: &mut String, row: &TorznabRow) {
         hash = escape(&row.hash),
     );
     if let Some(peers) = row.peers {
-        // Le DHT ne dit pas qui a le fichier complet : toutes les sources
-        // vues comptent comme partageurs.
+        // The DHT does not say who has the complete file: all the sources
+        // seen count as sharers.
         let _ = write!(
             out,
             r#"<torznab:attr name="seeders" value="{peers}"/><torznab:attr name="peers" value="{peers}"/>"#
@@ -129,7 +129,7 @@ fn item(out: &mut String, row: &TorznabRow) {
     out.push_str("</item>");
 }
 
-/// Date au format des flux RSS (« Sun, 06 Dec 2026 17:52:39 +0000 »).
+/// Date in RSS feed format ("Sun, 06 Dec 2026 17:52:39 +0000").
 pub fn rfc2822(secs: u64) -> String {
     const DAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
     const MONTHS: [&str; 12] = [
@@ -148,8 +148,8 @@ pub fn rfc2822(secs: u64) -> String {
     )
 }
 
-/// Texte sûr dans un élément ou un attribut XML. Les caractères de
-/// contrôle (interdits en XML 1.0) sont retirés.
+/// Safe text in an XML element or attribute. Control characters
+/// (forbidden in XML 1.0) are removed.
 pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -202,7 +202,7 @@ mod tests {
             total: 1,
         };
         let xml = results(&found, 0);
-        let doc = roxmltree::Document::parse(&xml).expect("XML valide");
+        let doc = roxmltree::Document::parse(&xml).expect("valid XML");
         let item = doc.descendants().find(|n| n.has_tag_name("item")).unwrap();
         let text = |tag: &str| {
             item.children()

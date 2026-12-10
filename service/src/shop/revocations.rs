@@ -1,7 +1,7 @@
-//! Liste de retrait des plugins (voir `veldra_core::boutique::revocation`) :
-//! relevée sur GitHub (Release « retraits » du dépôt), et de Veldra en
-//! Veldra en secours. Un plugin retiré ne s'ouvre plus, ne s'installe plus
-//! et ne se met plus à jour ; l'utilisateur est prévenu.
+//! Plugin revocation list (see `veldra_core::boutique::revocation`):
+//! fetched from GitHub (the repository's "retraits" Release), and from Veldra to
+//! Veldra as a fallback. A revoked plugin no longer opens, no longer installs
+//! and no longer updates; the user is notified.
 
 use std::net::SocketAddrV4;
 use std::sync::atomic::Ordering;
@@ -13,15 +13,15 @@ use veldra_core::shop::Form;
 use super::Shop;
 use crate::import::text::now;
 
-/// Fichier joint à la Release `retraits` du dépôt public.
+/// File attached to the `retraits` Release of the public repository.
 pub const GITHUB_URL: &str =
     "https://github.com/veldra-opensource/veldra-mesh/releases/download/retraits/retraits-plugins.json";
-/// GitHub est consulté au plus toutes les 6 heures.
+/// GitHub is queried at most every 6 hours.
 const GITHUB_EVERY: u64 = 6 * 3600;
 
 impl Shop {
-    /// Prend une liste reçue si elle est signée et plus récente que la
-    /// nôtre. Renvoie `true` si elle a remplacé la nôtre.
+    /// Takes a received list if it is signed and newer than
+    /// ours. Returns `true` if it replaced ours.
     pub fn receive_revocations(&self, raw: &[u8]) -> bool {
         if raw.len() > MAX_BYTES {
             return false;
@@ -63,7 +63,7 @@ impl Shop {
         list.verify()
     }
 
-    /// Les essais signent avec leur propre clé de publication.
+    /// Trials sign with their own publication key.
     #[cfg(test)]
     fn verify_revocations(&self, list: &Revocations) -> bool {
         let keys = self.test_release_keys.read().unwrap().clone();
@@ -71,7 +71,7 @@ impl Shop {
         list.verify_with(&keys)
     }
 
-    /// Liste gardée, telle que reçue, pour la servir aux pairs.
+    /// List kept, as received, to serve it to peers.
     pub fn revocations_json(&self) -> Option<String> {
         self.store()
             .revocations
@@ -79,7 +79,7 @@ impl Shop {
             .and_then(|l| serde_json::to_string(l).ok())
     }
 
-    /// Demande la liste d'un pair.
+    /// Asks a peer for its list.
     pub async fn pull_revocations(&self, client: &reqwest::Client, peer: SocketAddrV4) {
         let url = format!("http://{peer}/v1/boutique/retraits");
         if let Ok(raw) = super::fetch::get_bytes(client, &url, MAX_BYTES).await {
@@ -87,7 +87,7 @@ impl Shop {
         }
     }
 
-    /// Consulte GitHub, au plus toutes les 6 heures.
+    /// Queries GitHub, at most every 6 hours.
     pub fn check_revocations_github(self: &Arc<Self>) {
         if cfg!(test) {
             return;
@@ -103,7 +103,7 @@ impl Shop {
             let Ok(client) = crate::update::github::client() else {
                 return;
             };
-            // 404 tant qu'aucune liste n'a été publiée : rien à faire.
+            // 404 until a list has been published: nothing to do.
             if let Ok(raw) =
                 crate::update::github::download(&client, GITHUB_URL, MAX_BYTES as u64).await
             {

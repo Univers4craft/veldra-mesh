@@ -1,8 +1,8 @@
-//! rTorrent par son API XML-RPC, directement (`/RPC2` derrière nginx ou
-//! Apache) ou à travers ruTorrent (plugins `httprpc` et `rpc`), avec
-//! l'authentification HTTP Basic de la seedbox. L'utilisateur colle l'adresse
-//! de ruTorrent ou celle du point XML-RPC : le bon point d'entrée est cherché
-//! une fois, puis gardé en session.
+//! rTorrent through its XML-RPC API, directly (`/RPC2` behind nginx or
+//! Apache) or through ruTorrent (`httprpc` and `rpc` plugins), with
+//! the seedbox's HTTP Basic authentication. The user pastes the address
+//! of ruTorrent or that of the XML-RPC endpoint: the right entry point is searched
+//! once, then kept in session.
 
 use reqwest::StatusCode;
 
@@ -10,10 +10,10 @@ use super::{
     bad_login, net_error, ratio, session, set_session, Answer, Ask, Details, Login, Status, Torrent,
 };
 
-/// Points d'entrée essayés sous l'adresse donnée, du plus courant au moins courant.
+/// Entry points tried under the given address, from the most to the least common.
 const ENDPOINTS: [&str; 3] = ["plugins/httprpc/action.php", "plugins/rpc/rpc.php", "RPC2"];
 
-/// Champs demandés pour chaque torrent, dans l'ordre lu par [`torrent`].
+/// Fields requested for each torrent, in the order read by [`torrent`].
 const FIELDS: [&str; 13] = [
     "d.hash=",
     "d.name=",
@@ -71,12 +71,12 @@ impl Value {
     }
 }
 
-/// Ce que renvoie une adresse interrogée.
+/// What a queried address returns.
 #[derive(Debug, PartialEq)]
 enum Outcome {
     Reply(Value),
     Fault(String),
-    /// Pas une réponse XML-RPC (page HTML, 404…) : ce n'est pas le bon point d'entrée.
+    /// Not an XML-RPC response (HTML page, 404...): this is not the right entry point.
     NotRpc,
 }
 
@@ -131,7 +131,7 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
     }
 }
 
-/// Appelle `method`, en cherchant d'abord le point d'entrée si besoin.
+/// Calls `method`, first searching for the entry point if needed.
 async fn call(login: &Login<'_>, method: &str, params: &[&str]) -> Result<Value, String> {
     let body = request(method, params);
     if let Some(known) = session() {
@@ -163,8 +163,8 @@ async fn call(login: &Login<'_>, method: &str, params: &[&str]) -> Result<Value,
     )
 }
 
-/// Adresses à essayer : celle donnée si elle vise déjà un point XML-RPC, sinon
-/// les points habituels sous elle.
+/// Addresses to try: the given one if it already targets an XML-RPC endpoint, otherwise
+/// the usual endpoints under it.
 fn candidates(base: &url::Url) -> Vec<url::Url> {
     let path = base.path().trim_end_matches('/');
     let last = path.rsplit('/').next().unwrap_or("");
@@ -206,7 +206,7 @@ fn escape(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// Corps d'un `methodCall` dont tous les paramètres sont des chaînes.
+/// Body of a `methodCall` whose parameters are all strings.
 fn request(method: &str, params: &[&str]) -> String {
     let mut xml = format!(
         "<?xml version=\"1.0\"?><methodCall><methodName>{}</methodName><params>",
@@ -269,10 +269,10 @@ where
         .filter(move |c| c.is_element() && c.tag_name().name() == name)
 }
 
-/// Lit un nœud `<value>`.
+/// Reads a `<value>` node.
 fn value(node: roxmltree::Node<'_, '_>) -> Value {
     let Some(typed) = node.children().find(|c| c.is_element()) else {
-        // Sans balise de type, la valeur est une chaîne.
+        // Without a type tag, the value is a string.
         return Value::Str(node.text().unwrap_or("").to_owned());
     };
     let text = typed.text().unwrap_or("").trim();
@@ -329,7 +329,7 @@ fn torrent(row: &[Value]) -> Option<(Torrent, u64)> {
         },
         down_bps: row[4].uint(),
         up_bps: row[5].uint(),
-        // rTorrent compte le ratio en millièmes.
+        // rTorrent counts the ratio in thousandths.
         ratio: row[6].int().max(0) as f64 / 1000.0,
         published: false,
         state,
@@ -346,7 +346,7 @@ fn details(
     files: &Value,
     trackers: &Value,
 ) -> Details {
-    // Fichier unique : rTorrent donne son seul nom, sans le dossier.
+    // Single file: rTorrent gives only its name, without the folder.
     let files = files
         .items()
         .iter()
@@ -369,15 +369,15 @@ fn details(
             .items()
             .iter()
             .filter_map(|row| row.items().first().map(Value::text))
-            // rTorrent ajoute ses pseudo-trackers « dht:// ».
+            // rTorrent adds its "dht://" pseudo-trackers.
             .filter(|u| !u.starts_with("dht://"))
             .collect(),
         files,
     }
 }
 
-/// `global` : débits de réception et d'envoi, puis totaux reçus et envoyés
-/// depuis le démarrage de rTorrent.
+/// `global`: download and upload speeds, then totals downloaded and uploaded
+/// since rTorrent started.
 fn status(list: &Value, global: [u64; 4]) -> Status {
     let mut free = None;
     let mut torrents: Vec<Torrent> = list
@@ -385,7 +385,7 @@ fn status(list: &Value, global: [u64; 4]) -> Status {
         .iter()
         .filter_map(|row| torrent(row.items()))
         .map(|(t, disk)| {
-            // rTorrent ne donne la place libre que par torrent (celle de son disque).
+            // rTorrent only gives free space per torrent (that of its disk).
             if disk > 0 {
                 free = Some(free.map_or(disk, |f: u64| f.max(disk)));
             }
@@ -409,12 +409,12 @@ fn status(list: &Value, global: [u64; 4]) -> Status {
 mod tests {
     use super::*;
 
-    // Réponse relevée contre rTorrent 0.16.28 (ruTorrent, plugin httprpc, Docker).
+    // Response surveyed against rTorrent 0.16.28 (ruTorrent, httprpc plugin, Docker).
     const MULTICALL: &str = r#"<?xml version="1.0"?><methodResponse><params><param><value><array><data><value><array><data><value><string>DD8255ECDC7CA55FB0BBF81323D87062DB1F6D1C</string></value><value><string>Big Buck Bunny</string></value><value><i8>276445467</i8></value><value><i8>96206848</i8></value><value><i8>32524839</i8></value><value><i8>0</i8></value><value><i8>0</i8></value><value><i8>1</i8></value><value><i8>1</i8></value><value><i8>0</i8></value><value><i8>0</i8></value><value><string></string></value><value><i8>88663457792</i8></value></data></array></value></data></array></value></param></params></methodResponse>"#;
 
-    /// Contre une vraie seedbox (rTorrent direct ou ruTorrent) :
+    /// Against a real seedbox (direct rTorrent or ruTorrent):
     /// `RT_URL=http://127.0.0.1:8080/ RT_USER=… RT_PASS=… cargo test -p veldrad live_rtorrent -- --ignored --nocapture`
-    /// Avec `RT_MAGNET=magnet:?…`, le magnet est aussi envoyé.
+    /// With `RT_MAGNET=magnet:?...`, the magnet is also sent.
     #[test]
     #[ignore]
     fn live_rtorrent() {
@@ -436,11 +436,11 @@ mod tests {
                 rt.block_on(run(&login, Ask::Add(&magnet))),
                 Ok(Answer::Added)
             ));
-            println!("magnet envoyé par {:?}", session());
+            println!("magnet sent by {:?}", session());
         }
         match rt.block_on(run(&login, Ask::Status)) {
             Ok(Answer::Status(st)) => {
-                println!("OK par {:?}, {} torrents", session(), st.torrents.len());
+                println!("OK by {:?}, {} torrents", session(), st.torrents.len());
                 for t in &st.torrents {
                     println!("  {t:?}");
                 }
@@ -487,7 +487,7 @@ mod tests {
     #[test]
     fn multicall_is_read() {
         let Outcome::Reply(list) = parse(MULTICALL) else {
-            panic!("réponse non lue");
+            panic!("response not read");
         };
         let st = status(&list, [100, 20, 4000, 2000]);
         let t = &st.torrents[0];

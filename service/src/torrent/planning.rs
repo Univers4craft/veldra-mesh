@@ -1,9 +1,9 @@
-//! Planning de vitesse (Réglages > Téléchargements) : chaque minute, le
-//! moteur reprend les limites en vigueur à l'heure locale du PC. Les
-//! torrents ne sont ni arrêtés ni relancés : seules les limites changent.
+//! Speed schedule (Settings > Downloads): every minute, the
+//! engine picks up the limits in force at the PC's local time. The
+//! torrents are neither stopped nor restarted: only the limits change.
 //!
-//! Sur un relais (serveur), le planning est ignoré : l'application n'y
-//! règle que la limite d'envoi, toujours appliquée telle quelle.
+//! On a relay (server), the schedule is ignored: the application only
+//! sets the upload limit there, always applied as is.
 
 use std::sync::{Arc, RwLock};
 use std::thread;
@@ -15,7 +15,7 @@ use veldra_core::speed_schedule::ActiveLimits;
 
 use super::Engine;
 
-/// Limites en vigueur maintenant, heure locale.
+/// Limits in force now, local time.
 pub fn limits_now(settings: &Settings) -> ActiveLimits {
     if crate::relay::active() {
         return ActiveLimits {
@@ -28,7 +28,7 @@ pub fn limits_now(settings: &Settings) -> ActiveLimits {
     settings.limits_at(now.weekday().num_days_from_monday(), now.hour())
 }
 
-/// Réévalue la limite au début de chaque minute.
+/// Re-evaluates the limit at the start of each minute.
 pub fn start(engine: Engine, settings: Arc<RwLock<Settings>>) {
     let _ = thread::Builder::new()
         .name("planning-vitesse".into())

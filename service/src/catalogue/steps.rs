@@ -1,8 +1,8 @@
-//! Avancement d'une recherche du catalogue, étape par étape : pendant
-//! « Charger plus », l'interface montre ce que le service est en train de
-//! faire (voir `Catalogue::search`). L'interface donne un numéro de suivi
-//! avec sa recherche, puis lit `GET /v1/catalogue/etape/<numéro>` (file
-//! rapide de l'API : répond même quand les lectures longues sont occupées).
+//! Progress of a catalogue search, step by step: during
+//! "Load more", the interface shows what the service is doing
+//! (see `Catalogue::search`). The interface gives a tracking number
+//! with its search, then reads `GET /v1/catalogue/etape/<number>` (fast
+//! API queue: answers even when the long reads are busy).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -11,25 +11,25 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-/// Étapes de `Catalogue::search`, dans l'ordre.
+/// Steps of `Catalogue::search`, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    /// Compteurs par catégorie : la première lecture qui écarte les
-    /// torrents morts et les doublons.
+    /// Counters per category: the first read, which discards dead
+    /// torrents and duplicates.
     Filters = 0,
-    /// Compteurs par genre et nombre total de fiches.
+    /// Counters per genre and total number of listings.
     Counters = 1,
-    /// Partageurs douteux mis après tous les autres.
+    /// Dubious sharers put after all the others.
     Sharers = 2,
-    /// Lecture des fiches de la page.
+    /// Reading the listings of the page.
     Page = 3,
 }
 
-/// Nombre d'étapes côté service (l'interface ajoute les affiches).
+/// Number of steps on the service side (the interface adds the posters).
 pub const STEPS: usize = 4;
-/// Suivis gardés au plus (une recherche à la fois en pratique).
+/// Trackers kept at most (one search at a time in practice).
 const MAX_TRACKED: usize = 32;
-/// Un suivi fini reste lisible un moment, puis il est oublié.
+/// A finished tracker stays readable for a while, then it is forgotten.
 const KEEP: Duration = Duration::from_secs(60);
 
 struct Tracked {
@@ -41,55 +41,55 @@ struct Tracked {
 
 static TRACKED: Mutex<Option<HashMap<String, Tracked>>> = Mutex::new(None);
 
-/// Ménage du catalogue en arrière-plan (voir `Catalogue::tidy_plan`) :
-/// copies vérifiées et copies à vérifier. L'interface l'affiche pendant
-/// une recherche lente, qui en est souvent la cause.
+/// Background tidying of the catalogue (see `Catalogue::tidy_plan`):
+/// copies checked and copies to check. The interface shows it during
+/// a slow search, which it is often the cause of.
 static CLEANUP_DONE: AtomicUsize = AtomicUsize::new(0);
 static MENAGE_TOTAL: AtomicUsize = AtomicUsize::new(0);
 
-/// Début du ménage : `total` copies à vérifier.
+/// Start of the tidying: `total` copies to check.
 pub fn menage_debut(total: usize) {
     CLEANUP_DONE.store(0, Ordering::Relaxed);
     MENAGE_TOTAL.store(total, Ordering::Relaxed);
 }
 
-/// `n` copies de plus vérifiées.
+/// `n` more copies checked.
 pub fn cleanup_progress(n: usize) {
     CLEANUP_DONE.fetch_add(n, Ordering::Relaxed);
 }
 
-/// Fin du ménage (fini ou arrêté).
+/// End of the tidying (finished or stopped).
 pub fn menage_fin() {
     MENAGE_TOTAL.store(0, Ordering::Relaxed);
 }
 
-/// Ménage en cours : (copies vérifiées, copies à vérifier).
+/// Tidying in progress: (copies checked, copies to check).
 pub fn menage() -> Option<(usize, usize)> {
     let total = MENAGE_TOTAL.load(Ordering::Relaxed);
     let done = CLEANUP_DONE.load(Ordering::Relaxed).min(total);
     (total > 0 && done < total).then_some((done, total))
 }
 
-/// Ce que l'interface lit.
+/// What the interface reads.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Progress {
-    /// Étape en cours (0 à 3), ou 4 quand la recherche est finie.
+    /// Current step (0 to 3), or 4 when the search is finished.
     #[serde(rename = "etape")]
     pub step: usize,
-    /// Durée de chaque étape finie, en millisecondes.
+    /// Duration of each finished step, in milliseconds.
     #[serde(rename = "durees_ms")]
     pub durations_ms: Vec<u64>,
     #[serde(rename = "fini")]
     pub finished: bool,
 }
 
-/// Numéro de suivi accepté : court, lettres et chiffres seulement.
+/// Accepted tracking number: short, letters and digits only.
 pub fn valid(id: &str) -> bool {
     (1..=32).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// Suivi d'une recherche : chaque `passe` termine l'étape en cours. Sans
-/// numéro (ou numéro invalide), rien n'est noté.
+/// Tracking of a search: each `passe` finishes the current step. Without a
+/// number (or an invalid number), nothing is recorded.
 pub struct StepTracker(Option<String>);
 
 impl StepTracker {
@@ -100,7 +100,7 @@ impl StepTracker {
             let map = guard.get_or_insert_with(HashMap::new);
             map.retain(|_, s| s.finished.is_none_or(|at| at.elapsed() < KEEP));
             if map.len() >= MAX_TRACKED {
-                // Le plus ancien laisse sa place.
+                // The oldest gives up its place.
                 if let Some(old) = map
                     .iter()
                     .min_by_key(|(_, s)| s.debut)
@@ -123,7 +123,7 @@ impl StepTracker {
         Self(id)
     }
 
-    /// L'étape en cours est finie, `suivante` commence.
+    /// The current step is finished, `suivante` begins.
     pub fn passed(&self, next: Step) {
         self.with(|s| {
             while s.durations_ms.len() < next as usize {
@@ -144,7 +144,7 @@ impl StepTracker {
 }
 
 impl Drop for StepTracker {
-    /// Recherche finie (ou en erreur) : la dernière étape est close.
+    /// Search finished (or in error): the last step is closed.
     fn drop(&mut self) {
         self.with(|s| {
             if s.finished.is_none() {
@@ -159,7 +159,7 @@ fn ms(d: Duration) -> u64 {
     u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Avancement d'un suivi, `None` s'il est inconnu (pas encore arrivé, ou oublié).
+/// Progress of a tracker, `None` if it is unknown (not yet arrived, or forgotten).
 pub fn lire(id: &str) -> Option<Progress> {
     let guard = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
     let s = guard.as_ref()?.get(id)?;
@@ -180,7 +180,7 @@ mod tests {
         let step_tracker = StepTracker::new(Some("essai1"));
         assert_eq!(lire("essai1").unwrap().step, 0);
         step_tracker.passed(Step::Counters);
-        step_tracker.passed(Step::Page); // Partageurs sautée (aucun douteux)
+        step_tracker.passed(Step::Page); // Sharers skipped (none dubious)
         let a = lire("essai1").unwrap();
         assert_eq!(a.step, 3);
         assert_eq!(a.durations_ms.len(), 3);

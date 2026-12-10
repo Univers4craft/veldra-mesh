@@ -1,7 +1,7 @@
-//! Serveur de l'API locale (voir `veldra_core::local_api`).
+//! Local API server (see `veldra_core::local_api`).
 //!
-//! Chaque route reçoit et renvoie du JSON. Les erreurs renvoient
-//! `{"error": "message lisible"}` avec un code HTTP 4xx/5xx.
+//! Each route receives and returns JSON. Errors return
+//! `{"error": "readable message"}` with an HTTP 4xx/5xx code.
 
 use std::io::Read;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -20,50 +20,50 @@ use crate::node::SharedStatus;
 use crate::shares::Shares;
 use crate::torrent::Engine;
 
-/// Taille maximale d'un corps de requête.
+/// Maximum size of a request body.
 const MAX_BODY: u64 = 64 * 1024;
 
 pub struct Services {
     pub status: SharedStatus,
     pub catalogue: Arc<Mutex<Catalogue>>,
-    /// Lectures de l'interface, sans attendre les écritures.
+    /// Interface reads, without waiting for writes.
     pub readers: crate::catalogue::Readers,
     pub engine: Engine,
     pub settings: Arc<RwLock<Settings>>,
     pub importer: Importer,
     pub shares: Shares,
-    /// Réveille la recherche d'infos TMDB (clé enregistrée, par exemple).
+    /// Wakes the TMDB info search (key saved, for example).
     pub wake_enrich: Arc<tokio::sync::Notify>,
-    /// Réveille les autres sources d'infos (musique, livres, jeux, TV).
+    /// Wakes the other info sources (music, books, games, TV).
     pub wake_meta: Arc<tokio::sync::Notify>,
-    /// Pseudos réservés sur le réseau.
+    /// Nicknames reserved on the network.
     pub pseudos: Arc<crate::pseudos::Pseudos>,
     pub proposals: Arc<crate::proposals::Proposals>,
     pub messaging: Arc<crate::messaging::Messaging>,
     pub updater: Arc<crate::update::Updater>,
-    /// Lettres au créateur gardées et repassées par ce PC.
+    /// Letters to the creator kept and passed on by this PC.
     pub creator_mail: Arc<crate::creator_mail::CreatorMail>,
     pub calendar: Arc<crate::calendar::Calendar>,
     pub maker: crate::torrent_maker::Maker,
     pub peers: crate::peers::PeerList,
     pub shop: Arc<crate::shop::Shop>,
-    /// Notifications, suivi de séries, objectifs, doublons et demandes.
+    /// Notifications, series tracking, goals, duplicates and requests.
     pub home: Arc<crate::home::Home>,
-    /// API Torznab (Prowlarr, Sonarr, Radarr), avec sa propre clé.
+    /// Torznab API (Prowlarr, Sonarr, Radarr), with its own key.
     pub torznab: Arc<crate::torznab::Torznab>,
-    /// Clé de partage : signe les notes et avis laissés sur les fiches.
+    /// Share key: signs the ratings and reviews left on listings.
     pub review_key: Arc<veldra_core::Identity>,
     pub rt: tokio::runtime::Handle,
 }
 
 pub(crate) type Reply = Result<serde_json::Value, (u16, String)>;
 
-/// Ouvre l'API. Échoue si le port est pris, c'est-à-dire si un autre service
-/// Veldra tourne déjà.
+/// Opens the API. Fails if the port is taken, that is, if another Veldra
+/// service is already running.
 pub fn bind() -> std::io::Result<Server> {
-    // Un service qui écoute déjà sur 127.0.0.1 seulement (ancienne version)
-    // n'empêche pas toujours d'écouter sur 0.0.0.0 (Windows) : on vérifie
-    // d'abord que personne ne répond sur ce PC.
+    // A service already listening on 127.0.0.1 only (old version)
+    // does not always prevent listening on 0.0.0.0 (Windows): we first check
+    // that nobody answers on this PC.
     let taken = std::net::TcpStream::connect_timeout(
         &std::net::SocketAddr::V4(local_api::address()),
         std::time::Duration::from_millis(500),
@@ -78,7 +78,7 @@ pub fn bind() -> std::io::Result<Server> {
     Server::http(local_api::listen_address()).map_err(std::io::Error::other)
 }
 
-/// Demande venue d'une autre machine que ce PC.
+/// Request coming from a machine other than this PC.
 fn from_elsewhere(request: &Request) -> bool {
     request.remote_addr().is_none_or(|a| {
         let ip = match a.ip() {
@@ -89,10 +89,10 @@ fn from_elsewhere(request: &Request) -> bool {
     })
 }
 
-/// Demande venue d'ailleurs : seule la recherche Torznab est servie, et
-/// seulement si l'accès au réseau local est ouvert et l'adresse privée. Tout
-/// le reste (jeton de l'application ou non) est refusé : l'API privée ne
-/// sort jamais de ce PC.
+/// Request coming from elsewhere: only the Torznab search is served, and
+/// only if local network access is open and the address is private. Everything
+/// else (application token or not) is refused: the private API
+/// never leaves this PC.
 fn outside_allowed(request: &Request, ready: Option<&Services>) -> bool {
     let Some(services) = ready else {
         return false;
@@ -103,57 +103,57 @@ fn outside_allowed(request: &Request, ready: Option<&Services>) -> bool {
             .is_some_and(|a| services.torznab.accepts(a.ip()))
 }
 
-/// Files de demandes, chacune avec ses propres fils : une demande longue
-/// (liste du catalogue, attente du réseau ou du disque) ne peut jamais
-/// occuper les fils des petites demandes de l'interface (ouvrir une fiche,
-/// les réglages), qui restent toujours libres.
+/// Request queues, each with its own threads: a long request
+/// (catalogue list, waiting for the network or the disk) can never
+/// occupy the threads of the interface's small requests (opening a listing,
+/// the settings), which always stay free.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
-    /// Petites demandes de l'interface : réponse en quelques millisecondes.
+    /// Small interface requests: answer in a few milliseconds.
     Quick,
-    /// Lectures longues du catalogue (liste, compteurs, statistiques).
+    /// Long catalogue reads (list, counters, statistics).
     Catalogue,
-    /// Demandes qui attendent un autre PC, un serveur ou le disque.
+    /// Requests that wait for another PC, a server or the disk.
     Waiting,
-    /// Vignettes du catalogue : des dizaines d'un coup par grille.
+    /// Catalogue thumbnails: dozens at once per grid.
     Images,
-    /// « Voir la bande-annonce » : une question à TMDB, quelques secondes.
-    /// File à part : un clic répond même quand les demandes longues
-    /// (recherche chez les autres Veldra, serveur…) remplissent la leur.
+    /// "Watch trailer": a question to TMDB, a few seconds.
+    /// Separate queue: a click answers even when the long requests
+    /// (search at the other Veldra instances, server…) fill theirs.
     Trailer,
 }
 
-/// Fils de chaque file.
+/// Threads of each queue.
 const QUICK_WORKERS: usize = 8;
 const CATALOGUE_WORKERS: usize = 3;
 const WAITING_WORKERS: usize = 6;
 const IMAGE_WORKERS: usize = 4;
 const TRAILER_WORKERS: usize = 2;
-/// Demandes en attente dans une file au-delà desquelles on répond tout de
-/// suite « occupé » : sinon l'interface, qui redemande, empile des milliers
-/// de connexions sans réponse jusqu'à épuiser les fichiers ouverts.
+/// Requests waiting in a queue beyond which we answer "busy" right
+/// away: otherwise the interface, which asks again, piles up thousands
+/// of unanswered connections until the open files run out.
 const MAX_PENDING: usize = 64;
-/// Fils qui reçoivent les demandes : ils répondent eux-mêmes à « tu es
-/// là ? » (`/v1/status`) et passent le reste à la file qui convient.
+/// Threads that receive the requests: they answer "are you
+/// there?" themselves (`/v1/status`) and pass the rest to the suitable queue.
 const FRONT: usize = 2;
 
-/// Chiffres de l'onglet « Scan » (voir `StatsMemo`).
+/// Figures of the "Scan" tab (see `StatsMemo`).
 static SCAN_STATS: crate::catalogue::StatsMemo = crate::catalogue::StatsMemo::new();
 
-/// File d'une demande, d'après son adresse.
+/// Queue of a request, from its address.
 fn kind(method: &Method, url: &str) -> Kind {
     let path = url.split('?').next().unwrap_or(url);
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
-    // Recherches de Sonarr, Radarr ou Prowlarr : lectures longues.
+    // Searches from Sonarr, Radarr or Prowlarr: long reads.
     if crate::torznab::Torznab::handles(url) {
         return Kind::Catalogue;
     }
     match parts.as_slice() {
-        // Lectures longues, ou attente du verrou d'écriture du catalogue
-        // (tenu par l'import et les sources d'infos).
+        // Long reads, or waiting for the catalogue write lock
+        // (held by the import and the info sources).
         ["v1", "catalogue", "search" | "sources" | "proposals" | "import" | "enrich"]
         | ["v1", "catalogue", "masques", ..]
-        // Rescan complet : l'avancement se compte sur toute la base.
+        // Full rescan: progress is counted over the whole database.
         | ["v1", "catalogue", "rescan", ..]
         | ["v1", "doublons", ..] => Kind::Catalogue,
         ["v1", "catalogue", "bande-annonce", ..] => Kind::Trailer,
@@ -175,10 +175,10 @@ fn kind(method: &Method, url: &str) -> Kind {
     }
 }
 
-/// Ouvre l'API tout de suite, avant que le reste du service soit prêt : le
-/// démarrage (moteur torrent, partages) peut prendre plusieurs minutes, et
-/// une demande sans réponse ferait croire le service planté. En attendant,
-/// chaque demande reçoit aussitôt « Le service démarre… » (503).
+/// Opens the API right away, before the rest of the service is ready: the
+/// startup (torrent engine, shares) can take several minutes, and
+/// an unanswered request would make the service look crashed. Meanwhile,
+/// each request immediately receives a "service is starting" answer (503).
 pub fn serve_early(server: Server, token: String) -> Starting {
     use std::sync::mpsc;
     let server = Arc::new(server);
@@ -232,8 +232,8 @@ pub fn serve_early(server: Server, token: String) -> Starting {
                     let _ = request.respond(Response::empty(403));
                     continue;
                 }
-                // Défi du client, même pendant le démarrage : il vérifie que
-                // c'est bien ce service qui écoute avant d'envoyer le jeton.
+                // Client challenge, even during startup: it checks that
+                // it is indeed this service listening before sending the token.
                 if request.url().starts_with(local_api::CHALLENGE_PATH) {
                     answer_challenge(request, &token);
                     continue;
@@ -267,16 +267,16 @@ pub fn serve_early(server: Server, token: String) -> Starting {
     Starting { ready, workers }
 }
 
-/// File de demandes : envoi vers ses fils et nombre en attente.
+/// Request queue: sending to its threads and number waiting.
 #[derive(Clone)]
 struct Lane {
     tx: std::sync::mpsc::Sender<Request>,
     pending: Arc<AtomicUsize>,
 }
 
-/// File pleine : « occupé » tout de suite, l'interface réessaiera.
+/// Full queue: "busy" right away, the interface will retry.
 fn busy_now(request: Request) {
-    let header = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let header = Header::from_bytes("Content-Type", "application/json").expect("valid header");
     let body = json!({ "error": "Le service est très occupé, réessaie dans un instant." });
     let _ = request.respond(
         Response::from_string(body.to_string())
@@ -285,14 +285,14 @@ fn busy_now(request: Request) {
     );
 }
 
-/// API ouverte, services en cours de démarrage.
+/// API open, services starting.
 pub struct Starting {
     ready: std::sync::Arc<std::sync::OnceLock<Services>>,
     workers: Vec<std::thread::JoinHandle<()>>,
 }
 
 impl Starting {
-    /// Le service est prêt : les demandes sont traitées pour de bon.
+    /// The service is ready: requests are processed for real.
     pub fn ready(self, services: Services) {
         let _ = self.ready.set(services);
         for worker in self.workers {
@@ -302,7 +302,7 @@ impl Starting {
 }
 
 fn answer_challenge(request: Request, token: &str) {
-    let header = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let header = Header::from_bytes("Content-Type", "application/json").expect("valid header");
     let response = match challenge_reply(request.url(), token) {
         Some(body) => Response::from_string(body),
         None => Response::from_string(json!({ "error": "Défi invalide." }).to_string())
@@ -311,7 +311,7 @@ fn answer_challenge(request: Request, token: &str) {
     let _ = request.respond(response.with_header(header));
 }
 
-/// Réponse JSON au défi de l'adresse `url` (`/v1/defi?n=…`).
+/// JSON answer to the challenge of address `url` (`/v1/defi?n=…`).
 fn challenge_reply(url: &str, token: &str) -> Option<String> {
     let nonce = url
         .strip_prefix(local_api::CHALLENGE_PATH)?
@@ -324,7 +324,7 @@ fn challenge_reply(url: &str, token: &str) -> Option<String> {
 }
 
 fn starting(request: Request) {
-    let header = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let header = Header::from_bytes("Content-Type", "application/json").expect("valid header");
     let body = json!({ "error": veldra_core::local_api::STARTING }).to_string();
     let _ = request.respond(
         Response::from_string(body)
@@ -334,7 +334,7 @@ fn starting(request: Request) {
 }
 
 fn answer(mut request: Request, expected: &str, services: &Services) {
-    // Torznab : pas de jeton de l'application, mais sa propre clé (`apikey`).
+    // Torznab: no application token, but its own key (`apikey`).
     if crate::torznab::Torznab::handles(request.url()) {
         services.torznab.answer(request);
         return;
@@ -343,7 +343,7 @@ fn answer(mut request: Request, expected: &str, services: &Services) {
         .headers()
         .iter()
         .any(|h| h.field.equiv("Authorization") && constant_time_eq(h.value.as_str(), expected));
-    // Lecture d'un fichier téléchargé : octets bruts, par morceaux.
+    // Reading a downloaded file: raw bytes, in chunks.
     if authorized {
         if let Some(response) = crate::torrent::files::answer_raw(&services.engine, &request) {
             let _ = request.respond(response);
@@ -367,17 +367,17 @@ fn answer(mut request: Request, expected: &str, services: &Services) {
         Err((code, message)) => (code, json!({ "error": message })),
     };
     let json_header =
-        Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+        Header::from_bytes("Content-Type", "application/json").expect("valid header");
     let response = Response::from_string(body.to_string())
         .with_status_code(code)
         .with_header(json_header);
-    // Une réponse perdue (client parti) n'est pas une erreur du service.
+    // A lost answer (client gone) is not a service error.
     let _ = request.respond(response);
 }
 
-/// Octets bruts (fichier d'un fond de la Boutique), jamais interprétés.
+/// Raw bytes (file of a Shop wallpaper), never interpreted.
 fn raw_response(mime: &str, bytes: Vec<u8>) -> Response<std::io::Cursor<Vec<u8>>> {
-    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("en-tête valide");
+    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("valid header");
     let mime = if mime.is_empty() {
         "application/octet-stream"
     } else {
@@ -493,7 +493,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let found = s.readers.heavy().search(&q).map_err(busy)?;
             to_json(found)
         }
-        // Avancement d'une recherche en cours (« Charger plus ») : file rapide.
+        // Progress of a search under way ("Load more"): fast queue.
         (Method::Get, ["v1", "catalogue", "etape", id]) => {
             if !crate::catalogue::steps::valid(id) {
                 return Err((400, "Numéro de suivi invalide.".into()));
@@ -502,13 +502,13 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 Some(a) => to_json(a)?,
                 None => serde_json::json!({ "etape": null }),
             };
-            // Ménage en cours : souvent la cause d'une recherche lente.
+            // Cleanup in progress: often the cause of a slow search.
             if let Some((done, total)) = crate::catalogue::steps::menage() {
                 reply["menage"] = serde_json::json!({ "fait": done, "total": total });
             }
             Ok(reply)
         }
-        // Peu de résultats ici : la question part chez les autres Veldra.
+        // Few results here: the query goes to the other Veldra instances.
         (Method::Post, ["v1", "catalogue", "recherche-distante"]) => {
             #[derive(serde::Deserialize)]
             struct Ask {
@@ -526,11 +526,11 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             to_json(outcome)
         }
         (Method::Get, ["v1", "catalogue", "fiche", id]) => {
-            // Fiche refaite depuis l'affichage de la liste : sa nouvelle version.
+            // Listing redone since the list was displayed: its new version.
             let id = &s.readers.get().current_id(id).map_err(internal)?;
             hidden_adult(s, id)?;
             let detail = s.readers.get().get(id).map_err(internal)?;
-            // Date d'ouverture : seulement si l'écriture est libre.
+            // Opening date: only if writing is free.
             if let Ok(cat) = s.catalogue.try_lock() {
                 cat.mark_opened(id);
             }
@@ -539,11 +539,11 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 None => Err((404, "Fiche introuvable.".into())),
             }
         }
-        // « Vérifier » sur la fiche : relève tout de suite ses torrents sur le
-        // DHT. Toujours aucune source : la fiche quitte le catalogue (voir
+        // "Check" on the listing: immediately re-polls its torrents on the
+        // DHT. Still no source: the listing leaves the catalogue (see
         // `catalogue::health`).
-        // Avec `"auto": true` (fiche ouverte sans aucun relevé), c'est un
-        // relevé ordinaire : un résultat vide ne la retire pas tout de suite.
+        // With `"auto": true` (listing opened with no poll at all), it is an
+        // ordinary poll: an empty result does not remove it right away.
         (Method::Post, ["v1", "catalogue", "fiche", id, "sante"]) => {
             #[derive(serde::Deserialize, Default)]
             struct Recheck {
@@ -608,13 +608,13 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 "hidden": reader.is_hidden(id).map_err(internal)?,
             }))
         }
-        // Même fichier publié plusieurs fois : toutes ses copies.
+        // Same file published several times: all its copies.
         (Method::Get, ["v1", "catalogue", "fiche", id, "copies"]) => {
             let id = &s.readers.get().current_id(id).map_err(internal)?;
             hidden_adult(s, id)?;
             to_json(s.readers.get().copies_of(id).map_err(internal)?)
         }
-        // Salon de discussion de la fiche (voir `messaging::fiches`).
+        // Discussion room of the listing (see `messaging::fiches`).
         (method @ (Method::Get | Method::Post), ["v1", "catalogue", "fiche", id, "salon"]) => {
             let id = &s.readers.get().current_id(id).map_err(internal)?;
             hidden_adult(s, id)?;
@@ -674,22 +674,22 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         }
         (Method::Get, ["v1", "catalogue", "sources"]) => {
             let counts = s.readers.heavy().origin_counts().map_err(busy)?;
-            // Total avant le rangement par source : chaque fiche une fois.
+            // Total before sorting by source: each listing once.
             let total: u64 = counts.iter().map(|(_, n)| u64::from(*n)).sum();
             let mut counts: serde_json::Map<String, serde_json::Value> =
                 counts.into_iter().map(|(k, v)| (k, json!(v))).collect();
-            // Les fiches d'un dossier sont rangées avec les partages (origine
-            // « moi ») : on les rend à leur source pour le compteur.
+            // The listings of a folder are filed with the shares (origin
+            // "me"): we give them back to their source for the counter.
             let sources = s.settings.read().map_err(internal)?.sources.clone();
-            // Compte propre à chaque dossier depuis sa dernière lecture complète.
+            // Count specific to each folder since its last full read.
             let status = s.importer.status();
             for c in sources.custom.iter().filter(|c| c.kind == "dossier") {
-                // Pas encore compté : null (« comptage en cours »), jamais le
-                // total de tous les dossiers.
+                // Not counted yet: null ("count in progress"), never the
+                // total of all folders.
                 counts.insert(c.id.clone(), json!(status.folder_counts.get(&c.id)));
             }
             let used = catalogue_bytes();
-            // Fiches cachées parce que leur torrent est mort (voir `sante`).
+            // Listings hidden because their torrent is dead (see `sante`).
             let hidden_dead = s.readers.heavy().hidden_count().unwrap_or(0);
             Ok(
                 json!({ "import": s.importer.status(), "counts": counts, "total": total, "used_bytes": used, "max_mb": cache_ceiling(used), "hidden_dead": hidden_dead }),
@@ -698,7 +698,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         (Method::Post, ["v1", "catalogue", "import"]) => {
             #[derive(Default, Deserialize)]
             struct Ask {
-                /// Une seule source (« src3 ») : bouton Actualiser d'un dossier.
+                /// A single source ("src3"): Refresh button of a folder.
                 source: Option<String>,
             }
             let ask: Ask = body(request).unwrap_or_default();
@@ -770,8 +770,8 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let ask: Ask = body(request)?;
             to_json(crate::torrent::existing::guess(&ask.path))
         }
-        // Sous-dossiers d'un dossier : l'interface propose alors un torrent
-        // par sous-dossier.
+        // Subfolders of a folder: the interface then offers one torrent
+        // per subfolder.
         (Method::Post, ["v1", "shares", "sous-dossiers"]) => {
             #[derive(serde::Deserialize)]
             struct Ask {
@@ -785,13 +785,13 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .count();
             Ok(json!({ "folders": folders }))
         }
-        // Ajouter un partage : les éléments du dossier, leur type et les
-        // .torrent qu'il contient déjà.
+        // Add a share: the folder's items, their type and the
+        // .torrent files it already contains.
         (Method::Post, ["v1", "shares", "analyse"]) => {
             #[derive(serde::Deserialize)]
             struct Ask {
                 path: std::path::PathBuf,
-                /// Première demande : une analyse finie est refaite.
+                /// First request: a finished analysis is redone.
                 #[serde(default)]
                 fresh: bool,
             }
@@ -800,7 +800,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .ok_or((400, "Ce dossier est illisible.".to_string()))?;
             to_json(analysis)
         }
-        // L'élément de chaque .torrent ajouté (ou celui choisi à la main).
+        // The item of each added .torrent (or the one chosen by hand).
         (Method::Post, ["v1", "shares", "associer"]) => {
             #[derive(serde::Deserialize)]
             struct Torrent {
@@ -824,7 +824,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .collect();
             to_json(crate::pick::associate(&ask.path, &items, &torrents))
         }
-        // Un .torrent choisi à la main : l'interface refuse un torrent privé.
+        // A .torrent chosen by hand: the interface refuses a private torrent.
         (Method::Post, ["v1", "shares", "torrent-prive"]) => {
             #[derive(serde::Deserialize)]
             struct Ask {
@@ -834,15 +834,15 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             Ok(json!({ "private": crate::torrent::existing::file_is_private(&ask.path) }))
         }
         (Method::Post, ["v1", "restart"]) => {
-            // Le démarrage automatique (systemd) ou le client relance le
-            // service, qui relit alors ses ports.
+            // The automatic startup (systemd) or the client restarts the
+            // service, which then re-reads its ports.
             std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(300));
                 std::process::exit(75);
             });
             Ok(json!({}))
         }
-        // Arrêt voulu (`veldrad stop`), une fois systemd prévenu.
+        // Intended stop (`veldrad stop`), once systemd has been notified.
         (Method::Post, ["v1", "arret"]) => {
             std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(300));
@@ -851,7 +851,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             Ok(json!({}))
         }
         (Method::Get, ["v1", "scan"]) => {
-            // Lecture longue : jamais sur les connexions des fiches.
+            // Long read: never on the listing connections.
             let stats = SCAN_STATS
                 .get(|| s.readers.heavy().scan_stats())
                 .map_err(busy)?;
@@ -932,7 +932,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             s.updater
                 .set_choice(source, chosen.auto)
                 .map_err(internal)?;
-            // Nouvelle source : on la consulte tout de suite.
+            // New source: we query it right away.
             if source.is_some_and(|x| x != crate::update::source::Source::Aucune) {
                 crate::update::check_now(&s.rt, s.updater.clone(), s.peers.clone());
             }
@@ -968,7 +968,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
         (Method::Put, ["v1", "settings"]) => {
             let mut new = body::<Settings>(request)?.sanitized();
             let current = s.settings.read().map_err(internal)?.cache_limit_mb;
-            // On peut garder la valeur actuelle, mais pas dépasser ce que le disque permet.
+            // The current value may be kept, but not exceed what the disk allows.
             let ceiling = cache_ceiling(catalogue_bytes()).max(current);
             new.cache_limit_mb = new.cache_limit_mb.min(ceiling);
             update_settings(s, |set| *set = new)
@@ -1017,7 +1017,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .map_err(bad)?;
             Ok(json!({ "id": id }))
         }
-        // « Générer un .torrent » : à reposer tant que la réponse est « recherche ».
+        // "Generate a .torrent": to ask again as long as the answer is "recherche".
         (Method::Post, ["v1", "torrents", "fichier"]) => {
             #[derive(Deserialize)]
             struct Export {
@@ -1026,8 +1026,8 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let export: Export = body(request)?;
             to_json(s.engine.export_torrent(export.magnet.trim()))
         }
-        // « Voir les fichiers » d'une fiche : exécutables repérés avant tout
-        // téléchargement. À reposer tant que la réponse est « recherche ».
+        // "See files" of a listing: executables spotted before any
+        // download. To ask again as long as the answer is "recherche".
         (Method::Post, ["v1", "torrents", "contenu"]) => {
             #[derive(Deserialize)]
             struct Contents {
@@ -1036,7 +1036,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             let asked: Contents = body(request)?;
             to_json(s.engine.torrent_contents(asked.magnet.trim()))
         }
-        // Trackers ajoutés à la main (#62) : téléchargements et partages.
+        // Trackers added by hand (#62): downloads and shares.
         (Method::Get, ["v1", "torrents", id, "trackers"]) => {
             check_hash(id)?;
             to_json(s.engine.trackers(id).map_err(bad)?)
@@ -1063,8 +1063,8 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             check_hash(id)?;
             to_json(s.engine.check_trackers(id).map_err(bad)?)
         }
-        // Durée de partage d'un téléchargement : `{"days": 7}`,
-        // `{"until": …}` ou `{}` pour sans fin.
+        // Sharing duration of a download: `{"days": 7}`,
+        // `{"until": …}` or `{}` for endless.
         (Method::Post, ["v1", "torrents", id, "duree"]) => {
             check_hash(id)?;
             #[derive(Deserialize)]
@@ -1081,8 +1081,8 @@ fn route(request: &mut Request, s: &Services) -> Reply {
             s.engine.set_seed_time(id, limit).map_err(bad)?;
             Ok(json!({}))
         }
-        // Sous-titres OpenSubtitles (clé de l'utilisateur) : recherche par
-        // titre et langue, puis téléchargement d'un fichier choisi.
+        // OpenSubtitles subtitles (user's key): search by
+        // title and language, then download of a chosen file.
         (Method::Post, ["v1", "sous-titres", "recherche"]) => {
             #[derive(Deserialize)]
             struct Search {
@@ -1121,7 +1121,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
     }
 }
 
-/// Place prise sur le disque par le catalogue (base et journal SQLite).
+/// Space taken on disk by the catalogue (SQLite database and journal).
 fn catalogue_bytes() -> u64 {
     let dir = veldra_core::paths::data_dir();
     [
@@ -1135,7 +1135,7 @@ fn catalogue_bytes() -> u64 {
     .sum()
 }
 
-/// Plafond de l'espace réservé aux fiches selon le disque des données.
+/// Cap of the space reserved for listings according to the data disk.
 fn cache_ceiling(used: u64) -> u32 {
     let dir = veldra_core::paths::data_dir();
     let free = crate::torrent::disk::available(&dir).unwrap_or(0);
@@ -1153,8 +1153,8 @@ fn status(s: &Services) -> Reply {
     to_json(status)
 }
 
-/// Refuse une fiche de contenu X tant qu'il est masqué (lien d'une
-/// notification, d'un autre Veldra, d'un téléchargement…).
+/// Refuses an X-content listing while it is hidden (link from a
+/// notification, from another Veldra, from a download…).
 pub(crate) fn hidden_adult(s: &Services, id: &str) -> Result<(), (u16, String)> {
     let hide = s.settings.read().map_err(internal)?.hide_adult;
     if hide && s.readers.get().is_adult(id).map_err(internal)? {
@@ -1196,8 +1196,8 @@ fn update_settings(s: &Services, change: impl FnOnce(&mut Settings)) -> Reply {
     to_json(new)
 }
 
-/// Relance une source d'infos tout de suite (toutes sans `source`). Les
-/// fiches qu'elle n'avait pas trouvées sont cherchées à nouveau.
+/// Restarts an info source right away (all of them without `source`). The
+/// listings it had not found are searched again.
 fn relaunch(s: &Services, source: Option<&str>) -> Result<(), (u16, String)> {
     let (categories, prefix): (&[&str], &str) = match source {
         None => {
@@ -1233,7 +1233,7 @@ pub(crate) fn body<T: DeserializeOwned>(request: &mut Request) -> Result<T, (u16
     body_up_to(request, MAX_BODY)
 }
 
-/// Comme `body`, avec une autre taille maximale (messages avec pièce jointe).
+/// Like `body`, with another maximum size (messages with attachment).
 pub(crate) fn body_up_to<T: DeserializeOwned>(
     request: &mut Request,
     max: u64,
@@ -1251,8 +1251,8 @@ fn to_json<T: Serialize>(value: T) -> Reply {
     serde_json::to_value(value).map_err(internal)
 }
 
-/// Erreur d'une lecture longue du catalogue : coupée faute de temps, elle
-/// dit à l'interface de réessayer plutôt que « erreur interne ».
+/// Error of a long catalogue read: cut off for lack of time, it
+/// tells the interface to retry rather than "internal error".
 pub(crate) fn busy(e: rusqlite::Error) -> (u16, String) {
     if crate::catalogue::is_interrupted(&e) {
         (
@@ -1265,7 +1265,7 @@ pub(crate) fn busy(e: rusqlite::Error) -> (u16, String) {
 }
 
 pub(crate) fn internal<E: std::fmt::Display>(e: E) -> (u16, String) {
-    eprintln!("erreur interne : {e}");
+    eprintln!("internal error: {e}");
     (500, "Erreur interne du service.".into())
 }
 
@@ -1273,7 +1273,7 @@ fn bad(e: anyhow::Error) -> (u16, String) {
     (400, e.to_string())
 }
 
-/// Comparaison sans fuite de temps, pour ne pas laisser deviner le jeton.
+/// Comparison without timing leak, so as not to let the token be guessed.
 fn constant_time_eq(a: &str, b: &str) -> bool {
     a.len() == b.len()
         && a.bytes()
@@ -1282,7 +1282,7 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
             == 0
 }
 
-/// Empreinte de torrent : 40 caractères hexadécimaux.
+/// Torrent fingerprint: 40 hexadecimal characters.
 fn check_hash(hash: &str) -> Result<(), (u16, String)> {
     if hash.len() == 40 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
         Ok(())

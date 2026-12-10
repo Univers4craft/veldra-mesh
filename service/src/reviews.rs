@@ -1,7 +1,7 @@
-//! Routes de l'API locale pour les notes et avis d'une fiche
-//! (`/v1/catalogue/fiche/{id}/avis`). L'avis est signé ici, par la clé de
-//! partage de ce PC, puis transmis aux pairs avec le reste du catalogue
-//! (voir `catalogue::reviews` et `peers`).
+//! Local API routes for the ratings and reviews of a listing
+//! (`/v1/catalogue/fiche/{id}/avis`). The review is signed here, with the sharing
+//! key of this PC, then passed to peers along with the rest of the catalogue
+//! (see `catalogue::reviews` and `peers`).
 
 use serde::Deserialize;
 use serde_json::json;
@@ -19,7 +19,7 @@ struct Write {
     pseudo: String,
 }
 
-/// Réponse si l'adresse est une des nôtres, sinon `None`.
+/// Response if the address is one of ours, otherwise `None`.
 pub fn route(s: &Services, request: &mut Request, parts: &[&str]) -> Option<Reply> {
     let ["v1", "catalogue", "fiche", id, "avis"] = parts else {
         return None;
@@ -58,14 +58,14 @@ pub fn route(s: &Services, request: &mut Request, parts: &[&str]) -> Option<Repl
     Some(reply)
 }
 
-/// Signe et range l'avis (ou son retrait), puis renvoie les avis de la fiche.
+/// Signs and stores the review (or its revocation), then returns the listing's reviews.
 fn write(s: &Services, id: &str, rating: u8, text: String, pseudo: &str) -> Reply {
     let cat = s.catalogue.lock().map_err(internal)?;
     let Some(target) = cat.review_target(id).map_err(internal)? else {
         return Err((404, "Fiche introuvable.".into()));
     };
     let me = s.review_key.public_key_hex();
-    // Deux avis dans la même seconde : le second doit quand même remplacer.
+    // Two reviews in the same second: the second must still replace the first.
     let now = crate::import::text::now();
     let written_at = match cat.review_written_at(&target, &me).map_err(internal)? {
         Some(last) => now.max(last + 1),
@@ -90,7 +90,7 @@ fn write(s: &Services, id: &str, rating: u8, text: String, pseudo: &str) -> Repl
     .map_err(|e| (400, e.to_string()))?;
     cat.insert_review(&review, now, true)
         .map_err(|e| (400, e))?;
-    // Ma note pèse le plus sur la réputation du partageur.
+    // My rating weighs the most on the sharer's reputation.
     let _ = cat.refresh_reputation(now);
     let board = cat.reviews_of(id, &me).map_err(internal)?;
     Ok(json!(board))

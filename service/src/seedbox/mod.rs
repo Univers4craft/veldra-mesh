@@ -1,8 +1,8 @@
-//! Seedbox de l'utilisateur (qBittorrent WebUI, Transmission RPC, Deluge
-//! web, rTorrent XML-RPC ou ruTorrent) : état des torrents, débits, ratio et place libre, envoi d'un
-//! magnet, et publication au catalogue d'un torrent déjà sur la seedbox (voir
-//! `publish`). L'adresse et l'identifiant sont dans `seedbox.json` ; le mot de
-//! passe reste dans le trousseau du système, jamais dans un fichier.
+//! The user's seedbox (qBittorrent WebUI, Transmission RPC, Deluge
+//! web, rTorrent XML-RPC or ruTorrent): torrent state, speeds, ratio and free space, sending a
+//! magnet, and publishing to the catalog a torrent already on the seedbox (see
+//! `publish`). The address and the identifier are in `seedbox.json`; the
+//! password stays in the system keychain, never in a file.
 
 pub mod api;
 mod deluge;
@@ -28,51 +28,51 @@ pub enum Kind {
     Qbittorrent,
     Transmission,
     Deluge,
-    /// rTorrent, directement ou derrière ruTorrent.
+    /// rTorrent, directly or behind ruTorrent.
     Rtorrent,
 }
 
-/// Réglage enregistré (sans le mot de passe).
+/// Saved setting (without the password).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
     pub kind: Kind,
-    /// Adresse de l'interface web, par exemple `https://ma-seedbox.net:8080/qbittorrent/`.
+    /// Address of the web interface, for example `https://my-seedbox.net:8080/qbittorrent/`.
     pub url: String,
     #[serde(default)]
     pub username: String,
 }
 
-/// Un torrent de la seedbox, présenté de la même façon pour tous les logiciels.
+/// A seedbox torrent, presented the same way for all software.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Torrent {
     pub hash: String,
     pub name: String,
     pub size: u64,
-    /// De 0 à 1.
+    /// From 0 to 1.
     pub progress: f64,
     pub down_bps: u64,
     pub up_bps: u64,
     pub ratio: f64,
-    /// « telechargement », « partage », « pause », « verification », « attente » ou « erreur ».
+    /// "telechargement", "partage", "pause", "verification", "attente" or "erreur".
     pub state: &'static str,
-    /// Publié au catalogue de Veldra Mesh (rempli par l'API, pas par le logiciel).
+    /// Published to the Veldra Mesh catalog (filled by the API, not by the software).
     pub published: bool,
 }
 
-/// Ce qu'il faut pour publier un torrent de la seedbox : son contenu, ses
-/// trackers et s'il est privé.
+/// What is needed to publish a seedbox torrent: its content, its
+/// trackers and whether it is private.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Details {
     pub hash: String,
     pub name: String,
     pub size: u64,
-    /// De 0 à 1.
+    /// From 0 to 1.
     pub progress: f64,
-    /// `None` : le logiciel ne le dit pas (qBittorrent 4.x) ; les trackers
-    /// tranchent alors.
+    /// `None`: the software does not say (qBittorrent 4.x); the trackers
+    /// then decide.
     pub private: Option<bool>,
     pub trackers: Vec<String>,
-    /// Chemin (dans le torrent) et taille de chaque fichier.
+    /// Path (inside the torrent) and size of each file.
     pub files: Vec<(String, u64)>,
 }
 
@@ -83,17 +83,17 @@ pub struct Status {
     pub free_bytes: Option<u64>,
     pub uploaded: u64,
     pub downloaded: u64,
-    /// Ratio global : envoyé / reçu.
+    /// Global ratio: uploaded / downloaded.
     pub ratio: Option<f64>,
     pub torrents: Vec<Torrent>,
 }
 
-/// Jetons de session gardés entre deux appels (cookie ou identifiant RPC),
-/// un par cible : la seedbox, et le logiciel torrent de ce PC (« Où télécharger »).
+/// Session tokens kept between two calls (cookie or RPC identifier),
+/// one per target: the seedbox, and this PC's torrent software ("Where to download").
 static SESSION: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new());
 
 thread_local! {
-    /// Cible de l'appel en cours ; `block_on` exécute le pilote sur ce fil.
+    /// Target of the current call; `block_on` runs the driver on this thread.
     static SLOT: std::cell::Cell<&'static str> = const { std::cell::Cell::new(SEEDBOX_SLOT) };
 }
 
@@ -108,7 +108,7 @@ pub fn load() -> Option<Config> {
     serde_json::from_slice(&raw).ok()
 }
 
-/// Vérifie et nettoie l'adresse : http ou https, avec un nom d'hôte, finie par « / ».
+/// Verifies and cleans the address: http or https, with a host name, ending in "/".
 pub fn clean_url(raw: &str) -> Result<String, String> {
     let raw = raw.trim();
     let with_scheme = if raw.contains("://") {
@@ -167,7 +167,7 @@ fn reset_session() {
     reset_slot(SEEDBOX_SLOT);
 }
 
-/// Oublie le jeton de session d'une cible (adresse ou mot de passe changé).
+/// Forgets a target's session token (address or password changed).
 pub fn reset_slot(slot: &'static str) {
     SESSION
         .lock()
@@ -203,11 +203,11 @@ fn client() -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Ce qu'on demande à la seedbox.
+/// What we ask the seedbox.
 pub enum Ask<'a> {
     Status,
     Add(&'a str),
-    /// Contenu d'un torrent (son empreinte), pour le publier.
+    /// Content of a torrent (its fingerprint), to publish it.
     Details(&'a str),
 }
 
@@ -217,15 +217,15 @@ pub enum Answer {
     Details(Details),
 }
 
-/// Interroge la seedbox enregistrée (appel bloquant, hors de tokio).
+/// Queries the registered seedbox (blocking call, outside tokio).
 pub fn run(rt: &tokio::runtime::Handle, ask: Ask<'_>) -> Result<Answer, String> {
     let config = load().ok_or("Aucune seedbox n'est configurée.")?;
     let password = password()?;
     run_with(rt, SEEDBOX_SLOT, &config, &password, ask)
 }
 
-/// Interroge un logiciel torrent décrit par `config` (la seedbox ou un
-/// logiciel de ce PC) ; `slot` sépare les jetons de session des deux.
+/// Queries a torrent software described by `config` (the seedbox or a
+/// software on this PC); `slot` separates the session tokens of the two.
 pub fn run_with(
     rt: &tokio::runtime::Handle,
     slot: &'static str,
@@ -269,11 +269,11 @@ impl Login<'_> {
     }
 }
 
-/// Message lisible pour une erreur réseau.
+/// Readable message for a network error.
 fn net_error(e: reqwest::Error) -> String {
     let https = e.url().is_some_and(|u| u.scheme() == "https");
-    // La cause précise (certificat, connexion coupée…) n'est visible que dans
-    // la chaîne des erreurs sources.
+    // The precise cause (certificate, dropped connection...) is only visible in
+    // the chain of source errors.
     let detail = format!("{e:?}");
     net_message(
         &detail,
@@ -336,7 +336,7 @@ fn bad_login() -> String {
     "La seedbox refuse l'identifiant ou le mot de passe.".into()
 }
 
-/// Valide un lien magnet avant de l'envoyer.
+/// Validates a magnet link before sending it.
 pub fn check_magnet(magnet: &str) -> Result<(), String> {
     let ok = magnet.starts_with("magnet:?")
         && magnet.len() < 8192
@@ -348,7 +348,7 @@ pub fn check_magnet(magnet: &str) -> Result<(), String> {
     }
 }
 
-/// Empreinte v1 (40 caractères hexadécimaux), en minuscules.
+/// v1 fingerprint (40 hexadecimal characters), in lowercase.
 pub fn check_hash(hash: &str) -> Result<String, String> {
     let hash = hash.trim();
     if hash.len() == 40 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -382,7 +382,7 @@ mod tests {
 
     #[test]
     fn network_errors_are_explained() {
-        // Textes relevés contre qbittorrent-nox 5.3.1 (Docker).
+        // Texts surveyed against qbittorrent-nox 5.3.1 (Docker).
         let cert = "source: hyper_util::client::legacy::Error(Connect, Custom { kind: Other, error: Custom { kind: InvalidData, error: InvalidCertificate(Other(OtherError(CaUsedAsEndEntity))) } })";
         assert!(net_message(cert, true, false, true, false).contains("Certificat"));
         let http_on_https = "source: hyper_util::client::legacy::Error(SendRequest, hyper::Error(IncompleteMessage))";
@@ -393,7 +393,7 @@ mod tests {
         assert!(net_message("", false, false, false, false).contains("http:// ou https://"));
     }
 
-    /// Publication contre une vraie seedbox (Docker) :
+    /// Publication against a real seedbox (Docker):
     /// `SBX_KIND=qbittorrent SBX_URL=http://172.17.0.2:8080/ SBX_USER=admin SBX_PASS=… SBX_HASH=… cargo test -p veldrad live_details -- --ignored --nocapture`
     #[test]
     #[ignore]

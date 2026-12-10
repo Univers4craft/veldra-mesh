@@ -1,4 +1,4 @@
-//! qBittorrent WebUI (API v2) : connexion par cookie `SID`.
+//! qBittorrent WebUI (API v2): login by `SID` cookie.
 
 use std::collections::HashMap;
 
@@ -49,7 +49,7 @@ struct Item {
     state: String,
 }
 
-/// `torrents/info` (filtré sur une empreinte).
+/// `torrents/info` (filtered on a fingerprint).
 #[derive(Deserialize, Default)]
 struct Info {
     #[serde(default)]
@@ -113,7 +113,7 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
             set_session(None);
             continue;
         }
-        // qBittorrent 5 répond 409 quand le torrent est déjà dans sa liste.
+        // qBittorrent 5 answers 409 when the torrent is already in its list.
         if matches!(ask, Ask::Add(_)) && sent.status() == StatusCode::CONFLICT {
             return Err("Ce torrent est déjà dans la seedbox.".into());
         }
@@ -131,7 +131,7 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
     Err(bad_login())
 }
 
-/// GET d'une route de l'API, reconnecté une fois si la session a expiré.
+/// GET of an API route, reconnected once if the session expired.
 async fn get<T: serde::de::DeserializeOwned>(
     login: &Login<'_>,
     path: &str,
@@ -189,8 +189,8 @@ fn details_of(
     files: Vec<File>,
     trackers: Vec<Tracker>,
 ) -> Details {
-    // qBittorrent 4.x ne dit pas si le torrent est privé, mais ses pseudo-
-    // trackers DHT, PeX et LSD affichent « This torrent is private ».
+    // qBittorrent 4.x does not say whether the torrent is private, but its pseudo-
+    // trackers DHT, PeX and LSD display "This torrent is private".
     let flagged = trackers
         .iter()
         .any(|t| t.url.starts_with("** [") && t.msg.to_lowercase().contains("private"));
@@ -237,8 +237,8 @@ async fn connect(login: &Login<'_>) -> Result<String, String> {
     login_answer(code, cookie, &text)
 }
 
-/// Cookie de session posé par la WebUI : `SID` jusqu'à qBittorrent 4.x,
-/// `QBT_SID_<port>` depuis la 5.x (plusieurs instances sur une machine).
+/// Session cookie set by the WebUI: `SID` up to qBittorrent 4.x,
+/// `QBT_SID_<port>` since 5.x (several instances on one machine).
 fn session_cookie<'a>(headers: impl Iterator<Item = &'a str>) -> Option<String> {
     headers
         .filter_map(|v| v.split(';').next())
@@ -251,9 +251,9 @@ fn session_cookie<'a>(headers: impl Iterator<Item = &'a str>) -> Option<String> 
         .map(str::to_owned)
 }
 
-/// Réponse de `auth/login` : « 200 Ok. » jusqu'à la 4.x, « 204 » sans corps
-/// depuis la 5.x ; « Fails. » ou 401 pour un mauvais mot de passe ; 403 quand
-/// la WebUI a banni l'adresse après trop d'échecs.
+/// Response of `auth/login`: "200 Ok." up to 4.x, "204" without a body
+/// since 5.x; "Fails." or 401 for a wrong password; 403 when
+/// the WebUI banned the address after too many failures.
 fn login_answer(code: StatusCode, cookie: Option<String>, text: &str) -> Result<String, String> {
     let text = text.trim();
     match (code, cookie) {
@@ -351,7 +351,7 @@ mod tests {
     #[test]
     fn login_answers() {
         let sid = || Some("QBT_SID_8080=x".to_owned());
-        // qBittorrent 5.x : 204 sans corps.
+        // qBittorrent 5.x: 204 without a body.
         assert_eq!(
             login_answer(StatusCode::NO_CONTENT, sid(), ""),
             sid().ok_or(String::new())
@@ -374,7 +374,7 @@ mod tests {
             .contains("chemin"));
     }
 
-    /// Essai réel contre une WebUI (par exemple qbittorrent-nox dans Docker) :
+    /// Real test against a WebUI (for example qbittorrent-nox in Docker):
     /// `QBT_URL=http://172.17.0.3:8080/ QBT_USER=admin QBT_PASS=… cargo test -p veldrad live_webui -- --ignored`
     #[test]
     #[ignore]
@@ -400,7 +400,7 @@ mod tests {
 
     #[test]
     fn details_are_read() {
-        // Réponses relevées contre qbittorrent-nox 4.6 : pas de champ « private ».
+        // Responses surveyed against qbittorrent-nox 4.6: no "private" field.
         let info: Vec<Info> = serde_json::from_str(
             r#"[{"name":"Film.2008.1080p","total_size":1000,"progress":1,"state":"stalledUP"}]"#,
         )

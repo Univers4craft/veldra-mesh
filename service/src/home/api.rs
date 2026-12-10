@@ -1,5 +1,5 @@
-//! Routes de l'API locale pour l'accueil et les demandes :
-//! `/v1/notifications`, `/v1/suivis`, `/v1/objectifs`, `/v1/doublons` et
+//! Routes of the local API for the home page and the requests:
+//! `/v1/notifications`, `/v1/suivis`, `/v1/objectifs`, `/v1/doublons` and
 //! `/v1/demandes`.
 
 use serde::Deserialize;
@@ -9,7 +9,7 @@ use tiny_http::{Method, Request};
 use super::{goals, seasons, tmdb_extra, Home};
 use crate::api::{body, Reply};
 
-/// Réponse si l'adresse est une des nôtres, sinon `None`.
+/// Response if the address is one of ours, otherwise `None`.
 pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
     let method = request.method().clone();
     let url = request.url().to_owned();
@@ -39,7 +39,7 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
             })
         }
 
-        // Chaînes suivies : partageurs suivis par leur clé.
+        // Followed channels: sharers followed by their key.
         (Method::Get, ["v1", "chaines"]) => {
             let cat = home.readers.get();
             Ok(json!({ "items": home.channels.view(&cat) }))
@@ -95,7 +95,7 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
         (Method::Delete, ["v1", "chaines", key]) => {
             Ok(json!({ "found": home.channels.remove(key) }))
         }
-        // Rangement façon Plex / Jellyfin (Réglages › Téléchargements).
+        // Plex / Jellyfin style organization (Settings › Downloads).
         (Method::Get, ["v1", "rangement"]) => Ok(library_view(home, None)),
         (Method::Put, ["v1", "rangement"]) => {
             body::<super::library::Config>(request).and_then(|c| {
@@ -103,7 +103,7 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
                 Ok(library_view(home, None))
             })
         }
-        // Exemples d'un réglage pas encore enregistré.
+        // Examples of a setting not yet saved.
         (Method::Post, ["v1", "rangement", "apercu"]) => {
             body::<super::library::Config>(request).map(|c| library_view(home, Some(c)))
         }
@@ -134,7 +134,7 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
             .block_on(home.library.refresh_server())
             .map(|()| json!({}))
             .map_err(|e| (502, e.to_string())),
-        // Statistiques personnelles : `?jours=7|30|365|0` (0 : tout).
+        // Personal statistics: `?jours=7|30|365|0` (0: everything).
         (Method::Get, ["v1", "statistiques"]) => {
             let days = query
                 .split('&')
@@ -143,7 +143,7 @@ pub fn route(home: &Home, request: &mut Request) -> Option<Reply> {
                 .unwrap_or(30);
             Ok(json!(home.stats.report(days, crate::import::text::now())))
         }
-        // Alertes par mot-clé (onglet « Alertes » de Demandes).
+        // Keyword alerts ("Alerts" tab of Requests).
         (Method::Get, ["v1", "alertes"]) => {
             let cat = home.readers.get();
             Ok(json!({ "items": home.alerts.view(&cat), "max": super::alerts::MAX }))
@@ -314,7 +314,7 @@ fn is_hash(id: &str) -> bool {
     id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// TMDB avec la clé de l'utilisateur ; sans clé, un message qui dit où l'ajouter.
+/// TMDB with the user's key; without a key, a message saying where to add it.
 fn tmdb() -> Result<crate::tmdb::Tmdb, (u16, String)> {
     crate::tmdb::Tmdb::from_keychain().ok_or((
         409,
@@ -335,8 +335,8 @@ fn ask<T>(
     })
 }
 
-/// Séries suivies, avec leur dernier épisode au catalogue, et séries des
-/// téléchargements qu'on pourrait suivre.
+/// Followed series, with their latest episode in the catalogue, and series from
+/// downloads that could be followed.
 fn follows(home: &Home) -> serde_json::Value {
     let list = home.follows.all();
     let owned = home.owned();
@@ -393,7 +393,7 @@ fn seasons_report(home: &Home) -> serde_json::Value {
     json!(list)
 }
 
-/// Décodage d'un paramètre d'adresse (`%xx` et `+`).
+/// Decoding of an address parameter (`%xx` and `+`).
 fn decode(raw: &str) -> String {
     let mut out = Vec::with_capacity(raw.len());
     let bytes = raw.as_bytes();
@@ -428,7 +428,7 @@ mod tests {
     }
 }
 
-/// Réglages du rangement pour l'interface, sans le jeton du serveur.
+/// Organization settings for the interface, without the server token.
 fn library_view(home: &Home, draft: Option<super::library::Config>) -> serde_json::Value {
     let mut config = draft.unwrap_or_else(|| home.library.config());
     let has_token = !home.library.config().server.token.is_empty();

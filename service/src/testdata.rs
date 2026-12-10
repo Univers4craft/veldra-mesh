@@ -1,5 +1,5 @@
-//! Jeu de fiches pour les tests du catalogue (œuvres libres, signées par une
-//! clé jetable). Jamais compilé dans le service livré.
+//! Set of listings for the catalogue tests (free works, signed by a
+//! throwaway key). Never compiled into the shipped service.
 
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -41,7 +41,7 @@ const ITEMS: &[Item] = &[
     Item { category: Category::Image, title: "Apollo 11 : photos de la mission", year: Some(1969), description: "Sélection de photographies de la NASA prises pendant la mission Apollo 11.", tags: &["espace", "nasa", "photographie"], details: &[("auteur", "NASA"), ("format", "JPEG")], size_mb: 900, licence: "Domaine public" },
 ];
 
-/// Remplit un catalogue de test et renvoie le nombre de fiches.
+/// Fills a test catalogue and returns the number of listings.
 pub fn seed(catalogue: &Catalogue) -> Result<usize, String> {
     let key = Identity::generate();
     let now = SystemTime::now()
@@ -68,7 +68,7 @@ pub fn seed(catalogue: &Catalogue) -> Result<usize, String> {
             licence: item.licence.into(),
             publisher: key.public_key_hex(),
             publisher_name: "Test".into(),
-            // Écart d'une heure entre fiches pour un tri « récents » lisible.
+            // One hour apart between listings for a readable "recent" sort.
             published_at: now - (i as u64) * 3_600,
         };
         let listing = body.sign(&key).map_err(|e| e.to_string())?;

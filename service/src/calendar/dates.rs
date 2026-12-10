@@ -1,14 +1,14 @@
-//! Dates du calendrier, sans bibliothèque : mois, jours et horodatages UTC.
+//! Calendar dates, without a library: months, days and UTC timestamps.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Month {
     pub year: i32,
-    /// 1 à 12.
+    /// 1 to 12.
     pub month: u32,
 }
 
 impl Month {
-    /// Lit « AAAA-MM ».
+    /// Reads "YYYY-MM".
     pub fn parse(text: &str) -> Option<Self> {
         let (y, m) = text.split_once('-')?;
         let year: i32 = y.parse().ok()?;
@@ -42,14 +42,14 @@ impl Month {
         format!("{}{d:02}", self.prefix())
     }
 
-    /// Début du mois et du mois suivant, en secondes UTC.
+    /// Start of the month and of the next month, in UTC seconds.
     pub fn bounds(self) -> (i64, i64) {
         let start = days_from_civil(self.year, self.month, 1) * 86_400;
         (start, start + i64::from(self.days()) * 86_400)
     }
 }
 
-/// « AAAA-MM-JJ » valide.
+/// Valid "YYYY-MM-DD".
 pub fn is_date(text: &str) -> bool {
     text.len() == 10
         && text.get(..7).and_then(Month::parse).is_some_and(|m| {
@@ -61,7 +61,7 @@ pub fn is_date(text: &str) -> bool {
         })
 }
 
-/// « HH:MM » valide.
+/// Valid "HH:MM".
 pub fn is_time(text: &str) -> bool {
     let Some((h, m)) = text.split_once(':') else {
         return false;
@@ -72,7 +72,7 @@ pub fn is_time(text: &str) -> bool {
         && m.parse::<u32>().is_ok_and(|m| m < 60)
 }
 
-/// Date « AAAA-MM-JJ » d'un horodatage UTC.
+/// "YYYY-MM-DD" date of a UTC timestamp.
 pub fn date_of(secs: i64) -> String {
     let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
     format!("{y:04}-{m:02}-{d:02}")
@@ -82,7 +82,7 @@ fn is_leap(y: i32) -> bool {
     (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
 }
 
-// Algorithmes de Howard Hinnant (jours depuis le 1er janvier 1970).
+// Howard Hinnant's algorithms (days since January 1, 1970).
 fn days_from_civil(y: i32, m: u32, d: u32) -> i64 {
     let y = i64::from(y) - i64::from(m <= 2);
     let era = y.div_euclid(400);

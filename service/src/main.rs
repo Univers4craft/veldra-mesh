@@ -1,20 +1,20 @@
-//! veldrad : service d'arrière-plan de Veldra.
+//! veldrad: Veldra background service.
 //!
-//! Il tourne en permanence, même quand la fenêtre est fermée : il garde le
-//! nœud DHT connecté et répond au client graphique par l'API locale.
+//! It runs permanently, even when the window is closed: it keeps the
+//! DHT node connected and answers the graphical client through the local API.
 //!
-//! Utilisation :
-//!   veldrad run        lance le service (c'est ce que fait le démarrage auto)
-//!   veldrad install    inscrit le service au démarrage du PC et le lance
-//!   veldrad uninstall  retire le démarrage automatique et arrête le service
-//!   veldrad stop       arrête le service en cours (il repartira au prochain
-//!                      démarrage du PC)
-//!   veldrad status     affiche l'état du service en cours
-//!   veldrad build-id   affiche le numéro de cette version
-//!   veldrad cle-createur  crée une clé de créateur (à faire une seule fois)
-//!   veldrad relais-…   pilotage d'un relais sur un serveur (voir `relais`)
-//!   veldrad jeton      jeton de la connexion directe d'un conteneur Docker
-//!                      (voir `direct`)
+//! Usage:
+//!   veldrad run        starts the service (this is what the auto startup does)
+//!   veldrad install    registers the service at PC startup and starts it
+//!   veldrad uninstall  removes the automatic startup and stops the service
+//!   veldrad stop       stops the running service (it will start again at the next
+//!                      PC startup)
+//!   veldrad status     shows the state of the running service
+//!   veldrad build-id   shows the number of this version
+//!   veldrad cle-createur  creates a creator key (to be done only once)
+//!   veldrad relais-…   driving a relay on a server (see `relais`)
+//!   veldrad jeton      direct-connection token of a Docker container
+//!                      (see `direct`)
 
 mod api;
 mod arrivals;
@@ -84,8 +84,8 @@ use veldra_core::identity::load_or_create;
 use veldra_core::settings::Settings;
 use veldra_core::{local_api, paths};
 
-/// Les sources du catalogue sont relues toutes les 6 heures.
-/// Fréquence à laquelle on vérifie si une relecture des sources est due.
+/// The catalogue sources are re-read every 6 hours.
+/// How often we check whether a re-read of the sources is due.
 const CHECK_SOURCES: Duration = Duration::from_secs(3600);
 
 fn main() -> ExitCode {
@@ -99,7 +99,7 @@ fn main() -> ExitCode {
         "status" => status(),
         "stop" => stop(),
         "relance" => {
-            // Après une mise à jour sous Windows : l'ancien service libère le port.
+            // After an update on Windows: the old service releases the port.
             std::thread::sleep(std::time::Duration::from_secs(4));
             run()
         }
@@ -133,18 +133,18 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("veldrad : {e}");
+            eprintln!("veldrad: {e}");
             ExitCode::FAILURE
         }
     }
 }
 
 fn run() -> std::io::Result<()> {
-    // Le port de l'API sert de verrou : s'il est pris, un service tourne déjà.
+    // The API port serves as a lock: if it is taken, a service is already running.
     let server = match api::bind() {
         Ok(server) => server,
         Err(_) if local_api::fetch_status().is_ok() => {
-            eprintln!("veldrad : un service est déjà en cours, rien à faire.");
+            eprintln!("veldrad: a service is already running, nothing to do.");
             return Ok(());
         }
         Err(e) => return Err(e),
@@ -152,7 +152,7 @@ fn run() -> std::io::Result<()> {
     startup::watchdog();
     let token = local_api::load_or_create_token()?;
     let api = api::serve_early(server, token);
-    // Conteneur Docker : l'application s'y connecte en direct (sans SSH).
+    // Docker container: the application connects to it directly (without SSH).
     if relay::active() {
         direct::listen::start();
         web_page::start();
@@ -160,24 +160,24 @@ fn run() -> std::io::Result<()> {
     let settings = Settings::load();
     disk_sleep::configure(&settings.disk_sleep);
     vpn::init(&settings.network.vpn_interface);
-    startup::step("port ouvert par le VPN");
+    startup::step("port opened by the VPN");
     vpn::natpmp::startup(&settings.network);
 
     startup::step("catalogue");
     let catalogue_path = paths::data_dir().join("catalogue.sqlite3");
     let catalogue = Catalogue::open(&catalogue_path).map_err(std::io::Error::other)?;
     let readers = catalogue::Readers::open(&catalogue_path).map_err(std::io::Error::other)?;
-    // Recherches et relevés de santé demandés par les autres Veldra.
+    // Searches and health reports requested by the other Veldra instances.
     peer_search::init(catalogue::Readers::open(&catalogue_path).map_err(std::io::Error::other)?);
-    // Les anciennes versions ajoutaient des fiches de démonstration : on les retire.
+    // Older versions added demo listings: we remove them.
     if let Err(e) = catalogue.remove_demo() {
-        eprintln!("nettoyage du catalogue : {e}");
+        eprintln!("catalogue cleanup: {e}");
     }
 
-    startup::step("moteur torrent");
+    startup::step("torrent engine");
     let mut builder = tokio::runtime::Builder::new_multi_thread();
     builder.enable_all().thread_name("veldra-torrent");
-    // Serveur en mode petit NAS : moins de fils (Réglages › Serveur).
+    // Server in small NAS mode: fewer threads (Settings › Server).
     if let Some(n) = resources::worker_threads(&settings) {
         builder.worker_threads(n);
     }
@@ -189,11 +189,11 @@ fn run() -> std::io::Result<()> {
     let engine = torrent::Engine::start(rt.clone(), &settings, seeded)
         .map_err(|e| std::io::Error::other(format!("{e:#}")))?;
 
-    startup::step("import et partages");
+    startup::step("import and shares");
     let data = paths::data_dir();
     let catalogue = Arc::new(Mutex::new(catalogue));
-    // Doublons arrivés avant les versions qui les écartent : retirés par
-    // petits lots, le catalogue reste disponible entre deux.
+    // Duplicates that arrived before the versions that filter them out: removed in
+    // small batches, the catalogue stays available between two.
     {
         let catalogue = catalogue.clone();
         let _ = std::thread::Builder::new()
@@ -202,7 +202,7 @@ fn run() -> std::io::Result<()> {
                 let plan = match catalogue.lock().map(|c| c.tidy_plan()) {
                     Ok(Ok(plan)) => plan,
                     Ok(Err(e)) => {
-                        eprintln!("ménage du catalogue : {e}");
+                        eprintln!("catalogue cleanup: {e}");
                         return;
                     }
                     Err(_) => return,
@@ -216,7 +216,7 @@ fn run() -> std::io::Result<()> {
                             crate::catalogue::steps::cleanup_progress(batch.len());
                         }
                         Ok(Err(e)) => {
-                            eprintln!("ménage du catalogue : {e}");
+                            eprintln!("catalogue cleanup: {e}");
                             break;
                         }
                         Err(_) => break,
@@ -225,10 +225,10 @@ fn run() -> std::io::Result<()> {
                 }
                 crate::catalogue::steps::menage_fin();
                 if total > 0 {
-                    eprintln!("ménage du catalogue : {total} copies Archive.org retirées");
+                    eprintln!("catalogue cleanup: {total} Archive.org copies removed");
                 }
                 if let Ok(Err(e)) = catalogue.lock().map(|c| c.tidy_once()) {
-                    eprintln!("ménage du catalogue : {e}");
+                    eprintln!("catalogue cleanup: {e}");
                 }
             });
     }
@@ -261,18 +261,18 @@ fn run() -> std::io::Result<()> {
         load_or_create(&data.join("share-key"))?,
         wake_meta.clone(),
     );
-    startup::step("partages");
+    startup::step("shares");
     shares.sync(&settings.shares);
-    startup::step("republication des imports");
+    startup::step("import republication");
     let moved = importer.republish(&settings.active_sources());
     if moved > 0 {
-        eprintln!("{moved} fiches d'import publiées sous la clé de partage");
+        eprintln!("{moved} import listings published under the share key");
     }
     startup::step("sources");
     importer.start_if_due(&settings.active_sources());
     importer.count_folders(&settings.active_sources());
 
-    startup::step("propositions et messagerie");
+    startup::step("proposals and messaging");
     let network = settings.network.clone();
     let settings = Arc::new(RwLock::new(settings));
     let found = peers::PeerList::default();
@@ -290,17 +290,17 @@ fn run() -> std::io::Result<()> {
         Some(engine.clone()),
         rt.clone(),
     );
-    startup::step("mises à jour et boutique");
+    startup::step("updates and shop");
     let updater = update::Updater::new();
     update::start(&rt, updater.clone(), found.clone());
     let creator_mail = creator_mail::CreatorMail::open(&data.join("createur.sqlite3"))
         .map_err(std::io::Error::other)?;
     creator_mail::start(&rt, creator_mail.clone(), found.clone());
-    startup::step("pairs");
+    startup::step("peers");
     let relay_local = Arc::new(quic::relay::Local::default());
-    // Porte d'entrée du port de fiches, relais et Iroh : sur leurs propres
-    // fils. Sur ceux du moteur torrent, un travail lourd ou bloquant
-    // affamait la boucle d'acceptation et figeait tout le port.
+    // Entry point of the listings port, relay and Iroh: on their own
+    // threads. On the torrent engine's, a heavy or blocking job
+    // starved the accept loop and froze the whole port.
     let iroh_runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -327,11 +327,11 @@ fn run() -> std::io::Result<()> {
             internal,
             Arc::new(move || relay.http()),
         ) {
-            eprintln!("port de fiches {} indisponible : {e}", network.listing_port);
+            eprintln!("listings port {} unavailable: {e}", network.listing_port);
         }
     }
-    // Messagerie sur ses propres fils : le moteur torrent, quand il attend
-    // le disque, ne retarde plus l'envoi d'un message.
+    // Messaging on its own threads: the torrent engine, when it waits for
+    // the disk, no longer delays sending a message.
     let messaging_runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -401,7 +401,7 @@ fn run() -> std::io::Result<()> {
             flush: Box::new(move || {
                 if let Ok(c) = flushed.lock() {
                     if let Err(e) = c.checkpoint() {
-                        eprintln!("veille des disques : journal du catalogue : {e}");
+                        eprintln!("disk sleep: catalogue log: {e}");
                     }
                 }
             }),
@@ -456,8 +456,8 @@ fn run() -> std::io::Result<()> {
         rt: rt.clone(),
     };
     startup::done();
-    // Index des listes du catalogue : plusieurs minutes sur une grosse base,
-    // donc en arrière-plan, service déjà ouvert.
+    // Catalogue list indexes: several minutes on a big database,
+    // hence in the background, service already open.
     catalogue::build_indexes_in_background(&catalogue_path);
     api.ready(services);
     drop(iroh_runtime);
@@ -466,8 +466,8 @@ fn run() -> std::io::Result<()> {
     Ok(())
 }
 
-/// Vide régulièrement le journal WAL du catalogue (voir
-/// `Catalogue::checkpoint`). Une première fois peu après le démarrage.
+/// Regularly empties the catalogue's WAL journal (see
+/// `Catalogue::checkpoint`). Once shortly after startup.
 fn checkpoint_catalogue(catalogue: Arc<Mutex<Catalogue>>) {
     let _ = std::thread::Builder::new()
         .name("catalogue-wal".into())
@@ -480,7 +480,7 @@ fn checkpoint_catalogue(catalogue: Arc<Mutex<Catalogue>>) {
                         Ok(_) => eprintln!(
                             "journal du catalogue : lectures en cours, nouvel essai plus tard"
                         ),
-                        Err(e) => eprintln!("journal du catalogue : {e}"),
+                        Err(e) => eprintln!("catalogue log: {e}"),
                     }
                 }
                 disk_sleep::pause_blocking(CHECKPOINT_EVERY);
@@ -489,8 +489,8 @@ fn checkpoint_catalogue(catalogue: Arc<Mutex<Catalogue>>) {
 }
 const CHECKPOINT_EVERY: Duration = Duration::from_secs(10 * 60);
 
-/// Relit les sources quand la fréquence choisie (Réglages > Sources) est
-/// écoulée, pour ajouter les nouveautés.
+/// Re-reads the sources when the chosen frequency (Settings > Sources) has
+/// elapsed, to add the new items.
 fn refresh_sources(importer: import::Importer, settings: Arc<RwLock<Settings>>) {
     let _ = std::thread::Builder::new()
         .name("sources".into())
@@ -502,8 +502,8 @@ fn refresh_sources(importer: import::Importer, settings: Arc<RwLock<Settings>>) 
         });
 }
 
-/// Arrête le service sans toucher au démarrage automatique. systemd est
-/// prévenu d'abord, sinon il le relancerait aussitôt.
+/// Stops the service without touching the automatic startup. systemd is
+/// notified first, otherwise it would restart it right away.
 fn stop() -> std::io::Result<()> {
     autostart::stop();
     match local_api::request("POST", "/v1/arret", None) {

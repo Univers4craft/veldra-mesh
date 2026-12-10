@@ -1,9 +1,9 @@
-//! Place sur le disque et limites du système pour le moteur torrent.
+//! Disk space and system limits for the torrent engine.
 
 use std::path::Path;
 
-/// Place libre (pour l'utilisateur) sur le disque qui contient `path`. Le
-/// dossier peut ne pas encore exister : on remonte au premier parent présent.
+/// Free space (for the user) on the disk that contains `path`. The
+/// folder may not exist yet: we go up to the first existing parent.
 pub fn available(path: &Path) -> Option<u64> {
     let mut dir = Some(path);
     while let Some(d) = dir {
@@ -15,7 +15,7 @@ pub fn available(path: &Path) -> Option<u64> {
     None
 }
 
-/// Taille du disque qui contient `path`.
+/// Size of the disk that contains `path`.
 pub fn total(path: &Path) -> Option<u64> {
     let mut dir = Some(path);
     while let Some(d) = dir {
@@ -27,7 +27,7 @@ pub fn total(path: &Path) -> Option<u64> {
     None
 }
 
-/// Taille totale des fichiers d'un dossier (sans suivre les liens).
+/// Total size of the files of a folder (without following links).
 pub fn dir_size(path: &Path) -> u64 {
     walkdir::WalkDir::new(path)
         .follow_links(false)
@@ -39,18 +39,18 @@ pub fn dir_size(path: &Path) -> u64 {
         .sum()
 }
 
-/// Nombre de fichiers ouverts visé : chaque fichier d'un torrent actif et
-/// chaque connexion en consomment un, et la limite par défaut de Linux
-/// (1024) est vite atteinte avec quelques gros torrents.
+/// Target number of open files: each file of an active torrent and
+/// each connection use one, and Linux's default limit
+/// (1024) is quickly reached with a few big torrents.
 #[cfg(unix)]
 const WANTED_FILES: u64 = 65_536;
 
-/// Relève la limite de fichiers ouverts du processus, sans dépasser le
-/// plafond fixé par le système.
+/// Raises the process's open files limit, without exceeding the
+/// ceiling set by the system.
 #[cfg(unix)]
 pub fn raise_open_files_limit() {
-    // SAFETY: getrlimit/setrlimit ne lisent et n'écrivent que la structure
-    // passée, qui vit sur la pile pendant l'appel.
+    // SAFETY: getrlimit/setrlimit only read and write the structure
+    // passed, which lives on the stack during the call.
     unsafe {
         let mut lim = libc::rlimit {
             rlim_cur: 0,
@@ -63,13 +63,13 @@ pub fn raise_open_files_limit() {
         if lim.rlim_cur < wanted {
             lim.rlim_cur = wanted;
             if libc::setrlimit(libc::RLIMIT_NOFILE, &lim) != 0 {
-                eprintln!("limite de fichiers ouverts inchangée");
+                eprintln!("open files limit unchanged");
             }
         }
     }
 }
 
-/// Windows n'impose pas de petite limite aux fichiers ouverts.
+/// Windows does not impose a small limit on open files.
 #[cfg(not(unix))]
 pub fn raise_open_files_limit() {}
 

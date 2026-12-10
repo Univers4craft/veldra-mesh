@@ -1,10 +1,10 @@
-//! Allumer une télé en veille (Wake-on-LAN) : « paquet magique » envoyé à
-//! son adresse matérielle, apprise quand on l'a vue allumée. Il faut que la
-//! télé l'accepte (option du genre « Allumer via le réseau »).
+//! Wake a sleeping TV (Wake-on-LAN): a "magic packet" sent to
+//! its hardware address, learned when it was seen powered on. The
+//! TV must accept it (an option like "Power on via network").
 
 use std::net::{Ipv4Addr, UdpSocket};
 
-/// Adresse matérielle d'un appareil du réseau, d'après la table ARP du système.
+/// Hardware address of a network device, from the system ARP table.
 pub fn mac_of(ip: Ipv4Addr) -> Option<String> {
     let table = arp_table()?;
     let ip = ip.to_string();
@@ -30,7 +30,7 @@ fn arp_table() -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// `aa:bb:cc:dd:ee:ff` (accepte aussi `aa-bb-…`) ; rien pour une adresse vide.
+/// `aa:bb:cc:dd:ee:ff` (also accepts `aa-bb-…`); nothing for an empty address.
 fn normalize_mac(word: &str) -> Option<String> {
     let parts: Vec<&str> = word.split([':', '-']).collect();
     if parts.len() != 6
@@ -44,7 +44,7 @@ fn normalize_mac(word: &str) -> Option<String> {
     (mac != "00:00:00:00:00:00" && mac != "ff:ff:ff:ff:ff:ff").then_some(mac)
 }
 
-/// Envoie le paquet magique (diffusion sur chaque réseau local).
+/// Sends the magic packet (broadcast on each local network).
 pub fn wake(mac: &str, local_ips: &[Ipv4Addr]) -> anyhow::Result<()> {
     let bytes = normalize_mac(mac)
         .ok_or_else(|| anyhow::anyhow!("Adresse matérielle invalide."))?

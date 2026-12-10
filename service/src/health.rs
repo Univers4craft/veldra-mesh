@@ -1,11 +1,11 @@
-//! Santé partagée des torrents (voir `catalogue::health`).
+//! Shared torrent health (see `catalogue::health`).
 //!
-//! Toutes les `EVERY`, ce PC relève sur le DHT une petite tranche des
-//! torrents du catalogue (`BATCH`, les plus utiles d'abord) et récupère les
-//! relevés des autres Veldra. Chacun relève une petite part du catalogue et
-//! tout le monde en profite : un torrent vu vivant par un pair n'a pas à
-//! être relevé ici. Les relevés servis aux autres sont seulement ceux de ce
-//! PC (jamais ceux reçus), au plus `PAGE` par demande.
+//! Every `EVERY`, this PC probes a small slice of the catalogue's torrents
+//! on the DHT (`BATCH`, the most useful first) and fetches the probes
+//! of the other Veldra nodes. Each one probes a small part of the catalogue and
+//! everyone benefits: a torrent seen alive by a peer does not need to
+//! be probed here. The probes served to others are only those of this
+//! PC (never those received), at most `PAGE` per request.
 
 use std::collections::HashMap;
 use std::net::SocketAddrV4;
@@ -22,11 +22,11 @@ use crate::peers::PeerList;
 
 const EVERY: Duration = Duration::from_secs(10 * 60);
 const FIRST_AFTER: Duration = Duration::from_secs(5 * 60);
-/// Torrents relevés par ce PC à chaque tour.
+/// Torrents probed by this PC on each round.
 const BATCH: u32 = 60;
-/// Relevés DHT en même temps.
+/// Simultaneous DHT probes.
 const PARALLEL: usize = 4;
-/// Relevés servis au plus par demande.
+/// Probes served at most per request.
 const PAGE: u32 = 5_000;
 const MAX_PEERS: usize = 50;
 const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -71,7 +71,7 @@ async fn run(
     }
 }
 
-/// Relève sur le DHT une tranche des torrents du catalogue.
+/// Probes a slice of the catalogue's torrents on the DHT.
 async fn check_batch(catalogue: &Arc<Mutex<Catalogue>>, dht: &SharedDht) {
     let c = catalogue.clone();
     let todo = tokio::task::spawn_blocking(move || {
@@ -102,7 +102,7 @@ async fn check_batch(catalogue: &Arc<Mutex<Catalogue>>, dht: &SharedDht) {
     while tasks.join_next().await.is_some() {}
 }
 
-/// Récupère les relevés des autres Veldra.
+/// Fetches the probes of the other Veldra nodes.
 async fn pull_all(
     client: &reqwest::Client,
     catalogue: &Arc<Mutex<Catalogue>>,
@@ -121,7 +121,7 @@ async fn pull_all(
     while let Some(Ok((peer, list))) = tasks.join_next().await {
         let Some(list) = list else { continue };
         let now = now();
-        // Le curseur suit les dates du pair, jamais au-delà de maintenant.
+        // The cursor follows the peer's dates, never beyond now.
         if let Some(last) = list.iter().map(|o| o.t.min(now)).max() {
             cursors.insert(peer, last);
         }
@@ -145,13 +145,13 @@ async fn fetch(client: &reqwest::Client, url: &str) -> anyhow::Result<Vec<Observ
     Ok(list)
 }
 
-/// Sert les relevés de ce PC (`/v1/sante?apres=<date>`) ; rend la requête
-/// si elle ne les concerne pas.
+/// Serves the probes of this PC (`/v1/sante?apres=<date>`); returns the request
+/// if it does not concern them.
 pub fn handle(request: Request, enabled: bool) -> Option<Request> {
     let Some(after) = request.url().strip_prefix("/v1/sante?apres=") else {
         return Some(request);
     };
-    let json = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let json = Header::from_bytes("Content-Type", "application/json").expect("valid header");
     let list = after
         .parse::<u64>()
         .ok()

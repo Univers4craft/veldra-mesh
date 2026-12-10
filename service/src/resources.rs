@@ -1,15 +1,15 @@
-//! Ressources du serveur (Réglages › Serveur › Ressources), pour les petits
-//! NAS. Seul un relais (`VELDRA_RELAIS`) se limite ; un PC garde ses réglages
-//! habituels.
+//! Server resources (Settings › Server › Resources), for small
+//! NAS devices. Only a relay (`VELDRA_RELAIS`) limits itself; a PC keeps its usual
+//! settings.
 //!
-//! - Processeur : nombre de fils du moteur torrent (`worker_threads`).
-//! - Torrents actifs : plafond du nombre de téléchargements en même temps.
-//! - Connexions : réparties entre les torrents actifs (pairs par torrent).
-//! - Mémoire : relevée chaque minute (VmRSS). Au-delà de la limite, plus
-//!   aucun nouveau téléchargement ne démarre et un seul reste actif, jusqu'à
-//!   ce que la mémoire redescende. L'image Docker limite aussi les zones de
-//!   l'allocateur (`MALLOC_ARENA_MAX`), et la limite stricte se règle dans
-//!   le NAS (`mem_limit` de docker compose).
+//! - CPU: number of torrent engine threads (`worker_threads`).
+//! - Active torrents: cap on the number of simultaneous downloads.
+//! - Connections: spread across the active torrents (peers per torrent).
+//! - Memory: sampled every minute (VmRSS). Above the limit, no new
+//!   download starts and only one stays active, until the memory
+//!   drops back. The Docker image also limits the allocator arenas
+//!   (`MALLOC_ARENA_MAX`), and the hard limit is set in the NAS
+//!   (`mem_limit` in docker compose).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -23,7 +23,7 @@ fn limits() -> Option<Resources> {
     crate::relay::active().then(|| Settings::load().resources)
 }
 
-/// Fils du moteur torrent (`None` : selon le processeur).
+/// Torrent engine threads (`None`: depends on the CPU).
 pub fn worker_threads(settings: &Settings) -> Option<usize> {
     if !crate::relay::active() {
         return None;
@@ -32,8 +32,8 @@ pub fn worker_threads(settings: &Settings) -> Option<usize> {
     (n > 0).then_some(n)
 }
 
-/// Téléchargements actifs en même temps : le réglage habituel, plafonné par
-/// les ressources du serveur (et ramené à 1 quand la mémoire déborde).
+/// Simultaneous active downloads: the usual setting, capped by the
+/// server resources (and brought down to 1 when memory overflows).
 pub fn max_active(settings: &Settings) -> usize {
     let usual = usize::from(settings.max_active_downloads);
     if !crate::relay::active() {
@@ -45,8 +45,8 @@ pub fn max_active(settings: &Settings) -> usize {
     usual.min(usize::from(settings.resources.torrents).max(1))
 }
 
-/// Pairs par torrent : les connexions du serveur réparties entre ses
-/// torrents actifs (entre 10 et `usual`).
+/// Peers per torrent: the server's connections spread across its
+/// active torrents (between 10 and `usual`).
 pub fn peers_per_torrent(settings: &Settings, usual: usize) -> usize {
     if !crate::relay::active() {
         return usual;
@@ -55,7 +55,7 @@ pub fn peers_per_torrent(settings: &Settings, usual: usize) -> usize {
     (usize::from(r.connexions) / usize::from(r.torrents.max(1))).clamp(10, usual.max(10))
 }
 
-/// Mémoire utilisée par le service, en octets (Linux).
+/// Memory used by the service, in bytes (Linux).
 pub fn memory_bytes() -> Option<u64> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
     rss_of(&status)
@@ -67,7 +67,7 @@ fn rss_of(status: &str) -> Option<u64> {
     Some(kb * 1024)
 }
 
-/// Relevé de la mémoire, chaque minute (relais seulement).
+/// Memory sampling, every minute (relay only).
 pub fn start() {
     if !crate::relay::active() {
         return;
@@ -77,20 +77,20 @@ pub fn start() {
         .spawn(|| loop {
             if let (Some(r), Some(used)) = (limits(), memory_bytes()) {
                 let limit = u64::from(r.memory_mb) * 1024 * 1024;
-                // 10 % de marge avant de repartir, pour ne pas osciller.
+                // 10% margin before resuming, to avoid oscillating.
                 let over = limit > 0 && used > limit;
                 let back = limit == 0 || used < limit / 10 * 9;
                 let was = OVER.load(Ordering::Relaxed);
                 if over && !was {
                     OVER.store(true, Ordering::Relaxed);
                     eprintln!(
-                        "ressources : {} Mo utilisés pour {} Mo permis, un seul téléchargement à la fois",
+                        "resources: {} MB used out of {} MB allowed, only one download at a time",
                         used / 1024 / 1024,
                         r.memory_mb
                     );
                 } else if was && back {
                     OVER.store(false, Ordering::Relaxed);
-                    eprintln!("ressources : mémoire revenue sous la limite");
+                    eprintln!("resources: memory back under the limit");
                 }
             }
             std::thread::sleep(Duration::from_secs(60));

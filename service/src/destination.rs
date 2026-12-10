@@ -1,21 +1,21 @@
-//! « Où télécharger » : ce que fait le bouton Télécharger d'une fiche.
+//! "Download to": what the Download button of a listing does.
 //!
-//! - `veldra` : le moteur intégré (défaut) ;
-//! - `client` : un logiciel torrent de ce PC, par son interface web
-//!   (qBittorrent, Deluge, Transmission : mêmes pilotes que la seedbox) ou en
-//!   ouvrant le lien magnet avec le logiciel du système (fait par le client
-//!   Tauri, pas par le service, qui peut tourner sans écran) ;
-//! - `seedbox` : la seedbox déjà configurée ;
-//! - `demander` : un menu à chaque clic.
+//! - `veldra`: the built-in engine (default);
+//! - `client`: a torrent software on this PC, through its web interface
+//!   (qBittorrent, Deluge, Transmission: same drivers as the seedbox) or by
+//!   opening the magnet link with the system software (done by the Tauri
+//!   client, not by the service, which can run without a screen);
+//! - `seedbox`: the already configured seedbox;
+//! - `demander`: a menu at each click.
 //!
-//! Le réglage est dans `destination.json` ; le mot de passe de l'interface web
-//! reste dans le trousseau du système, jamais dans un fichier.
+//! The setting is in `destination.json`; the web interface password
+//! stays in the system keychain, never in a file.
 //!
-//! Routes :
-//! - `GET /v1/destination` : réglage (sans mot de passe) ;
-//! - `PUT /v1/destination` : `{mode?, client?: {software?, how?, url?, username?, password?}}` ;
-//! - `POST /v1/destination/tester` : contacte le logiciel du PC ;
-//! - `POST /v1/destination/envoyer` : `{magnet}` ajouté dans le logiciel du PC.
+//! Routes:
+//! - `GET /v1/destination`: setting (without password);
+//! - `PUT /v1/destination`: `{mode?, client?: {software?, how?, url?, username?, password?}}`;
+//! - `POST /v1/destination/tester`: contacts the PC's software;
+//! - `POST /v1/destination/envoyer`: `{magnet}` added to the PC's software.
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -48,7 +48,7 @@ pub enum Software {
     Qbittorrent,
     Deluge,
     Transmission,
-    /// µTorrent ou BitTorrent : leur interface web n'est pas gérée.
+    /// µTorrent or BitTorrent: their web interface is not supported.
     Utorrent,
     #[serde(rename = "autre")]
     Other,
@@ -84,7 +84,7 @@ pub struct Client {
     pub url: String,
     #[serde(default)]
     pub username: String,
-    /// Le dernier test a réussi (remis à faux quand l'adresse change).
+    /// The last test succeeded (reset to false when the address changes).
     #[serde(default)]
     pub last_ok: bool,
 }
@@ -98,7 +98,7 @@ pub struct Config {
 }
 
 impl Config {
-    /// Un logiciel sans interface web gérée passe toujours par le système.
+    /// Software without a supported web interface always goes through the system.
     fn normalized(mut self) -> Self {
         if self.client.software.kind().is_none() {
             self.client.how = How::System;
@@ -135,7 +135,7 @@ struct ClientPatch {
     how: Option<How>,
     url: Option<String>,
     username: Option<String>,
-    /// Absent ou vide : on garde le mot de passe déjà enregistré.
+    /// Absent or empty: the already saved password is kept.
     password: Option<String>,
 }
 
@@ -150,7 +150,7 @@ struct Send {
     magnet: String,
 }
 
-/// Applique une modification ; renvoie le mot de passe à ranger, s'il y en a un.
+/// Applies a change; returns the password to store, if there is one.
 fn apply(config: &mut Config, patch: Patch) -> Result<Option<String>, String> {
     if let Some(mode) = patch.mode {
         config.mode = mode;
@@ -190,7 +190,7 @@ fn apply(config: &mut Config, patch: Patch) -> Result<Option<String>, String> {
     Ok(password)
 }
 
-/// Les messages des pilotes parlent de « la seedbox » : ici c'est le logiciel du PC.
+/// The drivers' messages talk about "the seedbox": here it is the PC's software.
 fn local_words(message: String) -> String {
     message
         .replace(
@@ -207,7 +207,7 @@ fn local_words(message: String) -> String {
         )
 }
 
-/// Contacte le logiciel du PC par son interface web.
+/// Contacts the PC's software through its web interface.
 fn ask_client(
     rt: &tokio::runtime::Handle,
     config: &Config,
@@ -343,8 +343,8 @@ mod tests {
         assert!(m.contains("le logiciel est-il ouvert"));
     }
 
-    /// Contre de vrais logiciels (Docker linuxserver) : chaque cible garde sa
-    /// propre session, même quand la seedbox et le logiciel du PC alternent.
+    /// Against real software (Docker linuxserver): each target keeps its
+    /// own session, even when the seedbox and the PC's software alternate.
     /// `LIVE_QBT_PASS=… cargo test -p veldrad --bins live_clients -- --ignored`
     #[test]
     #[ignore]
@@ -376,7 +376,7 @@ mod tests {
                 .into_iter()
                 .enumerate()
             {
-                // Le logiciel du PC, puis une « seedbox » d'un autre type.
+                // The PC's software, then a "seedbox" of another type.
                 let n = round * 10 + i as u8 + 1;
                 let sent = seedbox::run_with(rt.handle(), SLOT, cfg, pass, Ask::Add(&magnet(n)));
                 assert!(sent.is_ok(), "{:?} : {:?}", cfg.kind, sent.err());
@@ -389,24 +389,24 @@ mod tests {
                 assert!(st.is_ok(), "{:?} : {:?}", other.0.kind, st.err());
                 match seedbox::run_with(rt.handle(), SLOT, cfg, pass, Ask::Status).unwrap() {
                     seedbox::Answer::Status(st) => {
-                        println!("{:?} : {} torrents", cfg.kind, st.torrents.len());
+                        println!("{:?}: {} torrents", cfg.kind, st.torrents.len());
                         assert!(!st.torrents.is_empty());
                     }
-                    _ => panic!("état attendu"),
+                    _ => panic!("expected state"),
                 }
             }
         }
-        // Torrent déjà présent (qBittorrent répond 409).
+        // Torrent already present (qBittorrent answers 409).
         let again = seedbox::run_with(rt.handle(), SLOT, &qbt, &qbt_pass, Ask::Add(&magnet(1)))
             .map_err(local_words);
-        println!("déjà présent : {:?}", again.as_ref().err());
+        println!("already present: {:?}", again.as_ref().err());
         assert!(again.is_err_and(|e| e.contains("déjà")));
-        // Mauvais mot de passe : message qui parle du logiciel.
+        // Wrong password: message that talks about the software.
         let refused = seedbox::run_with(rt.handle(), SLOT, &tr, "faux", Ask::Status)
             .map_err(local_words)
             .err()
             .unwrap();
-        println!("refus : {refused}");
+        println!("refused: {refused}");
         assert!(refused.contains("logiciel"));
     }
 }

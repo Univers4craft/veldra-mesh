@@ -1,24 +1,24 @@
-//! Couche sociale par Iroh : présences, chat, messages privés, fiches,
-//! demandes et mises à jour passent dans des connexions QUIC chiffrées, avec
-//! hole punching et relais. Le BitTorrent n'est pas concerné.
+//! Social layer over Iroh: presence, chat, private messages, listings,
+//! requests and updates travel in encrypted QUIC connections, with
+//! hole punching and relays. BitTorrent is not affected.
 //!
-//! Le protocole reste celui du serveur de fiches (HTTP), mais il voyage dans
-//! des flux QUIC : chaque pair Iroh joint reçoit un « alias », une adresse
-//! locale `127.0.0.1:port`. Ce qui s'y connecte part dans un flux QUIC vers
-//! ce pair, qui le passe à son serveur de fiches. Tout le reste du service
-//! (échanges, messagerie, mises à jour) appelle cet alias comme une adresse
-//! de pair ordinaire. Les signatures Ed25519 et le scellement des messages
-//! (`seal`) ne changent pas ; Iroh ajoute le chiffrement du transport.
+//! The protocol remains that of the listing server (HTTP), but it travels in
+//! QUIC streams: each Iroh peer reached gets an "alias", a local address
+//! `127.0.0.1:port`. Whatever connects to it goes out in a QUIC stream to
+//! that peer, which hands it to its listing server. The rest of the service
+//! (exchanges, messaging, updates) calls this alias like an ordinary peer
+//! address. Ed25519 signatures and message sealing
+//! (`seal`) do not change; Iroh adds transport encryption.
 //!
-//! Aucun serveur de n0 : les relais sont les Veldra joignables (voir
-//! `relay`), trouvés dans le DHT mainline et de proche en proche (voir
-//! `directory`). L'ancienne voie HTTP (port 47812) reste ouverte pour les
-//! versions qui ne parlent pas encore Iroh ; entre deux versions récentes,
-//! Iroh passe d'abord : l'adresse HTTP d'un pair joint par Iroh est retirée
-//! de la liste des pairs.
+//! No n0 server: the relays are the reachable Veldra instances (see
+//! `relay`), found in the mainline DHT and step by step (see
+//! `directory`). The old HTTP path (port 47812) stays open for
+//! versions that do not speak Iroh yet; between two recent versions,
+//! Iroh goes first: the HTTP address of a peer reached through Iroh is removed
+//! from the peer list.
 
-// L'API synchrone de mainline (marquée « dépréciée ») suffit ici, dans
-// des tâches bloquantes, comme dans `node`.
+// The synchronous mainline API (marked "deprecated") is enough here, in
+// blocking tasks, as in `node`.
 #![allow(deprecated)]
 
 pub mod directory;
@@ -40,25 +40,25 @@ use self::front::Origin;
 use crate::node::SharedStatus;
 use crate::peers::PeerList;
 
-/// Protocole des flux : le HTTP du serveur de fiches.
+/// Stream protocol: the listing server's HTTP.
 pub const ALPN: &[u8] = b"veldra/http/1";
 const ROUND: Duration = Duration::from_secs(30);
 const FIRST_ROUND_AFTER: Duration = Duration::from_secs(8);
-/// Premier relevé des relais : le temps que le DHT sache si ce PC est joignable.
+/// First relay survey: the time for the DHT to learn whether this PC is reachable.
 const FIRST_RELAYS_AFTER: u64 = 45;
 const RELAYS_EVERY: u64 = 15 * 60;
 const RELAYS_RETRY: u64 = 2 * 60;
 const ASK_HTTP_EVERY: u64 = 15 * 60;
 const GOSSIP_EVERY: u64 = 2 * 60;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
-/// Durée maximale d'une étape d'un tour.
+/// Maximum duration of one step of a round.
 const PHASE: Duration = Duration::from_secs(60);
 const MAX_CONNS: usize = 96;
 const TRIES_PER_ROUND: usize = 16;
 const MAX_RELAYS_IN_MAP: usize = 8;
 const MAX_LISTING_BYTES: usize = 512 * 1024;
 
-/// Journal détaillé (VELDRA_IROH_DEBUG=1).
+/// Detailed log (VELDRA_IROH_DEBUG=1).
 fn debug(args: std::fmt::Arguments) {
     static ON: OnceLock<bool> = OnceLock::new();
     if *ON.get_or_init(|| std::env::var_os("VELDRA_IROH_DEBUG").is_some()) {
@@ -76,14 +76,14 @@ fn now() -> u64 {
     crate::import::text::now()
 }
 
-/// Aliases et adresses HTTP remplacées, lus partout sans attendre.
+/// Aliases and replaced HTTP addresses, read everywhere without waiting.
 #[derive(Default)]
 struct Aliases {
     by_addr: HashMap<SocketAddrV4, String>,
     by_id: HashMap<String, SocketAddrV4>,
-    /// Adresses HTTP de pairs joints par Iroh : on ne les appelle plus.
+    /// HTTP addresses of peers reached through Iroh: they are no longer called.
     covered: HashSet<SocketAddrV4>,
-    /// Aliases dont la connexion passe par un relais (box fermée, CGNAT).
+    /// Aliases whose connection goes through a relay (closed router, CGNAT).
     relayed: HashSet<SocketAddrV4>,
 }
 
@@ -92,24 +92,24 @@ fn aliases() -> &'static RwLock<Aliases> {
     A.get_or_init(RwLock::default)
 }
 
-/// Vrai si cette adresse est un alias d'un pair Iroh (à appeler comme un pair).
+/// True if this address is an alias of an Iroh peer (to be called like a peer).
 pub fn is_alias(addr: SocketAddrV4) -> bool {
     aliases()
         .read()
         .is_ok_and(|a| a.by_addr.contains_key(&addr))
 }
 
-/// Vrai si ce pair HTTP est désormais joint par Iroh.
+/// True if this HTTP peer is now reached through Iroh.
 pub fn covered(addr: SocketAddrV4) -> bool {
     aliases().read().is_ok_and(|a| a.covered.contains(&addr))
 }
 
-/// Vrai si ce pair n'est joint qu'à travers un relais Iroh.
+/// True if this peer is only reached through an Iroh relay.
 pub fn is_relayed(addr: SocketAddrV4) -> bool {
     aliases().read().is_ok_and(|a| a.relayed.contains(&addr))
 }
 
-/// Adresse de retour d'une requête venue par Iroh : l'alias de son pair.
+/// Return address of a request that came through Iroh: the alias of its peer.
 pub fn route_of(remote: Option<&SocketAddr>) -> Option<SocketAddrV4> {
     match front::origin(remote)? {
         Origin::Iroh(id) => aliases().read().ok()?.by_id.get(&hex::encode(id)).copied(),
@@ -117,19 +117,19 @@ pub fn route_of(remote: Option<&SocketAddr>) -> Option<SocketAddrV4> {
     }
 }
 
-/// Provenance d'une requête reçue, pour les quotas : le bloc /24 pour
-/// l'ancienne voie HTTP, l'identifiant Iroh (prouvé) pour un pair Iroh.
+/// Origin of a received request, for quotas: the /24 block for
+/// the old HTTP path, the (proven) Iroh identifier for an Iroh peer.
 pub fn provenance(remote: Option<&SocketAddr>) -> String {
     match front::origin(remote) {
         Some(Origin::Iroh(id)) => format!("iroh:{}", hex::encode(id)),
         Some(Origin::Direct(SocketAddr::V4(a))) => crate::messaging::quota::source_of(*a.ip()),
-        // Un abonné reçoit tout un /64 : le compter par adresse laisserait
-        // passer autant de quotas qu'il en choisit.
+        // A subscriber gets a whole /64: counting per address would let
+        // through as many quotas as they choose.
         Some(Origin::Direct(SocketAddr::V6(a))) => {
             let s = a.ip().segments();
             format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
         }
-        // Tests : appel direct du serveur, sans porte d'entrée.
+        // Tests: direct call of the server, without a front door.
         None => match remote {
             Some(SocketAddr::V4(a)) if !a.ip().is_loopback() => {
                 crate::messaging::quota::source_of(*a.ip())
@@ -139,8 +139,8 @@ pub fn provenance(remote: Option<&SocketAddr>) -> String {
     }
 }
 
-/// Provenance d'un pair qu'on appelle : son identifiant Iroh s'il est joint
-/// par Iroh (alias local), sinon le bloc /24 de son adresse.
+/// Origin of a peer we call: its Iroh identifier if it is reached
+/// through Iroh (local alias), otherwise the /24 block of its address.
 pub fn provenance_of_peer(peer: SocketAddrV4) -> String {
     match aliases()
         .read()
@@ -152,9 +152,9 @@ pub fn provenance_of_peer(peer: SocketAddrV4) -> String {
     }
 }
 
-/// Adresse IP par laquelle on joint vraiment ce pair Iroh : celle d'un
-/// chemin direct de la connexion (validé par QUIC, donc pas une adresse
-/// que le pair aurait choisie). Aucune si la connexion passe par un relais.
+/// IP address through which this Iroh peer is actually reached: that of a
+/// direct path of the connection (validated by QUIC, so not an address
+/// the peer could have chosen). None if the connection goes through a relay.
 pub fn seen_ip(id: &str) -> Option<std::net::IpAddr> {
     let st = QUIC.get()?.state.lock().ok()?;
     let conn = st.conns.get(id)?;
@@ -167,8 +167,8 @@ pub fn seen_ip(id: &str) -> Option<std::net::IpAddr> {
     })
 }
 
-/// Adresse IP réelle d'un pair de la liste : la sienne pour la voie HTTP,
-/// celle du chemin direct Iroh pour un alias.
+/// Real IP address of a peer in the list: its own for the HTTP path,
+/// that of the direct Iroh path for an alias.
 pub fn ip_of_peer(peer: SocketAddrV4) -> Option<std::net::IpAddr> {
     let id = aliases().read().ok()?.by_addr.get(&peer).cloned();
     match id {
@@ -177,7 +177,7 @@ pub fn ip_of_peer(peer: SocketAddrV4) -> Option<std::net::IpAddr> {
     }
 }
 
-/// Adresse IP réelle d'où vient une requête reçue.
+/// Real IP address a received request comes from.
 pub fn ip_of_origin(remote: Option<&SocketAddr>) -> Option<std::net::IpAddr> {
     match front::origin(remote)? {
         Origin::Direct(a) => Some(a.ip().to_canonical()),
@@ -195,7 +195,7 @@ pub struct Quic {
     status: SharedStatus,
     dht: mainline::Dht,
     relay: Arc<relay::Local>,
-    /// Faux derrière un VPN : les relais ne passeraient pas par lui.
+    /// False behind a VPN: the relays would not go through it.
     relays_allowed: bool,
     rendezvous_key: String,
     state: Mutex<State>,
@@ -211,12 +211,12 @@ struct State {
     connecting: HashSet<String>,
     in_map: Vec<RelayUrl>,
     own_relay: Option<RelayUrl>,
-    /// Pairs à qui on a donné sa carte (par connexion).
+    /// Peers to whom we gave our card (per connection).
     told: HashSet<usize>,
     gossiped: HashMap<String, u64>,
 }
 
-/// Réglages de démarrage.
+/// Startup settings.
 pub struct Start {
     pub data_dir: std::path::PathBuf,
     pub listing_port: u16,
@@ -225,22 +225,22 @@ pub struct Start {
     pub status: SharedStatus,
     pub dht: mainline::Dht,
     pub relay: Arc<relay::Local>,
-    /// Mot de réseau (Réglages › Réseau) : déplace aussi le rendez-vous des
-    /// relais. Vide : réseau public.
+    /// Network word (Settings › Network): also moves the relays'
+    /// rendezvous. Empty: public network.
     pub rendezvous_key: String,
 }
 
-/// Démarre Iroh. Sans réseau (VPN coupé) ou en cas d'échec, le service
-/// continue avec la seule voie HTTP.
+/// Starts Iroh. Without network (VPN cut) or on failure, the service
+/// continues with the HTTP path only.
 pub fn start(rt: &tokio::runtime::Handle, s: Start) {
     if crate::vpn::is_cut() {
-        eprintln!("Iroh : VPN coupé, rien ne part");
+        eprintln!("Iroh: VPN cut, nothing goes out");
         return;
     }
     rt.spawn(async move {
         match Quic::bind(s).await {
             Ok(q) => {
-                eprintln!("Iroh : prêt ({})", q.endpoint.id().fmt_short());
+                eprintln!("Iroh: ready ({})", q.endpoint.id().fmt_short());
                 let _ = QUIC.set(q.clone());
                 tokio::spawn(accept_loop(q.clone()));
                 tokio::spawn(round_loop(q));
@@ -254,8 +254,8 @@ impl Quic {
     async fn bind(s: Start) -> anyhow::Result<Arc<Self>> {
         let secret = load_or_create_key(&s.data_dir.join("iroh-key"))?;
         let vpn = crate::vpn::bind_ip();
-        // VPN actif : chaque socket UDP d'Iroh, recréations comprises, est
-        // lié aussi à la carte du VPN avant d'être ouvert (vpn.rs).
+        // VPN active: every Iroh UDP socket, re-creations included, is
+        // also bound to the VPN card before being opened (vpn.rs).
         crate::vpn::install_iroh_socket_hook();
         let relays_allowed = vpn.is_none();
         let provider = iroh::tls::default_provider();
@@ -283,8 +283,8 @@ impl Quic {
             }
             b
         };
-        // Port UDP fixe (celui des fiches), pour qu'il puisse être ouvert
-        // dans la box ; s'il est pris, un port au hasard.
+        // Fixed UDP port (the listings one), so that it can be opened
+        // in the router; if it is taken, a random port.
         let endpoint = match builder()
             .bind_addr(SocketAddrV4::new(ip, s.listing_port))?
             .bind()
@@ -324,8 +324,8 @@ impl Quic {
         hex::encode(self.endpoint.id().as_bytes())
     }
 
-    /// Sa propre carte. Les adresses du réseau local ne sont données qu'aux
-    /// pairs du même réseau.
+    /// Its own card. Local network addresses are only given to
+    /// peers on the same network.
     fn my_card(&self, lan: bool) -> Card {
         let mut card = Card::from_addr(&self.endpoint.addr());
         card.relay = self.relay_as_seen(card.relay.take(), true);
@@ -336,10 +336,10 @@ impl Quic {
             }
             SocketAddr::V6(v6) => lan || veldra_core::network::is_public_ip((*v6.ip()).into()),
         });
-        // Un PC relais est joignable depuis Internet : son adresse publique
-        // (vue par le DHT) va en tête. Iroh ne la découvre pas toujours seul,
-        // car il passerait par son propre relais, donc par l'adresse publique
-        // de sa box vue de l'intérieur, que beaucoup de box ne renvoient pas.
+        // A relay PC is reachable from the Internet: its public address
+        // (seen by the DHT) goes first. Iroh does not always discover it alone,
+        // because it would go through its own relay, hence through the public address
+        // of its router seen from the inside, which many routers do not return.
         if let Some(public) = self.public_udp() {
             if !card.addrs.contains(&public) {
                 card.addrs.insert(0, public);
@@ -349,13 +349,13 @@ impl Quic {
         card
     }
 
-    /// Adresse de son propre relais par la boucle locale.
+    /// Address of its own relay through the loopback.
     fn own_local_relay(&self) -> Option<RelayUrl> {
         relay::url_for(SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.listing_port))
     }
 
-    /// Adresse de relais telle que les autres la voient (publique) ↔ telle
-    /// que ce PC la rejoint (locale), pour son propre relais seulement.
+    /// Relay address as the others see it (public) <-> as this PC
+    /// reaches it (local), for its own relay only.
     fn relay_as_seen(&self, raw: Option<String>, outward: bool) -> Option<String> {
         let raw = raw?;
         let st = self.state.lock().ok();
@@ -375,8 +375,8 @@ impl Quic {
         }
     }
 
-    /// Adresse UDP publique d'Iroh quand ce PC est relais (même IP que son
-    /// relais, port UDP de l'endpoint).
+    /// Public UDP address of Iroh when this PC is a relay (same IP as its
+    /// relay, UDP port of the endpoint).
     fn public_udp(&self) -> Option<SocketAddr> {
         let own = self.state.lock().ok()?.own_relay.clone()?;
         let ip: Ipv4Addr = own.host_str()?.parse().ok()?;
@@ -389,7 +389,7 @@ impl Quic {
         Some(SocketAddr::V4(SocketAddrV4::new(ip, port)))
     }
 
-    /// Réponse à `GET /v1/iroh`.
+    /// Response to `GET /v1/iroh`.
     fn listing_for(&self, origin: Option<Origin>) -> DirectoryPage {
         let lan = matches!(origin, Some(Origin::Direct(SocketAddr::V4(a))) if a.ip().is_private());
         let me = self.my_card(lan);
@@ -403,9 +403,9 @@ impl Quic {
             })
     }
 
-    /// Range une connexion établie (entrante ou sortante) et sert ses flux.
-    /// (En boîte : `adopt` → alias → `connect` → `adopt` forme une boucle
-    /// de types que le compilateur ne sait pas résoudre seul.)
+    /// Stores an established connection (incoming or outgoing) and serves its streams.
+    /// (Boxed: `adopt` -> alias -> `connect` -> `adopt` forms a loop
+    /// of types that the compiler cannot resolve on its own.)
     fn adopt(
         self: &Arc<Self>,
         conn: Connection,
@@ -437,7 +437,7 @@ impl Quic {
         true
     }
 
-    /// Passe chaque flux reçu au serveur de fiches local.
+    /// Passes each received stream to the local listing server.
     async fn serve(self: Arc<Self>, id: String, conn: Connection) {
         let raw: [u8; 32] = *conn.remote_id().as_bytes();
         while let Ok((send, recv)) = conn.accept_bi().await {
@@ -452,7 +452,7 @@ impl Quic {
             });
         }
         debug(format_args!(
-            "liaison avec {} fermée : {}",
+            "link with {} closed: {}",
             &id[..10],
             conn.close_reason()
                 .map(|r| r.to_string())
@@ -470,7 +470,7 @@ impl Quic {
         }
     }
 
-    /// Connexion vivante vers ce pair, ou nouvelle tentative.
+    /// Live connection to this peer, or a new attempt.
     async fn conn_for(self: &Arc<Self>, id: &str) -> Option<Connection> {
         for _ in 0..40 {
             let (live, busy) = {
@@ -518,11 +518,11 @@ impl Quic {
             }
             other => {
                 debug(format_args!(
-                    "échec vers {} : {}",
+                    "failure towards {}: {}",
                     &card.id[..10],
                     match other {
                         Ok(Err(e)) => e.to_string(),
-                        _ => "délai dépassé".into(),
+                        _ => "timed out".into(),
                     }
                 ));
                 if let Ok(mut st) = self.state.lock() {
@@ -533,8 +533,8 @@ impl Quic {
         }
     }
 
-    /// Ouvre l'alias local de ce pair s'il n'existe pas, et le met dans la
-    /// liste des pairs à la place de son adresse HTTP.
+    /// Opens this peer's local alias if it does not exist, and puts it in the
+    /// peer list in place of its HTTP address.
     async fn ensure_alias(self: &Arc<Self>, id: &str) {
         if aliases().read().is_ok_and(|a| a.by_id.contains_key(id)) {
             self.cover(id);
@@ -571,7 +571,7 @@ impl Quic {
         self.cover(id);
     }
 
-    /// Retire de la liste des pairs les adresses HTTP de ce pair Iroh.
+    /// Removes the HTTP addresses of this Iroh peer from the peer list.
     fn cover(&self, id: &str) {
         let direct = self
             .state
@@ -589,7 +589,7 @@ impl Quic {
         }
     }
 
-    /// Ferme l'alias d'un pair perdu et rend sa place à son adresse HTTP.
+    /// Closes the alias of a lost peer and gives its place back to its HTTP address.
     fn drop_alias(&self, id: &str) {
         let direct = self
             .state
@@ -644,7 +644,7 @@ impl Quic {
         }
     }
 
-    /// Range ce qu'un pair a dit de lui et des autres.
+    /// Stores what a peer said about itself and about the others.
     fn absorb(&self, listing: DirectoryPage, from_lan: bool) -> Option<String> {
         let now = now();
         let me = self.id_hex();
@@ -685,11 +685,11 @@ impl Quic {
         Ok(serde_json::from_slice(&raw)?)
     }
 
-    /// Un tour : relais, pairs HTTP à interroger, pistes à joindre, échanges.
+    /// One round: relays, HTTP peers to query, tracks to reach, exchanges.
     async fn round(self: &Arc<Self>, started: u64, next_relays: &mut u64) {
         let now = now();
         if now >= *next_relays && now.saturating_sub(started) >= FIRST_RELAYS_AFTER {
-            // Bornés : un tour ne doit jamais rester bloqué.
+            // Bounded: a round must never stay blocked.
             let found = tokio::time::timeout(PHASE, self.refresh_relays())
                 .await
                 .unwrap_or(false);
@@ -697,7 +697,7 @@ impl Quic {
         }
         let _ = tokio::time::timeout(PHASE, self.sync_relay_map()).await;
 
-        // Pairs de l'ancienne voie (rendez-vous DHT, réseau local) : parlent-ils Iroh ?
+        // Peers of the old path (DHT rendezvous, local network): do they speak Iroh?
         let direct: Vec<SocketAddrV4> = self
             .peers
             .read()
@@ -738,7 +738,7 @@ impl Quic {
         }
         finish(&mut tasks).await;
 
-        // Pistes à joindre.
+        // Tracks to reach.
         let due = {
             let st = self.state.lock();
             st.map(|s| {
@@ -757,8 +757,8 @@ impl Quic {
         }
         finish(&mut tasks).await;
 
-        // Échanges avec les pairs joints : sa carte une fois, leurs listes
-        // de temps en temps.
+        // Exchanges with connected peers: its card once, their lists
+        // from time to time.
         let live: Vec<(String, Connection, bool, bool)> = self
             .state
             .lock()
@@ -807,14 +807,14 @@ impl Quic {
                     match q.fetch_listing(alias).await {
                         Ok(listing) => {
                             debug(format_args!(
-                                "liste de {} : {} pairs, {} relais",
+                                "list from {}: {} peers, {} relays",
                                 &id[..10],
                                 listing.peers.len(),
                                 listing.relays.len()
                             ));
                             q.absorb(listing, false);
                         }
-                        Err(e) => debug(format_args!("liste de {} : {e:#}", &id[..10])),
+                        Err(e) => debug(format_args!("list from {}: {e:#}", &id[..10])),
                     }
                     if let Ok(mut st) = q.state.lock() {
                         st.gossiped.insert(id, now);
@@ -827,7 +827,7 @@ impl Quic {
         self.tidy(now);
     }
 
-    /// Ménage et état pour l'interface.
+    /// Housekeeping and state for the interface.
     fn tidy(&self, now: u64) {
         let (stale, live, relayed) = {
             let Ok(mut st) = self.state.lock() else {
@@ -873,9 +873,9 @@ impl Quic {
         }
     }
 
-    /// Ce PC est-il joignable depuis Internet ? Alors il devient relais et
-    /// s'annonce. Puis relève les relais annoncés. Vrai si au moins un
-    /// relais est connu.
+    /// Is this PC reachable from the Internet? Then it becomes a relay and
+    /// announces itself. Then surveys the announced relays. True if at least one
+    /// relay is known.
     async fn refresh_relays(self: &Arc<Self>) -> bool {
         if !self.relays_allowed {
             return false;
@@ -922,7 +922,7 @@ impl Quic {
         };
         if own.is_some() && st.own_relay != own {
             eprintln!(
-                "Iroh : ce PC est un relais ({})",
+                "Iroh: this PC is a relay ({})",
                 own.as_ref().map(|u| u.to_string()).unwrap_or_default()
             );
         }
@@ -938,7 +938,7 @@ impl Quic {
         !st.dir.relays(now).is_empty()
     }
 
-    /// Met dans Iroh les relais connus (le sien d'abord), au plus 8.
+    /// Puts the known relays into Iroh (its own first), at most 8.
     async fn sync_relay_map(&self) {
         if !self.relays_allowed {
             return;
@@ -947,9 +947,9 @@ impl Quic {
             let Ok(st) = self.state.lock() else {
                 return;
             };
-            // Son propre relais, Iroh le rejoint par la boucle locale : par
-            // l'IP publique, il faudrait que la box renvoie vers l'intérieur
-            // ses propres paquets, ce que beaucoup ne font pas (ou mal).
+            // Its own relay, Iroh reaches it through the loopback: through
+            // the public IP, the router would have to send its own packets
+            // back inside, which many do not do (or badly).
             let mut wanted: Vec<RelayUrl> = st
                 .own_relay
                 .as_ref()
@@ -1003,13 +1003,13 @@ async fn round_loop(q: Arc<Quic>) {
     }
 }
 
-/// Attend les tâches d'une étape, au plus [`PHASE`], puis abandonne les
-/// retardataires (un pair qui ne répond pas ne bloque pas les tours).
+/// Waits for the tasks of a step, at most [`PHASE`], then drops the
+/// laggards (a peer that does not answer does not block the rounds).
 async fn finish(tasks: &mut tokio::task::JoinSet<()>) {
     let all = async { while tasks.join_next().await.is_some() {} };
     if tokio::time::timeout(PHASE, all).await.is_err() {
         debug(format_args!(
-            "étape trop longue, {} tâches abandonnées",
+            "step too long, {} tasks dropped",
             tasks.len()
         ));
         tasks.abort_all();
@@ -1017,7 +1017,7 @@ async fn finish(tasks: &mut tokio::task::JoinSet<()>) {
     }
 }
 
-/// Marque « connexion en cours » ; l'efface même si la tentative est abandonnée.
+/// Marks "connection in progress"; clears it even if the attempt is dropped.
 struct Connecting<'a> {
     q: &'a Quic,
     id: String,
@@ -1031,8 +1031,8 @@ impl Drop for Connecting<'_> {
     }
 }
 
-/// Route publique `/v1/iroh` du serveur de fiches : sa carte et ce qu'on
-/// sait du réseau (GET), ou la carte d'un pair joint par Iroh (POST).
+/// Public route `/v1/iroh` of the listing server: its card and what we
+/// know of the network (GET), or the card of a peer reached through Iroh (POST).
 pub fn handle(request: tiny_http::Request) -> Option<tiny_http::Request> {
     let path = request.url().split('?').next().unwrap_or_default();
     if path != "/v1/iroh" {
@@ -1044,7 +1044,7 @@ pub fn handle(request: tiny_http::Request) -> Option<tiny_http::Request> {
     };
     let origin = front::origin(request.remote_addr());
     let json =
-        tiny_http::Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+        tiny_http::Header::from_bytes("Content-Type", "application/json").expect("valid header");
     match request.method() {
         tiny_http::Method::Get => {
             let body = serde_json::to_string(&q.listing_for(origin)).unwrap_or_default();
@@ -1053,8 +1053,8 @@ pub fn handle(request: tiny_http::Request) -> Option<tiny_http::Request> {
         tiny_http::Method::Post => {
             let mut request = request;
             let ok = match origin {
-                // Seule une carte arrivée par Iroh est sûre : son identifiant
-                // a été prouvé par la poignée de main.
+                // Only a card that came through Iroh is safe: its identifier
+                // was proven by the handshake.
                 Some(Origin::Iroh(id)) => {
                     let mut raw = Vec::new();
                     let _ = std::io::Read::read_to_end(
@@ -1090,7 +1090,7 @@ pub fn handle(request: tiny_http::Request) -> Option<tiny_http::Request> {
     None
 }
 
-/// Clé Iroh de ce service (créée au premier lancement, jamais transmise).
+/// Iroh key of this service (created at first launch, never transmitted).
 fn load_or_create_key(path: &Path) -> std::io::Result<SecretKey> {
     if let Ok(raw) = std::fs::read(path) {
         if let Ok(bytes) = <[u8; 32]>::try_from(raw.as_slice()) {

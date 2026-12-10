@@ -1,15 +1,15 @@
-//! Relais Iroh tenus par les Veldra eux-mêmes, sans aucun serveur de n0.
+//! Iroh relays run by the Veldra instances themselves, without any n0 server.
 //!
-//! Un Veldra joignable depuis Internet (port ouvert, IP publique, VPS,
-//! relais headless) fait tourner un relais Iroh sur son port de fiches
-//! (TCP, derrière la porte d'entrée, voir `front`) et s'annonce au
-//! rendez-vous des relais du DHT mainline. Un PC derrière un CGNAT y trouve
-//! des relais, s'y inscrit, et les autres le joignent par là (puis tentent
-//! le hole punching pour passer en direct).
+//! A Veldra reachable from the Internet (open port, public IP, VPS,
+//! headless relay) runs an Iroh relay on its listing port
+//! (TCP, behind the front door, see `front`) and announces itself at the
+//! relay rendezvous on the mainline DHT. A PC behind a CGNAT finds
+//! relays there, registers with them, and the others reach it through them (then try
+//! hole punching to go direct).
 //!
-//! Le relais ne voit que des paquets QUIC chiffrés de bout en bout. Le port
-//! UDP « fiches + 5 » (47817) sert à la découverte d'adresse (QAD) : chacun
-//! y apprend son adresse publique, utile au hole punching.
+//! The relay only sees QUIC packets encrypted end to end. The UDP
+//! port "listings + 5" (47817) is used for address discovery (QAD): everyone
+//! learns their public address there, useful for hole punching.
 
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::num::NonZeroU32;
@@ -18,17 +18,17 @@ use std::sync::{Arc, Mutex};
 use iroh::RelayUrl;
 use mainline::{Dht, Id};
 
-/// Port UDP de découverte d'adresse : port du relais + 5.
+/// UDP address discovery port: relay port + 5.
 pub const QAD_OFFSET: u16 = 5;
 const PREFIX: &str = "veldra:relais-iroh:v1:";
-/// Débit relayé par client (les échanges sociaux sont légers).
+/// Relayed throughput per client (social exchanges are light).
 const CLIENT_BPS: u32 = 2 * 1024 * 1024;
 
-/// Adresse DHT du rendez-vous des relais pour une date (AAAA-MM-JJ) et un
-/// mot de réseau (voir `crate::rendezvous`). Mot vide : rendez-vous public.
-/// Avec un mot, un PC relais ne s'annonce plus au rendez-vous public (qui
-/// donnerait son adresse à n'importe qui) et n'y cherche plus ses relais :
-/// seuls les Veldra qui ont le même mot se retrouvent.
+/// DHT address of the relay rendezvous for a date (YYYY-MM-DD) and a
+/// network word (see `crate::rendezvous`). Empty word: public rendezvous.
+/// With a word, a relay PC no longer announces itself at the public rendezvous (which
+/// would give its address to anyone) and no longer looks for its relays there:
+/// only the Veldra instances with the same word find each other.
 pub fn info_hash_for(date: &str, network_key: &str) -> [u8; 20] {
     let value = if network_key.is_empty() {
         format!("{PREFIX}{date}")
@@ -38,22 +38,22 @@ pub fn info_hash_for(date: &str, network_key: &str) -> [u8; 20] {
     sha1_smol::Sha1::from(value).digest().bytes()
 }
 
-/// Adresse d'un relais Veldra : HTTP simple sur le port de fiches. Le
-/// trafic relayé est déjà chiffré par QUIC, TLS n'apporterait rien.
+/// Address of a Veldra relay: plain HTTP on the listing port. The
+/// relayed traffic is already encrypted by QUIC, TLS would add nothing.
 pub fn url_for(addr: SocketAddrV4) -> Option<RelayUrl> {
     format!("http://{}:{}/", addr.ip(), addr.port())
         .parse()
         .ok()
 }
 
-/// Réglage Iroh d'un relais Veldra (avec sa découverte d'adresse).
+/// Iroh setting of a Veldra relay (with its address discovery).
 pub fn config_for(url: RelayUrl) -> iroh::RelayConfig {
     let port = url.port().unwrap_or(80).saturating_add(QAD_OFFSET);
     iroh::RelayConfig::new(url, Some(iroh_relay::RelayQuicConfig::new(port)))
 }
 
-/// Accepte une adresse de relais venue d'un autre pair : HTTP, IPv4
-/// publique et port explicite seulement (jamais un nom ni le réseau local).
+/// Accepts a relay address coming from another peer: HTTP, public IPv4
+/// and explicit port only (never a name or the local network).
 pub fn parse_url(raw: &str, allow_local: bool) -> Option<RelayUrl> {
     let url: url::Url = raw.parse().ok()?;
     if url.scheme() != "http" || url.path() != "/" || url.query().is_some() {
@@ -69,14 +69,14 @@ pub fn parse_url(raw: &str, allow_local: bool) -> Option<RelayUrl> {
     url_for(SocketAddrV4::new(ip, port))
 }
 
-/// Relais local en marche (gardé vivant ici) et son adresse HTTP interne.
+/// Local relay running (kept alive here) and its internal HTTP address.
 #[derive(Default)]
 pub struct Local {
     server: Mutex<Option<(iroh_relay::server::Server, SocketAddr)>>,
 }
 
 impl Local {
-    /// Adresse HTTP interne du relais, s'il tourne.
+    /// Internal HTTP address of the relay, if it is running.
     pub fn http(&self) -> Option<SocketAddr> {
         self.server.lock().ok()?.as_ref().map(|(_, a)| *a)
     }
@@ -85,8 +85,8 @@ impl Local {
         self.http().is_some()
     }
 
-    /// Démarre le relais (une seule fois). `qad` : adresse UDP publique de
-    /// découverte d'adresse ; sans elle, le relais relaie quand même.
+    /// Starts the relay (only once). `qad`: public UDP address for
+    /// address discovery; without it, the relay still relays.
     pub async fn start(&self, qad: Option<SocketAddr>) -> anyhow::Result<()> {
         if self.running() {
             return Ok(());
@@ -94,7 +94,7 @@ impl Local {
         let server = match spawn(qad).await {
             Ok(s) => s,
             Err(e) if qad.is_some() => {
-                eprintln!("relais Iroh : découverte d'adresse impossible ({e:#}), relais seul");
+                eprintln!("Iroh relay: address discovery impossible ({e:#}), relay only");
                 spawn(None).await?
             }
             Err(e) => return Err(e),
@@ -112,7 +112,7 @@ impl Local {
 async fn spawn(qad: Option<SocketAddr>) -> anyhow::Result<iroh_relay::server::Server> {
     let mut relay = iroh_relay::server::RelayConfig::new((Ipv4Addr::LOCALHOST, 0));
     relay.limits.client_rx = Some(iroh_relay::server::ClientRateLimit::new(
-        NonZeroU32::new(CLIENT_BPS).expect("non nul"),
+        NonZeroU32::new(CLIENT_BPS).expect("non-zero"),
     ));
     relay.key_cache_capacity = Some(4096);
     let mut config = iroh_relay::server::ServerConfig::default();
@@ -125,10 +125,10 @@ async fn spawn(qad: Option<SocketAddr>) -> anyhow::Result<iroh_relay::server::Se
     Ok(iroh_relay::server::Server::spawn(config).await?)
 }
 
-/// Certificat auto-signé pour la découverte d'adresse. Les clients Veldra
-/// ne le vérifient pas (voir `AnyCert`) : la réponse n'est qu'une adresse
-/// IP observée, sans secret, et les connexions entre pairs ont leur propre
-/// authentification (clés Iroh).
+/// Self-signed certificate for address discovery. Veldra clients
+/// do not verify it (see `AnyCert`): the answer is only an observed IP
+/// address, with no secret, and connections between peers have their own
+/// authentication (Iroh keys).
 fn self_signed() -> anyhow::Result<rustls::ServerConfig> {
     let cert = rcgen::generate_simple_self_signed(vec!["relais.veldra".to_string()])?;
     let key = rustls::pki_types::PrivateKeyDer::from(rustls::pki_types::PrivatePkcs8KeyDer::from(
@@ -142,8 +142,8 @@ fn self_signed() -> anyhow::Result<rustls::ServerConfig> {
     )
 }
 
-/// Vérificateur TLS qui accepte tout certificat. Il ne sert qu'à parler aux
-/// relais Veldra (découverte d'adresse), dont le certificat est auto-signé.
+/// TLS verifier that accepts any certificate. It is only used to talk to
+/// Veldra relays (address discovery), whose certificate is self-signed.
 #[derive(Debug)]
 pub struct AnyCert(pub Arc<rustls::crypto::CryptoProvider>);
 
@@ -192,17 +192,17 @@ impl rustls::client::danger::ServerCertVerifier for AnyCert {
     }
 }
 
-/// S'annonce au rendez-vous des relais du jour (fil bloquant).
+/// Announces itself at today's relay rendezvous (blocking thread).
 #[allow(deprecated)]
 pub fn announce(dht: &Dht, port: u16, network_key: &str) {
     let target = Id::from(info_hash_for(&crate::rendezvous::today_utc(), network_key));
     if let Err(e) = dht.announce_peer(target, Some(port)) {
-        eprintln!("relais Iroh : annonce au DHT impossible : {e}");
+        eprintln!("Iroh relay: DHT announce failed: {e}");
     }
 }
 
-/// Relais annoncés aujourd'hui et hier (le jour change à minuit UTC), sauf
-/// ce PC lui-même (fil bloquant).
+/// Relays announced today and yesterday (the day changes at midnight UTC), except
+/// this PC itself (blocking thread).
 pub fn discover(dht: &Dht, own_port: u16, network_key: &str) -> Vec<SocketAddrV4> {
     let today = crate::rendezvous::today_utc();
     let yesterday = crate::rendezvous::yesterday_utc();
@@ -257,7 +257,7 @@ mod tests {
             sha1_smol::Sha1::from("veldra:relais-iroh:v1:2026-12-05")
                 .digest()
                 .bytes(),
-            "sans mot, rien ne change pour le réseau public"
+            "without a word, nothing changes for the public network"
         );
         let public = info_hash_for("2026-12-05", "");
         let a = info_hash_for("2026-12-05", "tilleul");

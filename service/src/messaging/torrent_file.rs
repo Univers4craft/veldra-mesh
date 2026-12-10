@@ -1,6 +1,6 @@
-//! Aperçu d'un .torrent reçu en pièce jointe : nom, taille, nombre de
-//! fichiers et lien magnet, pour l'afficher et le télécharger d'un clic.
-//! Le moteur part du lien magnet (torrent public, comme partout dans Veldra).
+//! Preview of a .torrent received as an attachment: name, size, number of
+//! files and magnet link, to display it and download it in one click.
+//! The engine starts from the magnet link (public torrent, as everywhere in Veldra).
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -45,7 +45,7 @@ mod tests {
 
     #[test]
     fn lit_un_torrent() {
-        // Torrent minimal : un fichier « a.txt » de 3 octets.
+        // Minimal torrent: one file "a.txt" of 3 bytes.
         let raw = b"d8:announce20:udp://exemple.org:804:infod6:lengthi3e4:name5:a.txt12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaaee";
         let v = describe(&B64.encode(raw)).unwrap();
         assert_eq!(v["name"], "a.txt");

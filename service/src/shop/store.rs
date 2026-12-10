@@ -1,6 +1,6 @@
-//! Ce que la Boutique garde sur le disque, dans `data_dir/boutique/` :
-//! articles connus, fonds installés, masques et logiciels que je partage.
-//! Les règles d'acceptation d'un article (auteur, version, limites) sont ici.
+//! What the Shop keeps on disk, in `data_dir/boutique/`:
+//! known articles, installed wallpapers, masks and software that I share.
+//! The acceptance rules of an article (author, version, limits) are here.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -9,13 +9,13 @@ use serde::{Deserialize, Serialize};
 use veldra_core::shop::revocation::Revocations;
 use veldra_core::shop::{Form, Item};
 
-/// Articles gardés par auteur, et en tout.
+/// Articles kept per author, and in total.
 pub const PER_PUBLISHER: usize = 30;
 pub const TOTAL: usize = 2_000;
-/// Un article qu'aucun pair ne sert plus est oublié au bout de 30 jours,
-/// sauf s'il est installé ou à moi.
+/// An article that no peer serves anymore is forgotten after 30 days,
+/// unless it is installed or mine.
 const FORGET_AFTER: u64 = 30 * 86_400;
-/// Liste de retrait des plugins, gardée telle que reçue (signée).
+/// Plugin revocation list, kept as received (signed).
 const REVOCATIONS: &str = "retraits.json";
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -28,26 +28,26 @@ pub struct Stored {
 pub struct Installed {
     pub version: u32,
     pub auto: bool,
-    /// Paquet de la version installée (vide pour un logiciel).
+    /// Package of the installed version (empty for software).
     #[serde(default)]
     pub package: String,
     #[serde(default)]
     pub mime: String,
-    /// Plugin : permissions acceptées à l'installation.
+    /// Plugin: permissions accepted at installation.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<String>,
-    /// Le mode automatique a été choisi par l'utilisateur (un plugin
-    /// installé avant ce réglage repasse en mises à jour manuelles).
+    /// Automatic mode was chosen by the user (a plugin
+    /// installed before this setting goes back to manual updates).
     #[serde(default)]
     #[serde(rename = "auto_choisi")]
     pub auto_chosen: bool,
-    /// Taille du paquet et version affichée, pour montrer ce qu'une mise à
-    /// jour change.
+    /// Package size and displayed version, to show what an
+    /// update changes.
     #[serde(default)]
     pub size: u64,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub software_version: String,
-    /// Dernière version d'une mise à jour de plugin déjà signalée.
+    /// Last version of a plugin update already reported.
     #[serde(default)]
     #[serde(rename = "maj_signalee")]
     pub update_reported: u32,
@@ -62,7 +62,7 @@ pub struct Masks {
     pub authors: BTreeSet<String>,
 }
 
-/// Logiciel publié depuis ce PC : son dossier est partagé en lecture seule.
+/// Software published from this PC: its folder is shared read-only.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct MySoftware {
     pub path: PathBuf,
@@ -71,24 +71,24 @@ pub struct MySoftware {
 
 pub struct Store {
     dir: PathBuf,
-    /// Ma clé de partage (hex).
+    /// My share key (hex).
     pub me: String,
     pub articles: BTreeMap<String, Stored>,
     pub installed: BTreeMap<String, Installed>,
     pub masks: Masks,
     pub software: BTreeMap<String, MySoftware>,
-    /// Dernière liste de retrait des plugins (signature vérifiée).
+    /// Last plugin revocation list (signature verified).
     pub revocations: Option<Revocations>,
 }
 
-/// Contenu à écrire, préparé sous le verrou et écrit après.
+/// Content to write, prepared under the lock and written after.
 pub struct Snapshot(Vec<(PathBuf, Vec<u8>)>);
 
 impl Snapshot {
     pub fn write(self) {
         for (path, raw) in self.0 {
             if let Err(e) = veldra_core::fsutil::write_private(&path, &raw) {
-                eprintln!("boutique : enregistrement impossible ({e})");
+                eprintln!("shop: saving failed ({e})");
             }
         }
     }
@@ -104,14 +104,14 @@ fn read<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
 impl Store {
     pub fn open(dir: &Path, me: String) -> Self {
         let articles: BTreeMap<String, Stored> = read(&dir.join("articles.json"));
-        // Un fichier abîmé ou modifié à la main ne fait rien entrer d'invalide.
+        // A damaged or hand-modified file lets nothing invalid in.
         let articles: BTreeMap<String, Stored> = articles
             .into_iter()
             .filter(|(id, s)| &s.item.body.id == id && s.item.verify())
             .collect();
         let mut installed: BTreeMap<String, Installed> = read(&dir.join("installes.json"));
-        // Les plugins se mettent à jour à la main, sauf choix contraire de
-        // l'utilisateur (avant, le mode automatique était mis d'office).
+        // Plugins update by hand, unless the user chooses otherwise
+        // (before, automatic mode was set by default).
         for (id, inst) in installed.iter_mut() {
             let plugin = articles
                 .get(id)
@@ -135,7 +135,7 @@ impl Store {
         }
     }
 
-    /// Raison du retrait de cette version d'un article, s'il est retiré.
+    /// Reason for the revocation of this version of an article, if it is revoked.
     pub fn revoked(&self, id: &str, version: u32) -> Option<String> {
         self.revocations
             .as_ref()?
@@ -143,7 +143,7 @@ impl Store {
             .map(str::to_owned)
     }
 
-    /// Garde une liste de retrait plus récente que la nôtre (déjà vérifiée).
+    /// Keeps a revocation list more recent than ours (already verified).
     pub fn accept_revocations(&mut self, list: Revocations) -> bool {
         let newer = self
             .revocations
@@ -163,7 +163,7 @@ impl Store {
         self.articles.get(id).map(|s| &s.item)
     }
 
-    /// Faut-il demander cet article au pair qui l'annonce ?
+    /// Should this article be requested from the peer that announces it?
     pub fn wants(&self, id: &str, version: u32, published_at: u64) -> bool {
         match self.articles.get(id) {
             Some(s) => newer(version, published_at, &s.item),
@@ -171,15 +171,15 @@ impl Store {
         }
     }
 
-    /// Range un article reçu ou publié. `Ok(true)` s'il est nouveau ou plus
-    /// récent que celui qu'on avait.
+    /// Stores a received or published article. `Ok(true)` if it is new or more
+    /// recent than the one we had.
     pub fn accept(&mut self, item: Item, now: u64) -> Result<bool, &'static str> {
         if !item.verify() {
             return Err("article invalide");
         }
         let b = &item.body;
         if let Some(old) = self.articles.get_mut(&b.id) {
-            // Un identifiant appartient à la première clé qui l'a publié.
+            // An identifier belongs to the first key that published it.
             if old.item.body.publisher != b.publisher {
                 return Err("cet article appartient à quelqu'un d'autre");
             }
@@ -208,7 +208,7 @@ impl Store {
         Ok(true)
     }
 
-    /// Oublie les articles qu'on ne revoit plus ; renvoie leurs paquets.
+    /// Forgets articles that are no longer seen; returns their packages.
     pub fn forget_old(&mut self, now: u64) -> Vec<String> {
         let old: Vec<String> = self
             .articles
@@ -230,7 +230,7 @@ impl Store {
         packages
     }
 
-    /// Un paquet encore utile : fond installé ou article à moi.
+    /// A package still useful: installed wallpaper or article of mine.
     pub fn is_used(&self, sha: &str) -> bool {
         self.installed.values().any(|i| i.package == sha)
             || self.articles.values().any(|s| {
@@ -240,7 +240,7 @@ impl Store {
             })
     }
 
-    /// Paquet servi aux pairs : il appartient à un article connu.
+    /// Package served to peers: it belongs to a known article.
     pub fn is_listed(&self, sha: &str) -> bool {
         self.articles
             .values()
@@ -268,7 +268,7 @@ impl Store {
         Snapshot(files)
     }
 
-    /// Comme `snapshot`, sans la liste des articles (la plus lourde).
+    /// Like `snapshot`, without the list of articles (the heaviest).
     pub fn snapshot_light(&self) -> Snapshot {
         let mut snap = self.snapshot();
         snap.0.remove(0);
@@ -289,7 +289,7 @@ fn newer(version: u32, published_at: u64, old: &Item) -> bool {
     version > o.version || (version == o.version && published_at > o.published_at)
 }
 
-/// Paquets d'un article : le fichier du fond, ou les captures d'un logiciel.
+/// Packages of an article: the wallpaper file, or the screenshots of a software.
 pub fn package_hashes(item: &Item) -> Vec<String> {
     let b = &item.body;
     let mut list = b.screenshots.clone();
@@ -344,13 +344,13 @@ mod tests {
         let (_d, mut s) = store();
         let (alice, eve) = (Identity::generate(), Identity::generate());
         assert_eq!(s.accept(item(&alice, ID, 2, 10), 1), Ok(true));
-        // Même version, plus ancienne ou identique : rien ne change.
+        // Same version, older or identical: nothing changes.
         assert_eq!(s.accept(item(&alice, ID, 1, 50), 1), Ok(false));
         assert_eq!(s.accept(item(&alice, ID, 2, 10), 1), Ok(false));
-        // Même numéro, plus récente : acceptée.
+        // Same number, more recent: accepted.
         assert_eq!(s.accept(item(&alice, ID, 2, 11), 1), Ok(true));
         assert_eq!(s.accept(item(&alice, ID, 3, 5), 1), Ok(true));
-        // Quelqu'un d'autre ne peut pas reprendre l'identifiant.
+        // Someone else cannot take over the identifier.
         assert!(s.accept(item(&eve, ID, 9, 99), 1).is_err());
         assert_eq!(s.get(ID).unwrap().body.version, 3);
         assert!(s.wants(ID, 4, 0));

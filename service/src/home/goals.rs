@@ -1,10 +1,10 @@
-//! Objectifs de partage (appli de l'accueil) : un ratio et/ou une durée de
-//! partage à atteindre pour chaque téléchargement fini. Une fois atteint,
-//! l'utilisateur est prévenu et, s'il l'a choisi, le torrent se met en pause.
-//! Un objectif propre à un torrent remplace l'objectif général.
+//! Sharing goals (home app): a ratio and/or a sharing duration
+//! to reach for each finished download. Once reached,
+//! the user is notified and, if they chose so, the torrent is paused.
+//! A goal specific to a torrent replaces the general goal.
 //!
-//! Le moteur oublie les octets envoyés à chaque redémarrage : on les cumule
-//! ici, dans `objectifs.json`, avec le temps passé en partage.
+//! The engine forgets the bytes sent at each restart: they are accumulated
+//! here, in `objectifs.json`, along with the time spent sharing.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -16,10 +16,10 @@ use crate::torrent::TorrentInfo;
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
 pub struct Target {
-    /// 0 : pas d'objectif de ratio.
+    /// 0: no ratio goal.
     #[serde(default)]
     pub ratio: f64,
-    /// 0 : pas d'objectif de durée.
+    /// 0: no duration goal.
     #[serde(default)]
     pub hours: u32,
 }
@@ -44,7 +44,7 @@ impl Target {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 struct Stat {
     uploaded: u64,
-    /// Dernière valeur lue dans le moteur (pour cumuler la différence).
+    /// Last value read from the engine (to accumulate the difference).
     last: u64,
     seeded_secs: u64,
     reached: bool,
@@ -53,7 +53,7 @@ struct Stat {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Rules {
     pub target: Target,
-    /// « notifier » ou « pause ».
+    /// "notifier" or "pause".
     pub action: String,
 }
 
@@ -79,7 +79,7 @@ struct State {
     stats: BTreeMap<String, Stat>,
 }
 
-/// Une ligne de l'appli.
+/// A row of the app.
 #[derive(Debug, Serialize)]
 pub struct Item {
     pub id: String,
@@ -90,7 +90,7 @@ pub struct Item {
     pub seeded_secs: u64,
     pub target: Target,
     pub own_target: bool,
-    /// Avancement vers l'objectif (0 à 1).
+    /// Progress toward the goal (0 to 1).
     pub progress: f64,
     pub reached: bool,
     pub seeding: bool,
@@ -144,13 +144,13 @@ impl Goals {
         rules.target = rules.target.sanitized();
         let mut state = self.lock();
         state.rules = rules;
-        // Nouvel objectif : chaque torrent peut l'atteindre à nouveau.
+        // New goal: every torrent can reach it again.
         state.stats.values_mut().for_each(|s| s.reached = false);
         self.save(&state);
         Ok(())
     }
 
-    /// Objectif propre à un torrent ; `None` revient à l'objectif général.
+    /// Goal specific to a torrent; `None` goes back to the general goal.
     pub fn set_override(&self, id: &str, target: Option<Target>) {
         let mut state = self.lock();
         match target.map(Target::sanitized) {
@@ -163,9 +163,9 @@ impl Goals {
         self.save(&state);
     }
 
-    /// Un passage (toutes les `elapsed` secondes) : cumule l'envoi et le
-    /// temps de partage, et renvoie les torrents qui viennent d'atteindre
-    /// leur objectif, avec l'action voulue.
+    /// One pass (every `elapsed` seconds): accumulates the upload and the
+    /// sharing time, and returns the torrents that have just reached
+    /// their goal, with the desired action.
     pub fn tick(
         &self,
         items: &[TorrentInfo],
@@ -197,7 +197,7 @@ impl Goals {
                 reached.push((item.id.clone(), item.name.clone()));
             }
         }
-        // Torrents retirés : on oublie leurs chiffres.
+        // Torrents removed: we forget their figures.
         stats.retain(|id, _| items.iter().any(|i| &i.id == id));
         overrides.retain(|id, _| items.iter().any(|i| &i.id == id));
         let pause = rules.action == "pause";
@@ -249,7 +249,7 @@ fn ratio(uploaded: u64, total: u64) -> f64 {
     }
 }
 
-/// Avancement : le premier des deux objectifs atteint suffit.
+/// Progress: the first of the two goals reached is enough.
 fn progress(s: &Stat, total: u64, t: Target) -> f64 {
     let by_ratio = (t.ratio > 0.0).then(|| ratio(s.uploaded, total) / t.ratio);
     let by_time = (t.hours > 0).then(|| s.seeded_secs as f64 / (f64::from(t.hours) * 3600.0));
@@ -285,7 +285,7 @@ mod tests {
         .unwrap();
         let yes = |_: &str| true;
         assert!(g.tick(&[item("a", 800)], &yes, 60).0.is_empty());
-        // Le moteur a redémarré : son compteur repart de zéro.
+        // The engine restarted: its counter starts again from zero.
         let (done, pause) = g.tick(&[item("a", 700)], &yes, 60);
         assert_eq!(done, [("a".to_owned(), "Film".to_owned())]);
         assert!(pause);
@@ -294,7 +294,7 @@ mod tests {
         assert_eq!(r.items[0].uploaded_bytes, 1700);
         assert_eq!(r.items[0].seeded_secs, 180);
         assert!(r.items[0].reached);
-        // Objectif propre (durée) : tout se recompte.
+        // Own goal (duration): everything is counted again.
         g.set_override(
             "a",
             Some(Target {

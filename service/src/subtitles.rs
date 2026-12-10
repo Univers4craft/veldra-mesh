@@ -1,10 +1,10 @@
-//! Sous-titres de la visionneuse, cherchés sur OpenSubtitles.com avec la
-//! clé personnelle de l'utilisateur (Réglages › Clés d'API). Seuls le titre
-//! cherché et la langue partent, vers OpenSubtitles et lui seul ; le fichier
-//! revient en texte à l'interface, qui l'affiche sans jamais l'exécuter.
+//! Viewer subtitles, searched on OpenSubtitles.com with the user's
+//! personal key (Settings › API keys). Only the searched title
+//! and the language leave, to OpenSubtitles and only it; the file
+//! comes back as text to the interface, which displays it without ever running it.
 //!
-//! Les sous-titres trouvés dans le torrent lui-même ou choisis sur le disque
-//! ne passent pas par ici : l'interface les lit directement.
+//! Subtitles found in the torrent itself or chosen on disk
+//! do not go through here: the interface reads them directly.
 
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use veldra_core::secrets::ApiKey;
 
 const API: &str = "https://api.opensubtitles.com/api/v1";
 const WAIT: Duration = Duration::from_secs(15);
-/// Un fichier de sous-titres dépasse rarement 200 ko.
+/// A subtitle file rarely exceeds 200 KB.
 const MAX_FILE: usize = 2 * 1024 * 1024;
 const MAX_RESULTS: usize = 40;
 
@@ -33,7 +33,7 @@ pub struct Found {
 pub struct Downloaded {
     pub name: String,
     pub text: String,
-    /// Téléchargements encore permis aujourd'hui par OpenSubtitles.
+    /// Downloads still allowed today by OpenSubtitles.
     pub remaining: Option<i64>,
 }
 
@@ -49,7 +49,7 @@ fn client() -> anyhow::Result<reqwest::Client> {
     Ok(crate::safe_http::client(WAIT)?)
 }
 
-/// Langue au format attendu (« fr », « en », « pt-br »…).
+/// Language in the expected format ("fr", "en", "pt-br"...).
 fn clean_lang(lang: &str) -> Option<String> {
     let lang = lang.trim().to_ascii_lowercase();
     let ok =
@@ -57,7 +57,7 @@ fn clean_lang(lang: &str) -> Option<String> {
     ok.then_some(lang)
 }
 
-/// Titre à chercher, tiré au besoin d'un nom de fichier.
+/// Title to search for, taken if needed from a file name.
 pub fn clean_query(query: &str) -> String {
     let base = query.rsplit(['/', '\\']).next().unwrap_or(query);
     let base = match base.rsplit_once('.') {
@@ -188,7 +188,7 @@ async fn read_json(response: reqwest::Response) -> anyhow::Result<Value> {
     }
 }
 
-/// UTF-8 si possible, sinon Windows-1252 (fréquent dans les vieux .srt).
+/// UTF-8 if possible, otherwise Windows-1252 (common in old .srt files).
 pub fn decode(bytes: &[u8]) -> String {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     match std::str::from_utf8(bytes) {

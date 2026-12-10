@@ -1,11 +1,11 @@
-//! Installation en un clic d'un conteneur (NAS, Docker) : l'application
-//! prépare le jeton de la connexion directe et le glisse dans le fichier
-//! d'installation (`VELDRA_JETON`), puis retrouve le conteneur toute seule
-//! sur le réseau local : port 47820 ouvert, et réponse signée avec ce jeton.
-//! Rien à recopier, et un autre conteneur du réseau ne répond pas.
+//! One-click installation of a container (NAS, Docker): the application
+//! prepares the direct-connection token and slips it into the install
+//! file (`VELDRA_JETON`), then finds the container by itself
+//! on the local network: port 47820 open, and a response signed with this token.
+//! Nothing to copy, and another container on the network does not answer.
 //!
-//! Le jeton préparé reste dans le trousseau du système jusqu'à ce que la
-//! connexion soit enregistrée ; il devient alors le jeton de ce serveur.
+//! The prepared token stays in the system keychain until the
+//! connection is registered; it then becomes this server's token.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
@@ -22,13 +22,13 @@ use super::{Auth, Config, Kind, NewSecrets};
 use crate::direct::DEFAULT_PORT;
 
 const SECRET_PREPARED: &str = "serveur:jeton-prepare";
-/// Attente d'une réponse au port 47820 pendant le balayage.
+/// Wait for an answer on port 47820 during the scan.
 const KNOCK: Duration = Duration::from_millis(500);
-/// Adresses essayées en même temps.
+/// Addresses tried at the same time.
 const AT_ONCE: usize = 64;
 
-/// Jeton à glisser dans le fichier d'installation (créé une fois, puis
-/// le même tant que la connexion n'est pas enregistrée).
+/// Token to slip into the install file (created once, then
+/// the same until the connection is registered).
 pub fn prepared_token() -> Result<String, String> {
     if let Some(t) = Keychain
         .get(SECRET_PREPARED)
@@ -47,18 +47,18 @@ pub fn prepared_token() -> Result<String, String> {
     Ok(t)
 }
 
-/// Un conteneur trouvé sur le réseau local.
+/// A container found on the local network.
 #[derive(Debug, Clone, Serialize)]
 pub struct Found {
     pub host: String,
     pub port: u16,
-    /// Il répond au jeton préparé : connexion sans rien recopier.
+    /// It answers to the prepared token: connection without copying anything.
     pub ready: bool,
     pub platform: String,
     pub version: String,
 }
 
-/// Réseaux /24 des cartes de ce PC (adresses privées seulement).
+/// /24 networks of this PC's cards (private addresses only).
 fn subnets() -> Vec<[u8; 3]> {
     let mut out: Vec<[u8; 3]> = NetworkInterface::show()
         .unwrap_or_default()
@@ -74,13 +74,13 @@ fn subnets() -> Vec<[u8; 3]> {
         .collect();
     out.sort_unstable();
     out.dedup();
-    // Réseaux internes de Docker sur ce PC : jamais un NAS.
+    // Internal Docker networks on this PC: never a NAS.
     out.retain(|n| !(n[0] == 172 && (17..=31).contains(&n[1])));
     out.truncate(4);
     out
 }
 
-/// Adresses du réseau local où le port 47820 répond.
+/// Addresses of the local network where port 47820 answers.
 async fn knock_all(subnets: &[[u8; 3]]) -> Vec<Ipv4Addr> {
     use futures::stream::{self, StreamExt};
     let all = subnets
@@ -138,7 +138,7 @@ fn describe(host: &str, state: Option<&Value>) -> Found {
     }
 }
 
-/// Cherche les conteneurs Veldra Mesh du réseau local (quelques secondes).
+/// Looks for Veldra Mesh containers on the local network (a few seconds).
 pub fn find() -> Result<Vec<Found>, String> {
     let token = prepared_token()?;
     let rt = super::ssh::runtime();
@@ -157,7 +157,7 @@ pub fn find() -> Result<Vec<Found>, String> {
     Ok(found)
 }
 
-/// Enregistre le conteneur trouvé, avec le jeton préparé.
+/// Registers the container found, with the prepared token.
 pub fn adopt(host: &str) -> Result<Config, String> {
     let ip: IpAddr = host.parse().map_err(|_| "Adresse invalide.".to_owned())?;
     if !crate::direct::local_address(ip) {
@@ -166,7 +166,7 @@ pub fn adopt(host: &str) -> Result<Config, String> {
     let token = prepared_token()?;
     let mut config = config_for(&ip.to_string());
     super::direct::call_with_token(super::ssh::runtime(), &config, &token, "GET", "etat", None)?;
-    // Déjà enregistré (même adresse, même port) : on met à jour cette connexion.
+    // Already registered (same address, same port): we update this connection.
     if let Some(known) = super::list()
         .connections
         .into_iter()
@@ -212,8 +212,8 @@ mod tests {
     }
 }
 
-/// Essai réel contre un conteneur local (`VELDRA_TEST_JETON`, port 47820) :
-/// le conteneur est trouvé, puis reçoit le compte de la page web.
+/// Real trial against a local container (`VELDRA_TEST_JETON`, port 47820):
+/// the container is found, then receives the web page account.
 #[cfg(test)]
 mod live {
     use super::*;
@@ -234,7 +234,7 @@ mod live {
             "etat",
             None,
         )
-        .expect("état du conteneur");
+        .expect("container state");
         assert_eq!(state["page_web"], 47821);
         let account = WebAccount::new("damien", "7F3A·C2D9", &password, 1);
         let json = serde_json::to_vec(&account).unwrap();
@@ -248,7 +248,7 @@ mod live {
             "compte",
             Some(&body),
         )
-        .expect("compte reçu");
+        .expect("account received");
         let state = super::super::direct::call_with_token(
             rt.handle(),
             &config,

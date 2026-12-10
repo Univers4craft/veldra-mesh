@@ -1,6 +1,6 @@
-//! Recherche des télés du réseau local : appel SSDP (UPnP) aux lecteurs
-//! DLNA (« MediaRenderer »), puis lecture de leur description pour trouver
-//! leur nom et l'adresse de commande de la lecture (AVTransport).
+//! Search for TVs on the local network: SSDP (UPnP) call to DLNA
+//! players ("MediaRenderer"), then reading their description to find
+//! their name and the playback control address (AVTransport).
 
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
@@ -16,28 +16,28 @@ const SSDP: (Ipv4Addr, u16) = (Ipv4Addr::new(239, 255, 255, 250), 1900);
 const RENDERER: &str = "urn:schemas-upnp-org:device:MediaRenderer:1";
 const LISTEN: Duration = Duration::from_secs(3);
 
-/// Une télé (ou tout lecteur DLNA) du réseau local.
+/// A TV (or any DLNA player) on the local network.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Tv {
-    /// Identifiant UPnP stable (UDN).
+    /// Stable UPnP identifier (UDN).
     pub id: String,
     pub name: String,
     #[serde(default)]
     pub model: String,
     pub ip: Ipv4Addr,
-    /// Adresse de sa description (pour la retrouver après l'avoir allumée).
+    /// Address of its description (to find it again after turning it on).
     pub location: String,
-    /// Adresse de commande AVTransport.
+    /// AVTransport control address.
     pub control: String,
-    /// Adresse matérielle, pour l'allumer à distance (Wake-on-LAN).
+    /// Hardware address, to turn it on remotely (Wake-on-LAN).
     #[serde(default)]
     pub mac: Option<String>,
-    /// Vue lors de la dernière recherche.
+    /// Seen during the last search.
     #[serde(default)]
     pub online: bool,
 }
 
-/// Adresses IPv4 privées de ce PC (une par carte réseau).
+/// Private IPv4 addresses of this PC (one per network card).
 pub fn local_ips() -> Vec<Ipv4Addr> {
     NetworkInterface::show()
         .unwrap_or_default()
@@ -50,7 +50,7 @@ pub fn local_ips() -> Vec<Ipv4Addr> {
         .collect()
 }
 
-/// Cherche les lecteurs DLNA pendant quelques secondes.
+/// Searches for DLNA players for a few seconds.
 pub fn search() -> Vec<Tv> {
     let mut locations = HashSet::new();
     let sockets: Vec<UdpSocket> = local_ips()
@@ -96,7 +96,7 @@ pub fn search() -> Vec<Tv> {
     found
 }
 
-/// En-tête `LOCATION` d'une réponse SSDP.
+/// `LOCATION` header of an SSDP response.
 fn location(reply: &str) -> Option<String> {
     reply
         .lines()
@@ -105,7 +105,7 @@ fn location(reply: &str) -> Option<String> {
         .map(|(_, v)| v.trim().to_owned())
 }
 
-/// Lit la description d'un appareil.
+/// Reads a device description.
 pub fn describe(location: &str) -> anyhow::Result<Tv> {
     let xml = http::get(location)?;
     let base = Url::parse(location)?;
@@ -153,7 +153,7 @@ fn parse_description(xml: &str, location: &Url) -> anyhow::Result<Tv> {
     })
 }
 
-/// Adresse de ce PC vue depuis la télé (la carte réseau qui la joint).
+/// Address of this PC as seen from the TV (the network card that reaches it).
 pub fn local_ip_for(tv: Ipv4Addr) -> Option<Ipv4Addr> {
     let s = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
     s.connect(SocketAddr::from((tv, 9))).ok()?;

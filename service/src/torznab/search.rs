@@ -1,5 +1,5 @@
-//! Questions Torznab (`t=search`, `tvsearch`, `movie`…) traduites en
-//! recherches du catalogue.
+//! Torznab queries (`t=search`, `tvsearch`, `movie`…) translated into
+//! catalogue searches.
 
 use std::collections::HashSet;
 
@@ -8,32 +8,32 @@ use veldra_core::listing::Category;
 use super::{titles, Context};
 use crate::catalogue::{SearchQuery, TorznabRow, PAGE_MAX};
 
-/// Résultats par défaut et au plus dans une réponse.
+/// Default number of results and maximum in a response.
 pub const DEFAULT_LIMIT: u32 = 50;
 pub const MAX_LIMIT: u32 = 100;
-/// Pages du catalogue lues au plus pour une question (filtres de saison,
-/// d'épisode ou de catégorie appliqués après la recherche).
+/// Catalogue pages read at most for a query (season,
+/// episode or category filters applied after the search).
 const MAX_PAGES: u32 = 6;
-/// Moins de résultats que ça : la question part chez les autres Veldra.
+/// Fewer results than this: the query goes to the other Veldra instances.
 const FEW: usize = 5;
-/// Longueur maximale d'une question.
+/// Maximum length of a query.
 const MAX_QUERY: usize = 200;
 
-/// Paramètres d'une demande Torznab.
+/// Parameters of a Torznab request.
 #[derive(Debug, Default, PartialEq)]
 pub struct Ask {
     pub t: String,
     pub apikey: String,
     pub q: String,
-    /// Catégories Torznab demandées (vide : toutes).
+    /// Torznab categories requested (empty: all).
     pub cat: Vec<u32>,
     pub season: Option<u16>,
     pub ep: Option<u16>,
     pub tmdbid: Option<u64>,
-    /// Identifiants que les fiches ne portent pas (IMDb, TVDB…) : sans
-    /// autre critère, la recherche ne trouve rien plutôt que n'importe quoi.
+    /// Identifiers that listings do not carry (IMDb, TVDB…): without
+    /// another criterion, the search finds nothing rather than anything.
     pub other_id: bool,
-    /// Identifiant IMDb (« tt0133093 ») : TMDB le traduit en titres.
+    /// IMDb identifier ("tt0133093"): TMDB translates it into titles.
     pub imdbid: Option<String>,
     pub offset: u32,
     pub limit: u32,
@@ -58,7 +58,7 @@ impl Ask {
                         .take(50)
                         .collect();
                 }
-                // « S01 » ou « 1 » ; les saisons datées (« 2024 ») restent des nombres.
+                // "S01" or "1"; dated seasons ("2024") remain numbers.
                 "season" => ask.season = v.trim_start_matches(['S', 's']).parse().ok(),
                 "ep" => ask.ep = v.trim_start_matches(['E', 'e']).parse().ok(),
                 "tmdbid" => ask.tmdbid = v.parse().ok().filter(|id| *id > 0),
@@ -83,7 +83,7 @@ impl Ask {
     }
 }
 
-/// Fonctions de recherche Torznab prises en charge.
+/// Search functions supported.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
     Search,
@@ -105,7 +105,7 @@ impl Kind {
         })
     }
 
-    /// Catégories par défaut de chaque fonction.
+    /// Default categories of each function.
     fn categories(self) -> Vec<Category> {
         match self {
             Kind::Search => Vec::new(),
@@ -117,7 +117,7 @@ impl Kind {
     }
 }
 
-/// Catégorie Torznab d'une fiche (voir `xml::CATEGORIES`).
+/// Torznab category of a listing (see `xml::CATEGORIES`).
 pub fn torznab_category(category: &str) -> u32 {
     match Category::parse(category) {
         Some(Category::Film) => 2000,
@@ -130,8 +130,8 @@ pub fn torznab_category(category: &str) -> u32 {
     }
 }
 
-/// Catégories du catalogue qui répondent à une catégorie Torznab. Le contenu
-/// X (6000) n'a pas de catégorie à lui : rien.
+/// Catalogue categories that answer a Torznab category. X content
+/// (6000) has no category of its own: none.
 fn categories_of(cat: u32) -> &'static [Category] {
     match cat {
         1000..=1999 | 4050 => &[Category::Game],
@@ -147,10 +147,10 @@ fn categories_of(cat: u32) -> &'static [Category] {
     }
 }
 
-/// Résultats d'une question.
+/// Results of a query.
 pub struct Found {
     pub rows: Vec<TorznabRow>,
-    /// Fiches retenues en tout (au plus ce que `MAX_PAGES` permet de lire).
+    /// Listings kept in total (at most what `MAX_PAGES` allows reading).
     pub total: u32,
 }
 
@@ -179,7 +179,7 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
         _ => None,
     });
     let (text, year) = split_year(&ask.q, kind);
-    // Seulement un identifiant que les fiches ne connaissent pas.
+    // Only an identifier that listings do not know.
     if ask.other_id && text.is_empty() && work.is_none() && ask.imdbid.is_none() {
         return Ok(Found {
             rows: Vec::new(),
@@ -204,7 +204,7 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
         },
     };
     let (mut ids, mut exact) = gather(ctx, &plan)?;
-    // Peu de résultats ici : on demande aux autres Veldra, puis on relit.
+    // Few results here: we ask the other Veldra instances, then re-read.
     if ids.len() < FEW && ask.offset == 0 && text.chars().count() >= 2 {
         let category = (wanted.len() == 1).then(|| wanted[0]);
         let outcome =
@@ -227,21 +227,21 @@ pub fn run(ctx: &Context, ask: &Ask) -> Result<Found, String> {
     Ok(Found { rows, total })
 }
 
-/// `collect`, élargi quand il trouve peu : Radarr envoie l'identifiant TMDB
-/// avec le titre, mais beaucoup de fiches n'en ont pas (ou un faux) ; un
-/// titre s'écrit de plusieurs façons (« Frozen II », « Frozen 2 », « La
-/// Reine des Neiges 2 »). Ordre : fiches de l'œuvre, du titre demandé, de
-/// ses variantes, puis des titres TMDB de l'œuvre et de leurs variantes.
+/// `collect`, widened when it finds little: Radarr sends the TMDB identifier
+/// with the title, but many listings do not have one (or a wrong one); a
+/// title is written in several ways ("Frozen II", "Frozen 2", "La
+/// Reine des Neiges 2"). Order: listings of the work, of the requested title, of
+/// its variants, then of the work's TMDB titles and their variants.
 fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), String> {
-    // Sans titre ni œuvre (IMDb seul), le catalogue entier répondrait.
+    // Without title or work (IMDb alone), the whole catalogue would answer.
     let first = if plan.text.is_empty() && plan.work.is_none() {
         Collected::default()
     } else {
         collect(ctx, plan)?
     };
-    // Assez de fiches, et l'une porte bien le titre demandé (ou l'œuvre
-    // demandée) : rien à élargir. Beaucoup de fiches sans le bon titre
-    // (« La Reine des Neiges 2 » trouve « The Snow Queen ») ne suffit pas.
+    // Enough listings, and one does carry the requested title (or the requested
+    // work): nothing to widen. Many listings without the right title
+    // ("La Reine des Neiges 2" finds "The Snow Queen") is not enough.
     let wanted = |c: &Collected| plan.work.is_some() || c.has_title(plan.text);
     if first.ids.len() >= FEW && wanted(&first) {
         let exact = first.exact;
@@ -270,7 +270,7 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
         }
         Ok(())
     };
-    // 1. Le titre sans l'œuvre, et en chiffres romains ↔ arabes.
+    // 1. The title without the work, and in Roman ↔ Arabic numerals.
     let mut texts: Vec<String> = Vec::new();
     if !plan.text.is_empty() {
         if plan.work.is_some() {
@@ -279,8 +279,8 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
         texts.extend(titles::numeral_variant(plan.text));
     }
     add(&mut extra, texts)?;
-    // 2. Les titres de l'œuvre sur TMDB (français, anglais, original…), tant
-    //    qu'aucune fiche ne porte le titre demandé.
+    // 2. The work's titles on TMDB (French, English, original…), as long
+    //    as no listing carries the requested title.
     let mut good: Vec<String> = vec![plan.text.to_owned()];
     let found_title = |c: &Collected| c.has_title(plan.text) || plan.text.is_empty();
     let enough = first.ids.len() + extra.ids.len() >= FEW;
@@ -303,8 +303,8 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
             good.extend(names);
         }
     }
-    // 3. En dernier, les écritures lâches (sans articles ni ponctuation),
-    //    qui ramènent aussi des fiches voisines.
+    // 3. Last, loose spellings (without articles or punctuation),
+    //    which also bring back neighboring listings.
     let found_good = |c: &Collected| good.iter().any(|g| c.has_title(g));
     if !(first.ids.len() + extra.ids.len() >= FEW && (found_good(&first) || found_good(&extra))) {
         let loose: Vec<String> = good.iter().flat_map(|g| titles::variants(g)).collect();
@@ -314,8 +314,8 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
         let exact = first.exact;
         return Ok((first.promote(&good), exact));
     }
-    // Le bon titre d'abord : ce que la question trouvait telle quelle passe
-    // après les autres écritures si elle ne le trouvait pas.
+    // The right title first: what the query found as is comes
+    // after the other spellings if it did not find it.
     let (head, tail) = if wanted(&first) {
         (first, extra)
     } else {
@@ -326,23 +326,23 @@ fn gather(ctx: &Context, plan: &Plan) -> Result<(Vec<String>, Option<u32>), Stri
     Ok((all.promote(&good), None))
 }
 
-/// Fiches trouvées par `collect` et leurs titres.
+/// Listings found by `collect` and their titles.
 #[derive(Default)]
 struct Collected {
     ids: Vec<String>,
     titles: Vec<String>,
-    /// Nombre exact, quand aucun filtre ne s'applique après la recherche.
+    /// Exact number, when no filter applies after the search.
     exact: Option<u32>,
 }
 
 impl Collected {
-    /// Vrai si une fiche porte ce titre (accents, ponctuation, petits mots
-    /// et chiffres romains mis à part).
+    /// True if a listing carries this title (accents, punctuation, small words
+    /// and Roman numerals set aside).
     fn has_title(&self, title: &str) -> bool {
         self.titles.iter().any(|t| titles::same_title(t, title))
     }
 
-    /// Les fiches qui portent un des bons titres d'abord, dans leur ordre.
+    /// The listings that carry one of the right titles first, in their order.
     fn promote(self, good: &[String]) -> Vec<String> {
         let (mut good, rest): (Vec<_>, Vec<_>) = self
             .ids
@@ -375,12 +375,12 @@ struct Plan<'a> {
     need: usize,
     tmdb: Option<u64>,
     imdb: Option<&'a str>,
-    /// Films et séries seulement : les titres TMDB n'ont pas de sens ailleurs.
+    /// Movies and series only: TMDB titles make no sense elsewhere.
     media: Option<titles::Media>,
 }
 
-/// Fiches qui répondent à la question, des plus récentes aux plus anciennes,
-/// et leur nombre exact quand aucun filtre ne s'applique après la recherche.
+/// Listings that answer the query, from most recent to oldest,
+/// and their exact number when no filter applies after the search.
 fn collect(ctx: &Context, plan: &Plan) -> Result<Collected, String> {
     let filtered = plan.wanted.len() > 1 || plan.season.is_some() || plan.ep.is_some();
     let mut exact = None;
@@ -435,8 +435,8 @@ fn collect(ctx: &Context, plan: &Plan) -> Result<Collected, String> {
     })
 }
 
-/// Saison et épisode demandés par Sonarr. Une saison seule accepte aussi
-/// les épisodes de cette saison ; un épisode n'accepte que lui-même.
+/// Season and episode requested by Sonarr. A season alone also accepts
+/// the episodes of that season; an episode accepts only itself.
 fn episode_matches(
     found: Option<&crate::catalogue::Episode>,
     season: Option<u16>,
@@ -451,8 +451,8 @@ fn episode_matches(
     season.is_none_or(|s| found.season == Some(s)) && ep.is_none_or(|e| found.episode == Some(e))
 }
 
-/// Radarr écrit souvent l'année dans la question (« Dune 2021 ») : pour un
-/// film, elle devient un filtre au lieu d'un mot à trouver dans le titre.
+/// Radarr often writes the year in the query ("Dune 2021"): for a
+/// movie, it becomes a filter instead of a word to find in the title.
 fn split_year(q: &str, kind: Kind) -> (String, Option<u16>) {
     let q = q.trim();
     if kind == Kind::Movie {
@@ -539,9 +539,9 @@ mod tests {
         assert_eq!(names("t=search&q=zorglub&limit=1&offset=1").len(), 1);
         let found = run(&ctx, &Ask::parse("t=search&q=zorglub&limit=1")).unwrap();
         assert_eq!(found.total, 4);
-        // Fiche sans identifiant TMDB : Radarr l'envoie avec le titre.
+        // Listing without a TMDB identifier: Radarr sends it with the title.
         assert_eq!(names("t=movie&q=zorglub&tmdbid=438631"), vec!["Zorglub"]);
-        // « Frozen II » trouve « Frozen 2 », et l'inverse.
+        // "Frozen II" finds "Frozen 2", and the reverse.
         add_for_tests(
             &ctx.catalogue.lock().unwrap(),
             Some(Category::Film),
@@ -560,8 +560,8 @@ mod tests {
         );
         assert_eq!(names("t=movie&q=Frozen II"), vec!["Frozen 2"]);
         assert_eq!(names("t=search&q=rocky 4"), vec!["Rocky IV"]);
-        // Beaucoup de fiches, mais aucune avec le titre demandé : les autres
-        // écritures passent quand même, et en tête.
+        // Many listings, but none with the requested title: the other
+        // spellings pass anyway, and first.
         let noise = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"];
         for (i, (h, word)) in ['1', '2', '3', '4', '5', '6']
             .into_iter()
@@ -582,9 +582,9 @@ mod tests {
         assert_eq!(found.len(), 7);
         let found = names("t=movie&q=Rocky 4");
         assert_eq!(found[0], "Rocky IV");
-        // Petits mots et ponctuation : « The Zorglub: » trouve « Zorglub ».
+        // Small words and punctuation: "The Zorglub:" finds "Zorglub".
         assert_eq!(names("t=movie&q=The Zorglub:"), vec!["Zorglub"]);
-        // IMDb seul, sans TMDB pour le traduire : rien plutôt que tout.
+        // IMDb alone, without TMDB to translate it: nothing rather than everything.
         assert!(names("t=movie&imdbid=tt4520988").is_empty());
     }
 

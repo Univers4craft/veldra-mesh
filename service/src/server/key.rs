@@ -1,7 +1,7 @@
-//! Copie de la clé du serveur gardée sur ce PC (Réglages › Serveur › Clé
-//! du serveur). Rafraîchie au plus une fois par jour quand l'état du
-//! serveur est lu, dans un fichier lisible par ce compte seul, à côté des
-//! clés de ce PC (`serveur-cle.json`) : aussi protégée qu'elles.
+//! Copy of the server key kept on this PC (Settings › Server › Server
+//! key). Refreshed at most once a day when the server state is read, in a
+//! file readable by this account only, next to this PC's keys
+//! (`serveur-cle.json`): as protected as they are.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -23,7 +23,7 @@ fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// La copie gardée sur ce PC, si elle est lisible.
+/// The copy kept on this PC, if it is readable.
 pub fn copy() -> Option<ServerKeys> {
     let raw = std::fs::read(path()).ok()?;
     serde_json::from_slice::<ServerKeys>(&raw)
@@ -36,14 +36,14 @@ pub fn keep_copy(keys: &ServerKeys) {
     match serde_json::to_vec(keys) {
         Ok(raw) => {
             if let Err(e) = fsutil::write_private(&path(), &raw) {
-                eprintln!("clé du serveur : copie non gardée : {e}");
+                eprintln!("server key: copy not kept: {e}");
             }
         }
-        Err(e) => eprintln!("clé du serveur : {e}"),
+        Err(e) => eprintln!("server key: {e}"),
     }
 }
 
-/// Empreinte et date de la copie de ce PC.
+/// Fingerprint and date of the copy of this PC.
 pub fn info() -> serde_json::Value {
     match copy() {
         Some(k) => json!({
@@ -56,7 +56,7 @@ pub fn info() -> serde_json::Value {
     }
 }
 
-/// Rafraîchit la copie en arrière-plan si elle a plus d'un jour.
+/// Refreshes the copy in the background if it is more than a day old.
 pub fn refresh_copy_soon() {
     let fresh = copy().is_some_and(|k| now().saturating_sub(k.created_at) < EVERY);
     if fresh || RUNNING.swap(true, Ordering::SeqCst) {
@@ -65,7 +65,7 @@ pub fn refresh_copy_soon() {
     std::thread::spawn(|| {
         match super::distant::export_keys() {
             Ok(keys) => keep_copy(&keys),
-            Err(e) => eprintln!("clé du serveur : copie impossible : {e}"),
+            Err(e) => eprintln!("server key: copy impossible: {e}"),
         }
         RUNNING.store(false, Ordering::SeqCst);
     });

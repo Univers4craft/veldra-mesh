@@ -1,7 +1,7 @@
-//! Envoi d'une vidéo téléchargée sur une télé du réseau local (DLNA /
-//! UPnP) : recherche des télés, allumage d'une télé en veille
-//! (Wake-on-LAN), adresse secrète servie à la télé, commandes de lecture.
-//! Tout reste sur le réseau local ; rien ne passe par Internet.
+//! Sending a downloaded video to a TV on the local network (DLNA /
+//! UPnP): TV discovery, waking a sleeping TV
+//! (Wake-on-LAN), secret address served to the TV, playback commands.
+//! Everything stays on the local network; nothing goes through the Internet.
 
 mod control;
 pub(crate) mod discover;
@@ -24,10 +24,10 @@ use crate::torrent::files::kind_of;
 use crate::torrent::Engine;
 pub use discover::Tv;
 
-/// Attente au plus d'une télé qu'on vient d'allumer.
+/// Maximum wait for a TV that has just been turned on.
 const WAKE_WAIT: Duration = Duration::from_secs(40);
 
-/// Télés déjà vues, gardées pour pouvoir les allumer plus tard.
+/// TVs already seen, kept so they can be turned on later.
 static KNOWN: Mutex<Vec<Tv>> = Mutex::new(Vec::new());
 
 fn file() -> std::path::PathBuf {
@@ -78,7 +78,7 @@ fn find(id: &str) -> Result<Tv, (u16, String)> {
         .ok_or((404, "Télé inconnue : relancez la recherche.".to_owned()))
 }
 
-/// Allume la télé si besoin et attend qu'elle réponde.
+/// Turns the TV on if needed and waits for it to answer.
 fn reach(tv: Tv) -> anyhow::Result<Tv> {
     if let Ok(fresh) = discover::describe(&tv.location) {
         return Ok(fresh);
@@ -95,7 +95,7 @@ fn reach(tv: Tv) -> anyhow::Result<Tv> {
     while Instant::now() < end {
         std::thread::sleep(Duration::from_secs(3));
         if let Ok(fresh) = discover::describe(&tv.location) {
-            // Le temps que son lecteur démarre.
+            // The time for its player to start.
             std::thread::sleep(Duration::from_secs(4));
             return Ok(fresh);
         }
@@ -107,7 +107,7 @@ fn reach(tv: Tv) -> anyhow::Result<Tv> {
     )
 }
 
-/// `compat` : langue du son de la copie lisible à envoyer, si elle est prête.
+/// `compat`: audio language of the playable copy to send, if it is ready.
 fn send(
     engine: &Engine,
     tv: Tv,

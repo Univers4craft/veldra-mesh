@@ -1,9 +1,9 @@
-//! Notifications de l'accueil (barre des tâches) : un épisode suivi est
-//! arrivé, une demande est disponible, un objectif de partage est atteint…
-//! Le service garde le code de chaque notification et ses valeurs ;
-//! l'interface les traduit (`notif.<kind>` dans les langues).
+//! Home notifications (taskbar): a followed episode has
+//! arrived, a request is available, a sharing goal is reached…
+//! The service keeps the code of each notification and its values;
+//! the interface translates them (`notif.<kind>` in the languages).
 //!
-//! N'importe quel module du service peut en ajouter avec [`push`].
+//! Any module of the service can add some with [`push`].
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -13,19 +13,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::import::text::now;
 
-/// Notifications gardées au plus : les plus anciennes s'effacent.
+/// Notifications kept at most: the oldest are erased.
 const KEEP: usize = 200;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Notice {
     pub id: u64,
-    /// Date (secondes depuis 1970).
+    /// Date (seconds since 1970).
     pub at: u64,
-    /// Code traduit par l'interface : « episode », « demande_dispo »…
+    /// Code translated by the interface: "episode", "demande_dispo"…
     pub kind: String,
     #[serde(default)]
     pub vars: BTreeMap<String, String>,
-    /// Où mène un clic : « fiche:<id> », « #telechargements », « app:goals ».
+    /// Where a click leads: "fiche:<id>", "#telechargements", "app:goals".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
     #[serde(default)]
@@ -39,10 +39,10 @@ pub struct Notices {
 
 static GLOBAL: OnceLock<Arc<Notices>> = OnceLock::new();
 
-/// Ajoute une notification (rien si le service n'a pas encore ouvert la liste).
+/// Adds a notification (nothing if the service has not opened the list yet).
 ///
-/// `kind` : code court en minuscules ; `vars` : valeurs insérées dans le
-/// texte traduit ; `link` : destination d'un clic (voir [`Notice::link`]).
+/// `kind`: short lowercase code; `vars`: values inserted in the
+/// translated text; `link`: destination of a click (see [`Notice::link`]).
 pub fn push(kind: &str, vars: &[(&str, &str)], link: Option<&str>) {
     if let Some(n) = GLOBAL.get() {
         n.add(kind, vars, link);
@@ -50,7 +50,7 @@ pub fn push(kind: &str, vars: &[(&str, &str)], link: Option<&str>) {
 }
 
 impl Notices {
-    /// Ouvre la liste gardée sur le disque et en fait la liste du service.
+    /// Opens the list kept on disk and makes it the service's list.
     pub fn open(file: PathBuf) -> Arc<Self> {
         let list = std::fs::read(&file)
             .ok()
@@ -95,7 +95,7 @@ impl Notices {
         self.save(&list);
     }
 
-    /// Les plus récentes d'abord.
+    /// Most recent first.
     pub fn all(&self) -> Vec<Notice> {
         let mut list = self.lock().clone();
         list.reverse();
@@ -108,7 +108,7 @@ impl Notices {
         self.save(&list);
     }
 
-    /// Retire une notification (`Some`) ou toutes (`None`).
+    /// Removes one notification (`Some`) or all of them (`None`).
     pub fn remove(&self, id: Option<u64>) {
         let mut list = self.lock();
         match id {

@@ -1,11 +1,11 @@
-//! Où trouver FFmpeg, et son installation en un clic s'il manque.
+//! Where to find FFmpeg, and its one-click installation if it is missing.
 //!
-//! On prend d'abord la copie installée par Veldra (dossier de données),
-//! sinon celle du système. L'installation télécharge la version officielle
-//! « GPL » de FFmpeg-Builds (GitHub BtbN), vérifie son empreinte SHA-256
-//! publiée avec elle, puis l'extrait avec `tar` (présent sous Linux et
-//! Windows 10+). FFmpeg est un programme séparé, lancé seulement pour
-//! convertir : rien n'est lié au code de Veldra.
+//! We first take the copy installed by Veldra (data folder),
+//! otherwise the system's. The installation downloads the official "GPL"
+//! build of FFmpeg-Builds (GitHub BtbN), checks its SHA-256 fingerprint
+//! published with it, then extracts it with `tar` (present on Linux and
+//! Windows 10+). FFmpeg is a separate program, launched only to
+//! convert: nothing is linked to Veldra's code.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -20,7 +20,7 @@ const ARCHIVE: &str = "ffmpeg-master-latest-win64-gpl.zip";
 const ARCHIVE: &str = "ffmpeg-master-latest-linux64-gpl.tar.xz";
 const EXE: &str = if cfg!(windows) { ".exe" } else { "" };
 
-/// État de l'installation, pour la barre de progression.
+/// Installation state, for the progress bar.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Install {
     pub running: bool,
@@ -50,10 +50,10 @@ fn works(program: &Path) -> bool {
     cmd.output().is_ok_and(|o| o.status.success())
 }
 
-/// Outils déjà trouvés (seuls les succès sont retenus).
+/// Tools already found (only successes are kept).
 static FOUND: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
 
-/// Chemin d'un outil FFmpeg (`ffmpeg` ou `ffprobe`) qui fonctionne.
+/// Path of a working FFmpeg tool (`ffmpeg` or `ffprobe`).
 pub fn tool(name: &str) -> Option<PathBuf> {
     if let Some((_, p)) = FOUND
         .lock()
@@ -77,7 +77,7 @@ pub fn tool(name: &str) -> Option<PathBuf> {
     Some(found)
 }
 
-/// Lance l'installation en tâche de fond (une seule à la fois).
+/// Starts the installation in the background (one at a time).
 pub fn start(rt: &tokio::runtime::Handle) {
     {
         let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());

@@ -1,6 +1,6 @@
-//! Recherche servie aux autres Veldra (voir `crate::recherche`) : les mêmes
-//! fiches que celles qu'on transmet au relevé (ni démonstration, ni fiche
-//! étiquetée « prive »), trouvées par l'index plein texte.
+//! Search served to the other Veldra nodes (see `crate::peer_search`): the same
+//! listings as those passed on at sync (no demo, no listing
+//! tagged "prive"), found through the full-text index.
 
 use rusqlite::params;
 use veldra_core::listing::{Category, Listing};
@@ -8,9 +8,9 @@ use veldra_core::listing::{Category, Listing};
 use super::{fts_query, Catalogue};
 
 impl Catalogue {
-    /// Fiches transmissibles qui répondent à `query`, les plus récentes
-    /// d'abord, au plus `limit`. Les torrents jugés morts (voir `health`)
-    /// ne sont pas proposés.
+    /// Transmissible listings that match `query`, the most recent
+    /// first, at most `limit`. Torrents judged dead (see `health`)
+    /// are not offered.
     pub fn search_public(
         &self,
         query: &str,

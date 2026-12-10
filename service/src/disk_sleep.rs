@@ -1,22 +1,22 @@
-//! Veille des disques d'un relais (Réglages › Serveur), pour un NAS ou un
-//! petit serveur dont les disques devraient pouvoir s'endormir.
+//! Disk sleep of a relay (Settings › Server), for a NAS or a
+//! small server whose disks should be able to spin down.
 //!
-//! Activée, elle découpe le temps en « séances » et en « repos » :
-//! - pendant une séance (quelques minutes toutes les N heures, et au
-//!   démarrage), le relais fait tout son travail sur le disque : relevé des
-//!   fiches des pairs, sources, enrichissement, courrier relayé, vidage du
-//!   journal du catalogue, mises à jour ;
-//! - pendant le repos, ces travaux attendent (`pause`, `pause_blocking`), le
-//!   courrier reçu est refusé poliment (l'expéditeur le garde et réessaie),
-//!   et, si l'utilisateur l'a choisi, les torrents sont en pause.
+//! When enabled, it splits time into "sessions" and "rests":
+//! - during a session (a few minutes every N hours, and at
+//!   startup), the relay does all its disk work: sampling the
+//!   peers' listings, sources, enrichment, relayed mail, flushing the
+//!   catalog log, updates;
+//! - during rest, these jobs wait (`pause`, `pause_blocking`), incoming
+//!   mail is politely refused (the sender keeps it and retries),
+//!   and, if the user chose so, torrents are paused.
 //!
-//! Le DHT, les recherches, le Maillage et la lecture des fiches pour les
-//! autres continuent depuis la mémoire. Un téléchargement d'un fichier
-//! partagé réveille forcément le disque : d'où le choix « continuer à
-//! partager entre deux séances ».
+//! The DHT, searches, the Mesh and serving listings to
+//! others continue from memory. Downloading a shared
+//! file necessarily wakes the disk: hence the choice "keep
+//! sharing between sessions".
 //!
-//! Hors relais (application de bureau), la veille n'existe pas : `resting`
-//! est toujours faux.
+//! Outside a relay (desktop app), disk sleep does not exist: `resting`
+//! is always false.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -26,12 +26,12 @@ use serde::Serialize;
 use tokio::sync::Notify;
 use veldra_core::disk_sleep::DiskSleep;
 
-/// Durée minimale d'une séance : le temps que chaque travail en attente
-/// se réveille et commence.
+/// Minimum duration of a session: the time for each pending job
+/// to wake up and start.
 const MIN_SESSION: Duration = Duration::from_secs(3 * 60);
-/// Une séance ne dure jamais plus : le reste attendra la suivante.
+/// A session never lasts longer: the rest will wait for the next one.
 const MAX_SESSION: Duration = Duration::from_secs(30 * 60);
-/// Première séance : le démarrage lui-même (ouverture du catalogue, index…).
+/// First session: the startup itself (opening the catalog, indexes...).
 const STARTUP_SESSION: Duration = Duration::from_secs(5 * 60);
 const POLL: Duration = Duration::from_secs(5);
 
@@ -46,7 +46,7 @@ static LAST_AT: AtomicU64 = AtomicU64::new(0);
 static LAST_SECS: AtomicU64 = AtomicU64::new(0);
 static LAST_LISTINGS: AtomicU64 = AtomicU64::new(0);
 
-/// Réveil des travaux en attente quand une séance commence.
+/// Wakes the pending jobs when a session starts.
 struct Signal {
     generation: Mutex<u64>,
     cv: Condvar,
@@ -71,7 +71,7 @@ fn changed() {
     s.notify.notify_waiters();
 }
 
-/// Lit le réglage au démarrage (le relais redémarre quand on l'applique).
+/// Reads the setting at startup (the relay restarts when it is applied).
 pub fn configure(v: &DiskSleep) {
     let on = v.active && crate::relay::active();
     ACTIVE.store(on, Ordering::SeqCst);
@@ -79,22 +79,22 @@ pub fn configure(v: &DiskSleep) {
     SEED_BETWEEN.store(v.seed_between, Ordering::SeqCst);
 }
 
-/// Vrai pendant le repos : rien ne doit écrire sur le disque.
+/// True during rest: nothing must write to the disk.
 pub fn resting() -> bool {
     ACTIVE.load(Ordering::SeqCst) && !WORKING.load(Ordering::SeqCst)
 }
 
-/// Vrai pendant le repos quand le partage doit aussi s'arrêter.
+/// True during rest when sharing must also stop.
 pub fn seed_paused() -> bool {
     resting() && !SEED_BETWEEN.load(Ordering::SeqCst)
 }
 
-/// Demande une séance tout de suite (bouton de l'application).
+/// Requests a session right now (app button).
 pub fn run_now() -> bool {
     if !ACTIVE.load(Ordering::SeqCst) {
         return false;
     }
-    // Déjà en séance : rien à faire.
+    // Already in a session: nothing to do.
     if !WORKING.load(Ordering::SeqCst) {
         NOW_ASKED.store(true, Ordering::SeqCst);
         changed();
@@ -102,7 +102,7 @@ pub fn run_now() -> bool {
     true
 }
 
-/// Travail en cours : la séance attend qu'il finisse (dans la limite de
+/// Job in progress: the session waits for it to finish (within the limit of
 /// `MAX_SESSION`).
 pub struct Busy(());
 
@@ -117,8 +117,8 @@ pub fn busy() -> Busy {
     Busy(())
 }
 
-/// Remplace `tokio::time::sleep(d)` dans les travaux périodiques : attend
-/// `d` (ou le début d'une séance), puis, au repos, la prochaine séance.
+/// Replaces `tokio::time::sleep(d)` in periodic jobs: waits
+/// `d` (or the start of a session), then, at rest, the next session.
 pub async fn pause(d: Duration) {
     let s = signal();
     tokio::select! {
@@ -128,7 +128,7 @@ pub async fn pause(d: Duration) {
     wait_session().await;
 }
 
-/// Attend la fin du repos (rend aussitôt hors veille).
+/// Waits for the end of the rest (returns immediately outside disk sleep).
 pub async fn wait_session() {
     let s = signal();
     loop {
@@ -142,7 +142,7 @@ pub async fn wait_session() {
     }
 }
 
-/// Comme `pause`, pour un fil ordinaire.
+/// Like `pause`, for an ordinary thread.
 pub fn pause_blocking(d: Duration) {
     let s = signal();
     let Ok(g) = s.generation.lock() else {
@@ -158,7 +158,7 @@ pub fn pause_blocking(d: Duration) {
     drop(s.cv.wait_while(g, |_| resting()));
 }
 
-/// État montré dans Réglages › Serveur.
+/// State shown in Settings › Server.
 #[derive(Debug, Clone, Serialize)]
 pub struct State {
     pub working: bool,
@@ -179,16 +179,16 @@ pub fn state() -> Option<State> {
     })
 }
 
-/// Ce que la veille demande au reste du service.
+/// What disk sleep asks of the rest of the service.
 pub struct Hooks {
-    /// Nombre de fiches du catalogue (pour « N nouvelles fiches »).
+    /// Number of catalog listings (for "N new listings").
     pub count: Box<dyn Fn() -> u64 + Send>,
-    /// Fin de séance : vider le journal du catalogue sur le disque.
+    /// End of session: flush the catalog log to disk.
     pub flush: Box<dyn Fn() + Send>,
     pub engine: crate::torrent::Engine,
 }
 
-/// Lance le métronome des séances (rien hors veille).
+/// Starts the session metronome (nothing outside disk sleep).
 pub fn start(hooks: Hooks) {
     if !ACTIVE.load(Ordering::SeqCst) {
         WORKING.store(false, Ordering::SeqCst);
@@ -201,13 +201,13 @@ pub fn start(hooks: Hooks) {
 
 fn run(hooks: Hooks) {
     let mut paused: Vec<String> = Vec::new();
-    // Le démarrage compte comme une séance.
+    // Startup counts as a session.
     let mut started = Instant::now();
     let mut started_at = now();
     let mut before = (hooks.count)();
     let mut min = STARTUP_SESSION;
     loop {
-        // Fin de séance : minimum écoulé, travaux finis (ou trop longs).
+        // End of session: minimum elapsed, jobs finished (or too long).
         while started.elapsed() < min
             || (BUSY.load(Ordering::SeqCst) > 0 && started.elapsed() < MAX_SESSION)
         {
@@ -225,7 +225,7 @@ fn run(hooks: Hooks) {
         WORKING.store(false, Ordering::SeqCst);
         changed();
         eprintln!(
-            "veille des disques : repos jusqu'à la prochaine séance (dans {} h)",
+            "disk sleep: rest until the next session (in {} h)",
             every.as_secs() / 3600
         );
 
@@ -239,7 +239,7 @@ fn run(hooks: Hooks) {
             }
         }
 
-        // Séance.
+        // Session.
         started = Instant::now();
         started_at = now();
         before = (hooks.count)();
@@ -248,7 +248,7 @@ fn run(hooks: Hooks) {
         changed();
         hooks.engine.disk_sleep_resume(&paused);
         paused.clear();
-        eprintln!("veille des disques : séance de travail");
+        eprintln!("disk sleep: work session");
     }
 }
 
@@ -262,7 +262,7 @@ mod tests {
 
     #[test]
     fn outside_relay_never_at_rest() {
-        // Sans VELDRA_RELAIS, le réglage est ignoré.
+        // Without VELDRA_RELAIS, the setting is ignored.
         configure(&DiskSleep {
             active: true,
             ..DiskSleep::default()

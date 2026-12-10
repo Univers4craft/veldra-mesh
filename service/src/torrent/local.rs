@@ -1,9 +1,9 @@
-//! .torrent déjà présents chez l'utilisateur (sources « dossier de
-//! .torrent »), par empreinte.
+//! .torrent files already present on the user's machine ("torrent folder"
+//! sources), by hash.
 //!
-//! Un lien magnet seul oblige à demander les métadonnées à un pair
-//! joignable, ce qui peut ne jamais aboutir. Quand le .torrent est sur le
-//! disque, le téléchargement part de lui et ne cherche plus que les données.
+//! A magnet link alone forces a request for the metadata from a reachable
+//! peer, which may never succeed. When the .torrent is on disk, the
+//! download starts from it and only looks for the data.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,8 +11,8 @@ use std::sync::Mutex;
 
 use veldra_core::paths;
 
-/// Sérialise les écritures (plusieurs dossiers peuvent être relus en même
-/// temps).
+/// Serializes writes (several folders can be re-read at the same
+/// time).
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn index_file() -> PathBuf {
@@ -26,7 +26,7 @@ fn load(file: &Path) -> BTreeMap<String, PathBuf> {
         .unwrap_or_default()
 }
 
-/// Retient l'emplacement de ces .torrent (empreinte → fichier).
+/// Remembers the location of these .torrent files (hash -> file).
 pub fn remember(entries: impl IntoIterator<Item = (String, PathBuf)>) -> anyhow::Result<()> {
     remember_in(&index_file(), entries)
 }
@@ -37,7 +37,7 @@ fn remember_in(
 ) -> anyhow::Result<()> {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut index = load(file);
-    // Les fichiers disparus ne servent plus à rien.
+    // Files that have disappeared are no longer useful.
     index.retain(|_, p| p.is_file());
     index.extend(entries.into_iter().map(|(h, p)| (h.to_lowercase(), p)));
     let tmp = file.with_extension("json.tmp");
@@ -46,8 +46,8 @@ fn remember_in(
     Ok(())
 }
 
-/// Contenu du .torrent local de cette empreinte, s'il existe encore et
-/// correspond bien.
+/// Contents of the local .torrent for this hash, if it still exists and
+/// matches.
 pub fn torrent_bytes(hash: &str) -> Option<Vec<u8>> {
     bytes_in(&index_file(), hash)
 }
@@ -83,7 +83,7 @@ mod tests {
         let index = root.join("index.json");
         remember_in(&index, [(hash.to_uppercase(), torrent.clone())]).unwrap();
         assert_eq!(bytes_in(&index, &hash), Some(created.torrent.clone()));
-        // Un autre .torrent à cet endroit : refusé.
+        // Another .torrent at this location: refused.
         std::fs::write(&torrent, b"d4:infod4:name1:x6:lengthi1eee").unwrap();
         assert_eq!(bytes_in(&index, &hash), None);
         std::fs::remove_file(&torrent).unwrap();

@@ -1,17 +1,17 @@
-//! « Générer un .torrent » depuis une fiche : fabrique un fichier .torrent
-//! public à partir d'un lien magnet.
+//! "Generate a .torrent" from a listing: builds a public .torrent file
+//! from a magnet link.
 //!
-//! Un magnet ne contient que l'empreinte : la partie « info » du torrent
-//! (noms, tailles, empreintes des morceaux) se trouve, dans l'ordre :
-//! 1. dans un .torrent local déjà connu (sources « dossier de .torrent ») ;
-//! 2. dans le moteur, si ce torrent est en cours ou partagé ;
-//! 3. dans un fichier généré plus tôt (gardé en mémoire) ;
-//! 4. sinon chez les pairs (DHT puis BEP 9), ce qui peut prendre du temps :
-//!    la demande part en arrière-plan et l'interface repose la question.
+//! A magnet only contains the hash: the "info" part of the torrent
+//! (names, sizes, piece hashes) is found, in order:
+//! 1. in a local .torrent already known ("torrent folder" sources);
+//! 2. in the engine, if this torrent is in progress or shared;
+//! 3. in a file generated earlier (kept in memory);
+//! 4. otherwise from peers (DHT then BEP 9), which can take time:
+//!    the request goes out in the background and the UI asks the question again.
 //!
-//! Le fichier produit garde la partie « info » octet pour octet (sinon
-//! l'empreinte changerait), ne garde que des trackers ouverts du magnet
-//! (jamais de passkey) et refuse un torrent marqué privé.
+//! The produced file keeps the "info" part byte for byte (otherwise
+//! the hash would change), keeps only open trackers from the magnet
+//! (never a passkey) and refuses a torrent marked private.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -22,13 +22,13 @@ use serde::Serialize;
 
 use super::{parse_hash, Engine};
 
-/// Attente des pairs au plus : au-delà, personne ne partage sans doute
-/// ce torrent en ce moment.
+/// Wait for peers at most: beyond that, nobody is probably sharing
+/// this torrent right now.
 const PEER_WAIT: Duration = Duration::from_secs(90);
-/// Fichiers prêts gardés en mémoire (un .torrent pèse rarement plus de
-/// quelques centaines de Kio).
+/// Ready files kept in memory (a .torrent rarely weighs more than
+/// a few hundred KiB).
 const KEEP_READY: usize = 24;
-/// Une erreur est oubliée au bout de ce délai : un nouveau clic relance.
+/// An error is forgotten after this delay: a new click retries.
 const FORGET_ERROR: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
@@ -50,29 +50,29 @@ enum Job {
     },
 }
 
-/// Réponse pour l'interface.
+/// Answer for the UI.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum Export {
-    /// Métadonnées demandées aux pairs.
+    /// Metadata requested from peers.
     #[serde(rename = "recherche")]
     Search,
-    /// Fichier prêt : `torrent` en base64 standard.
+    /// File ready: `torrent` in standard base64.
     #[serde(rename = "pret")]
     Ready { name: String, torrent: String },
-    /// `code` est traduit par l'interface : « aucun_pair », « prive »,
-    /// « lien » ou « moteur » (alors `detail` donne le message du moteur).
+    /// `code` is translated by the UI: "aucun_pair", "prive",
+    /// "lien" or "moteur" (then `detail` gives the engine's message).
     Erreur { code: &'static str, detail: String },
 }
 
 impl Engine {
-    /// Donne le .torrent de ce magnet s'il est déjà connu, sinon lance sa
-    /// recherche chez les pairs et répond « recherche » tout de suite.
+    /// Gives the .torrent of this magnet if it is already known, otherwise starts its
+    /// search among peers and answers "recherche" right away.
     pub fn export_torrent(&self, magnet: &str) -> Export {
         self.export_with(magnet, None)
     }
 
-    /// `peers` : adresses à essayer d'emblée (essais).
+    /// `peers`: addresses to try right away (attempts).
     fn export_with(&self, magnet: &str, peers: Option<Vec<std::net::SocketAddr>>) -> Export {
         let parsed = match Magnet::parse(magnet) {
             Ok(p) => p,
@@ -97,7 +97,7 @@ impl Engine {
                 }
                 _ => {}
             }
-            // Déjà sur le disque ou dans le moteur : immédiat.
+            // Already on disk or in the engine: immediate.
             if let Some(raw) = self.known_metadata(&hash) {
                 let job = finish(public_torrent(&raw, &hash, &trackers));
                 let answer = answer(&job);
@@ -111,11 +111,11 @@ impl Engine {
         let exports = self.exports.clone();
         let magnet = magnet.to_owned();
         self.rt.spawn(async move {
-            // `xs` vient d'une fiche : adresse publique et même empreinte
-            // exigées, sinon le lien magnet seul.
+            // `xs` comes from a listing: public address and same hash
+            // required, otherwise the magnet link alone.
             let add = super::magnet::source_or_magnet(&magnet, &hash).await;
             let opts = AddTorrentOptions {
-                // Métadonnées seulement : rien n'est téléchargé ni ajouté.
+                // Metadata only: nothing is downloaded or added.
                 list_only: true,
                 initial_peers: peers,
                 ..Default::default()
@@ -135,7 +135,7 @@ impl Engine {
                     Ok(Ok(AddTorrentResponse::ListOnly(r))) => {
                         finish(public_torrent(&r.torrent_bytes, &hash, &trackers))
                     }
-                    // Ajouté entre-temps par un téléchargement.
+                    // Added in the meantime by a download.
                     Ok(Ok(AddTorrentResponse::AlreadyManaged(_, h)))
                     | Ok(Ok(AddTorrentResponse::Added(_, h))) => {
                         match h.with_metadata(|m| info_torrent(&m.info_bytes)) {
@@ -154,7 +154,7 @@ impl Engine {
         Export::Search
     }
 
-    /// Torrent complet (ou réduit à sa partie « info ») déjà connu.
+    /// Complete torrent (or reduced to its "info" part) already known.
     fn known_metadata(&self, hash: &str) -> Option<Vec<u8>> {
         if let Some(bytes) = super::local::torrent_bytes(hash) {
             return Some(bytes);
@@ -168,7 +168,7 @@ impl Engine {
 
 fn store(exports: &mut Exports, hash: String, job: Job) {
     exports.jobs.insert(hash, job);
-    // Les plus anciens fichiers prêts partent en premier.
+    // The oldest ready files go first.
     while exports
         .jobs
         .values()
@@ -230,7 +230,7 @@ fn failed(code: &'static str, detail: &str) -> Export {
     }
 }
 
-/// `d4:info<info>e` : torrent minimal autour d'une partie « info ».
+/// `d4:info<info>e`: minimal torrent around an "info" part.
 fn info_torrent(info: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(info.len() + 8);
     out.extend_from_slice(b"d4:info");
@@ -239,7 +239,7 @@ fn info_torrent(info: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Trackers ouverts du magnet (sans clé personnelle), dix au plus.
+/// Open trackers of the magnet (without a personal key), ten at most.
 fn open_trackers(magnet: &str) -> Vec<String> {
     let Some((_, query)) = magnet.split_once('?') else {
         return Vec::new();
@@ -257,9 +257,9 @@ fn open_trackers(magnet: &str) -> Vec<String> {
     out
 }
 
-/// Fichier .torrent public : la partie « info » d'origine, octet pour
-/// octet, avec seulement les trackers ouverts donnés. Renvoie aussi le
-/// nom du torrent.
+/// Public .torrent file: the original "info" part, byte for
+/// byte, with only the given open trackers. Also returns the
+/// torrent name.
 pub fn public_torrent(
     raw: &[u8],
     hash: &str,
@@ -270,8 +270,8 @@ pub fn public_torrent(
     if !meta.info_hash.as_string().eq_ignore_ascii_case(hash) {
         return Err(("moteur", "métadonnées d'un autre torrent".into()));
     }
-    // Retirer le drapeau changerait l'empreinte : ce ne serait plus le
-    // même torrent.
+    // Removing the flag would change the hash: it would no longer be the
+    // same torrent.
     if meta.info.data.private {
         return Err(("prive", String::new()));
     }
@@ -283,7 +283,7 @@ pub fn public_torrent(
         .map(|n| String::from_utf8_lossy(n.as_ref()).into_owned())
         .unwrap_or_else(|| hash.to_owned());
 
-    // Clés dans l'ordre alphabétique, comme le veut le format.
+    // Keys in alphabetical order, as the format requires.
     let mut out = Vec::with_capacity(raw.len() + 256);
     out.push(b'd');
     let bytes = |s: &[u8], out: &mut Vec<u8>| {
@@ -344,7 +344,7 @@ mod tests {
         let text = String::from_utf8_lossy(&out);
         assert!(!text.contains("prive.example"));
         assert!(text.contains("opentrackr"));
-        // Sans tracker : DHT seulement.
+        // Without a tracker: DHT only.
         let (_, bare) = public_torrent(&full, &hash, &[]).unwrap();
         assert!(!String::from_utf8_lossy(&bare).contains("announce"));
         assert_eq!(
@@ -381,8 +381,8 @@ mod tests {
         );
     }
 
-    /// De bout en bout : un PC partage, un autre récupère les métadonnées
-    /// auprès de lui (BEP 9) sans rien ajouter à ses téléchargements.
+    /// End to end: one PC shares, another fetches the metadata
+    /// from it (BEP 9) without adding anything to its downloads.
     #[test]
     fn fetches_metadata_from_a_peer() {
         use std::sync::Arc;
@@ -432,7 +432,7 @@ mod tests {
         let torrent = loop {
             match other.export_with(&magnet, peers.clone()) {
                 Export::Search => {
-                    assert!(started.elapsed() < Duration::from_secs(30), "trop long");
+                    assert!(started.elapsed() < Duration::from_secs(30), "too long");
                     std::thread::sleep(Duration::from_millis(200));
                 }
                 Export::Ready { name, torrent } => {
@@ -449,9 +449,9 @@ mod tests {
         let meta = librqbit::torrent_from_bytes(&bytes).unwrap();
         assert_eq!(meta.info_hash.as_string(), hash);
         assert!(!String::from_utf8_lossy(&bytes).contains("prive.example"));
-        // Métadonnées seulement : rien n'a été ajouté aux téléchargements.
+        // Metadata only: nothing was added to the downloads.
         assert!(other.list().is_empty());
-        // Le PC qui partage l'a dans son moteur : réponse immédiate.
+        // The PC that shares has it in its engine: immediate answer.
         assert!(matches!(
             seeder.export_torrent(&magnet),
             Export::Ready { .. }

@@ -1,4 +1,4 @@
-//! Routes de l'API locale pour la Boutique (réservées à l'application).
+//! Routes of the local API for the Shop (reserved to the application).
 
 use std::sync::Arc;
 
@@ -12,7 +12,7 @@ use super::publish::Publish;
 use super::Shop;
 use crate::api::{body, body_up_to, Reply};
 
-/// Un fond de 25 Mo en base 64 (34 Mo), sa vignette, ou quatre captures.
+/// A 25 MB background in base 64 (34 MB), its thumbnail, or four screenshots.
 const MAX_PUBLISH_BODY: u64 = 40 * 1024 * 1024;
 
 #[derive(Deserialize)]
@@ -38,7 +38,7 @@ fn refused(e: impl Into<String>) -> (u16, String) {
     (400, e.into())
 }
 
-/// Valeur d'un paramètre de la requête (`forme=…&q=…`).
+/// Value of a request parameter (`forme=…&q=…`).
 fn param(query: &str, name: &str) -> Option<String> {
     query
         .split('&')
@@ -47,7 +47,7 @@ fn param(query: &str, name: &str) -> Option<String> {
         .map(|(_, v)| crate::import::text::decode(&v.replace('+', " ")))
 }
 
-/// `path` sans « /v1/boutique/ », `query` sans « ? ».
+/// `path` without "/v1/boutique/", `query` without "?".
 pub fn route(b: &Arc<Shop>, request: &mut Request, path: &[&str], query: &str) -> Reply {
     match (request.method().clone(), path) {
         (Method::Get, [""]) => {
@@ -112,13 +112,13 @@ pub fn route(b: &Arc<Shop>, request: &mut Request, path: &[&str], query: &str) -
     }
 }
 
-/// Type et octets d'un fichier.
+/// Type and bytes of a file.
 pub type RawFile = (String, Vec<u8>);
 
-/// Routes qui renvoient des octets bruts plutôt que du JSON :
-/// `GET /v1/boutique/<id>/fichier`, `GET /v1/boutique/<id>/capture/<n>` et
-/// `GET /v1/boutique/<id>/plugin/<chemin>` (fichier d'un plugin installé).
-/// Renvoie `None` si l'adresse n'en est pas une.
+/// Routes that return raw bytes rather than JSON:
+/// `GET /v1/boutique/<id>/fichier`, `GET /v1/boutique/<id>/capture/<n>` and
+/// `GET /v1/boutique/<id>/plugin/<chemin>` (file of an installed plugin).
+/// Returns `None` if the address is not one of them.
 pub fn raw(b: &Shop, method: &Method, url: &str) -> Option<Result<RawFile, (u16, String)>> {
     if *method != Method::Get {
         return None;

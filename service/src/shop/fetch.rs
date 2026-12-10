@@ -1,6 +1,6 @@
-//! Ce que la Boutique va chercher chez les pairs : la liste de leurs
-//! articles, et les paquets à la demande (fonds, captures), vérifiés par
-//! leur SHA-256, leur taille et leur signature binaire avant d'être gardés.
+//! What the Shop fetches from peers: the list of their
+//! articles, and the packages on demand (wallpapers, screenshots), verified by
+//! their SHA-256, their size and their binary signature before being kept.
 
 use std::net::SocketAddrV4;
 use std::sync::Arc;
@@ -14,12 +14,12 @@ use veldra_core::shop::{check_package, sniff, Form, Item, MAX_SCREENSHOT};
 use super::{Installed, Job, Shop};
 use crate::import::text::now;
 
-/// Articles demandés au plus à chaque pair et à chaque relevé.
+/// Articles requested at most from each peer and at each collection.
 const ARTICLES_PER_PULL: usize = 100;
 const MAX_INDEX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_ARTICLE_BYTES: usize = 1024 * 1024;
 
-/// Ligne de `GET /v1/boutique` : de quoi savoir s'il faut demander l'article.
+/// Line of `GET /v1/boutique`: enough to know whether to request the article.
 #[derive(Serialize, Deserialize)]
 pub struct IndexEntry {
     pub id: String,
@@ -28,10 +28,10 @@ pub struct IndexEntry {
 }
 
 impl Shop {
-    /// Relève les articles d'un pair (seulement ceux qui nous manquent).
+    /// Collects the articles of a peer (only those we are missing).
     pub async fn pull_peer(&self, client: &reqwest::Client, peer: SocketAddrV4) {
         let url = format!("http://{peer}/v1/boutique");
-        // Un pair d'une version plus ancienne répond 404 : rien à faire.
+        // A peer of an older version answers 404: nothing to do.
         let Ok(raw) = get_bytes(client, &url, MAX_INDEX_BYTES).await else {
             return;
         };
@@ -74,8 +74,8 @@ impl Shop {
         self.pull_revocations(client, peer).await;
     }
 
-    /// Après un relevé : oubli des vieux articles, mises à jour
-    /// automatiques, et plugins dont une mise à jour attend l'accord.
+    /// After a collection: forgetting old articles, automatic
+    /// updates, and plugins whose update awaits approval.
     pub fn after_pull(self: &Arc<Self>) {
         self.check_revocations_github();
         let (gone, updates, waiting) = {
@@ -87,7 +87,7 @@ impl Shop {
                 .filter(|(id, inst)| store.get(id).is_some_and(|i| auto_update(&store, i, inst)))
                 .map(|(id, _)| id.clone())
                 .collect();
-            // Une mise à jour de plugin qui attend : signalée une fois par version.
+            // A plugin update that is waiting: reported once per version.
             let waiting: Vec<(String, String, String)> = store
                 .installed
                 .iter()
@@ -124,8 +124,8 @@ impl Shop {
         }
     }
 
-    /// Installe (ou met à jour) un article ; le téléchargement se fait en
-    /// arrière-plan.
+    /// Installs (or updates) an article; the download happens in the
+    /// background.
     pub fn install(self: &Arc<Self>, id: &str) -> Result<(), String> {
         let item = self
             .store()
@@ -177,8 +177,8 @@ impl Shop {
     fn mark_installed(&self, item: &Item) {
         let unused = {
             let mut store = self.store();
-            // Un fond se met à jour seul ; un plugin, seulement si
-            // l'utilisateur l'a choisi (voir `auto_update`).
+            // A wallpaper updates by itself; a plugin, only if
+            // the user chose it (see `auto_update`).
             let previous = store.installed.get(&item.body.id);
             let mut inst = Installed::of(
                 item,
@@ -194,8 +194,8 @@ impl Shop {
         self.save(false);
     }
 
-    /// Un logiciel : son magnet va au moteur torrent, rien d'autre. Le
-    /// fichier reçu n'est jamais ouvert, rendu exécutable ni lancé.
+    /// A piece of software: its magnet goes to the torrent engine, nothing else. The
+    /// file received is never opened, made executable or run.
     fn install_software(&self, item: &Item) -> Result<(), String> {
         let engine = self.engine.as_ref().ok_or("Moteur torrent indisponible.")?;
         let magnet = item.body.magnet.as_deref().ok_or("Lien magnet absent.")?;
@@ -220,7 +220,7 @@ impl Shop {
         Ok(())
     }
 
-    /// Lance le téléchargement des captures d'un logiciel qui manquent.
+    /// Starts the download of the missing screenshots of a software.
     pub fn fetch_screenshots(self: &Arc<Self>, id: &str) -> Result<(), &'static str> {
         let shots = self
             .store()
@@ -244,7 +244,7 @@ impl Shop {
         Ok(())
     }
 
-    /// Cherche un paquet chez les pairs, le vérifie et le range.
+    /// Looks for a package in a peer, verifies and stores it.
     async fn fetch_package(
         &self,
         sha: &str,
@@ -296,7 +296,7 @@ impl Shop {
         Err("Aucun pair n'a ce fichier pour le moment.".into())
     }
 
-    /// Pairs à qui demander un paquet. Les essais parlent à 127.0.0.1.
+    /// Peers to ask for a package. Trials talk to 127.0.0.1.
     fn candidates(&self) -> Vec<SocketAddrV4> {
         if cfg!(test) {
             return self.peers.read().map(|p| p.clone()).unwrap_or_default();
@@ -305,10 +305,10 @@ impl Shop {
     }
 }
 
-/// Une mise à jour s'installe-t-elle sans demander ? Seulement en mode
-/// automatique, pour une version non retirée ; et pour un plugin, si elle ne
-/// demande rien de plus et que le plugin ne peut pas faire sortir les
-/// données de l'utilisateur (internet + catalogue ou téléchargements).
+/// Does an update install without asking? Only in
+/// automatic mode, for a non-revoked version; and for a plugin, if it asks for
+/// nothing more and the plugin cannot send out the
+/// user's data (internet + catalogue or downloads).
 fn auto_update(store: &super::store::Store, item: &Item, inst: &Installed) -> bool {
     let b = &item.body;
     if !inst.auto || b.version <= inst.version || store.revoked(&b.id, b.version).is_some() {
@@ -323,7 +323,7 @@ fn auto_update(store: &super::store::Store, item: &Item, inst: &Installed) -> bo
         && b.permissions.iter().all(|p| inst.permissions.contains(p))
 }
 
-/// Version montrée à l'utilisateur : celle du créateur, sinon le numéro.
+/// Version shown to the user: the creator's, otherwise the number.
 fn shown_version(item: &Item) -> String {
     let b = &item.body;
     if b.software_version.is_empty() {

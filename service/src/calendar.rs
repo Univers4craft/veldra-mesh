@@ -1,10 +1,10 @@
-//! Calendrier : les événements de l'utilisateur (gardés sur ce PC, dans
-//! `calendrier.json`) et les sorties à venir, demandées aux sources d'infos
-//! seulement quand le calendrier les affiche.
+//! Calendar: the user's events (kept on this PC, in
+//! `calendrier.json`) and upcoming releases, requested from the info sources
+//! only when the calendar displays them.
 //!
-//! L'API locale répond une requête à la fois : les sorties sont donc
-//! cherchées en tâche de fond et gardées en mémoire. Une première réponse dit
-//! « en cours » ; le calendrier redemande quelques secondes plus tard.
+//! The local API answers one request at a time: releases are therefore
+//! fetched in the background and kept in memory. A first answer says
+//! "in progress"; the calendar asks again a few seconds later.
 
 mod dates;
 pub mod local;
@@ -19,9 +19,9 @@ use serde::{Deserialize, Serialize};
 
 pub use dates::Month;
 
-/// Sorties gardées en mémoire avant d'être redemandées.
+/// Releases kept in memory before being requested again.
 const FRESH_FOR: Duration = Duration::from_secs(6 * 3600);
-/// Après une erreur, nouvel essai possible au bout de ce délai.
+/// After an error, a new attempt is possible after this delay.
 const RETRY_AFTER: Duration = Duration::from_secs(10 * 60);
 const MAX_EVENTS: usize = 5000;
 const MAX_TITLE: usize = 120;
@@ -33,9 +33,9 @@ pub const SOURCES: [&str; 4] = ["tmdb", "tvmaze", "igdb", "musicbrainz"];
 pub struct Event {
     #[serde(default)]
     pub id: String,
-    /// « AAAA-MM-JJ ».
+    /// "YYYY-MM-DD".
     pub date: String,
-    /// « HH:MM », ou vide pour toute la journée.
+    /// "HH:MM", or empty for the whole day.
     #[serde(default)]
     pub time: String,
     pub title: String,
@@ -46,11 +46,11 @@ pub struct Event {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ReleaseItem {
     pub source: &'static str,
-    /// « film », « serie », « jeu » ou « musique ».
+    /// "film", "serie", "jeu" or "musique".
     pub kind: &'static str,
     pub date: String,
     pub title: String,
-    /// Plateformes, épisode ou artiste.
+    /// Platforms, episode or artist.
     pub detail: String,
 }
 
@@ -61,7 +61,7 @@ enum Fetch {
     Failed(String),
 }
 
-/// Ce qu'on demande à une source : le mois, le pays et la langue.
+/// What is asked of a source: the month, the country and the language.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Want {
     pub source: &'static str,
@@ -74,7 +74,7 @@ pub struct Want {
 pub struct MonthView {
     pub events: Vec<Event>,
     pub releases: Vec<ReleaseItem>,
-    /// Sources encore en train de chercher.
+    /// Sources still searching.
     pub loading: Vec<&'static str>,
     pub errors: HashMap<&'static str, String>,
 }
@@ -102,7 +102,7 @@ impl Calendar {
         })
     }
 
-    /// Événements et sorties d'un mois ; lance les recherches manquantes.
+    /// Events and releases of a month; starts the missing searches.
     pub fn month(
         self: &Arc<Self>,
         rt: &tokio::runtime::Handle,

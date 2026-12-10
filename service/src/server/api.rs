@@ -1,35 +1,35 @@
-//! Routes `/v1/serveur` de l'API locale (Réglages › Serveur).
+//! `/v1/serveur` routes of the local API (Settings › Server).
 //!
-//! - `GET /v1/serveur` : connexions enregistrées (sans secret), celle qu'on
-//!   pilote (`active`) et la tâche en cours.
-//! - `PUT /v1/serveur` : ajoute (sans `id`) ou modifie une connexion
+//! - `GET /v1/serveur`: registered connections (without secrets), the one being
+//!   driven (`active`) and the current task.
+//! - `PUT /v1/serveur`: adds (without `id`) or edits a connection
 //!   `{id?, name, type, host, port, username, auth, password?, key?, passphrase?, token?}`.
-//!   `type` vaut `linux` (SSH), `docker` ou `nas` (conteneur : `token` au lieu de SSH).
-//!   N'établit aucune connexion.
-//! - `DELETE /v1/serveur/connexions/{id}` : supprime la connexion et ses secrets (le relais reste).
-//! - `POST /v1/serveur/connecter` : `{id}` la pilote désormais, puis teste la connexion.
-//! - `POST /v1/serveur/deconnecter` : ne pilote plus aucune connexion.
-//! - `POST /v1/serveur/tester` : teste la connexion pilotée (système et empreinte).
-//! - `POST /v1/serveur/confiance` : accepte la nouvelle clé du serveur.
-//! - `POST /v1/serveur/installer` : installe ou met à jour le relais (tâche).
-//! - `POST /v1/serveur/desinstaller` : `{donnees}` (tâche).
-//! - `GET /v1/serveur/tache` : avancement de la tâche.
-//! - `GET /v1/serveur/etat` : état du relais.
-//! - `PUT /v1/serveur/config` : réglages du relais, puis relance.
-//! - `GET /v1/serveur/journal` : fin du journal du relais.
-//! - `POST /v1/serveur/action` : `{action}` demarrer, arreter, redemarrer,
-//!   seance (veille des disques).
-//! - `POST /v1/serveur/torznab` : `{action}` etat, cle, lan-oui, lan-non (Torznab du relais).
-//! - `GET /v1/serveur/cle` : empreinte et date de la copie gardée sur ce PC.
-//! - `POST /v1/serveur/cle/lire` : clés du serveur (en clair, pour que
-//!   l'application les chiffre par le mot de passe dans le fichier ; met à
-//!   jour la copie de ce PC).
-//! - `PUT /v1/serveur/pageweb` : `{active, acces}` allume ou coupe la page
-//!   web du serveur (accès public, reseau ou tunnel).
-//! - `POST /v1/serveur/pageweb/ouvrir` : adresse à ouvrir (tunnel SSH ouvert
-//!   au besoin) ; `DELETE /v1/serveur/pageweb/tunnel` le ferme.
-//! - `PUT /v1/serveur/cle` : remet des clés sur le serveur (`{"copie": true}`
-//!   pour la copie de ce PC), qui redémarre.
+//!   `type` is `linux` (SSH), `docker` or `nas` (container: `token` instead of SSH).
+//!   Establishes no connection.
+//! - `DELETE /v1/serveur/connexions/{id}`: deletes the connection and its secrets (the relay stays).
+//! - `POST /v1/serveur/connecter`: `{id}` drives it from now on, then tests the connection.
+//! - `POST /v1/serveur/deconnecter`: no longer drives any connection.
+//! - `POST /v1/serveur/tester`: tests the driven connection (system and fingerprint).
+//! - `POST /v1/serveur/confiance`: accepts the server's new key.
+//! - `POST /v1/serveur/installer`: installs or updates the relay (task).
+//! - `POST /v1/serveur/desinstaller`: `{donnees}` (task).
+//! - `GET /v1/serveur/tache`: task progress.
+//! - `GET /v1/serveur/etat`: relay state.
+//! - `PUT /v1/serveur/config`: relay settings, then restart.
+//! - `GET /v1/serveur/journal`: end of the relay log.
+//! - `POST /v1/serveur/action`: `{action}` demarrer, arreter, redemarrer,
+//!   seance (disk sleep).
+//! - `POST /v1/serveur/torznab`: `{action}` etat, cle, lan-oui, lan-non (relay Torznab).
+//! - `GET /v1/serveur/cle`: fingerprint and date of the copy kept on this PC.
+//! - `POST /v1/serveur/cle/lire`: server keys (in clear, so that
+//!   the application encrypts them with the password in the file; updates
+//!   this PC's copy).
+//! - `PUT /v1/serveur/pageweb`: `{active, acces}` turns the server's web
+//!   page on or off (public access, network or tunnel).
+//! - `POST /v1/serveur/pageweb/ouvrir`: address to open (SSH tunnel opened
+//!   if needed); `DELETE /v1/serveur/pageweb/tunnel` closes it.
+//! - `PUT /v1/serveur/cle`: puts keys back on the server (`{"copie": true}`
+//!   for this PC's copy), which restarts.
 
 use std::sync::Arc;
 
@@ -136,7 +136,7 @@ pub fn route(cx: &Context<'_>, request: &mut Request, path: &[&str]) -> Reply {
                 last_ok: None,
             };
             let secrets = if direct {
-                // Pas de secret SSH pour un conteneur, seulement le jeton.
+                // No SSH secret for a container, only the token.
                 NewSecrets {
                     token: save.token.map(|t| t.trim().to_owned()),
                     password: None,
@@ -203,7 +203,7 @@ pub fn route(cx: &Context<'_>, request: &mut Request, path: &[&str]) -> Reply {
             Ok(json!({ "saved": true }))
         }
         (Method::Get, ["compte"]) => Ok(match super::account::local() {
-            // Sans la clé : de quoi vérifier qu'un mot de passe est le même.
+            // Without the key: enough to check that a password is the same.
             Some(a) => json!({
                 "pseudo": a.pseudo,
                 "fingerprint": a.fingerprint,

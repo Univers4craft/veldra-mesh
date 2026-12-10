@@ -1,12 +1,12 @@
-//! Boutique : fonds d'écran (et vitrines de logiciels) publiés par les
-//! utilisateurs, voir docs/SHOP.md.
+//! Shop: wallpapers (and software showcases) published by
+//! users, see docs/SHOP.md.
 //!
-//! Les articles signés circulent par le serveur public des pairs (`public`)
-//! et sont relevés avec les fiches (`fetch::pull_peer`). Un paquet n'est
-//! téléchargé que sur un clic (ou pour la mise à jour automatique d'un fond
-//! déjà installé), puis vérifié : SHA-256, taille et signature binaire.
-//! Un logiciel n'est jamais ouvert ni lancé : son magnet est seulement
-//! confié au moteur torrent.
+//! Signed articles circulate through the public peers server (`public`)
+//! and are collected with the listings (`fetch::pull_peer`). A package is only
+//! downloaded on a click (or for the automatic update of an already
+//! installed wallpaper), then verified: SHA-256, size and binary signature.
+//! A piece of software is never opened or run: its magnet is only
+//! handed to the torrent engine.
 
 pub mod api;
 mod fetch;
@@ -30,7 +30,7 @@ use crate::peers::PeerList;
 use crate::torrent::Engine;
 use store::{Installed, Store};
 
-/// Téléchargement d'un fond en cours ou raté.
+/// Download of a wallpaper in progress or failed.
 enum Job {
     Running,
     Failed(String),
@@ -40,21 +40,21 @@ pub struct Shop {
     dir: PathBuf,
     key: Arc<Identity>,
     store: Mutex<Store>,
-    /// Par article : téléchargement du fond en cours ou raté.
+    /// Per article: wallpaper download in progress or failed.
     jobs: Mutex<HashMap<String, Job>>,
-    /// Paquets en cours de téléchargement (fonds et captures).
+    /// Packages being downloaded (wallpapers and screenshots).
     fetching: Mutex<HashSet<String>>,
-    /// Une seule écriture des fichiers à la fois, toujours la plus récente.
+    /// Only one write of the files at a time, always the most recent.
     saving: Mutex<()>,
     peers: PeerList,
     settings: Arc<RwLock<Settings>>,
     engine: Option<Engine>,
     rt: tokio::runtime::Handle,
-    /// Paquets envoyés aux pairs en ce moment (voir `public`).
+    /// Packages being sent to peers right now (see `public`).
     serving: AtomicUsize,
-    /// Dernière consultation de la liste de retrait sur GitHub.
+    /// Last check of the revocation list on GitHub.
     revocations_checked: AtomicU64,
-    /// Essais : clés de publication acceptées pour la liste de retrait.
+    /// Trials: publication keys accepted for the revocation list.
     #[cfg(test)]
     test_release_keys: RwLock<Vec<String>>,
 }
@@ -100,7 +100,7 @@ impl Shop {
         self.jobs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Enregistre l'état ; `articles` : la liste des articles a changé.
+    /// Saves the state; `articles`: the list of articles has changed.
     fn save(&self, articles: bool) {
         let _one = self.saving.lock().unwrap_or_else(|e| e.into_inner());
         let snapshot = {
@@ -128,7 +128,7 @@ impl Shop {
         }
     }
 
-    /// Article tel que la liste l'affiche : sans vignette, avec son état ici.
+    /// Article as the list displays it: without thumbnail, with its state here.
     fn view(&self, store: &Store, jobs: &HashMap<String, Job>, item: &Item) -> Value {
         let id = &item.body.id;
         let installed = store.installed.get(id);
@@ -149,7 +149,7 @@ impl Shop {
             );
             map.insert("auto".into(), json!(installed.is_some_and(|i| i.auto)));
             if let Some(i) = installed.filter(|_| item.body.form == Form::Plugin) {
-                // Ce qu'une mise à jour change, montré avant de l'installer.
+                // What an update changes, shown before installing it.
                 map.insert("installed_permissions".into(), json!(i.permissions));
                 map.insert("installed_size".into(), json!(i.size));
                 map.insert(
@@ -180,7 +180,7 @@ impl Shop {
         v
     }
 
-    /// Liste filtrée, les plus récents d'abord. Sans forme : les fonds seuls.
+    /// Filtered list, most recent first. Without a kind: wallpapers only.
     pub fn list(&self, form: Option<Form>, query: &str) -> Vec<Value> {
         let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
         let store = self.store();
@@ -202,7 +202,7 @@ impl Shop {
             .collect()
     }
 
-    /// Fonds installés, pour Personnaliser et le bureau.
+    /// Installed wallpapers, for Customize and the desktop.
     pub fn installed(&self) -> Vec<Value> {
         let store = self.store();
         store
@@ -239,7 +239,7 @@ impl Shop {
         self.store().get(id).map(|i| i.body.preview_hex.clone())
     }
 
-    /// Fichier d'un fond installé ou à moi, avec son type.
+    /// File of an installed wallpaper or one of mine, with its type.
     pub fn file(&self, id: &str) -> Option<(String, Vec<u8>)> {
         let (mime, sha) = {
             let store = self.store();
@@ -257,7 +257,7 @@ impl Shop {
         Some((mime, std::fs::read(self.package_path(&sha)).ok()?))
     }
 
-    /// n-ième capture d'un logiciel, si elle est arrivée.
+    /// n-th screenshot of a piece of software, if it has arrived.
     pub fn capture(&self, id: &str, n: usize) -> Option<(String, Vec<u8>)> {
         let sha = self.store().get(id)?.body.screenshots.get(n)?.clone();
         let bytes = std::fs::read(self.package_path(&sha)).ok()?;
@@ -285,7 +285,7 @@ impl Shop {
         Ok(())
     }
 
-    /// Désinstalle ; le paquet reste s'il est encore utile (à moi…).
+    /// Uninstalls; the package stays if it is still useful (mine…).
     pub fn uninstall(&self, id: &str) -> Result<(), &'static str> {
         let unused = {
             let mut store = self.store();
@@ -338,8 +338,8 @@ fn matches(item: &Item, word: &str) -> bool {
         .any(|t| t.to_lowercase().contains(word))
 }
 
-/// Torrents des logiciels publiés depuis ce PC, à donner au moteur au
-/// démarrage (dossier ouvert en lecture seule), comme Mes partages.
+/// Torrents of the software published from this PC, to give to the engine at
+/// startup (folder opened read-only), like My shares.
 pub fn saved_torrents(dir: &Path) -> Vec<(String, PathBuf)> {
     store::read_software(dir)
         .into_values()

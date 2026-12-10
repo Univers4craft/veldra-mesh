@@ -1,6 +1,6 @@
-//! Chiffres du catalogue pour l'onglet « Scan » : par catégorie, combien de
-//! fiches ont une affiche, un résumé, et combien attendent encore d'être
-//! cherchées par une source d'infos.
+//! Catalogue figures for the "Scan" tab: per category, how many
+//! listings have a poster, a summary, and how many are still waiting to be
+//! searched by an info source.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -15,13 +15,13 @@ pub struct CategoryStats {
     pub total: u64,
     pub with_image: u64,
     pub with_description: u64,
-    /// Jamais cherchées par aucune source.
+    /// Never searched by any source.
     pub waiting: u64,
 }
 
 impl Catalogue {
-    /// Lit `fiche_search` pour le résumé : relire la fiche entière (image
-    /// comprise) prenait plus d'une seconde sur un gros catalogue.
+    /// Reads `fiche_search` for the summary: re-reading the whole listing (image
+    /// included) took more than a second on a large catalogue.
     pub fn scan_stats(&self) -> rusqlite::Result<Vec<CategoryStats>> {
         let mut stmt = self.db.prepare(
             "SELECT category, COUNT(*),
@@ -44,15 +44,15 @@ impl Catalogue {
     }
 }
 
-/// Durée pendant laquelle les chiffres de l'onglet « Scan » sont resservis
-/// tels quels.
+/// Time during which the figures of the "Scan" tab are served again
+/// as is.
 pub const STATS_KEEP: Duration = Duration::from_secs(30);
 
-/// Chiffres de l'onglet « Scan », calculés une seule fois à la fois et
-/// gardés `STATS_KEEP`. Le calcul parcourt toute la base (une seconde ou
-/// plus sur un gros catalogue) et Réglages › Sources le redemande toutes
-/// les 5 s : sans cela, les calculs s'empilaient jusqu'à prendre toutes les
-/// connexions de lecture et l'ouverture d'une fiche répondait « occupé ».
+/// Figures of the "Scan" tab, computed once at a time and
+/// kept `STATS_KEEP`. The computation goes through the whole database (a second or
+/// more on a large catalogue) and Settings › Sources asks for it again every
+/// 5 s: without that, computations piled up until they took all the
+/// read connections and opening a listing answered "busy".
 pub struct StatsMemo {
     last: Mutex<Option<(Instant, Vec<CategoryStats>)>>,
     computing: Mutex<()>,
@@ -73,9 +73,9 @@ impl StatsMemo {
             .map(|(_, v)| v.clone())
     }
 
-    /// Chiffres récents, sinon `compute` ; si un calcul est déjà en cours,
-    /// les derniers chiffres connus (vides la toute première fois) plutôt
-    /// qu'un deuxième parcours de la base.
+    /// Recent figures, otherwise `compute`; if a computation is already running,
+    /// the last known figures (empty the very first time) rather
+    /// than a second pass over the database.
     pub fn get(
         &self,
         compute: impl FnOnce() -> rusqlite::Result<Vec<CategoryStats>>,
@@ -86,7 +86,7 @@ impl StatsMemo {
         let Ok(_computing) = self.computing.try_lock() else {
             return Ok(self.kept(false).unwrap_or_default());
         };
-        // Calculés pendant qu'on attendait le verrou.
+        // Computed while we were waiting for the lock.
         if let Some(v) = self.kept(true) {
             return Ok(v);
         }
@@ -96,7 +96,7 @@ impl StatsMemo {
                     Some((Instant::now(), v.clone()));
                 Ok(v)
             }
-            // Calcul coupé (base très occupée) : les derniers chiffres valent mieux qu'une erreur.
+            // Computation cut (very busy database): the last figures are better than an error.
             Err(e) => self.kept(false).ok_or(e),
         }
     }
@@ -136,8 +136,8 @@ mod tests {
             with_description: 0,
             waiting: 0,
         };
-        // Un calcul long en cours : les autres demandes n'en lancent pas un
-        // deuxième et repartent tout de suite.
+        // A long computation in progress: the other requests do not start
+        // a second one and leave right away.
         let (started_tx, started_rx) = std::sync::mpsc::channel();
         let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
         let slow = {
@@ -164,8 +164,8 @@ mod tests {
         }
         go_tx.send(()).unwrap();
         assert_eq!(slow.join().unwrap(), vec![one()]);
-        // Ensuite, resservis sans recalcul.
-        let got = memo.get(|| unreachable!("gardés")).unwrap();
+        // Then, served again without recomputation.
+        let got = memo.get(|| unreachable!("kept")).unwrap();
         assert_eq!(got, vec![one()]);
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }

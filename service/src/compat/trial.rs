@@ -1,5 +1,5 @@
-//! Essai réel avec FFmpeg (passé s'il n'est pas installé) : un MKV en HEVC
-//! avec son AC3 devient un MP4 H.264 + AAC lisible.
+//! Real trial with FFmpeg (skipped if it is not installed): an HEVC MKV
+//! with its AC3 becomes a playable H.264 + AAC MP4.
 
 use std::time::{Duration, Instant};
 
@@ -12,7 +12,7 @@ use crate::torrent::Engine;
 #[test]
 fn converts_hevc_mkv_to_playable_mp4() {
     if super::install::tool("ffmpeg").is_none() {
-        eprintln!("FFmpeg absent : essai passé");
+        eprintln!("FFmpeg missing: trial skipped");
         return;
     }
     let root = std::env::temp_dir().join(format!("veldra-compat-{}", std::process::id()));
@@ -45,7 +45,7 @@ fn converts_hevc_mkv_to_playable_mp4() {
         .status()
         .unwrap();
     if !made.success() {
-        eprintln!("FFmpeg sans libx265 : essai passé");
+        eprintln!("FFmpeg without libx265: trial skipped");
         return;
     }
     let created = create(&folder, &Progress::default()).unwrap();

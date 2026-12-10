@@ -1,6 +1,6 @@
-//! Saisons à compléter (appli de l'accueil) : pour chaque série suivie, les
-//! épisodes que l'utilisateur a (téléchargements et partages), ceux qu'on
-//! trouve au catalogue, et ceux qui manquent encore partout.
+//! Seasons to complete (home app): for each followed series, the
+//! episodes the user has (downloads and shares), those found
+//! in the catalogue, and those still missing everywhere.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,14 +20,14 @@ pub struct Available {
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Season {
     pub season: u16,
-    /// Épisodes de la saison (TMDB, sinon le plus grand numéro vu).
+    /// Episodes of the season (TMDB, otherwise the highest number seen).
     pub total: u16,
     pub have: Vec<u16>,
-    /// À télécharger : la meilleure fiche de chaque épisode manquant.
+    /// To download: the best listing of each missing episode.
     pub available: Vec<Available>,
-    /// Saison entière au catalogue, si on n'a pas tout.
+    /// Whole season in the catalogue, if we do not have everything.
     pub pack: Option<String>,
-    /// Introuvables pour l'instant.
+    /// Not found for now.
     pub missing: Vec<u16>,
 }
 
@@ -41,9 +41,9 @@ pub struct Series {
     pub available: u32,
 }
 
-/// `have` : épisodes et saisons entières possédés (« S01E02 », « S02 »).
+/// `have`: episodes and whole seasons owned ("S01E02", "S02").
 pub fn report(f: &Follow, listings: &[WorkListing], have: &BTreeSet<String>) -> Series {
-    // Épisodes au catalogue, par saison : meilleure fiche de chaque.
+    // Episodes in the catalogue, by season: best listing of each.
     let mut offered: BTreeMap<u16, BTreeMap<u16, &WorkListing>> = BTreeMap::new();
     let mut packs: BTreeMap<u16, &WorkListing> = BTreeMap::new();
     for listing in listings {

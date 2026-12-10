@@ -1,25 +1,25 @@
-//! Messagerie : chat par langue et messages privés, entre services Veldra.
+//! Messaging: per-language chat and private messages, between Veldra services.
 //!
-//! - Chaque service a une clé de nœud X25519 (`node-key`). Tout ce qui passe
-//!   d'un service à l'autre est scellé pour la clé du service destinataire :
-//!   le réseau ne voit que des octets chiffrés.
-//! - Les messages privés sont en plus scellés, par l'application, pour la clé
-//!   d'identité du destinataire : son service les range sans pouvoir les lire.
-//! - Le chat est gardé en mémoire seulement (300 messages par salon, 24 h).
-//! - Le courrier privé venu d'ailleurs est limité par provenance (bloc /24
-//!   du service qui l'apporte) et par destinataire, à l'heure (voir
-//!   `quota`) ; les boîtes ont un plafond chacune et un plafond commun
-//!   (voir `store`).
-//! - Un message privé déposé chez un autre service porte une preuve de
-//!   travail (voir [`Work`]), faite en arrière-plan par le service de
-//!   l'expéditeur et vérifiée avant les quotas : en envoyer en masse coûte du
-//!   calcul, même en changeant d'adresse.
+//! - Each service has an X25519 node key (`node-key`). Everything that goes
+//!   from one service to another is sealed for the recipient service's key:
+//!   the network only sees encrypted bytes.
+//! - Private messages are additionally sealed, by the app, for the recipient's
+//!   identity key: their service stores them without being able to read them.
+//! - Chat is kept in memory only (300 messages per room, 24 h).
+//! - Private mail coming from elsewhere is limited by origin (/24 block
+//!   of the service that brings it) and by recipient, per hour (see
+//!   `quota`); mailboxes each have a cap and there is a shared
+//!   cap (see `store`).
+//! - A private message dropped off at another service carries a proof of
+//!   work (see [`Work`]), done in the background by the sender's
+//!   service and verified before the quotas: sending them in bulk costs
+//!   computation, even when changing address.
 //!
-//! - Chaque fiche du catalogue a aussi son salon (voir `fiches`) : texte
-//!   seul, gardé sur le disque, chaque message avec sa preuve de travail.
+//! - Each catalog listing also has its room (see `listings`): text
+//!   only, kept on disk, each message with its proof of work.
 //!
-//! Voir `public` (routes entre services), `relay` (envois et relèves) et
-//! `local` (API de l'application).
+//! See `public` (routes between services), `relay` (sends and polls) and
+//! `local` (app API).
 
 mod directory;
 pub mod listings;
@@ -45,46 +45,46 @@ use store::Store;
 
 pub use relay::start;
 
-/// Un message privé attend son destinataire jusqu'à 30 jours.
+/// A private message waits for its recipient for up to 30 days.
 const DIRECT_TTL: u64 = 30 * 24 * 3600;
-/// Un message du chat qui n'a pas pu partir en 15 minutes est abandonné.
+/// A chat message that could not go out within 15 minutes is dropped.
 const CHAT_TTL: u64 = 15 * 60;
 
-/// Ce qu'un service envoie à un autre, une fois l'enveloppe ouverte.
+/// What one service sends to another, once the envelope is opened.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Letter {
     Chat {
         message: Box<ChatMessage>,
     },
-    /// Message privé, scellé pour l'utilisateur `to` (hexadécimal).
+    /// Private message, sealed for the user `to` (hexadecimal).
     Direct {
         to: String,
         sealed: String,
-        /// Preuve de travail, exigée d'un autre service (absente tant que
-        /// le message n'a pas quitté ce PC).
+        /// Proof of work, required from another service (absent as long as
+        /// the message has not left this PC).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         work: Option<Work>,
     },
-    /// Message du salon d'une fiche, avec sa preuve de travail. Envoyé
-    /// seulement aux services qui l'ont annoncé (voir `public::Presences`).
+    /// Message of a listing's room, with its proof of work. Sent
+    /// only to the services that announced it (see `public::Presences`).
     #[serde(rename = "fiche_chat")]
     ListingChat {
         chat: Box<listings::ListingChat>,
     },
 }
 
-/// Bits à zéro exigés pour un message privé de 64 Kio au plus (≈ 16 millions
-/// d'essais : une fraction de seconde à une seconde sur un PC), un de plus à
-/// chaque doublement du poids (pièces jointes), jusqu'à `DIRECT_MAX_WORK_BITS`.
+/// Zero bits required for a private message of at most 64 KiB (about 16 million
+/// attempts: a fraction of a second to a second on a PC), one more for
+/// each doubling of the weight (attachments), up to `DIRECT_MAX_WORK_BITS`.
 const DIRECT_WORK_BITS: u32 = if cfg!(test) { 8 } else { 24 };
 const DIRECT_MAX_WORK_BITS: u32 = if cfg!(test) { 10 } else { 27 };
 const DIRECT_WORK_FREE_BYTES: usize = 64 * 1024;
-/// Préfixe de l'empreinte : change avec le format de la preuve de travail.
+/// Prefix of the hash: changes with the proof of work format.
 const DIRECT_WORK_DOMAIN: &[u8] = b"veldra-message-prive-v1";
 
-/// Preuve de travail d'un message privé : sur le destinataire, l'enveloppe
-/// et l'heure où elle a été faite (elle ne sert pas pour un autre message).
+/// Proof of work of a private message: over the recipient, the envelope
+/// and the time it was done (it is not valid for another message).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Work {
     pub at: u64,
@@ -92,14 +92,14 @@ pub struct Work {
 }
 
 impl Work {
-    /// Fait la preuve (bloquant : de quelques dixièmes à quelques secondes).
+    /// Does the proof (blocking: from a few tenths of a second to a few seconds).
     fn make(to: &str, sealed: &str, at: u64) -> Self {
         let nonce = veldra_core::work::mine(&work_seed(to, sealed, at), work_bits(sealed));
         Self { at, nonce }
     }
 
-    /// Bonne preuve, ni datée dans le futur ni plus vieille qu'un message
-    /// en attente.
+    /// Good proof, neither dated in the future nor older than a pending
+    /// message.
     fn is_valid(&self, to: &str, sealed: &str, now: u64) -> bool {
         self.at <= now + 3600
             && now.saturating_sub(self.at) < DIRECT_TTL + 24 * 3600
@@ -132,7 +132,7 @@ fn work_seed(to: &str, sealed: &str, at: u64) -> [u8; 32] {
 }
 
 impl Letter {
-    /// Message privé qui n'a pas encore sa preuve de travail.
+    /// Private message that does not have its proof of work yet.
     fn needs_work(&self) -> bool {
         matches!(self, Letter::Direct { work: None, .. })
     }
@@ -144,16 +144,16 @@ pub struct Messaging {
     directory: Mutex<Directory>,
     rooms: Mutex<Rooms>,
     store: Mutex<Store>,
-    /// Courrier privé reçu des autres services, par heure.
+    /// Private mail received from the other services, per hour.
     quota: Mutex<quota::Quota>,
-    /// Salons de fiche : venus d'ailleurs, à l'heure (voir `fiches::LIMITS`).
+    /// Listing rooms: coming from elsewhere, per hour (see `listings::LIMITS`).
     listing_quota: Mutex<quota::Quota>,
     listings: Mutex<listings::ListingState>,
-    /// Réveille la boucle d'envoi dès qu'une lettre attend.
+    /// Wakes the send loop as soon as a letter is waiting.
     wake: tokio::sync::Notify,
-    /// Réveille la relève chez les pairs (salon de fiche ouvert).
+    /// Wakes the poll at the peers (listing room open).
     exchange_now: tokio::sync::Notify,
-    /// Tests seulement : autorise les adresses locales (127.0.0.1).
+    /// Tests only: allows local addresses (127.0.0.1).
     allow_local: bool,
 }
 
@@ -194,9 +194,9 @@ impl Messaging {
         Arc::new(m)
     }
 
-    /// Seules les adresses publiques sont appelées (voir `is_public_ipv4`),
-    /// plus les Veldra entendus sur le réseau local (voir `crate::lan`) et
-    /// les alias des pairs joints par Iroh (voir `crate::quic`).
+    /// Only public addresses are called (see `is_public_ipv4`),
+    /// plus the Veldra instances heard on the local network (see `crate::lan`) and
+    /// the aliases of peers reached through Iroh (see `crate::quic`).
     fn may_call(&self, addr: std::net::SocketAddrV4) -> bool {
         let ip = *addr.ip();
         self.allow_local
@@ -209,8 +209,8 @@ impl Messaging {
         &self.node_hex
     }
 
-    /// Utilisateurs d'autres PC en ligne en ce moment (présence récente) :
-    /// les points de la page « Maillage », hors relais et hors ce PC.
+    /// Users of other PCs online right now (recent presence):
+    /// the dots on the "Mesh" page, excluding relays and this PC.
     pub fn online_others(&self) -> u32 {
         self.directory
             .lock()
@@ -218,29 +218,29 @@ impl Messaging {
             .unwrap_or(0)
     }
 
-    /// Scelle des données pour un autre service.
+    /// Seals data for another service.
     fn seal_for(&self, node: &str, value: &impl Serialize) -> Option<String> {
         let key = seal::decode_public(node)?;
         let plain = serde_json::to_vec(value).ok()?;
         seal::seal(&key, &plain).map(hex::encode)
     }
 
-    /// Ouvre ce qu'un autre service a scellé pour nous.
+    /// Opens what another service sealed for us.
     fn open_from<T: serde::de::DeserializeOwned>(&self, sealed_hex: &str) -> Option<T> {
         let raw = hex::decode(sealed_hex).ok()?;
         serde_json::from_slice(&self.node.open(&raw)?).ok()
     }
 
-    /// Lettre écrite sur ce PC, pour un utilisateur de ce PC.
+    /// Letter written on this PC, for a user of this PC.
     fn receive(&self, letter: Letter) -> bool {
         self.receive_from(letter, None)
     }
 
-    /// Lettre reçue d'un autre service (`from` : sa provenance, voir
-    /// `quota::source_of`), ou de ce PC (`None`).
+    /// Letter received from another service (`from`: its origin, see
+    /// `quota::source_of`), or from this PC (`None`).
     fn receive_from(&self, letter: Letter, from: Option<&str>) -> bool {
         match letter {
-            // Un salon de fiche passe par `FicheChat`, avec sa preuve.
+            // A listing room goes through `ListingChat`, with its proof.
             Letter::Chat { message } if !is_room(&message.room) => false,
             Letter::Chat { message } => self.rooms.lock().is_ok_and(|mut r| r.add(*message, now())),
             Letter::ListingChat { chat } => self.receive_listing(*chat, from),
@@ -253,8 +253,8 @@ impl Messaging {
                     return false;
                 }
                 if let Some(source) = from {
-                    // Preuve de travail avant les quotas : sans elle, rien
-                    // n'est compté ni gardé.
+                    // Proof of work before the quotas: without it, nothing
+                    // is counted or kept.
                     if !work.is_some_and(|w| w.is_valid(&to, &sealed, now())) {
                         return false;
                     }
@@ -271,8 +271,8 @@ impl Messaging {
         }
     }
 
-    /// Message privé déjà gardé ici (renvoyé par un expéditeur qui n'a pas
-    /// eu la réponse la première fois).
+    /// Private message already kept here (resent by a sender that did not
+    /// get the answer the first time).
     fn holds(&self, letter: &Letter) -> bool {
         let Letter::Direct { to, sealed, .. } = letter else {
             return false;
@@ -295,8 +295,8 @@ impl Messaging {
             .unwrap_or(false)
     }
 
-    /// Message du chat écrit sur ce PC : gardé ici et envoyé aux autres
-    /// services où quelqu'un est en ligne dans ce salon.
+    /// Chat message written on this PC: kept here and sent to the other
+    /// services where someone is online in this room.
     pub fn post_chat(&self, message: ChatMessage) -> Result<(), &'static str> {
         let now = now();
         if !message.is_valid(now) || !is_room(&message.room) {
@@ -326,8 +326,8 @@ impl Messaging {
         Ok(())
     }
 
-    /// Message privé écrit sur ce PC : l'exemplaire de l'expéditeur va dans
-    /// sa boîte, celui du destinataire dans la sienne (même PC) ou part.
+    /// Private message written on this PC: the sender's copy goes into
+    /// their mailbox, the recipient's into theirs (same PC) or goes out.
     pub fn post_direct(
         &self,
         from: &str,
@@ -362,8 +362,8 @@ impl Messaging {
         Ok(())
     }
 
-    /// Fait la preuve de travail des messages privés en attente qui n'en ont
-    /// pas encore (bloquant : à lancer hors de la boucle d'envoi).
+    /// Does the proof of work of the pending private messages that do not have one
+    /// yet (blocking: to run outside the send loop).
     pub(super) fn stamp_pending(&self) {
         let pending = self
             .store
@@ -390,7 +390,7 @@ impl Messaging {
         }
     }
 
-    /// Inscription d'un utilisateur de ce PC (signe de vie de l'application).
+    /// Registration of a user of this PC (heartbeat from the app).
     pub fn set_presence(&self, presence: Presence, online: bool) -> Result<(), &'static str> {
         let now = now();
         if presence.node != self.node_hex || !presence.is_valid(now) {
@@ -400,12 +400,12 @@ impl Messaging {
             .lock()
             .map_err(|_| "Erreur interne.")?
             .set_local(presence, online, now);
-        // Du courrier attendait peut-être cet utilisateur.
+        // Mail may have been waiting for this user.
         self.wake.notify_one();
         Ok(())
     }
 
-    /// Service destinataire d'une lettre en attente.
+    /// Destination service of a pending letter.
     fn node_for(&self, pending: &store::Pending) -> Option<String> {
         match (&pending.to_node, &pending.to_user) {
             (Some(node), _) => Some(node.clone()),
@@ -491,13 +491,13 @@ mod tests {
             };
             letter(n, Some(Work::make(&to, &sealed, now())))
         };
-        // Sans preuve, ou une preuve faite pour un autre message : refusé,
-        // et rien n'est compté (le quota de 300 par heure n'est pas entamé).
+        // Without a proof, or a proof made for another message: refused,
+        // and nothing is counted (the quota of 300 per hour is not touched).
         for n in 0..400u16 {
             assert!(!m.receive_from(letter((n % 256) as u8, None), Some("1.2.3.0/24")));
         }
-        // Les tests n'exigent que 8 bits : une preuve sur 256 vaut aussi
-        // pour un autre message par hasard. On prend une qui ne vaut pas.
+        // Tests only require 8 bits: a proof on 256 is also valid
+        // for another message by chance. We take one that is not.
         let (Letter::Direct { sealed: one, .. }, Letter::Direct { sealed: two, .. }) =
             (letter(1, None), letter(2, None))
         else {
@@ -508,15 +508,15 @@ mod tests {
             .find(|w| !w.is_valid(&to, &two, now()));
         assert!(work.is_some());
         assert!(!m.receive_from(letter(2, work), Some("1.2.3.0/24")));
-        // Preuve trop vieille.
+        // Proof too old.
         let Letter::Direct { sealed, .. } = letter(3, None) else {
             unreachable!()
         };
         let old = Work::make(&to, &sealed, now() - DIRECT_TTL - 2 * 24 * 3600);
         assert!(!m.receive_from(letter(3, Some(old)), Some("1.2.3.0/24")));
-        // Avec sa preuve : gardé.
+        // With its proof: kept.
         assert!(m.receive_from(worked(4), Some("1.2.3.0/24")));
-        // Écrit sur ce PC : pas de preuve demandée.
+        // Written on this PC: no proof requested.
         assert!(m.receive(letter(5, None)));
     }
 

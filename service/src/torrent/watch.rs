@@ -1,10 +1,10 @@
-//! Ce que le service sait de chaque téléchargement en plus du moteur :
-//! mises en attente décidées par le superviseur (file, disque), suivi des
-//! pairs et des données vérifiées, tentatives de reprise après erreur.
+//! What the service knows about each download beyond the engine:
+//! holds decided by the supervisor (queue, disk), tracking of
+//! peers and verified data, retry attempts after an error.
 //!
-//! Les mises en attente sont enregistrées sur le disque : après un
-//! redémarrage, un téléchargement mis de côté faute de place reprend tout
-//! seul quand la place revient, au lieu de rester en pause.
+//! Holds are saved to disk: after a
+//! restart, a download set aside for lack of space resumes by itself
+//! when the space comes back, instead of staying paused.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -16,17 +16,17 @@ use veldra_core::fsutil;
 
 use super::webseed::Job;
 
-/// Pourquoi le superviseur a mis un téléchargement de côté.
+/// Why the supervisor set a download aside.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Hold {
-    /// Trop de téléchargements en même temps : il attend son tour.
+    /// Too many simultaneous downloads: it waits its turn.
     File,
-    /// Pas assez de place sur le disque de destination.
+    /// Not enough space on the destination disk.
     #[serde(rename = "disque")]
     Disk,
-    /// Mis de côté dans le moteur pendant qu'il se télécharge depuis ses
-    /// sources web (voir `webseed`). Après un redémarrage, il est relancé.
+    /// Set aside in the engine while it downloads from its
+    /// web sources (see `webseed`). After a restart, it is relaunched.
     Web,
 }
 
@@ -40,14 +40,14 @@ impl Hold {
     }
 }
 
-/// Suivi d'un téléchargement actif.
+/// Tracking of an active download.
 #[derive(Debug, Clone)]
 pub struct Track {
-    /// Début de la session active (ajout, reprise ou redémarrage).
+    /// Start of the active session (add, resume or restart).
     pub since: Instant,
-    /// Octets reçus et vérifiés depuis `since`, au dernier relevé.
+    /// Bytes received and verified since `since`, at the last sample.
     pub checked: u64,
-    /// Dernière fois que des données vérifiées sont arrivées.
+    /// Last time verified data arrived.
     pub verified_at: Option<Instant>,
 }
 
@@ -70,25 +70,25 @@ pub struct Retry {
 #[derive(Debug, Default)]
 pub struct Watch {
     pub holds: BTreeMap<String, Hold>,
-    /// Octets qui manquent sur le disque, pour les mises en attente « disque ».
+    /// Bytes missing on disk, for the "disk" holds.
     pub missing: HashMap<String, u64>,
     pub tracks: HashMap<String, Track>,
     pub retries: HashMap<String, Retry>,
-    /// Repris à la main alors qu'ils attendaient leur tour : jamais remis en file.
+    /// Resumed by hand while they were waiting their turn: never put back in the queue.
     pub forced: HashSet<String>,
-    /// Téléchargements en cours depuis leurs sources web.
+    /// Downloads in progress from their web sources.
     pub web: HashMap<String, Arc<Job>>,
-    /// Morceaux modifiés sur le site d'origine depuis la création du torrent.
+    /// Pieces modified on the original site since the torrent was created.
     pub web_stale: HashMap<String, u32>,
-    /// Prochain essai des sources web permis.
+    /// Next permitted attempt of the web sources.
     pub web_retry: HashMap<String, Instant>,
-    /// Torrents sans source web : inutile de relire leur .torrent.
+    /// Torrents without a web source: no need to re-read their .torrent.
     pub no_web: HashSet<String>,
     file: Option<PathBuf>,
 }
 
 impl Watch {
-    /// Relit les mises en attente enregistrées dans `file`.
+    /// Re-reads the holds saved in `file`.
     pub fn load(file: PathBuf) -> Self {
         let holds = std::fs::read(&file)
             .ok()
@@ -118,7 +118,7 @@ impl Watch {
         was
     }
 
-    /// Oublie tout d'un téléchargement retiré.
+    /// Forgets everything about a removed download.
     pub fn forget(&mut self, hash: &str) {
         self.release(hash);
         self.tracks.remove(hash);
@@ -130,7 +130,7 @@ impl Watch {
         self.no_web.remove(hash);
     }
 
-    /// Arrête un téléchargement web en cours (pause ou retrait voulus).
+    /// Stops a web download in progress (pause or removal requested).
     pub fn stop_web(&mut self, hash: &str) {
         if let Some(job) = self.web.remove(hash) {
             job.cancel();
@@ -142,10 +142,10 @@ impl Watch {
         match serde_json::to_vec(&self.holds) {
             Ok(json) => {
                 if let Err(e) = fsutil::write_private(file, &json) {
-                    eprintln!("mises en attente non enregistrées : {e}");
+                    eprintln!("holds not saved: {e}");
                 }
             }
-            Err(e) => eprintln!("mises en attente non enregistrées : {e}"),
+            Err(e) => eprintln!("holds not saved: {e}"),
         }
     }
 }

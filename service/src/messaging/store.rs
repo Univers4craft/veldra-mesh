@@ -1,19 +1,19 @@
-//! Boîtes aux lettres et courrier en attente, dans `messages.sqlite3`.
+//! Mailboxes and pending mail, in `messages.sqlite3`.
 //!
-//! La boîte d'un utilisateur ne contient que des enveloppes scellées pour lui :
-//! le service ne sait pas les lire. Le courrier en attente garde ce qui n'a pas
-//! encore pu partir (destinataire éteint ou injoignable) jusqu'à expiration.
+//! A user's mailbox only contains envelopes sealed for them:
+//! the service cannot read them. Pending mail keeps what could not
+//! yet be sent (recipient off or unreachable) until it expires.
 
 use std::path::Path;
 
 use rusqlite::{params, Connection};
 use serde::Serialize;
 
-/// Au-delà, les plus anciens messages d'une boîte sont effacés.
+/// Beyond that, the oldest messages of a mailbox are deleted.
 const MAX_PER_BOX: i64 = 20_000;
 const MAX_BOX_BYTES: i64 = 256 * 1024 * 1024;
-/// Toutes boîtes confondues : au-delà, la boîte la plus lourde perd ses plus
-/// anciens messages (celui qu'on inonde ne fait pas perdre ceux des autres).
+/// All mailboxes combined: beyond that, the heaviest mailbox loses its oldest
+/// messages (the one being flooded does not make others lose theirs).
 const MAX_TOTAL_BYTES: i64 = 1024 * 1024 * 1024;
 const PAGE: i64 = 500;
 const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
@@ -26,11 +26,11 @@ pub struct Store {
 pub struct Sealed {
     pub row: i64,
     pub sealed: String,
-    /// Heure d'arrivée dans la boîte (0 : arrivé avant la version 0.3.5).
+    /// Time of arrival in the mailbox (0: arrived before version 0.3.5).
     pub received: i64,
 }
 
-/// Une lettre en attente de départ.
+/// A letter waiting to be sent.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Pending {
     pub id: i64,
@@ -78,8 +78,8 @@ impl Store {
                 tries INTEGER NOT NULL DEFAULT 0
             );",
         )?;
-        // Heure d'arrivée, pour refuser les messages d'une personne bloquée
-        // reçus après son blocage (colonne ajoutée en 0.3.5).
+        // Arrival time, to refuse messages from a blocked person
+        // received after the block (column added in 0.3.5).
         let has_received: bool = self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('boite') WHERE name = 'received')",
             [],
@@ -93,7 +93,7 @@ impl Store {
         super::listings::init(&self.db)
     }
 
-    /// Range une enveloppe ; une enveloppe déjà reçue n'est pas doublée.
+    /// Stores an envelope; an envelope already received is not duplicated.
     pub fn deposit(&self, owner: &str, sealed: &[u8]) -> rusqlite::Result<bool> {
         let hash = sha1_smol::Sha1::from(sealed).digest().to_string();
         let added = self.db.execute(
@@ -112,7 +112,7 @@ impl Store {
         Ok(added)
     }
 
-    /// Ce message est-il déjà dans la boîte de `owner` ?
+    /// Is this message already in the mailbox of `owner`?
     pub fn holds(&self, owner: &str, sealed: &[u8]) -> rusqlite::Result<bool> {
         let hash = sha1_smol::Sha1::from(sealed).digest().to_string();
         self.db.query_row(
@@ -122,8 +122,8 @@ impl Store {
         )
     }
 
-    /// Ramène sous `max` octets une boîte (`owner`) ou l'ensemble (`None`),
-    /// en effaçant les plus anciens messages de la boîte la plus lourde.
+    /// Brings a mailbox (`owner`) or the whole (`None`) back under `max` bytes,
+    /// by deleting the oldest messages of the heaviest mailbox.
     fn trim(&self, owner: Option<&str>, max: i64) -> rusqlite::Result<()> {
         let total: i64 = self.db.query_row(
             "SELECT COALESCE(SUM(length(sealed)), 0) FROM boite WHERE ?1 IS NULL OR owner = ?1",
@@ -161,7 +161,7 @@ impl Store {
                 received: r.get(2)?,
             })
         })?;
-        // Pièces jointes : une page reste sous 8 Mo, la suite vient après.
+        // Attachments: a page stays under 8 MB, the rest comes after.
         let mut total = 0usize;
         let mut page = Vec::new();
         for row in rows {
@@ -175,8 +175,8 @@ impl Store {
         Ok(page)
     }
 
-    /// Efface des messages de la boîte de `owner` (conversation effacée,
-    /// ou messages d'une personne bloquée). Renvoie le nombre effacé.
+    /// Deletes messages from the mailbox of `owner` (conversation deleted,
+    /// or messages from a blocked person). Returns the number deleted.
     pub fn forget(&self, owner: &str, rows: &[i64]) -> rusqlite::Result<usize> {
         let mut stmt = self
             .db
@@ -202,7 +202,7 @@ impl Store {
         Ok(())
     }
 
-    /// Lettres à tenter maintenant ; les expirées sont abandonnées.
+    /// Letters to try now; expired ones are abandoned.
     pub fn due(&self, now: u64) -> rusqlite::Result<Vec<Pending>> {
         self.db
             .execute("DELETE FROM envoi WHERE expires <= ?1", [now as i64])?;
@@ -213,7 +213,7 @@ impl Store {
         rows.collect()
     }
 
-    /// Tout le courrier en attente (pour un service qui vient le chercher).
+    /// All the pending mail (for a service that comes to fetch it).
     pub fn all_pending(&self, now: u64) -> rusqlite::Result<Vec<Pending>> {
         let mut stmt = self.db.prepare(
             "SELECT id, to_user, to_node, letter, tries FROM envoi WHERE expires > ?1 ORDER BY id LIMIT 1000",
@@ -227,7 +227,7 @@ impl Store {
         Ok(())
     }
 
-    /// Échec : on réessaie de plus en plus tard, une heure au plus.
+    /// Failure: we retry later and later, one hour at most.
     pub fn retry_later(&self, id: i64, tries: u32, now: u64) -> rusqlite::Result<()> {
         let wait = (30u64 << tries.min(7)).min(3600);
         self.db.execute(
@@ -237,7 +237,7 @@ impl Store {
         Ok(())
     }
 
-    /// Remplace une lettre en attente (preuve de travail ajoutée).
+    /// Replaces a pending letter (proof of work added).
     pub fn set_letter(&self, id: i64, letter: &str) -> rusqlite::Result<()> {
         self.db.execute(
             "UPDATE envoi SET letter = ?2 WHERE id = ?1",
@@ -246,8 +246,8 @@ impl Store {
         Ok(())
     }
 
-    /// Lettre récupérée par son destinataire : elle part sous une heure, le
-    /// temps qu'il la confirme en la reprenant si la première fois s'est perdue.
+    /// Letter picked up by its recipient: it leaves within an hour, the
+    /// time for it to confirm by taking it again if the first time got lost.
     pub fn picked_up(&self, id: i64, now: u64) -> rusqlite::Result<()> {
         self.db.execute(
             "UPDATE envoi SET expires = MIN(expires, ?2) WHERE id = ?1",
@@ -280,7 +280,7 @@ mod tests {
         let box_ = store.mailbox("moi", 0).unwrap();
         assert_eq!(box_.len(), 2);
         assert!(box_.iter().all(|s| s.received > 0));
-        // Seules les lignes de sa propre boîte s'effacent.
+        // Only the rows of its own mailbox are deleted.
         let other = store.mailbox("autre", 0).unwrap()[0].row;
         assert_eq!(store.forget("moi", &[box_[0].row, other]).unwrap(), 1);
         assert_eq!(store.mailbox("moi", 0).unwrap().len(), 1);
@@ -326,13 +326,13 @@ mod tests {
         }
         s.deposit("bob", &[201; 100]).unwrap();
         s.deposit("bob", &[202; 100]).unwrap();
-        // Plafond de 700 octets : seule la boîte d'alice perd ses plus anciens.
+        // Cap of 700 bytes: only alice's mailbox loses its oldest.
         s.trim(None, 700).unwrap();
         let alice = s.mailbox("alice", 0).unwrap();
         assert_eq!(alice.len(), 5);
         assert_eq!(alice[0].sealed, hex::encode([5u8; 100]));
         assert_eq!(s.mailbox("bob", 0).unwrap().len(), 2);
-        // Plafond d'une boîte.
+        // Cap of one mailbox.
         s.trim(Some("bob"), 150).unwrap();
         assert_eq!(s.mailbox("bob", 0).unwrap().len(), 1);
     }

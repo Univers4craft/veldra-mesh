@@ -1,10 +1,10 @@
-//! Suivi des séries (appli « Suivi de séries » de l'accueil) : à chaque
-//! nouvel épisode d'une série suivie qui arrive au catalogue, l'utilisateur
-//! est prévenu, et l'épisode se télécharge tout seul s'il l'a demandé, dans
-//! la qualité choisie.
+//! Series tracking ("Series tracking" app of the home page): at each
+//! new episode of a followed series that arrives in the catalogue, the user
+//! is notified, and the episode downloads by itself if they asked, in
+//! the chosen quality.
 //!
-//! Gardé dans `suivis.json`. À l'ajout, les épisodes déjà au catalogue sont
-//! notés comme vus : seuls les suivants déclenchent quelque chose.
+//! Kept in `suivis.json`. On adding, the episodes already in the catalogue are
+//! marked as seen: only the following ones trigger anything.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -17,8 +17,8 @@ use super::show::Show;
 use crate::catalogue::{Catalogue, WorkListing};
 use crate::import::text::now;
 
-/// Fiche TMDB relue chaque jour pour une série en cours (prochain épisode),
-/// chaque semaine sinon, et une heure après un échec.
+/// TMDB listing re-read every day for an ongoing series (next episode),
+/// every week otherwise, and one hour after a failure.
 const SHOW_RUNNING_EVERY: u64 = 86_400;
 const SHOW_EVERY: u64 = 7 * 86_400;
 const SHOW_RETRY: u64 = 3600;
@@ -26,39 +26,39 @@ pub const MAX_FOLLOWS: usize = 200;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Follow {
-    /// « tv:1403 ».
+    /// "tv:1403".
     pub work: String,
     pub title: String,
-    /// Fiche qui donne l'affiche.
+    /// Listing that gives the poster.
     #[serde(default)]
     pub cover: Option<String>,
-    /// « », « 720p », « 1080p » ou « 2160p ».
+    /// "", "720p", "1080p" or "2160p".
     #[serde(default)]
     pub quality: String,
-    /// Télécharger les nouveaux épisodes tout seul.
+    /// Download the new episodes by itself.
     #[serde(default)]
     pub auto: bool,
     pub since: u64,
-    /// Fiches déjà vues (pour ne prévenir qu'une fois).
+    /// Listings already seen (to notify only once).
     #[serde(default)]
     pub seen: BTreeSet<String>,
-    /// Épisodes déjà annoncés ou lancés (« S01E02 », « S02 »).
+    /// Episodes already announced or started ("S01E02", "S02").
     #[serde(default)]
     pub got: BTreeSet<String>,
-    /// Nouveaux épisodes pas encore regardés dans l'appli.
+    /// New episodes not yet viewed in the app.
     #[serde(default)]
     pub fresh: u32,
-    /// Épisodes par saison selon TMDB.
+    /// Episodes per season according to TMDB.
     #[serde(default)]
     pub seasons: BTreeMap<u16, u16>,
     #[serde(default)]
     pub seasons_at: u64,
-    /// Fiche TMDB de la série (résumé, état, prochain épisode…).
+    /// TMDB listing of the series (summary, status, next episode…).
     #[serde(default)]
     pub show: Option<Show>,
 }
 
-/// Ce que le passage a trouvé : à prévenir, et à télécharger.
+/// What the pass found: to notify, and to download.
 #[derive(Debug, Default, PartialEq)]
 pub struct Found {
     pub notices: Vec<(String, String, String)>,
@@ -100,7 +100,7 @@ impl Follows {
         self.lock().iter().any(|f| f.work == work)
     }
 
-    /// Suit une série ; les épisodes déjà au catalogue comptent comme vus.
+    /// Follows a series; the episodes already in the catalogue count as seen.
     pub fn add(&self, work: &str, title: &str, cat: &Catalogue) -> Result<(), String> {
         if !work.starts_with("tv:") || !crate::catalogue::is_valid_work(work) {
             return Err("Seules les séries reconnues sur TMDB peuvent être suivies.".into());
@@ -155,14 +155,14 @@ impl Follows {
         Ok(())
     }
 
-    /// L'utilisateur a regardé l'appli : les nouveautés ne sont plus « nouvelles ».
+    /// The user has looked at the app: the new items are no longer "new".
     pub fn clear_fresh(&self) {
         let mut list = self.lock();
         list.iter_mut().for_each(|f| f.fresh = 0);
         self.save(&list);
     }
 
-    /// Séries dont la fiche TMDB est à relire.
+    /// Series whose TMDB listing is to be re-read.
     pub fn needing_show(&self) -> Vec<String> {
         let at = now();
         self.lock()
@@ -179,7 +179,7 @@ impl Follows {
             .collect()
     }
 
-    /// Range la fiche TMDB lue (`None` : TMDB n'a pas répondu, on garde l'ancienne).
+    /// Stores the TMDB listing read (`None`: TMDB did not answer, the old one is kept).
     pub fn set_show(&self, work: &str, show: Option<Show>) {
         let mut list = self.lock();
         if let Some(f) = list.iter_mut().find(|f| f.work == work) {
@@ -199,7 +199,7 @@ impl Follows {
         self.save(&list);
     }
 
-    /// Cherche les nouveaux épisodes de chaque série suivie.
+    /// Looks for the new episodes of each followed series.
     pub fn check(&self, cat: &Catalogue) -> Found {
         let works: Vec<String> = self.lock().iter().map(|f| f.work.clone()).collect();
         let mut by_work = BTreeMap::new();
@@ -222,7 +222,7 @@ impl Follows {
     }
 }
 
-/// Nouveaux épisodes d'une série, les plus anciens d'abord.
+/// New episodes of a series, oldest first.
 fn news(f: &mut Follow, listings: &[WorkListing], found: &mut Found) {
     for listing in listings.iter().rev() {
         if !f.seen.insert(listing.id.clone()) {
@@ -284,7 +284,7 @@ mod tests {
         assert_eq!(found.downloads, ["b", "d"]);
         assert_eq!(found.notices[0].1, "S03E01");
         assert_eq!(f.fresh, 2);
-        // Une autre version du même épisode : rien de plus.
+        // Another version of the same episode: nothing more.
         let mut again = Found::default();
         news(
             &mut f,

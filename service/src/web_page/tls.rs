@@ -1,14 +1,14 @@
-//! HTTPS de la page web publique : un petit relais TLS devant le serveur
-//! HTTP interne (127.0.0.1 seulement).
+//! HTTPS of the public web page: a small TLS relay in front of the internal
+//! HTTP server (127.0.0.1 only).
 //!
-//! Le certificat est créé une fois, propre à ce serveur, et gardé dans ses
-//! données (`page-web-cert.der`, `page-web-cle.der`, lisibles par ce compte
-//! seul). Il n'est signé par personne : le navigateur avertit à la première
-//! visite, et l'application affiche son empreinte pour la reconnaître.
+//! The certificate is created once, specific to this server, and kept in its
+//! data (`page-web-cert.der`, `page-web-cle.der`, readable by this account
+//! only). It is signed by no one: the browser warns on the first
+//! visit, and the application shows its fingerprint so it can be recognized.
 //!
-//! Chaque connexion acceptée ouvre une connexion vers le serveur interne ;
-//! son port local est noté avec l'adresse réelle du navigateur, que
-//! `client_of` rend au serveur interne (essais limités par adresse).
+//! Each accepted connection opens a connection to the internal server;
+//! its local port is recorded with the real address of the browser, which
+//! `client_of` hands to the internal server (attempts limited by address).
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -23,18 +23,18 @@ use veldra_core::{fsutil, paths};
 
 const CERT_FILE: &str = "page-web-cert.der";
 const KEY_FILE: &str = "page-web-cle.der";
-/// Connexions ouvertes en même temps, au plus.
+/// Connections open at the same time, at most.
 const MAX_CONNECTIONS: usize = 128;
-/// Poignée de main TLS : au-delà, la connexion est fermée.
+/// TLS handshake: beyond this, the connection is closed.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Port local de la connexion interne → adresse réelle du navigateur.
+/// Local port of the internal connection → real address of the browser.
 fn clients() -> &'static Mutex<HashMap<u16, IpAddr>> {
     static C: OnceLock<Mutex<HashMap<u16, IpAddr>>> = OnceLock::new();
     C.get_or_init(Mutex::default)
 }
 
-/// Adresse réelle derrière une connexion venue du relais TLS.
+/// Real address behind a connection coming from the TLS relay.
 pub fn client_of(from: SocketAddr) -> Option<IpAddr> {
     if !from.ip().is_loopback() {
         return None;
@@ -46,7 +46,7 @@ pub fn client_of(from: SocketAddr) -> Option<IpAddr> {
         .copied()
 }
 
-/// Certificat et clé (DER), créés au premier besoin.
+/// Certificate and key (DER), created on first need.
 fn certificate() -> std::io::Result<(Vec<u8>, Vec<u8>)> {
     let data = paths::data_dir();
     let (cert_path, key_path) = (data.join(CERT_FILE), data.join(KEY_FILE));
@@ -64,11 +64,11 @@ fn certificate() -> std::io::Result<(Vec<u8>, Vec<u8>)> {
     let key = made.signing_key.serialize_der();
     fsutil::write_private(&cert_path, &cert)?;
     fsutil::write_private(&key_path, &key)?;
-    eprintln!("page web : certificat HTTPS créé");
+    eprintln!("web page: HTTPS certificate created");
     Ok((cert, key))
 }
 
-/// Empreinte SHA-256 du certificat (« AB:CD:… »), s'il existe.
+/// SHA-256 fingerprint of the certificate ("AB:CD:…"), if it exists.
 pub fn fingerprint() -> Option<String> {
     let cert = std::fs::read(paths::data_dir().join(CERT_FILE)).ok()?;
     Some(format_fingerprint(&cert))
@@ -96,7 +96,7 @@ fn config() -> std::io::Result<rustls::ServerConfig> {
         .map_err(std::io::Error::other)
 }
 
-/// Écoute en HTTPS sur `port` (toutes les adresses) et relaie vers `inner`.
+/// Listens over HTTPS on `port` (all addresses) and relays to `inner`.
 pub fn start(port: u16, inner: SocketAddr) -> std::io::Result<()> {
     let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config()?));
     let listener =
@@ -112,7 +112,7 @@ pub fn start(port: u16, inner: SocketAddr) -> std::io::Result<()> {
                 .build()
             {
                 Ok(r) => r,
-                Err(e) => return eprintln!("page web : HTTPS arrêté : {e}"),
+                Err(e) => return eprintln!("web page: HTTPS stopped: {e}"),
             };
             runtime.block_on(serve(listener, inner, acceptor));
         })?;

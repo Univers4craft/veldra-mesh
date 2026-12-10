@@ -1,20 +1,20 @@
-//! Tunnels WireGuard importés depuis le fichier `.conf` d'un fournisseur de
-//! VPN (Proton VPN, Mullvad, IVPN, AirVPN, Windscribe…).
+//! WireGuard tunnels imported from the `.conf` file of a
+//! VPN provider (Proton VPN, Mullvad, IVPN, AirVPN, Windscribe…).
 //!
-//! Sous Linux, le tunnel est confié à NetworkManager (sans droits
-//! administrateur), réglé pour ne servir **qu'à Veldra Mesh** :
-//! - ses routes, route par défaut comprise, vont dans une table à part ;
-//! - une règle n'y envoie que ce qui part de l'adresse du tunnel, celle à
-//!   laquelle le service se lie (voir `vpn::bind_ip`) ;
-//! - ni DNS ni route du reste du PC ne changent ;
-//! - il ne démarre pas tout seul : le service le lève quand il en a besoin.
+//! On Linux, the tunnel is entrusted to NetworkManager (without
+//! administrator rights), set up to serve **only Veldra Mesh**:
+//! - its routes, default route included, go into a separate table;
+//! - a rule sends there only what leaves from the tunnel address, the one
+//!   the service binds to (see `vpn::bind_ip`);
+//! - neither DNS nor any route of the rest of the PC changes;
+//! - it does not start by itself: the service brings it up when it needs it.
 //!
-//! La clé privée reste dans la connexion de NetworkManager (fichier lisible
-//! par l'administrateur seul) ; le fichier importé n'est ni modifié ni
-//! supprimé.
+//! The private key stays in the NetworkManager connection (file readable
+//! by the administrator only); the imported file is neither modified nor
+//! deleted.
 //!
-//! Le travail avec NetworkManager est dans `wireguard_nm` ; sous Windows,
-//! voir `wireguard_windows` (client officiel WireGuard pour Windows).
+//! The work with NetworkManager is in `wireguard_nm`; on Windows,
+//! see `wireguard_windows` (official WireGuard client for Windows).
 
 use std::net::Ipv4Addr;
 use std::path::Path;
@@ -30,29 +30,29 @@ use super::wireguard_windows::install;
 #[cfg(windows)]
 pub use super::wireguard_windows::{list, remove, up};
 
-/// Début du nom des tunnels gérés par Veldra (nom de la carte réseau aussi :
-/// 15 caractères au plus sous Linux).
+/// Start of the names of tunnels managed by Veldra (also the network card name:
+/// 15 characters at most on Linux).
 pub const PREFIX: &str = "vwg-";
 pub(super) const MAX_FILE: u64 = 16 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Tunnel {
-    /// Nom de la connexion et de la carte réseau (« vwg-fr-12 »).
+    /// Connection and network card name ("vwg-fr-12").
     pub interface: String,
-    /// Serveur du fournisseur, sans le port (« fr-12.protonvpn.net »).
+    /// Provider server, without the port ("fr-12.protonvpn.net").
     pub endpoint: String,
     pub active: bool,
 }
 
-/// Ce qu'on lit du fichier : de quoi vérifier qu'il s'agit bien d'un
-/// WireGuard complet, et l'adresse du tunnel pour la règle de routage.
+/// What is read from the file: enough to check that it is indeed a
+/// complete WireGuard, and the tunnel address for the routing rule.
 #[derive(Debug, PartialEq)]
 pub struct Parsed {
     pub address: Ipv4Addr,
     pub endpoint: String,
 }
 
-/// Lit un `.conf` WireGuard. Refuse ce qui n'en est pas un.
+/// Reads a WireGuard `.conf`. Refuses what is not one.
 pub fn parse(text: &str) -> Result<Parsed, String> {
     let mut section = "";
     let (mut key, mut address, mut peer_key, mut endpoint) = (false, None, false, None);
@@ -101,7 +101,7 @@ pub fn parse(text: &str) -> Result<Parsed, String> {
     }
 }
 
-/// Nom de carte tiré du nom du fichier : « wg-FR-12.conf » → « vwg-fr-12 ».
+/// Card name derived from the file name: "wg-FR-12.conf" → "vwg-fr-12".
 pub fn interface_name(file_stem: &str, taken: &[String]) -> String {
     let clean: String = file_stem
         .to_lowercase()
@@ -135,7 +135,7 @@ pub fn interface_name(file_stem: &str, taken: &[String]) -> String {
         .unwrap_or(base)
 }
 
-/// Importe `path` et règle le tunnel pour Veldra seul. Renvoie son nom.
+/// Imports `path` and sets up the tunnel for Veldra only. Returns its name.
 pub fn import(path: &Path) -> Result<Tunnel, String> {
     let meta = std::fs::metadata(path).map_err(|_| "Fichier introuvable.".to_owned())?;
     if meta.len() > MAX_FILE {

@@ -1,7 +1,7 @@
-//! Aiguillage : pour chaque catégorie, les sources à interroger, dans
-//! l'ordre. Le résultat d'un même nom (un journal, un logiciel en plusieurs
-//! versions) est gardé le temps du passage : « L'Équipe » n'est cherché
-//! qu'une fois pour tous ses numéros.
+//! Routing: for each category, the sources to query, in
+//! order. The result for a same name (a newspaper, software in several
+//! versions) is kept for the duration of the pass: "L'Équipe" is only searched
+//! once for all its issues.
 
 use std::collections::HashMap;
 
@@ -11,8 +11,8 @@ use super::chain::Chain;
 use super::games::Igdb;
 use super::{books, game_name, google_books, music, press, series, software, steam, Client, Info};
 
-/// Ce qu'on a trouvé, et la catégorie où ranger la fiche si elle était
-/// mal rangée (un jeu PS4 publié comme logiciel).
+/// What was found, and the category where to file the listing if it was
+/// misfiled (a PS4 game published as software).
 #[derive(Default)]
 pub struct Lookup {
     pub infos: Vec<Info>,
@@ -26,8 +26,8 @@ pub struct Sources<'a> {
     cache: HashMap<String, Vec<Info>>,
 }
 
-/// Ressemblance exigée pour ranger parmi les jeux un « logiciel » que
-/// seule la boutique Steam reconnaît.
+/// Similarity required to file among games a "software" that
+/// only the Steam shop recognizes.
 const SURE_GAME: f64 = 0.95;
 
 impl<'a> Sources<'a> {
@@ -76,7 +76,7 @@ impl<'a> Sources<'a> {
     }
 
     async fn software(&mut self, raw: &str) -> anyhow::Result<Lookup> {
-        // Jeu de console ou repack publié comme logiciel.
+        // Console game or repack published as software.
         if game_name::looks_like_game(raw) {
             let infos = self.games(raw).await?;
             let move_to = (!infos.is_empty()).then_some(Category::Game);
@@ -97,9 +97,9 @@ impl<'a> Sources<'a> {
                 move_to: None,
             });
         }
-        // Aucun logiciel de ce nom : un jeu Steam au nom identique ? Seulement
-        // pour un nom sans marque de logiciel (« x64 », « Crack »…), pour ne
-        // pas user le quota de Steam.
+        // No software with this name: a Steam game with the same name? Only
+        // for a name without software marks ("x64", "Crack"...), so as not to
+        // use up the Steam quota.
         if !software::plain(raw) {
             return Ok(Lookup::default());
         }
@@ -112,7 +112,7 @@ impl<'a> Sources<'a> {
         }
     }
 
-    /// Presse d'abord, puis, pour un livre en PDF, les sources des livres.
+    /// Press first, then, for a PDF book, the book sources.
     async fn document(&mut self, raw: &str) -> anyhow::Result<Vec<Info>> {
         if let Some(name) = press::publication(raw) {
             let key = format!("presse:{}", name.to_lowercase());
@@ -125,7 +125,7 @@ impl<'a> Sources<'a> {
                 }
             };
             if !infos.is_empty() {
-                // L'année est celle de ce numéro-ci.
+                // The year is that of this issue.
                 return Ok(press::with_issue_year(infos, raw));
             }
         }

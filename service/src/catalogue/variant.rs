@@ -1,9 +1,9 @@
-//! Ce qui distingue deux versions d'une même œuvre, lu dans le nom du
-//! torrent : « 1080p · MULTI · WEB · x265 ». Affiché sur la carte pour que
-//! des doublons apparents se reconnaissent d'un coup d'œil.
+//! What distinguishes two versions of the same work, read from the
+//! torrent name: "1080p · MULTI · WEB · x265". Shown on the card so that
+//! apparent duplicates can be recognized at a glance.
 
-/// Groupes reconnus, dans l'ordre d'affichage : le premier mot trouvé de
-/// chaque groupe est gardé, sous sa forme affichée.
+/// Recognized groups, in display order: the first word found in
+/// each group is kept, in its displayed form.
 const GROUPS: &[&[(&str, &str)]] = &[
     &[
         ("2160p", "4K"),
@@ -70,7 +70,7 @@ const GROUPS: &[&[(&str, &str)]] = &[
     ],
 ];
 
-/// Les marques de version lues dans `name`, ou `None` s'il n'y en a pas.
+/// The version marks read in `name`, or `None` if there are none.
 pub fn of(name: &str) -> Option<String> {
     let lower = name.to_lowercase().replace("web-dl", "webdl");
     let words: Vec<&str> = lower

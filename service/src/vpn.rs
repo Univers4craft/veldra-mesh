@@ -1,18 +1,18 @@
-//! VPN (Réglages › VPN) : tout le trafic du service passe par la carte
-//! réseau du VPN choisie, sinon rien ne passe.
+//! VPN (Settings › VPN): all the service's traffic goes through the chosen
+//! VPN network card, otherwise nothing goes through.
 //!
-//! - VPN présent : tout part de l'adresse du VPN et, sous Linux et macOS,
-//!   est aussi lié à sa carte : moteur torrent (DHT, trackers, pairs), nœud
-//!   DHT de Veldra, Iroh et appels web. Sans cette liaison, un VPN qui ne
-//!   prend pas la route par défaut (tunnel partiel) laisserait sortir par la
-//!   connexion normale des paquets à l'adresse du VPN, que la box peut
-//!   traduire avec l'IP réelle. Windows n'envoie un paquet que par la carte
-//!   de son adresse source ; le moteur torrent y est lié à la carte aussi.
-//! - VPN choisi mais absent : coupure. Les appels web partent d'une adresse
-//!   qui n'existe pas (ils échouent), le DHT reste sur ce PC et les torrents
-//!   ne joignent plus personne.
-//! - Toutes les 5 s, le service vérifie la carte ; si elle apparaît,
-//!   disparaît ou change d'adresse, il redémarre pour tout rebrancher.
+//! - VPN present: everything leaves from the VPN address and, on Linux and macOS,
+//!   is also bound to its card: torrent engine (DHT, trackers, peers), Veldra
+//!   DHT node, Iroh and web calls. Without this binding, a VPN that does not
+//!   take the default route (partial tunnel) would let packets to the VPN address
+//!   leave through the normal connection, which the router may
+//!   translate to the real IP. Windows only sends a packet through the card
+//!   of its source address; the torrent engine is also bound to the card there.
+//! - VPN chosen but absent: cut-off. Web calls leave from an address
+//!   that does not exist (they fail), the DHT stays on this PC and torrents
+//!   no longer reach anyone.
+//! - Every 5 s, the service checks the card; if it appears,
+//!   disappears or changes address, it restarts to reconnect everything.
 
 use std::net::Ipv4Addr;
 use std::sync::OnceLock;
@@ -30,8 +30,8 @@ mod wireguard_windows;
 mod wireguard_windows_scripts;
 use serde::Serialize;
 
-/// Adresse réservée à la documentation (RFC 5737) : jamais attribuée, donc
-/// toute connexion qui en part échoue.
+/// Address reserved for documentation (RFC 5737): never assigned, so
+/// any connection leaving from it fails.
 pub const BLOCKED: Ipv4Addr = Ipv4Addr::new(192, 0, 2, 1);
 const CHECK_EVERY: Duration = Duration::from_secs(5);
 
@@ -47,41 +47,41 @@ static STATE: OnceLock<State> = OnceLock::new();
 #[derive(Debug, Serialize)]
 pub struct Card {
     pub name: String,
-    /// Le nom ressemble à celui d'un VPN (WireGuard, OpenVPN, Proton…).
+    /// The name looks like that of a VPN (WireGuard, OpenVPN, Proton…).
     pub vpn: bool,
 }
 
 #[derive(Debug, Serialize)]
 pub struct Report {
-    /// « aucun », « actif » ou « coupe ».
+    /// "aucun", "actif" or "coupe".
     pub state: &'static str,
     pub interface: String,
-    /// Une carte de VPN existe sur ce PC, même non choisie.
+    /// A VPN card exists on this PC, even if not chosen.
     pub detected: bool,
     pub cards: Vec<Card>,
-    /// Tunnels WireGuard importés dans Veldra.
+    /// WireGuard tunnels imported into Veldra.
     pub tunnels: Vec<wireguard::Tunnel>,
-    /// L'import d'un fichier WireGuard est possible sur ce système.
+    /// Importing a WireGuard file is possible on this system.
     pub wireguard: bool,
-    /// Windows sans WireGuard pour Windows : l'interface propose la page
-    /// officielle de téléchargement.
+    /// Windows without WireGuard for Windows: the interface offers the official
+    /// download page.
     pub wireguard_missing: bool,
-    /// Redirection de port demandée au VPN (NAT-PMP).
+    /// Port forwarding requested from the VPN (NAT-PMP).
     pub port_forward: natpmp::Status,
     pub port_forward_enabled: bool,
     pub gateway_setting: String,
 }
 
-/// Lit le réglage au démarrage du service et lance la surveillance.
+/// Reads the setting at service startup and starts the monitoring.
 pub fn init(interface: &str) {
     let mut state = resolve(interface);
-    // Tunnel importé dans Veldra et pas encore levé : le service le lève.
+    // Tunnel imported into Veldra and not yet brought up: the service brings it up.
     if matches!(state, State::Cut { .. }) && raise(interface) {
         state = resolve(interface);
     }
     match &state {
-        State::On { name, .. } => eprintln!("VPN : trafic par « {name} »"),
-        State::Cut { name } => eprintln!("VPN : « {name} » absent, trafic coupé"),
+        State::On { name, .. } => eprintln!("VPN: traffic through \"{name}\""),
+        State::Cut { name } => eprintln!("VPN: \"{name}\" absent, traffic cut"),
         State::Off => {}
     }
     let _ = STATE.set(state.clone());
@@ -97,15 +97,15 @@ pub fn init(interface: &str) {
                 raise(&interface);
             }
             if resolve(&interface) != state {
-                eprintln!("VPN : la carte a changé, redémarrage du service");
+                eprintln!("VPN: the card changed, restarting the service");
                 crate::update::restart_in_place();
                 return;
             }
         });
 }
 
-/// Lève un tunnel de Veldra, au plus une fois toutes les 30 s ; `true`
-/// s'il vient d'être levé.
+/// Brings up a Veldra tunnel, at most once every 30 s; `true`
+/// if it has just been brought up.
 fn raise(interface: &str) -> bool {
     use std::sync::Mutex;
     use std::time::Instant;
@@ -122,12 +122,12 @@ fn raise(interface: &str) -> bool {
     }
     match wireguard::up(interface) {
         Ok(()) => {
-            // Le temps que la carte reçoive son adresse.
+            // The time for the card to receive its address.
             std::thread::sleep(Duration::from_secs(2));
             true
         }
         Err(e) => {
-            eprintln!("VPN : tunnel « {interface} » pas levé ({e})");
+            eprintln!("VPN: tunnel \"{interface}\" not brought up ({e})");
             false
         }
     }
@@ -137,8 +137,8 @@ fn state() -> &'static State {
     STATE.get().unwrap_or(&State::Off)
 }
 
-/// Adresse dont partent les connexions : celle du VPN, `BLOCKED` s'il est
-/// coupé, `None` sans VPN.
+/// Address connections leave from: the VPN's, `BLOCKED` if it is
+/// cut, `None` without a VPN.
 pub fn bind_ip() -> Option<Ipv4Addr> {
     match state() {
         State::Off => None,
@@ -151,7 +151,7 @@ pub fn is_cut() -> bool {
     matches!(state(), State::Cut { .. })
 }
 
-/// Nom de la carte du VPN quand il est actif.
+/// Name of the VPN card when it is active.
 pub fn device() -> Option<String> {
     device_of(state())
 }
@@ -163,7 +163,7 @@ fn device_of(state: &State) -> Option<String> {
     }
 }
 
-/// Client web qui respecte le VPN : à utiliser pour tout appel sortant.
+/// Web client that respects the VPN: to be used for every outgoing call.
 pub fn client() -> reqwest::ClientBuilder {
     let builder = reqwest::Client::builder();
     let builder = match bind_ip() {
@@ -178,10 +178,10 @@ pub fn client() -> reqwest::ClientBuilder {
     builder
 }
 
-/// Lie `socket` à la carte du VPN quand il est actif (rien sinon) : ses
-/// paquets ne peuvent plus sortir par une autre carte, même si la table de
-/// routage les y enverrait. Linux : SO_BINDTODEVICE ; macOS : IP_BOUND_IF.
-/// Windows : rien à faire, l'adresse du VPN suffit (voir en tête).
+/// Binds `socket` to the VPN card when it is active (nothing otherwise): its
+/// packets can no longer leave through another card, even if the
+/// routing table would send them there. Linux: SO_BINDTODEVICE; macOS: IP_BOUND_IF.
+/// Windows: nothing to do, the VPN address is enough (see the top).
 pub fn bind_socket(socket: socket2::SockRef<'_>, v6: bool) -> std::io::Result<()> {
     match device() {
         Some(name) => bind_socket_to(socket, &name, v6),
@@ -189,14 +189,14 @@ pub fn bind_socket(socket: socket2::SockRef<'_>, v6: bool) -> std::io::Result<()
     }
 }
 
-/// Pour le nœud DHT de Veldra (`mainline`, IPv4), appelé avant tout envoi.
+/// For the Veldra DHT node (`mainline`, IPv4), called before any send.
 pub fn dht_socket_hook(socket: &std::net::UdpSocket) -> std::io::Result<()> {
     bind_socket(socket2::SockRef::from(socket), false)
 }
 
-/// Pour Iroh : tout socket UDP qu'il crée (`netwatch`), y compris ceux qu'il
-/// recrée après un changement de réseau, est lié à la carte du VPN avant
-/// d'être ouvert. Une erreur fait échouer sa création : rien ne part.
+/// For Iroh: every UDP socket it creates (`netwatch`), including those it
+/// recreates after a network change, is bound to the VPN card before
+/// being opened. An error makes its creation fail: nothing leaves.
 pub fn install_iroh_socket_hook() {
     netwatch::set_default_configure(|socket, family| {
         bind_socket(
@@ -272,7 +272,7 @@ fn resolve(interface: &str) -> State {
     }
 }
 
-/// Cartes réseau de ce PC (hors boucle locale), avec leur adresse IPv4.
+/// Network cards of this PC (excluding loopback), with their IPv4 address.
 fn cards() -> Vec<(String, Option<Ipv4Addr>)> {
     let mut list: Vec<(String, Option<Ipv4Addr>)> = Vec::new();
     for card in NetworkInterface::show().unwrap_or_default() {

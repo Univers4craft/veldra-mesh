@@ -1,13 +1,13 @@
-//! Ce que les alertes par mot-clé lisent du catalogue : les fiches arrivées
-//! depuis une date dont le titre contient tous les mots, avec en option une
-//! catégorie et une qualité (mêmes motifs que le panneau « Filtres »).
+//! What keyword alerts read from the catalogue: listings that arrived
+//! since a date whose title contains all the words, optionally with a
+//! category and a quality (same patterns as the "Filters" panel).
 
 use rusqlite::types::Value;
 
 use super::filters::{push, Advanced};
 use super::Catalogue;
 
-/// Fiche trouvée par une alerte.
+/// Listing found by an alert.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlertHit {
     pub id: String,
@@ -22,8 +22,8 @@ fn escape_like(s: &str) -> String {
 }
 
 impl Catalogue {
-    /// Au plus `limit` fiches arrivées après `since`, les plus récentes
-    /// d'abord. `words` : 1 à 8 mots, tous dans le titre.
+    /// At most `limit` listings that arrived after `since`, most recent
+    /// first. `words`: 1 to 8 words, all in the title.
     pub fn alert_hits(
         &self,
         words: &[String],

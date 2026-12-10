@@ -1,8 +1,8 @@
-//! Routes de messagerie du serveur public (celui des fiches, port 47812).
+//! Messaging routes of the public server (the listings one, port 47812).
 //!
-//! Tout ce qui sort est scellé pour le service qui le demande, sauf les
-//! présences, qui sont publiques par nature (pseudo, salon et clés publiques,
-//! signés par chaque utilisateur).
+//! Everything that goes out is sealed for the requesting service, except
+//! presence, which is public by nature (nickname, room and public keys,
+//! signed by each user).
 
 use std::io::Read;
 use std::net::{SocketAddr, SocketAddrV4};
@@ -14,9 +14,9 @@ use veldra_core::messaging::{is_hex_key, is_listing_room, is_room, Presence};
 
 use super::{now, Letter, Messaging};
 
-/// Une lettre peut porter une pièce jointe (500 Ko au plus, encodée deux fois).
+/// A letter may carry an attachment (500 KB at most, encoded twice).
 const MAX_BODY: u64 = 4 * 1024 * 1024;
-/// Pas plus d'utilisateurs annoncés par un même service.
+/// No more users announced by a single service.
 pub const MAX_USERS: usize = 32;
 
 #[derive(Serialize, Deserialize)]
@@ -25,16 +25,16 @@ pub struct Announced {
     pub online: bool,
 }
 
-/// Présences d'un service : celles qu'il donne, et celles qu'il envoie aux
-/// autres (avec son port, pour être joint même s'il n'est pas au rendez-vous).
+/// Presence of a service: what it gives, and what it sends to the
+/// others (with its port, to be reached even if it is not at the rendezvous).
 #[derive(Serialize, Deserialize)]
 pub struct Presences {
     pub node: String,
     #[serde(default)]
     pub port: u16,
     pub users: Vec<Announced>,
-    /// Ce service connaît les salons de fiche (les anciennes versions ne
-    /// l'envoient pas : elles ne reçoivent pas ces messages).
+    /// This service knows listing rooms (older versions do not
+    /// send it: they do not receive these messages).
     #[serde(default)]
     #[serde(rename = "fiches")]
     pub listings: bool,
@@ -47,7 +47,7 @@ pub struct Envelope {
 
 type Reply = Response<std::io::Cursor<Vec<u8>>>;
 
-/// Répond à une route de messagerie ; `None` si la route n'en est pas une.
+/// Answers a messaging route; `None` if the route is not one.
 pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
     let url = request.url().to_owned();
     let (path, query) = url.split_once('?').unwrap_or((url.as_str(), ""));
@@ -55,19 +55,19 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
     let reply = match (method, path) {
         (Method::Get, "/v1/presence") => Ok(json!(m.presences(0))),
         (Method::Post, "/v1/presence") => announce(m, request),
-        // Veille des disques : rien n'est écrit pendant le repos. Le courrier
-        // non acquitté reste chez l'expéditeur, qui réessaie plus tard.
+        // Disk sleep: nothing is written during rest. Unacknowledged
+        // mail stays with the sender, who retries later.
         (Method::Post, "/v1/courrier") if crate::disk_sleep::resting() => Err(()),
         (Method::Post, "/v1/courrier") => {
             let from = crate::quic::provenance(request.remote_addr());
             body::<Envelope>(request)
                 .and_then(|e| m.open_from::<Letter>(&e.sealed).ok_or(()))
                 .and_then(|letter| {
-                    // Un message privé refusé (sans preuve de travail valide,
-                    // quota, destinataire qui n'est pas ici) n'est pas
-                    // acquitté : l'expéditeur le garde et réessaie, au lieu
-                    // de le croire livré et de l'effacer. Un message déjà
-                    // gardé ici est acquitté, sinon il serait renvoyé en boucle.
+                    // A refused private message (without valid proof of work,
+                    // quota, recipient who is not here) is not
+                    // acknowledged: the sender keeps it and retries, instead
+                    // of believing it delivered and erasing it. A message already
+                    // kept here is acknowledged, otherwise it would be resent in a loop.
                     let direct = matches!(letter, Letter::Direct { .. });
                     let held = m.holds(&letter);
                     if m.receive_from(letter, Some(&from)) || !direct || held {
@@ -109,7 +109,7 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
         },
         _ => return None,
     };
-    let json = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let json = Header::from_bytes("Content-Type", "application/json").expect("valid header");
     Some(match reply {
         Ok(value) => Response::from_string(value.to_string()).with_header(json),
         Err(()) => Response::from_string("{}")
@@ -119,8 +119,8 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
 }
 
 fn announce(m: &Messaging, request: &mut Request) -> Result<serde_json::Value, ()> {
-    // Venue par Iroh : on lui répondra par l'alias de son pair, qui passe
-    // même derrière un CGNAT.
+    // Came through Iroh: we will answer through its peer's alias, which works
+    // even behind a CGNAT.
     if let Some(alias) = crate::quic::route_of(request.remote_addr()) {
         let p: Presences = body(request)?;
         m.merge(alias, p);
@@ -128,7 +128,7 @@ fn announce(m: &Messaging, request: &mut Request) -> Result<serde_json::Value, (
     }
     let from = match crate::quic::front::origin(request.remote_addr()) {
         Some(crate::quic::front::Origin::Direct(from)) => Some(from),
-        // Tests : appel direct du serveur, sans porte d'entrée.
+        // Tests: direct call of the server, without a front door.
         None if m.allow_local => request.remote_addr().copied(),
         _ => None,
     };
@@ -144,22 +144,22 @@ fn announce(m: &Messaging, request: &mut Request) -> Result<serde_json::Value, (
     Ok(json!({}))
 }
 
-/// Écart toléré entre l'heure d'une preuve de relève et la nôtre.
+/// Tolerated gap between the time of a survey proof and ours.
 const PROOF_WINDOW: u64 = 10 * 60;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Proof {
-    /// Ancienne version, qui ne prouve rien : on lui donne son courrier
-    /// sans l'écourter (il reste jusqu'à son expiration, et le destinataire
-    /// ignore les doublons).
+    /// Old version, which proves nothing: we give it its mail
+    /// without shortening it (it stays until it expires, and the recipient
+    /// ignores duplicates).
     Missing,
     Valid,
     Invalid,
 }
 
-/// Le service qui relève le courrier de `node` prouve qu'il en détient la
-/// clé privée (voir `BoxKey::proof_for`) : sinon n'importe qui pourrait
-/// faire expirer en une heure le courrier qui attend un autre service.
+/// The service surveying the mail of `node` proves it holds its
+/// private key (see `BoxKey::proof_for`): otherwise anyone could
+/// make the mail waiting for another service expire within an hour.
 fn pickup_proof(m: &Messaging, node: &str, query: &str) -> Proof {
     let (Some(at), Some(given)) = (param(query, "t"), param(query, "preuve")) else {
         return Proof::Missing;
@@ -203,7 +203,7 @@ fn param(query: &str, name: &str) -> Option<String> {
 }
 
 impl Messaging {
-    /// Présences des utilisateurs de ce PC.
+    /// Presence of this PC's users.
     pub(super) fn presences(&self, port: u16) -> Presences {
         let users = self
             .directory
@@ -221,7 +221,7 @@ impl Messaging {
         }
     }
 
-    /// Range les présences données par un autre service, après vérification.
+    /// Stores the presence given by another service, after verification.
     pub(super) fn merge(&self, route: SocketAddrV4, p: Presences) {
         if p.node == self.node_hex || !is_hex_key(&p.node) {
             return;
@@ -241,17 +241,17 @@ impl Messaging {
         }
     }
 
-    /// Courrier en attente pour un service, scellé pour lui.
-    /// `confirmed` : le service a prouvé qui il est, la relève peut écourter
-    /// le courrier.
+    /// Pending mail for a service, sealed for it.
+    /// `confirmed`: the service proved who it is, the survey may shorten
+    /// the mail.
     fn pending_for(&self, node: &str, confirmed: bool) -> Option<String> {
         let now = now();
         let pending = self.store.lock().ok()?.all_pending(now).ok()?;
-        // Une réponse reste sous 6 Mo (scellée puis en hexadécimal, 12 Mo) :
-        // le reste partira à la relève suivante.
+        // A response stays under 6 MB (sealed then in hexadecimal, 12 MB):
+        // the rest will go at the next survey.
         let mut budget: usize = 6 * 1024 * 1024;
-        // Un message privé part avec sa preuve de travail, faite en
-        // arrière-plan juste après son écriture.
+        // A private message goes with its proof of work, done in the
+        // background right after it is written.
         let mine: Vec<_> = pending
             .into_iter()
             .filter(|p| serde_json::from_str::<Letter>(&p.letter).is_ok_and(|l| !l.needs_work()))

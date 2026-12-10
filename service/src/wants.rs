@@ -1,11 +1,11 @@
-//! Demandes de partage, sans serveur : quand un téléchargement n'a personne
-//! pour l'envoyer, le logiciel l'annonce sur le DHT à une adresse dérivée du
-//! fichier. Chaque Veldra consulte les adresses de ses propres partages et
-//! prévient son utilisateur que quelqu'un attend : « restez en partage ».
-//! Le téléchargement reprend seul dès qu'un partageur est en ligne.
+//! Share requests, without a server: when a download has nobody
+//! to send it, the software announces it on the DHT at an address derived from the
+//! file. Each Veldra node checks the addresses of its own shares and
+//! warns its user that someone is waiting: "keep sharing".
+//! The download resumes by itself as soon as a sharer is online.
 //!
-//! L'annonce ne contient que l'adresse réseau du demandeur, comme toute
-//! annonce BitTorrent ; elle expire d'elle-même si on ne la renouvelle pas.
+//! The announcement only contains the requester's network address, like any BitTorrent
+//! announcement; it expires by itself if it is not renewed.
 
 #![allow(deprecated)]
 
@@ -21,10 +21,10 @@ use crate::torrent::Engine;
 
 const PREFIX: &str = "veldra:demande:v1:";
 const FIRST_AFTER: Duration = Duration::from_secs(60);
-/// Les annonces DHT durent environ 30 minutes : on les renouvelle avant.
+/// DHT announcements last about 30 minutes: they are renewed before that.
 const EVERY: Duration = Duration::from_secs(10 * 60);
 
-/// Adresse DHT des demandes pour un fichier (empreinte en hexadécimal).
+/// DHT address of the requests for a file (fingerprint in hexadecimal).
 pub fn want_key(info_hash: &str) -> [u8; 20] {
     sha1_smol::Sha1::from(format!("{PREFIX}{}", info_hash.to_lowercase()))
         .digest()
@@ -65,8 +65,8 @@ mod tests {
     fn sharer_sees_the_request() {
         let testnet = Testnet::builder(10).build().unwrap();
         let node = || {
-            // Sur 127.0.0.1 comme le testnet, et amorcé avant usage : sous
-            // Windows un nœud tout neuf rate sinon parfois son premier dépôt.
+            // On 127.0.0.1 like the testnet, and bootstrapped before use: on
+            // Windows a brand-new node sometimes misses its first drop otherwise.
             let dht = Dht::builder()
                 .bootstrap(&testnet.bootstrap)
                 .bind_address(std::net::Ipv4Addr::LOCALHOST)
@@ -74,7 +74,7 @@ mod tests {
                 .unwrap();
             #[allow(deprecated)]
             let bootstrapped_ok = dht.bootstrapped();
-            assert!(bootstrapped_ok, "amorçage sur le testnet");
+            assert!(bootstrapped_ok, "bootstrap on the testnet");
             dht
         };
         let (requester, sharer) = (node(), node());

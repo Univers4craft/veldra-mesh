@@ -1,15 +1,15 @@
-//! Tunnel SSH vers la page web d'un serveur joint par SSH (VPS…).
+//! SSH tunnel to the web page of a server reached over SSH (VPS…).
 //!
-//! La page web du serveur n'écoute alors que sur le serveur lui-même
-//! (127.0.0.1) : rien n'est ouvert sur Internet. L'application ouvre ici un
-//! port sur ce PC (127.0.0.1 seulement, 47821 si libre) et fait passer
-//! chaque connexion du navigateur dans la connexion SSH, chiffrée, comme
-//! `ssh -L 47821:127.0.0.1:47821`. Le lien à ouvrir est donc
+//! The server's web page then listens only on the server itself
+//! (127.0.0.1): nothing is opened on the Internet. The application opens a
+//! port on this PC here (127.0.0.1 only, 47821 if free) and passes
+//! each browser connection through the SSH connection, encrypted, like
+//! `ssh -L 47821:127.0.0.1:47821`. The link to open is therefore
 //! `http://localhost:47821`.
 //!
-//! Le tunnel reste ouvert tant que le service tourne ; la session SSH est
-//! rouverte toute seule si elle tombe. Il se ferme quand la page web est
-//! coupée ou que le serveur enregistré change.
+//! The tunnel stays open as long as the service runs; the SSH session is
+//! reopened by itself if it drops. It closes when the web page is
+//! turned off or the registered server changes.
 
 use std::sync::{Arc, Mutex};
 
@@ -22,7 +22,7 @@ use super::ssh::{self, Session};
 use super::Config;
 
 struct Tunnel {
-    /// Serveur (hôte, port SSH, identifiant) et port de la page sur lui.
+    /// Server (host, SSH port, user id) and port of the page on it.
     target: (String, u16, String, u16),
     local_port: u16,
     stop: tokio::sync::watch::Sender<bool>,
@@ -30,7 +30,7 @@ struct Tunnel {
 
 static TUNNEL: Mutex<Option<Tunnel>> = Mutex::new(None);
 
-/// Port préféré sur ce PC (le même que sur le serveur, plus simple à retenir).
+/// Preferred port on this PC (the same as on the server, easier to remember).
 const PREFERRED: u16 = crate::web_page::DEFAULT_PORT;
 
 fn target_of(config: &Config, remote_port: u16) -> (String, u16, String, u16) {
@@ -42,8 +42,8 @@ fn target_of(config: &Config, remote_port: u16) -> (String, u16, String, u16) {
     )
 }
 
-/// Ouvre (ou reprend) le tunnel vers la page web du serveur enregistré, qui
-/// écoute sur son port `remote_port`. Renvoie le port local.
+/// Opens (or resumes) the tunnel to the web page of the registered server, which
+/// listens on its port `remote_port`. Returns the local port.
 pub fn open(remote_port: u16) -> Result<u16, String> {
     let mut config = super::load().ok_or("Aucun serveur n'est enregistré.")?;
     let target = target_of(&config, remote_port);
@@ -54,8 +54,8 @@ pub fn open(remote_port: u16) -> Result<u16, String> {
         }
     }
     close();
-    // Première session tout de suite : une erreur (mot de passe, refus du
-    // tunnel) s'affiche dans l'application au lieu d'une page blanche.
+    // First session right away: an error (password, refused
+    // tunnel) is shown in the application instead of a blank page.
     let secrets = super::secrets(&config)?;
     let session = ssh::runtime().block_on(ssh::connect(&config, &secrets))?;
     super::remember_fingerprint(&mut config, &session.fingerprint);
@@ -75,7 +75,7 @@ pub fn open(remote_port: u16) -> Result<u16, String> {
     let (stop, stopped) = tokio::sync::watch::channel(false);
     let session = Arc::new(AsyncMutex::new(Some(Arc::new(session))));
     ssh::runtime().spawn(serve(listener, config, remote_port, session, stopped));
-    eprintln!("page web du serveur : tunnel SSH ouvert sur 127.0.0.1:{local_port}");
+    eprintln!("server web page: SSH tunnel opened on 127.0.0.1:{local_port}");
     *TUNNEL.lock().map_err(|_| "occupé")? = Some(Tunnel {
         target,
         local_port,
@@ -84,16 +84,16 @@ pub fn open(remote_port: u16) -> Result<u16, String> {
     Ok(local_port)
 }
 
-/// Port local du tunnel ouvert, s'il y en a un.
+/// Local port of the open tunnel, if there is one.
 pub fn local_port() -> Option<u16> {
     TUNNEL.lock().ok()?.as_ref().map(|t| t.local_port)
 }
 
-/// Ferme le tunnel (page coupée, serveur changé ou oublié).
+/// Closes the tunnel (page turned off, server changed or forgotten).
 pub fn close() {
     if let Some(t) = TUNNEL.lock().ok().and_then(|mut t| t.take()) {
         let _ = t.stop.send(true);
-        eprintln!("page web du serveur : tunnel SSH fermé");
+        eprintln!("server web page: SSH tunnel closed");
     }
 }
 
@@ -114,7 +114,7 @@ async fn serve(
         let Ok((mut socket, from)) = accepted else {
             continue;
         };
-        // Le port local n'écoute que sur 127.0.0.1 ; prudence quand même.
+        // The local port only listens on 127.0.0.1; caution all the same.
         if !from.ip().is_loopback() {
             continue;
         }
@@ -138,7 +138,7 @@ async fn serve(
     }
 }
 
-/// Un canal dans la session SSH, rouverte une fois si elle est tombée.
+/// A channel in the SSH session, reopened once if it has dropped.
 async fn channel(
     config: &Config,
     remote_port: u16,
@@ -159,7 +159,7 @@ async fn channel(
                             s
                         }
                         Err(e) => {
-                            eprintln!("page web du serveur : tunnel SSH impossible : {e}");
+                            eprintln!("server web page: SSH tunnel impossible: {e}");
                             return None;
                         }
                     }
@@ -169,7 +169,7 @@ async fn channel(
         match session.forward(remote_port, from).await {
             Ok(stream) => return Some(stream),
             Err(e) if attempt == 1 => {
-                eprintln!("page web du serveur : {e}");
+                eprintln!("server web page: {e}");
             }
             Err(_) => {}
         }
@@ -182,10 +182,10 @@ mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    /// Tunnel réel vers un serveur SSH d'essai où la page web écoute en
-    /// « tunnel ». Lancé seulement à la main :
-    /// VELDRA_TEST_SSH=hôte:port:utilisateur VELDRA_TEST_SSH_PASSWORD=…
-    /// cargo test -- --ignored vrai_tunnel
+    /// Real tunnel to a trial SSH server where the web page listens on
+    /// "tunnel". Run by hand only:
+    /// VELDRA_TEST_SSH=host:port:user VELDRA_TEST_SSH_PASSWORD=…
+    /// cargo test -- --ignored real_tunnel
     #[test]
     #[ignore]
     fn real_tunnel() {

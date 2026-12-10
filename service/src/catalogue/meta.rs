@@ -1,18 +1,18 @@
-//! Fiches à compléter par les autres sources d'infos que TMDB (voir
-//! `crate::meta`) : musique, livres et jeux, puis films et séries que TMDB
-//! n'a pas trouvés.
+//! Listings to complete from the info sources other than TMDB (see
+//! `crate::meta`): music, books and games, then movies and series that TMDB
+//! did not find.
 
 use rusqlite::params;
 use veldra_core::listing::Listing;
 
 use super::Catalogue;
 
-/// Préfixe des essais de ces sources dans `enrich_tried` (TMDB garde la
-/// clé de source seule).
+/// Prefix of the attempts of these sources in `enrich_tried` (TMDB keeps the
+/// source key alone).
 pub const TRIED_PREFIX: &str = "meta:";
 
 impl Catalogue {
-    /// Fiches de `category` publiées par `publisher`, pas encore triées.
+    /// Listings of `category` published by `publisher`, not yet sorted.
     pub fn unsorted(
         &self,
         category: &str,
@@ -37,11 +37,11 @@ impl Catalogue {
             .collect())
     }
 
-    /// Fiches de ce PC (imports, dossiers, partages) sans affiche ni
-    /// résumé, pas encore cherchées par cette version, ou avant
-    /// `retry_before`. Films et séries seulement après un essai de TMDB ;
-    /// jeux seulement si `with_games` (clés IGDB présentes). Les fiches d'un
-    /// rescan complet passent après les nouvelles.
+    /// Listings of this PC (imports, folders, shares) without a poster or
+    /// summary, not yet searched by this version, or before
+    /// `retry_before`. Movies and series only after a TMDB attempt;
+    /// games only if `with_games` (IGDB keys present). Listings from a full
+    /// rescan come after the new ones.
     pub fn missing_meta(
         &self,
         limit: u32,
@@ -83,9 +83,9 @@ impl Catalogue {
             .collect())
     }
 
-    /// Oublie les essais faits sur les fiches encore incomplètes de ces
-    /// catégories, pour qu'une relance les cherche à nouveau. `prefix` vaut
-    /// `TRIED_PREFIX` pour ces sources, une chaîne vide pour TMDB.
+    /// Forgets the attempts made on the still incomplete listings of these
+    /// categories, so that a rerun searches them again. `prefix` is
+    /// `TRIED_PREFIX` for these sources, an empty string for TMDB.
     pub fn forget_tried(&self, categories: &[&str], prefix: &str) -> rusqlite::Result<usize> {
         self.init_enrich()?;
         let mut n = 0;
@@ -142,7 +142,7 @@ mod tests {
         let series = listing(&id, "Prison School", Category::Series);
         c.insert(&album, "src1").unwrap();
         c.insert(&series, "moi").unwrap();
-        // Les images n'ont pas de source d'infos.
+        // Images have no info source.
         c.insert(&listing(&id, "Photo", Category::Image), "src1")
             .unwrap();
         c.insert(&listing(&id, "Pair", Category::Music), "pair")
@@ -154,7 +154,7 @@ mod tests {
                 .map(|(f, _)| f.body.title)
                 .collect()
         };
-        // La série attend d'abord TMDB.
+        // The series waits for TMDB first.
         assert_eq!(titles(&c), ["Polaris"]);
         c.mark_tried(&source_key(&series).unwrap(), 150, 4).unwrap();
         assert_eq!(titles(&c).len(), 2);
@@ -169,14 +169,14 @@ mod tests {
         let id = Identity::generate();
         let game = listing(&id, "Celeste", Category::Game);
         c.insert(&game, "src1").unwrap();
-        // Sans clés IGDB, le jeu n'est pas proposé (donc pas marqué essayé).
+        // Without IGDB keys, the game is not offered (hence not marked as tried).
         assert!(c.missing_meta(10, 1, 1, 100, false).unwrap().is_empty());
         assert_eq!(c.missing_meta(10, 1, 1, 100, true).unwrap().len(), 1);
-        // Essayé sans succès, puis relancé : il revient.
+        // Tried without success, then rerun: it comes back.
         let key = format!("{TRIED_PREFIX}{}", source_key(&game).unwrap());
         c.mark_tried(&key, 150, 1).unwrap();
         assert!(c.missing_meta(10, 1, 1, 100, true).unwrap().is_empty());
-        // Nouvelle recherche des jeux : retenté, sans toucher aux autres.
+        // New search of the games: retried, without touching the others.
         assert_eq!(c.missing_meta(10, 1, 2, 100, true).unwrap().len(), 1);
         assert_eq!(c.forget_tried(&["jeu"], TRIED_PREFIX).unwrap(), 1);
         assert_eq!(c.missing_meta(10, 1, 1, 100, true).unwrap().len(), 1);

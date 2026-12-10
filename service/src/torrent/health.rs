@@ -1,5 +1,5 @@
-//! État d'ensemble du moteur pour l'interface : écoute des pairs, place
-//! sur le disque, file d'attente et place prise par le moteur lui-même.
+//! Overall engine state for the UI: peer listening, disk space,
+//! queue, and the space used by the engine itself.
 
 use serde::Serialize;
 use veldra_core::settings::Settings;
@@ -9,20 +9,20 @@ use super::{disk, Engine};
 
 #[derive(Debug, Serialize)]
 pub struct Health {
-    /// Le port des torrents est ouvert sur ce PC (pas pris par un autre logiciel).
+    /// The torrent port is open on this PC (not taken by other software).
     pub listening: bool,
     pub port: u16,
     pub free_bytes: Option<u64>,
     pub reserve_bytes: u64,
-    /// Moins que la réserve : de nouveaux téléchargements attendront.
+    /// Less than the reserve: new downloads will wait.
     pub disk_low: bool,
     pub max_active: u8,
     pub active: usize,
     pub queued: usize,
     pub waiting_disk: usize,
-    /// Données reçues des téléchargements pas encore finis.
+    /// Data received by downloads that are not finished yet.
     pub partial_bytes: u64,
-    /// État du moteur (liste, fichiers .torrent, reprise, DHT).
+    /// Engine state (list, .torrent files, resume data, DHT).
     pub engine_bytes: u64,
 }
 

@@ -1,16 +1,16 @@
-//! Lettres au créateur (voir `veldra_core::creator_mail`) : ce PC les garde
-//! toutes et les repasse aux autres Veldra, sans pouvoir les lire.
+//! Letters to the creator (see `veldra_core::creator_mail`): this PC keeps
+//! all of them and passes them on to the other Veldra instances, without being able to read them.
 //!
-//! Toutes les trois minutes, il demande à chaque pair la liste de ses
-//! lettres et va chercher celles qui lui manquent. Le PC du créateur fait
-//! exactement la même chose : rien ne le distingue des autres.
+//! Every three minutes, it asks each peer for the list of its
+//! letters and fetches those it is missing. The creator's PC does
+//! exactly the same thing: nothing distinguishes it from the others.
 //!
-//! Garder le courrier des autres ne doit pas remplir le disque : chaque
-//! lettre note sa provenance (le pair qui l'a donnée, par bloc /24, ou
-//! « ici »). Une provenance ne peut occuper qu'un quart de la place ; au-delà
-//! des plafonds, ce sont les lettres de la provenance la plus chargée qui
-//! partent d'abord, les plus anciennes en premier. Celui qui inonde ne
-//! chasse donc que ses propres lettres.
+//! Keeping other people's mail must not fill the disk: each
+//! letter records its origin (the peer that gave it, by /24 block, or
+//! "here"). An origin can occupy only a quarter of the space; beyond
+//! the caps, the letters of the most loaded origin
+//! go first, the oldest first. Whoever floods
+//! therefore only drives out their own letters.
 
 use std::net::SocketAddrV4;
 use std::path::Path;
@@ -27,15 +27,15 @@ use crate::peers::PeerList;
 
 const FIRST_PASS_AFTER: Duration = Duration::from_secs(45);
 const PASS_EVERY: Duration = Duration::from_secs(180);
-/// Lettres gardées au plus, et poids total.
+/// Letters kept at most, and total weight.
 const MAX_LETTERS: i64 = 500;
 const MAX_BYTES: i64 = 96 * 1024 * 1024;
-/// Part d'une même provenance : un quart du nombre et du poids.
+/// Share of a single origin: a quarter of the count and of the weight.
 const MAX_LETTERS_PER_SOURCE: i64 = MAX_LETTERS / 4;
 const MAX_BYTES_PER_SOURCE: i64 = MAX_BYTES / 4;
-/// Provenance d'une lettre écrite sur ce PC.
+/// Origin of a letter written on this PC.
 pub const HERE: &str = "ici";
-/// Lettres demandées à un même pair par passage.
+/// Letters requested from the same peer per pass.
 const FETCH_PER_PEER: usize = 10;
 
 pub struct CreatorMail {
@@ -73,8 +73,8 @@ impl CreatorMail {
             db.execute_batch("ALTER TABLE letters ADD COLUMN via TEXT NOT NULL DEFAULT '';")?;
         }
         db.execute_batch("CREATE INDEX IF NOT EXISTS letters_via ON letters (via, at);")?;
-        // Lettres d'une ancienne version (preuve de travail plus faible) ou
-        // abîmées : elles ne sont plus valables.
+        // Letters from an older version (weaker proof of work) or
+        // damaged: they are no longer valid.
         let now = now();
         let invalid: Vec<String> = {
             let mut stmt = db.prepare("SELECT id, json FROM letters")?;
@@ -94,8 +94,8 @@ impl CreatorMail {
         Ok(Arc::new(Self { db: Mutex::new(db) }))
     }
 
-    /// Garde une lettre valide pas encore connue, venue de `source` (bloc
-    /// /24 du pair, ou `HERE`). Vrai si elle est nouvelle et gardée.
+    /// Keeps a valid letter not yet known, coming from `source` (/24
+    /// block of the peer, or `HERE`). True if it is new and kept.
     pub fn add(&self, letter: &Letter, source: &str) -> bool {
         let now = now();
         if !letter.is_valid(now) {
@@ -107,12 +107,12 @@ impl CreatorMail {
         self.store(&letter.id(), letter.at, &json, source, now)
     }
 
-    /// Range une lettre déjà vérifiée, dans la limite de sa provenance.
+    /// Stores an already verified letter, within the limit of its origin.
     fn store(&self, id: &str, at: u64, json: &str, source: &str, now: u64) -> bool {
         let Ok(db) = self.db.lock() else {
             return false;
         };
-        // Provenance déjà à sa part : la lettre viendra peut-être d'ailleurs.
+        // Origin already at its share: the letter may come from elsewhere.
         let (count, bytes): (i64, i64) = db
             .query_row(
                 "SELECT COUNT(*), COALESCE(SUM(length(json)), 0) FROM letters WHERE via = ?1",
@@ -160,14 +160,14 @@ impl CreatorMail {
         serde_json::from_str(&json).ok()
     }
 
-    /// Toutes les lettres, des plus récentes aux plus anciennes.
+    /// All the letters, from the most recent to the oldest.
     pub fn all(&self) -> Vec<Letter> {
         self.ids().iter().filter_map(|id| self.get(id)).collect()
     }
 }
 
-/// Retire les lettres trop vieilles ; puis, tant que les plafonds sont
-/// dépassés, la plus ancienne lettre de la provenance la plus chargée.
+/// Removes letters that are too old; then, while the caps are
+/// exceeded, the oldest letter of the most loaded origin.
 fn prune(db: &Connection, now: u64) -> rusqlite::Result<()> {
     db.execute(
         "DELETE FROM letters WHERE at < ?1",
@@ -199,7 +199,7 @@ fn prune(db: &Connection, now: u64) -> rusqlite::Result<()> {
 #[cfg(test)]
 use crate::messaging::quota::source_of;
 
-/// Routes publiques `/v1/createur…` ; rend la requête si elle n'en est pas une.
+/// Public routes `/v1/createur…`; returns the request if it is not one of them.
 pub fn handle(mail: &CreatorMail, request: Request) -> Option<Request> {
     let url = request.url().to_owned();
     let body = if url == "/v1/createur" {
@@ -212,7 +212,7 @@ pub fn handle(mail: &CreatorMail, request: Request) -> Option<Request> {
     } else {
         return Some(request);
     };
-    let json = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let json = Header::from_bytes("Content-Type", "application/json").expect("valid header");
     let response = match body {
         Some(b) => Response::from_string(b).with_header(json),
         None => Response::from_string("{}")
@@ -240,7 +240,7 @@ pub fn start(rt: &tokio::runtime::Handle, mail: Arc<CreatorMail>, peers: PeerLis
     });
 }
 
-/// Va chercher chez un pair les lettres que ce PC n'a pas encore.
+/// Fetches from a peer the letters this PC does not have yet.
 async fn pull(
     mail: &CreatorMail,
     client: &reqwest::Client,
@@ -290,15 +290,15 @@ mod tests {
             at: now(),
             nonce: 0,
         };
-        // Sans preuve de travail (presque sûrement), elle est refusée.
+        // Without proof of work (almost surely), it is refused.
         if !letter.is_valid(now()) {
             assert!(!mail.add(&letter, HERE));
             assert!(mail.ids().is_empty());
         }
     }
 
-    /// La preuve de travail est vérifiée par `add` ; ici, seule la place
-    /// gardée par provenance compte.
+    /// The proof of work is verified by `add`; here, only the space
+    /// kept per origin counts.
     #[test]
     fn one_origin_takes_only_a_quarter() {
         let mail = CreatorMail::in_memory();
@@ -310,10 +310,10 @@ mod tests {
             kept += i64::from(put(n, &flood));
         }
         assert_eq!(kept, MAX_LETTERS_PER_SOURCE);
-        // Une voisine du même bloc /24 compte pour la même provenance.
+        // A neighbor of the same /24 block counts for the same origin.
         let neighbour = source_of(std::net::Ipv4Addr::new(203, 0, 113, 8));
         assert!(!put(10_000, &neighbour));
-        // Une autre provenance passe toujours.
+        // Another origin always passes.
         assert!(put(10_001, HERE));
     }
 
@@ -323,7 +323,7 @@ mod tests {
         let mail = CreatorMail::init(db).unwrap();
         let conn = mail.db.lock().unwrap();
         let at = now() as i64;
-        // Remplit sans passer par `add` : quatre provenances, l'une plus chargée.
+        // Fills without going through `add`: four origins, one more loaded.
         for n in 0..MAX_LETTERS + 10 {
             let via = if n < 200 {
                 "gros"
@@ -345,7 +345,7 @@ mod tests {
         };
         assert_eq!(count("gros"), 190);
         assert_eq!(count("a") + count("b") + count("c"), MAX_LETTERS - 190);
-        // Les plus anciennes du gros sont parties.
+        // The oldest of the big one are gone.
         let oldest: i64 = conn
             .query_row("SELECT MIN(at) FROM letters WHERE via = 'gros'", [], |r| {
                 r.get(0)

@@ -1,6 +1,6 @@
-//! Recherche d'un film ou d'une série sur TMDB, avec la clé que
-//! l'utilisateur a rangée dans Réglages > Clés API (trousseau du système).
-//! Aucune clé n'est fournie avec le logiciel.
+//! Search for a movie or series on TMDB, with the key that
+//! the user stored in Settings > API keys (system keychain).
+//! No key is provided with the software.
 
 use std::time::{Duration, Instant};
 
@@ -17,11 +17,11 @@ use crate::release_name;
 const API: &str = "https://api.themoviedb.org/3";
 const POSTER: &str = "https://image.tmdb.org/t/p/w342";
 
-/// Ce que TMDB sait d'une œuvre.
+/// What TMDB knows about a work.
 #[derive(Debug, Clone, Default)]
 pub struct Found {
     pub id: u64,
-    /// « movie » ou « tv ».
+    /// "movie" or "tv".
     pub kind: &'static str,
     pub original_title: String,
     pub original_language: String,
@@ -32,7 +32,7 @@ pub struct Found {
     pub poster: Option<Vec<u8>>,
 }
 
-/// Infos complémentaires d'un partage, gardées dans `shares.json`.
+/// Additional info of a share, kept in `shares.json`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Info {
     pub tmdb: u64,
@@ -81,8 +81,8 @@ impl From<Found> for Info {
     }
 }
 
-/// TMDB tolère une quarantaine de requêtes par seconde : on reste à moitié
-/// moins, pour ne jamais être limité.
+/// TMDB tolerates about forty requests per second: we stay at half
+/// of that, to never be rate limited.
 const RATE_WINDOW: Duration = Duration::from_secs(1);
 const RATE_MAX: usize = 20;
 
@@ -120,10 +120,10 @@ pub struct Tmdb {
     rate: RateLimit,
 }
 
-/// Une recherche de la cascade.
+/// One search of the cascade.
 #[derive(Debug, Clone, PartialEq)]
 struct Attempt {
-    /// « movie », « tv » ou « multi ».
+    /// "movie", "tv" or "multi".
     kind: &'static str,
     title: String,
     year: Option<u16>,
@@ -131,7 +131,7 @@ struct Attempt {
 }
 
 impl Tmdb {
-    /// Lit la clé dans le trousseau (bloquant). `None` sans clé.
+    /// Reads the key from the keychain (blocking). `None` without a key.
     pub fn from_keychain() -> Option<Self> {
         let key = ApiKey::Tmdb.get(&Keychain).ok()??;
         let client = crate::vpn::client()
@@ -150,20 +150,20 @@ impl Tmdb {
         let mut retried = false;
         for _ in 0..4 {
             self.rate.wait().await;
-            // Clé « API Key » (v3) ou jeton de lecture (v4, format JWT).
+            // "API Key" (v3) or read token (v4, JWT format).
             let request = if self.key.starts_with("eyJ") {
                 self.client
                     .get(format!("{API}{path}?{query}"))
                     .bearer_auth(&self.key)
             } else {
-                // TMDB n'accepte la clé v3 qu'en paramètre : reqwest l'encode.
+                // TMDB only accepts the v3 key as a parameter: reqwest encodes it.
                 self.client
                     .get(format!("{API}{path}?{query}"))
                     .query(&[("api_key", self.key.as_str())])
             };
-            // L'adresse (qui contient la clé v3) ne doit jamais finir dans un
-            // message d'erreur ou un journal.
-            // Coupure passagère (délai dépassé, connexion perdue) : un essai de plus.
+            // The address (which contains the v3 key) must never end up in an
+            // error message or a log.
+            // Transient cut (timeout, lost connection): one more attempt.
             let response = match request.send().await {
                 Ok(r) => r,
                 Err(_) if !retried => {
@@ -197,8 +197,8 @@ impl Tmdb {
         anyhow::bail!("TMDB limite les requêtes")
     }
 
-    /// Cherche une œuvre d'après le titre d'une fiche. `Ok(None)` : pas de
-    /// correspondance sûre ; `Err` : TMDB injoignable (on réessaiera).
+    /// Searches for a work from a listing's title. `Ok(None)`: no
+    /// reliable match; `Err`: TMDB unreachable (we will retry).
     pub async fn lookup(
         &self,
         category: Category,
@@ -213,9 +213,9 @@ impl Tmdb {
             return Ok(None);
         }
         let series = release.series || category == Category::Series;
-        // L'année du nom de fichier d'abord. Pour une série, celle de la
-        // fiche est souvent celle d'une saison, ou une ancienne erreur : on
-        // ne s'en sert pas.
+        // The year from the file name first. For a series, the listing's
+        // is often that of a season, or an old mistake: we
+        // do not use it.
         let year = if release.series {
             release.year
         } else {
@@ -242,7 +242,7 @@ impl Tmdb {
                 [] => continue,
                 [one] => *one,
                 _ => {
-                    // Homonymes : le nombre de saisons de chacun départage.
+                    // Namesakes: each one's number of seasons tells them apart.
                     let mut seasons = Vec::new();
                     for r in &tied {
                         let is_tv = attempt.kind == "tv" || r["media_type"] == "tv";
@@ -276,15 +276,15 @@ impl Tmdb {
         Ok(None)
     }
 
-    /// Infos d'une œuvre connue par son identifiant TMDB (« movie » ou « tv »).
+    /// Info of a work known by its TMDB identifier ("movie" or "tv").
     pub async fn details(&self, kind: &'static str, id: u64) -> anyhow::Result<Found> {
         let details = self.get(&format!("/{kind}/{id}"), "language=fr-FR").await?;
         let mut found = parse_details(&details);
         found.id = id;
         found.kind = kind;
         let mut poster = details["poster_path"].as_str().map(str::to_owned);
-        // Pas de résumé ou d'affiche en français : ceux de la version
-        // anglaise valent mieux que rien.
+        // No summary or poster in French: those of the English
+        // version are better than nothing.
         if found.overview.is_empty() || poster.is_none() {
             let en = self.get(&format!("/{kind}/{id}"), "language=en-US").await?;
             if found.overview.is_empty() {
@@ -302,12 +302,12 @@ impl Tmdb {
         Ok(found)
     }
 
-    /// Les affiches viennent du serveur d'images, hors de la limite de l'API.
+    /// Posters come from the image server, outside the API limit.
     async fn poster(&self, path: &str) -> Option<Vec<u8>> {
         self.image(POSTER, path).await
     }
 
-    /// Petite affiche (largeur 92) : demandes du catalogue.
+    /// Small poster (width 92): catalogue requests.
     pub async fn thumbnail(&self, path: &str) -> Option<Vec<u8>> {
         if !safe_image_path(path) {
             return None;
@@ -315,7 +315,7 @@ impl Tmdb {
         self.image("https://image.tmdb.org/t/p/w92", path).await
     }
 
-    /// Grande image de fond (780 px de large) d'une œuvre.
+    /// Large background image (780 px wide) of a work.
     pub async fn backdrop(&self, path: &str) -> Option<Vec<u8>> {
         if !safe_image_path(path) {
             return None;
@@ -339,9 +339,9 @@ impl Tmdb {
     }
 }
 
-/// Recherches à tenter, dans l'ordre, jusqu'au premier résultat sûr.
-/// `sure_series` : marque de saison ou d'épisode dans le nom ; on ne cherche
-/// alors jamais un film.
+/// Searches to try, in order, until the first reliable result.
+/// `sure_series`: season or episode mark in the name; we then never
+/// search for a movie.
 fn cascade(title: &str, year: Option<u16>, series: bool, sure_series: bool) -> Vec<Attempt> {
     let (main, other) = if series {
         ("tv", "movie")
@@ -359,7 +359,7 @@ fn cascade(title: &str, year: Option<u16>, series: bool, sure_series: bool) -> V
         list.push(a(main, title, None, "fr-FR"));
     }
     list.push(a(main, title, None, "en-US"));
-    // « Animal Kingdom US » : pays ajouté par les diffuseurs.
+    // "Animal Kingdom US": country added by broadcasters.
     for suffix in [" US", " UK"] {
         if let Some(bare) = title.strip_suffix(suffix) {
             list.push(a(main, bare, year, "fr-FR"));
@@ -377,9 +377,9 @@ fn cascade(title: &str, year: Option<u16>, series: bool, sure_series: bool) -> V
     list
 }
 
-/// Parties du titre autour du premier « : » ou « - » : « Furiosa - A Mad
-/// Max Saga » → « Furiosa », « A Mad Max Saga » ; « Betty Boop: Minnie The
-/// Moocher » → « Betty Boop », « Minnie The Moocher ».
+/// Parts of the title around the first ":" or " - ": "Furiosa - A Mad
+/// Max Saga" → "Furiosa", "A Mad Max Saga"; "Betty Boop: Minnie The
+/// Moocher" → "Betty Boop", "Minnie The Moocher".
 fn title_parts(title: &str) -> Vec<String> {
     let Some((cut, sep)) = [" : ", ": ", " - ", " – "]
         .iter()
@@ -396,22 +396,22 @@ fn title_parts(title: &str) -> Vec<String> {
         .collect()
 }
 
-/// Titre et année tirés d'un nom de fichier ou de dossier :
-/// « 22.Jump.Street.2014.1080p.FRENCH » → (« 22 Jump Street », 2014).
+/// Title and year taken from a file or folder name:
+/// "22.Jump.Street.2014.1080p.FRENCH" → ("22 Jump Street", 2014).
 pub fn guess(raw: &str) -> (String, Option<u16>) {
     let r = release_name::parse(raw);
     (r.title, r.year)
 }
 
-/// Score minimal pour accepter un résultat.
+/// Minimum score to accept a result.
 const THRESHOLD: i32 = 72;
-/// Écart minimal entre les deux meilleurs : en dessous, c'est ambigu.
+/// Minimum gap between the two best: below that, it is ambiguous.
 const MARGIN: i32 = 3;
 
-/// Meilleur résultat assez proche. Le titre est comparé à toutes ses formes
-/// (traduite, originale), l'année ajuste le score (un an d'écart toléré) et
-/// la popularité départage un peu. Deux résultats trop proches : refus,
-/// plutôt qu'une mauvaise affiche (voir `close_matches` pour les départager).
+/// Best close enough result. The title is compared to all its forms
+/// (translated, original), the year adjusts the score (one year off tolerated) and
+/// popularity breaks ties a little. Two results too close: refusal,
+/// rather than a wrong poster (see `close_matches` to tell them apart).
 #[cfg(test)]
 fn best_match<'a>(
     results: &'a Value,
@@ -425,10 +425,10 @@ fn best_match<'a>(
     }
 }
 
-/// Résultats assez proches du titre : le meilleur, et ceux qui le talonnent
-/// (homonymes : « The Equalizer » de 1985 et de 2021). Vide si aucun ne
-/// ressemble assez. Pas d'acceptation « au jugé » (premier résultat de la
-/// bonne année) : elle collait de mauvaises fiches.
+/// Results close enough to the title: the best, and those close behind it
+/// (namesakes: "The Equalizer" of 1985 and of 2021). Empty if none
+/// is similar enough. No "by guess" acceptance (first result of the
+/// right year): it attached wrong listings.
 fn close_matches<'a>(
     results: &'a Value,
     title: &str,
@@ -461,10 +461,10 @@ fn close_matches<'a>(
         .collect()
 }
 
-/// Parmi des homonymes à égalité, celui que vise le torrent : une série qui
-/// a bien la saison du nom de fichier, sinon la plus récente (les torrents
-/// de séries sont surtout des diffusions en cours) ; pour un film, le plus
-/// populaire s'il l'est nettement.
+/// Among tied namesakes, the one the torrent aims at: a series that
+/// does have the season in the file name, otherwise the most recent (series
+/// torrents are mostly ongoing broadcasts); for a movie, the most
+/// popular if clearly so.
 fn break_tie<'a>(
     tied: &[&'a Value],
     kind: &str,
@@ -513,25 +513,25 @@ fn score(r: &Value, wanted: &str, year: Option<u16>, kind: &str) -> i32 {
     let years = match (year, year_of(r)) {
         (Some(y), Some(f)) if y == f => 15,
         (Some(y), Some(f)) if y.abs_diff(f) <= 1 => 8,
-        // Une série commencée avant l'année du fichier (saison suivante).
+        // A series started before the file's year (next season).
         (Some(y), Some(f)) if tv && f < y => 0,
         (Some(_), Some(_)) => -40,
-        // Année connue mais absente chez TMDB : fiche douteuse (collection,
-        // personnage) plutôt que l'œuvre cherchée.
+        // Year known but absent at TMDB: doubtful listing (collection,
+        // character) rather than the work searched for.
         (Some(_), None) => -35,
         _ => 0,
     };
     let popularity = r["popularity"].as_f64().unwrap_or(0.0).max(0.0);
-    // La popularité départage des homonymes (copie obscure contre film connu).
+    // Popularity tells namesakes apart (obscure copy versus well-known movie).
     let bonus = ((1.0 + popularity).ln() * 4.0).min(16.0) as i32;
     title + years + bonus
 }
 
 pub(crate) fn normalize(s: &str) -> String {
-    // Apostrophe du possessif collée (« Grey's » → « greys »), élision
-    // séparée (« d'Amélie » → « d amelie », « L'Âme » → « l ame »), autre
-    // ponctuation = espace (« Monte-Cristo » → « monte cristo »), accents
-    // retirés.
+    // Possessive apostrophe stuck on ("Grey's" → "greys"), elision
+    // separated ("d'Amélie" → "d amelie", "L'Âme" → "l ame"), other
+    // punctuation = space ("Monte-Cristo" → "monte cristo"), accents
+    // removed.
     let chars: Vec<char> = s.nfkd().collect();
     let mut words = String::with_capacity(s.len());
     for (i, &c) in chars.iter().enumerate() {
@@ -539,7 +539,7 @@ pub(crate) fn normalize(s: &str) -> String {
             let possessive = matches!(chars.get(i + 1), Some('s' | 'S'))
                 && !chars.get(i + 2).is_some_and(|c| c.is_alphanumeric());
             if !possessive {
-                // Élision : la lettre qui précède part avec l'apostrophe.
+                // Elision: the preceding letter leaves with the apostrophe.
                 let last_word = words.rsplit(' ').next().unwrap_or_default();
                 if last_word.chars().count() == 1 {
                     let keep = words.len() - last_word.len();
@@ -568,22 +568,22 @@ fn title_score(wanted: &str, found: &str) -> i32 {
     if wanted == found {
         return 100;
     }
-    // Sans espaces : « battleshippotemkin », « elephantsdream ».
+    // Without spaces: "battleshippotemkin", "elephantsdream".
     if wanted.replace(' ', "") == found.replace(' ', "") {
         return 95;
     }
     let wanted: std::collections::HashSet<_> = wanted.split_whitespace().collect();
     let found: std::collections::HashSet<_> = found.split_whitespace().collect();
-    // Un titre contenu dans l'autre (sous-titre absent) : bon score, d'autant
-    // moins bon qu'il reste de mots en trop (« Stranger Things » n'est pas
-    // « Other Worlds: A Stranger Things Adventure »).
+    // A title contained in the other (subtitle missing): good score, the
+    // worse the more extra words remain ("Stranger Things" is not
+    // "Other Worlds: A Stranger Things Adventure").
     let (small, big) = if wanted.len() <= found.len() {
         (&wanted, &found)
     } else {
         (&found, &wanted)
     };
-    // Seulement si le titre court fait au moins la moitié du long : « Bare
-    // Hands » n'est pas « The Oily Man Who I Can Heal with My Bare Hands ».
+    // Only if the short title is at least half of the long one: "Bare
+    // Hands" is not "The Oily Man Who I Can Heal with My Bare Hands".
     if !small.is_empty() && small.is_subset(big) && small.len() * 2 >= big.len() {
         return 50 + (40 * small.len() / big.len()) as i32;
     }
@@ -630,7 +630,7 @@ fn parse_details(d: &Value) -> Found {
     }
 }
 
-/// Chemin d'image TMDB sûr (« /abc123.jpg »).
+/// Safe TMDB image path ("/abc123.jpg").
 fn safe_image_path(path: &str) -> bool {
     path.starts_with('/')
         && path.len() <= 64
@@ -672,7 +672,7 @@ mod tests {
             187017
         );
         assert!(best_match(&r, "Inconnu", None, "movie").is_none());
-        // Même année, titre traduit : accepté.
+        // Same year, translated title: accepted.
         let fr = json!({ "results": [{ "title": "Le Voyage", "release_date": "1902-09-01" }] });
         assert!(best_match(&fr, "A Trip to the Moon", Some(1902), "movie").is_none());
         let both = json!({ "results": [{ "title": "Le Voyage dans la Lune",
@@ -732,7 +732,7 @@ mod tests {
 
     #[test]
     fn score_of_real_cases() {
-        // Remake : l'année départage.
+        // Remake: the year tells them apart.
         let crow = || {
             vec![
                 movie(1, "The Crow", "1994-05-11", 30.0),
@@ -741,15 +741,15 @@ mod tests {
         };
         assert_eq!(pick(crow(), "The Crow", Some(2024), "movie"), Some(2));
         assert_eq!(pick(crow(), "The Crow", Some(1994), "movie"), Some(1));
-        // Sans année, deux homonymes de popularité proche : refus.
+        // Without a year, two namesakes of similar popularity: refusal.
         assert_eq!(pick(crow(), "The Crow", None, "movie"), None);
-        // Sans année, un homonyme bien plus connu l'emporte.
+        // Without a year, a much better known namesake wins.
         let atlas = vec![
             movie(3, "Atlas", "2024-05-23", 400.0),
             movie(4, "Atlas", "2021-01-01", 0.5),
         ];
         assert_eq!(pick(atlas, "Atlas", None, "movie"), Some(3));
-        // Année à un an près (sortie fin décembre / début janvier).
+        // Year off by one (released late December / early January).
         assert_eq!(
             pick(
                 vec![movie(5, "Nosferatu", "2024-12-25", 50.0)],
@@ -759,7 +759,7 @@ mod tests {
             ),
             Some(5)
         );
-        // Année contradictoire : refus.
+        // Contradictory year: refusal.
         assert_eq!(
             pick(
                 vec![movie(6, "Smoke", "1995-06-09", 10.0)],
@@ -769,7 +769,7 @@ mod tests {
             ),
             None
         );
-        // Série : la saison 3 sort bien après la première diffusion.
+        // Series: season 3 clearly comes after the first broadcast.
         assert_eq!(
             pick(
                 vec![show(7, "Silo", "2023-05-04", 90.0)],
@@ -779,14 +779,14 @@ mod tests {
             ),
             Some(7)
         );
-        // Titre français contre titre original anglais.
+        // French title against English original title.
         let r = vec![json!({ "id": 8, "title": "Le Comte de Monte-Cristo",
                              "original_title": "Le Comte de Monte-Cristo", "release_date": "2024-06-28" })];
         assert_eq!(
             pick(r, "Le Comte de Monte Cristo", Some(2024), "movie"),
             Some(8)
         );
-        // Sous-titre absent du nom de fichier.
+        // Subtitle absent from the file name.
         let r = vec![json!({ "id": 9, "title": "Furiosa : Une saga Mad Max",
             "original_title": "Furiosa: A Mad Max Saga", "release_date": "2024-05-22", "popularity": 80.0 })];
         assert_eq!(
@@ -794,7 +794,7 @@ mod tests {
             Some(9)
         );
         assert_eq!(pick(r, "Furiosa Mad Max", Some(2024), "movie"), Some(9));
-        // Titre noyé dans un titre bien plus long : refus.
+        // Title drowned in a much longer title: refusal.
         let r = vec![movie(
             29,
             "The Oily Man Who I Can Heal with My Bare Hands",
@@ -802,10 +802,10 @@ mod tests {
             1.0,
         )];
         assert_eq!(pick(r, "Bare Hands", Some(2024), "movie"), None);
-        // Accents et apostrophes.
+        // Accents and apostrophes.
         let r = vec![show(10, "Grey's Anatomy", "2005-03-27", 500.0)];
         assert_eq!(pick(r, "Greys Anatomy", None, "tv"), Some(10));
-        // Sigles : « Chicago P.D. », élision : « L'Âme idéale ».
+        // Acronyms: "Chicago P.D.", elision: "L'Âme idéale".
         let r = vec![json!({ "id": 30, "name": "Chicago Police Department",
             "original_name": "Chicago P.D.", "first_air_date": "2014-01-08", "popularity": 60.0 })];
         assert_eq!(pick(r, "Chicago PD", None, "tv"), Some(30));
@@ -814,16 +814,16 @@ mod tests {
             normalize("Le Fabuleux Destin d'Amélie Poulain"),
             "fabuleux destin amelie poulain"
         );
-        // Article retiré : « The Penguin » / « Penguin ».
+        // Article removed: "The Penguin" / "Penguin".
         let r = vec![show(11, "The Penguin", "2024-09-19", 200.0)];
         assert_eq!(pick(r, "Penguin", Some(2024), "tv"), Some(11));
-        // Titre sans rapport : refus même avec la bonne année.
+        // Unrelated title: refusal even with the right year.
         let r = vec![
             movie(12, "Autre chose", "2024-01-01", 5.0),
             movie(13, "Encore autre", "2024-01-01", 5.0),
         ];
         assert_eq!(pick(r, "Corbeaux", Some(2024), "movie"), None);
-        // Recherche multi : les personnes sont ignorées.
+        // Multi search: people are ignored.
         let r = vec![
             json!({ "id": 14, "media_type": "person", "name": "Lucifer", "popularity": 900.0 }),
             json!({ "id": 15, "media_type": "tv", "name": "Lucifer", "first_air_date": "2016-01-25", "popularity": 300.0 }),
@@ -833,12 +833,12 @@ mod tests {
 
     #[test]
     fn score_of_observed_failures() {
-        // Copie obscure au même titre et à la même année : la plus connue.
+        // Obscure copy with the same title and year: the best known.
         let r = vec![
             movie(20, "L'Astronaute", "2025-04-01", 3.5),
             movie(21, "The Astronaut", "2025-01-01", 0.07),
         ];
-        // (« L'Astronaute » a pour titre original « The Astronaut ».)
+        // ("L'Astronaute" has the original title "The Astronaut".)
         let r: Vec<Value> = r
             .into_iter()
             .map(|mut v| {
@@ -852,11 +852,11 @@ mod tests {
             show(23, "The Recruit", "2014-01-01", 1.0),
         ];
         assert_eq!(pick(recruit, "The Recruit", None, "tv"), Some(22));
-        // « & » contre « and ».
+        // "&" versus "and".
         let r = vec![json!({ "id": 24, "name": "Vrais voisins, faux amis",
             "original_name": "Your Friends & Neighbors", "first_air_date": "2025-04-11", "popularity": 26.0 })];
         assert_eq!(pick(r, "Your Friends and Neighbors", None, "tv"), Some(24));
-        // Titre noyé dans un autre plus long : pas la série elle-même.
+        // Title drowned in another longer one: not the series itself.
         let r = vec![show(
             25,
             "Other Worlds: A Stranger Things Adventure",
@@ -864,13 +864,13 @@ mod tests {
             0.5,
         )];
         assert_eq!(pick(r, "Stranger Things", None, "tv"), None);
-        // Mots collés.
+        // Stuck words.
         let r = vec![movie(26, "Battleship Potemkin", "1925-12-24", 9.0)];
         assert_eq!(pick(r, "BattleshipPotemkin", None, "movie"), Some(26));
-        // Année connue, fiche TMDB sans date (collection) : refus.
+        // Known year, TMDB listing without a date (collection): refusal.
         let r = vec![json!({ "id": 27, "title": "Betty Boop", "popularity": 1.0 })];
         assert_eq!(pick(r, "Betty Boop", Some(1932), "movie"), None);
-        // Le premier résultat « même année » n'est jamais pris pour une série.
+        // The first "same year" result is never taken for a series.
         let r = vec![show(
             28,
             "Fehér galambok fekete városban",
@@ -885,7 +885,7 @@ mod tests {
         let old = show(1, "The Equalizer", "1985-09-18", 20.0);
         let new = show(2, "The Equalizer", "2021-02-07", 25.0);
         let tied = [&old, &new];
-        // Saison 4 : seule la version récente en a autant.
+        // Season 4: only the recent version has that many.
         assert_eq!(
             break_tie(&tied, "tv", &[Some(4), Some(5)], Some(5)).unwrap()["id"],
             2
@@ -894,12 +894,12 @@ mod tests {
             break_tie(&tied, "tv", &[Some(4), Some(2)], Some(3)).unwrap()["id"],
             1
         );
-        // Sans saison : la plus récente.
+        // Without a season: the most recent.
         assert_eq!(
             break_tie(&tied, "tv", &[None, None], None).unwrap()["id"],
             2
         );
-        // Films : le plus populaire s'il l'est nettement, sinon rien.
+        // Movies: the most popular if clearly so, otherwise nothing.
         let a = movie(3, "Spiral", "2021-05-12", 60.0);
         let b = movie(4, "Spiral", "2021-03-01", 5.0);
         assert_eq!(
@@ -923,7 +923,7 @@ mod tests {
         assert!(c.iter().any(|a| a.kind == "tv"));
         assert!(c.iter().any(|a| a.title == "A Mad Max Saga"));
         assert_eq!(c.last().unwrap().kind, "multi");
-        // Marque de saison : jamais de recherche de film ni mixte.
+        // Season mark: never a movie or mixed search.
         let s = cascade("Silo", None, true, true);
         assert_eq!(s[0].kind, "tv");
         assert!(s.iter().all(|a| a.kind == "tv" && a.year.is_none()));
@@ -932,7 +932,7 @@ mod tests {
 
 #[cfg(test)]
 mod live {
-    //! Essai réel contre TMDB (clé du trousseau) : `cargo test -p veldrad
+    //! Real test against TMDB (keychain key): `cargo test -p veldrad
     //! tmdb::live -- --ignored --nocapture`.
     use super::*;
 
@@ -940,7 +940,7 @@ mod live {
     #[ignore]
     fn real_cases_online() {
         let Some(tmdb) = Tmdb::from_keychain() else {
-            eprintln!("pas de clé TMDB");
+            eprintln!("no TMDB key");
             return;
         };
         let rt = tokio::runtime::Builder::new_current_thread()
@@ -976,7 +976,7 @@ mod live {
                     "OK   {:<40} {:?} → {} {} ({:?})",
                     r.title, r.year, f.kind, f.original_title, f.year
                 ),
-                Ok(None) => eprintln!("RIEN {:<40} {:?} series={}", r.title, r.year, r.series),
+                Ok(None) => eprintln!("NONE {:<40} {:?} series={}", r.title, r.year, r.series),
                 Err(e) => eprintln!("ERR  {:<40} {e:#}", r.title),
             }
         }
@@ -987,8 +987,8 @@ mod live {
 mod live_recheck {
     use super::*;
 
-    /// Compare d'anciens résultats (fichier TSV : catégorie, nom, année, id)
-    /// avec la recherche actuelle. `VELDRA_RECHECK=chemin`.
+    /// Compares old results (TSV file: category, name, year, id)
+    /// with the current search. `VELDRA_RECHECK=path`.
     #[test]
     #[ignore]
     fn compares_old_results() {
@@ -1012,26 +1012,26 @@ mod live_recheck {
                 Ok(Some(n)) => {
                     diff += 1;
                     eprintln!(
-                        "DIFF {} | ancien {old} | nouveau {} {} {:?}",
+                        "DIFF {} | old {old} | new {} {} {:?}",
                         f[1], n.id, n.original_title, n.year
                     );
                 }
                 Ok(None) => {
                     none += 1;
-                    eprintln!("RIEN {} | ancien {old}", f[1]);
+                    eprintln!("NONE {} | old {old}", f[1]);
                 }
                 Err(e) => eprintln!("ERR {e:#}"),
             }
         }
-        eprintln!("identiques {same}, différents {diff}, plus trouvés {none}");
+        eprintln!("identical {same}, different {diff}, no longer found {none}");
     }
 }
 
 #[cfg(test)]
 mod live_diag {
-    //! Pourquoi un nom n'est pas reconnu : pour chaque ligne du fichier
-    //! `VELDRA_DIAG` (« film|serie <tab> nom »), le titre lu, puis pour chaque
-    //! essai de la cascade les cinq meilleurs résultats et leur score.
+    //! Why a name is not recognized: for each line of the file
+    //! `VELDRA_DIAG` ("film|serie <tab> name"), the parsed title, then for each
+    //! attempt of the cascade the five best results and their score.
     //! `VELDRA_DIAG=noms.tsv cargo test -p veldrad tmdb::live_diag -- --ignored --nocapture`
     use super::*;
 
@@ -1039,7 +1039,7 @@ mod live_diag {
     #[ignore]
     fn online_diagnostic() {
         let (Some(tmdb), Ok(path)) = (Tmdb::from_keychain(), std::env::var("VELDRA_DIAG")) else {
-            eprintln!("clé TMDB ou VELDRA_DIAG manquant");
+            eprintln!("TMDB key or VELDRA_DIAG missing");
             return;
         };
         let rt = tokio::runtime::Builder::new_current_thread()
@@ -1056,20 +1056,20 @@ mod live_diag {
             };
             let r = release_name::parse(raw);
             eprintln!(
-                "\n### {raw}\n    lu : « {} » année {:?} série {} pas_video {}",
+                "\n### {raw}\n    read: \"{}\" year {:?} series {} not_video {}",
                 r.title, r.year, r.series, r.not_video
             );
             match rt.block_on(tmdb.lookup(cat, raw, None)) {
                 Ok(Some(f)) => {
                     eprintln!(
-                        "    => TROUVÉ {} {} ({:?})",
+                        "    => FOUND {} {} ({:?})",
                         f.kind, f.original_title, f.year
                     );
                     continue;
                 }
-                Ok(None) => eprintln!("    => RIEN"),
+                Ok(None) => eprintln!("    => NONE"),
                 Err(e) => {
-                    eprintln!("    => ERREUR {e:#}");
+                    eprintln!("    => ERROR {e:#}");
                     continue;
                 }
             }
@@ -1115,7 +1115,7 @@ mod live_diag {
                     .collect();
                 s.sort_by_key(|(x, _)| std::cmp::Reverse(*x));
                 eprintln!(
-                    "    essai {} « {} » {:?} {} :",
+                    "    try {} \"{}\" {:?} {} :",
                     a.kind, a.title, a.year, a.language
                 );
                 for (sc, name) in s.iter().take(5) {

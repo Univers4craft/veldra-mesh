@@ -1,21 +1,21 @@
-//! Réglages › Serveur : le serveur relais de l'utilisateur.
+//! Settings › Server: the user's relay server.
 //!
-//! L'utilisateur donne l'adresse, le port, l'identifiant et un mot de passe
-//! ou une clé SSH. Le service s'y connecte en SSH, y installe un relais
-//! Veldra Mesh (ce même service, sans fenêtre, voir `crate::relais`) puis le
-//! pilote : place gardée pour les fiches, sources, ports, état, journal,
-//! mise à jour et désinstallation. Il n'y a aucune interface web sur le
-//! serveur : tout passe par l'application.
+//! The user gives the address, port, identifier and a password
+//! or an SSH key. The service connects to it over SSH, installs a Veldra Mesh
+//! relay there (this same service, without a window, see `crate::relais`) then
+//! drives it: space kept for listings, sources, ports, state, log,
+//! update and uninstallation. There is no web interface on the
+//! server: everything goes through the application.
 //!
-//! Un conteneur Docker (NAS, serveur maison) n'a ni SSH ni systemd : on s'y
-//! connecte « en direct » (`Kind::Direct`), sur le réseau local seulement,
-//! avec le jeton du conteneur (voir `crate::direct`).
+//! A Docker container (NAS, home server) has neither SSH nor systemd: it is
+//! reached "directly" (`Kind::Direct`), on the local network only,
+//! with the container's token (see `crate::direct`).
 //!
-//! L'utilisateur peut enregistrer plusieurs connexions (serveur Linux, Docker,
-//! NAS), chacune avec un nom libre ; il en pilote une à la fois. Adresses et
-//! identifiants sont dans `serveurs.json` ; mots de passe, clés, phrases de
-//! passe et jetons restent dans le trousseau du système (un jeu par
-//! connexion, `serveur:<id>:…`), jamais dans un fichier ni dans le journal.
+//! The user can register several connections (Linux server, Docker,
+//! NAS), each with a free name; they drive one at a time. Addresses and
+//! identifiers are in `serveurs.json`; passwords, keys, passphrases
+//! and tokens stay in the system keychain (one set per
+//! connection, `serveur:<id>:…`), never in a file or in the log.
 
 pub mod account;
 pub mod alerts;
@@ -31,33 +31,33 @@ use serde::{Deserialize, Serialize};
 use veldra_core::keychain::Keychain;
 use veldra_core::secrets::SecretStore;
 
-/// Ancien fichier : un seul serveur (repris comme première connexion).
+/// Old file: a single server (taken over as the first connection).
 const OLD_FILE: &str = "serveur.json";
-/// Toutes les connexions enregistrées, et celle qu'on pilote.
+/// All registered connections, and the one being driven.
 const FILE: &str = "serveurs.json";
-/// Nombre maximal de connexions enregistrées.
+/// Maximum number of registered connections.
 const MAX_CONNECTIONS: usize = 32;
-/// Longueur maximale du nom libre d'une connexion.
+/// Maximum length of a connection's free name.
 const MAX_NAME: usize = 40;
 
-/// Noms des secrets dans le trousseau (préfixés par l'id de la connexion).
+/// Names of the secrets in the keychain (prefixed by the connection id).
 const PASSWORD: &str = "password";
 const KEY: &str = "key";
 const PASSPHRASE: &str = "passphrase";
 const TOKEN: &str = "jeton";
 
-/// Façon de joindre le serveur.
+/// Way to reach the server.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Serveur Debian/Ubuntu piloté par SSH (relais installé par l'application).
+    /// Debian/Ubuntu server driven by SSH (relay installed by the application).
     #[default]
     Ssh,
-    /// Conteneur Docker : API du conteneur sur le réseau local, avec jeton.
+    /// Docker container: container API on the local network, with token.
     Direct,
 }
 
-/// Type choisi par l'utilisateur, affiché dans la liste.
+/// Type chosen by the user, shown in the list.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Type {
@@ -83,13 +83,13 @@ pub enum Auth {
     Key,
 }
 
-/// Une connexion enregistrée (sans secret).
+/// A registered connection (without secrets).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
-    /// Identifiant interne (« c1 », « c2 »…), sert aussi à nommer les secrets.
+    /// Internal identifier ("c1", "c2"…), also used to name the secrets.
     #[serde(default)]
     pub id: String,
-    /// Nom libre choisi par l'utilisateur.
+    /// Free name chosen by the user.
     #[serde(default)]
     pub name: String,
     #[serde(default, rename = "type")]
@@ -100,18 +100,18 @@ pub struct Config {
     pub port: u16,
     pub username: String,
     pub auth: Auth,
-    /// Empreinte de la clé du serveur, retenue à la première connexion.
+    /// Fingerprint of the server key, retained at the first connection.
     #[serde(default)]
     pub fingerprint: String,
-    /// Le relais a été installé par l'application.
+    /// The relay was installed by the application.
     #[serde(default)]
     pub installed: bool,
-    /// Dernière connexion réussie (secondes Unix).
+    /// Last successful connection (Unix seconds).
     #[serde(default)]
     pub last_ok: Option<u64>,
 }
 
-/// Contenu de `serveurs.json`.
+/// Content of `serveurs.json`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Saved {
     #[serde(default)]
@@ -120,7 +120,7 @@ pub struct Saved {
     pub connections: Vec<Config>,
 }
 
-/// Secrets lus dans le trousseau pour une connexion.
+/// Secrets read from the keychain for a connection.
 #[derive(Default)]
 pub struct Secrets {
     pub password: String,
@@ -139,19 +139,19 @@ impl Drop for Secrets {
     }
 }
 
-/// Évite deux écritures croisées de `serveurs.json` (API et tâches).
+/// Avoids two crossed writes of `serveurs.json` (API and tasks).
 static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn path() -> std::path::PathBuf {
     veldra_core::paths::data_dir().join(FILE)
 }
 
-/// Nom d'un secret de la connexion `id` dans le trousseau.
+/// Name of a secret of connection `id` in the keychain.
 fn secret(id: &str, what: &str) -> String {
     format!("serveur:{id}:{what}")
 }
 
-/// Toutes les connexions. Reprend l'ancien `serveur.json` la première fois.
+/// All the connections. Takes over the old `serveur.json` the first time.
 pub fn list() -> Saved {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     read_or_migrate()
@@ -174,9 +174,9 @@ fn read_or_migrate() -> Saved {
         Kind::Ssh => Type::Linux,
         Kind::Direct => Type::Nas,
     };
-    // Secrets de l'ancien serveur : recopiés sous le nom de la connexion.
-    // L'ancien fichier et ses secrets restent tant que la connexion existe,
-    // pour qu'une version précédente de l'application marche encore.
+    // Secrets of the old server: copied under the connection's name.
+    // The old file and its secrets stay as long as the connection exists,
+    // so that a previous version of the application still works.
     for what in [PASSWORD, KEY, PASSPHRASE, TOKEN] {
         if let Ok(Some(value)) = Keychain.get(&old_secret(what)) {
             let _ = Keychain.set(&secret(&old.id, what), &value);
@@ -194,8 +194,8 @@ fn old_secret(what: &str) -> String {
     format!("serveur:{what}")
 }
 
-/// Supprimée, la connexion reprise de l'ancien `serveur.json` emporte aussi
-/// ce fichier et ses secrets.
+/// Once deleted, the connection taken over from the old `serveur.json` also removes
+/// this file and its secrets.
 fn forget_old(config: &Config) {
     let old_path = veldra_core::paths::data_dir().join(OLD_FILE);
     let Some(old) = std::fs::read(&old_path)
@@ -218,15 +218,15 @@ fn write(saved: &Saved) -> Result<(), String> {
         .map_err(|_| "Impossible d'enregistrer le serveur.".to_owned())
 }
 
-/// Connexion pilotée en ce moment.
+/// Connection driven right now.
 pub fn load() -> Option<Config> {
     let saved = list();
     let active = saved.active?;
     saved.connections.into_iter().find(|c| c.id == active)
 }
 
-/// Retient l'empreinte et l'installation d'une connexion enregistrée (le
-/// reste, que l'utilisateur a pu modifier entre-temps, n'est pas touché).
+/// Retains the fingerprint and installation of a registered connection (the
+/// rest, which the user may have modified in the meantime, is not touched).
 pub fn store(config: &Config) -> Result<(), String> {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut saved = read_or_migrate();
@@ -235,15 +235,15 @@ pub fn store(config: &Config) -> Result<(), String> {
             slot.fingerprint.clone_from(&config.fingerprint);
             slot.installed = config.installed;
         }
-        // Connexion supprimée entre-temps : rien à garder.
+        // Connection deleted in the meantime: nothing to keep.
         None => return Ok(()),
     }
     write(&saved)
 }
 
-/// Choisit la connexion pilotée (`None` : plus aucune).
+/// Chooses the driven connection (`None`: none anymore).
 pub fn set_active(id: Option<&str>) -> Result<(), String> {
-    // Le tunnel de la page web mène à l'ancienne connexion.
+    // The web page tunnel leads to the old connection.
     tunnel::close();
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut saved = read_or_migrate();
@@ -256,7 +256,7 @@ pub fn set_active(id: Option<&str>) -> Result<(), String> {
     write(&saved)
 }
 
-/// Retient la date de la dernière connexion réussie.
+/// Retains the date of the last successful connection.
 pub fn mark_ok(id: &str) {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut saved = read_or_migrate();
@@ -269,7 +269,7 @@ pub fn mark_ok(id: &str) {
     }
 }
 
-/// Nom d'hôte, IPv4 ou IPv6 : rien qui ressemble à une option ou à un chemin.
+/// Host name, IPv4 or IPv6: nothing that looks like an option or a path.
 pub fn clean_host(raw: &str) -> Result<String, String> {
     let host = raw.trim().trim_start_matches('[').trim_end_matches(']');
     let ok = !host.is_empty()
@@ -300,7 +300,7 @@ pub fn clean_username(raw: &str) -> Result<String, String> {
     }
 }
 
-/// Nom libre : texte simple, sans caractère de contrôle, 40 caractères au plus.
+/// Free name: plain text, no control character, 40 characters at most.
 pub fn clean_name(raw: &str, host: &str) -> String {
     let name: String = raw
         .trim()
@@ -315,8 +315,8 @@ pub fn clean_name(raw: &str, host: &str) -> String {
     }
 }
 
-/// Ce que l'utilisateur envoie à l'enregistrement. Un secret absent ou vide
-/// garde celui déjà enregistré.
+/// What the user sends on registration. An absent or empty secret
+/// keeps the one already saved.
 pub struct NewSecrets {
     pub token: Option<String>,
     pub password: Option<String>,
@@ -324,7 +324,7 @@ pub struct NewSecrets {
     pub passphrase: Option<String>,
 }
 
-/// Ajoute (`config.id` vide) ou modifie une connexion. Ne s'y connecte pas.
+/// Adds (`config.id` empty) or edits a connection. Does not connect to it.
 pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
     if let Some(key) = &secrets.key {
         if !key.is_empty() && !key.contains("PRIVATE KEY") {
@@ -336,8 +336,8 @@ pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
             return Err("Jeton invalide : copiez-le en entier (veldrad jeton).".into());
         }
     }
-    // Secrets ou serveur peut-être changés : le tunnel de la page web se
-    // rouvrira à la demande avec les nouveaux.
+    // Secrets or server possibly changed: the web page tunnel will
+    // reopen on demand with the new ones.
     tunnel::close();
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut saved = read_or_migrate();
@@ -348,7 +348,7 @@ pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
         .cloned();
     match &old {
         Some(old) => {
-            // Même machine : on garde l'empreinte retenue et l'installation.
+            // Same machine: we keep the retained fingerprint and the installation.
             if (old.kind, old.host.as_str(), old.port)
                 == (config.kind, config.host.as_str(), config.port)
             {
@@ -386,7 +386,7 @@ pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
     set(PASSWORD, secrets.password)?;
     set(KEY, secrets.key)?;
     if secrets.passphrase.is_some() {
-        // Phrase vide envoyée exprès : la clé n'en a pas.
+        // Empty passphrase sent on purpose: the key has none.
         let _ = Keychain.delete(&secret(&id, PASSPHRASE));
         set(PASSPHRASE, secrets.passphrase)?;
     }
@@ -398,7 +398,7 @@ pub fn save(mut config: Config, secrets: NewSecrets) -> Result<Config, String> {
     Ok(config)
 }
 
-/// Supprime une connexion et ses secrets (le relais installé reste).
+/// Deletes a connection and its secrets (the installed relay stays).
 pub fn delete(id: &str) -> Result<(), String> {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut saved = read_or_migrate();
@@ -428,7 +428,7 @@ pub fn has_secret(config: &Config) -> bool {
     matches!(Keychain.get(&secret(&config.id, what)), Ok(Some(v)) if !v.is_empty())
 }
 
-/// Lit les secrets (appel bloquant : jamais depuis une tâche asynchrone).
+/// Reads the secrets (blocking call: never from an async task).
 fn secrets(config: &Config) -> Result<Secrets, String> {
     let get = |what: &str| {
         Keychain
@@ -450,7 +450,7 @@ fn secrets(config: &Config) -> Result<Secrets, String> {
     Ok(s)
 }
 
-/// Jeton du conteneur de la connexion pilotée (appel bloquant).
+/// Token of the driven connection's container (blocking call).
 fn token(config: &Config) -> Result<String, String> {
     Keychain
         .get(&secret(&config.id, TOKEN))
@@ -459,7 +459,7 @@ fn token(config: &Config) -> Result<String, String> {
         .ok_or_else(|| "Jeton du conteneur manquant : enregistrez-le d'abord.".into())
 }
 
-/// Retient l'empreinte vue à la première connexion.
+/// Retains the fingerprint seen at the first connection.
 fn remember_fingerprint(config: &mut Config, seen: &str) {
     if config.fingerprint.is_empty() && !seen.is_empty() {
         config.fingerprint = seen.to_owned();

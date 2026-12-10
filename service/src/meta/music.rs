@@ -1,7 +1,7 @@
-//! Musique : MusicBrainz (albums) et Cover Art Archive (pochettes), puis
-//! TheAudioDB (présentation), Deezer (pochette, titres) et iTunes pour ce
-//! que MusicBrainz n'a pas, tous sans clé.
-//! MusicBrainz demande au plus une requête par seconde.
+//! Music: MusicBrainz (albums) and Cover Art Archive (covers), then
+//! TheAudioDB (description), Deezer (cover, tracks) and iTunes for what
+//! MusicBrainz does not have, all without a key.
+//! MusicBrainz asks for at most one request per second.
 
 use serde_json::Value;
 
@@ -11,7 +11,7 @@ use super::{audiodb, clean, deezer, itunes, similarity, Client, Info};
 
 pub static PACE: Pace = Pace::new(1100);
 
-/// « Artistes » d'une compilation.
+/// "Artists" of a compilation.
 const VARIOUS: &[&str] = &[
     "va",
     "various artists",
@@ -20,8 +20,8 @@ const VARIOUS: &[&str] = &[
     "compilation",
 ];
 
-/// Mots d'un nom de torrent qui désignent tout ou partie de l'œuvre d'un
-/// artiste plutôt qu'un album : on prend alors la fiche de l'artiste.
+/// Words of a torrent name that designate all or part of an artist's
+/// work rather than an album: the artist page is then taken.
 const WHOLE_WORK: &[&str] = &[
     "discographie",
     "discography",
@@ -39,15 +39,15 @@ const WHOLE_WORK: &[&str] = &[
 const SEARCH: &str = "https://musicbrainz.org/ws/2/release-group/";
 const COVER: &str = "https://coverartarchive.org/release-group";
 
-/// « Artiste - Album (2003) FLAC » → album d'un artiste : MusicBrainz,
-/// puis Deezer, puis iTunes tant qu'il manque la pochette.
+/// "Artist - Album (2003) FLAC" → album of an artist: MusicBrainz,
+/// then Deezer, then iTunes as long as the cover is missing.
 pub async fn lookup(client: &Client, raw: &str) -> anyhow::Result<Vec<Info>> {
     let release = clean(&super::music_name::tidy(raw));
     let (artist, album) = split(&release.title);
     if album.is_empty() {
         return Ok(Vec::new());
     }
-    // « VA - NRJ Hits 2026 » : compilation, sans artiste à chercher.
+    // "VA - NRJ Hits 2026": compilation, no artist to search for.
     let artist = artist.filter(|a| !VARIOUS.contains(&a.to_lowercase().as_str()));
     let mut chain = Chain::new(true);
     if let Some(a) = artist.filter(|_| whole_work(album)) {
@@ -55,8 +55,8 @@ pub async fn lookup(client: &Client, raw: &str) -> anyhow::Result<Vec<Info>> {
         return chain.finish();
     }
     chain.add(musicbrainz(client, artist, album).await, true);
-    // Présentation de l'album (souvent en français), puis pochette et
-    // liste des titres chez Deezer, puis pochette chez iTunes.
+    // Album description (often in French), then cover and
+    // track list at Deezer, then cover at iTunes.
     chain.add(audiodb::lookup(client, artist, album).await, false);
     if !chain.done() && deezer::PACE.open() {
         chain.add(deezer::lookup(client, artist, album).await, false);
@@ -131,7 +131,7 @@ fn best(json: &Value, artist: Option<&str>, album: &str) -> Option<Info> {
     })
 }
 
-/// « Artiste - Album » ; sans tiret, tout est l'album.
+/// "Artist - Album"; without a hyphen, everything is the album.
 fn split(title: &str) -> (Option<&str>, &str) {
     match title.split_once(" - ") {
         Some((a, b)) if !a.trim().is_empty() => (Some(a.trim()), b.trim()),
@@ -139,7 +139,7 @@ fn split(title: &str) -> (Option<&str>, &str) {
     }
 }
 
-/// Retire ce qui casserait la requête Lucene de MusicBrainz.
+/// Removes what would break the MusicBrainz Lucene query.
 fn quote(s: &str) -> String {
     s.chars()
         .filter(|c| !matches!(c, '"' | '\\' | ':' | '(' | ')' | '[' | ']' | '{' | '}'))

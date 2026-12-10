@@ -1,21 +1,21 @@
-//! Exécutables dans un torrent (issue #25).
+//! Executables in a torrent (issue #25).
 //!
-//! Veldra Mesh n'ouvre jamais un fichier téléchargé, mais un torrent
-//! présenté comme un film ou une série qui contient un `.exe`, un `.scr` ou
-//! un raccourci `.lnk` est presque toujours un piège. On prévient donc :
+//! Veldra Mesh never opens a downloaded file, but a torrent
+//! presented as a movie or a series that contains an `.exe`, a `.scr` or
+//! a `.lnk` shortcut is almost always a trap. We therefore warn:
 //!
-//! - dès que la liste des fichiers est connue (métadonnées reçues), le
-//!   garde ci-dessous repère les exécutables et lit la catégorie de la fiche
-//!   du catalogue (même empreinte) ;
-//! - hors « Logiciel » et « Jeu », c'est une alerte, affichée dans
-//!   Téléchargements et sur la fiche ; sans fiche connue (magnet collé à la
-//!   main), aussi ;
-//! - si l'option est active (Réglages > Téléchargements, activée par
-//!   défaut), le téléchargement est mis en pause une seule fois, comme si
-//!   l'utilisateur avait cliqué sur Pause : s'il le reprend, on n'y touche
-//!   plus, même après un redémarrage ;
-//! - « Voir les fichiers » sur une fiche donne la même analyse avant tout
-//!   téléchargement (métadonnées demandées aux pairs, rien n'est téléchargé).
+//! - as soon as the list of files is known (metadata received), the
+//!   guard below spots the executables and reads the category of the listing
+//!   in the catalog (same fingerprint);
+//! - outside "Software" and "Game", it is an alert, shown in
+//!   Downloads and on the listing; with no known listing (magnet pasted by
+//!   hand), too;
+//! - if the option is enabled (Settings > Downloads, enabled by
+//!   default), the download is paused only once, as if
+//!   the user had clicked Pause: if they resume it, we no longer touch it,
+//!   even after a restart;
+//! - "View files" on a listing gives the same analysis before any
+//!   download (metadata requested from peers, nothing is downloaded).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -33,10 +33,10 @@ use super::Engine;
 use crate::bencode::{self, Value};
 use crate::catalogue::Readers;
 
-/// Extensions qui lancent un programme ou un script quand on ouvre le
-/// fichier (Windows surtout, Linux et Android aussi).
+/// Extensions that launch a program or a script when the
+/// file is opened (mostly Windows, Linux and Android too).
 const EXTENSIONS: &[&str] = &[
-    // Windows : programmes, installateurs, bibliothèques de panneau.
+    // Windows: programs, installers, control panel libraries.
     "exe",
     "msi",
     "msix",
@@ -52,14 +52,14 @@ const EXTENSIONS: &[&str] = &[
     "sys",
     "drv",
     "ocx",
-    // Raccourcis et liens qui lancent une commande.
+    // Shortcuts and links that run a command.
     "lnk",
     "url",
     "scf",
     "inf",
     "settingcontent-ms",
     "library-ms",
-    // Scripts Windows.
+    // Windows scripts.
     "bat",
     "cmd",
     "ps1",
@@ -75,11 +75,11 @@ const EXTENSIONS: &[&str] = &[
     "msc",
     "reg",
     "chm",
-    // Multi-plateforme.
+    // Cross-platform.
     "jar",
     "py",
     "pyw",
-    // Linux : scripts, programmes, paquets.
+    // Linux: scripts, programs, packages.
     "sh",
     "bash",
     "zsh",
@@ -95,7 +95,7 @@ const EXTENSIONS: &[&str] = &[
     "out",
     "flatpakref",
     "snap",
-    // macOS : applications, installateurs, scripts.
+    // macOS: applications, installers, scripts.
     "app",
     "dmg",
     "pkg",
@@ -114,18 +114,18 @@ const EXTENSIONS: &[&str] = &[
     "apks",
 ];
 
-/// Noms gardés pour l'affichage ; au-delà, seul le nombre compte.
+/// Names kept for display; beyond that, only the count matters.
 const SHOWN: usize = 5;
-/// Fréquence du garde.
+/// Guard frequency.
 const TICK: Duration = Duration::from_secs(5);
 
-/// Vrai si ce fichier lance quelque chose quand on l'ouvre.
+/// True if this file launches something when it is opened.
 ///
-/// Chaque forme que le nom peut prendre sur le disque est examinée : le nom
-/// entier (Linux et macOS gardent les « : »), et chaque morceau séparé par
-/// « : » (Windows enregistre `Codec.exe:flux` comme `Codec.exe`, avec un
-/// flux NTFS). Les points et espaces de fin sont retirés, comme le fait
-/// Windows (`Codec.exe.`, `Codec.exe  `).
+/// Every form the name can take on disk is examined: the whole
+/// name (Linux and macOS keep the ":"), and each piece separated by
+/// ":" (Windows stores `Codec.exe:stream` as `Codec.exe`, with an
+/// NTFS stream). Trailing dots and spaces are removed, as
+/// Windows does (`Codec.exe.`, `Codec.exe  `).
 pub fn is_executable(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
     std::iter::once(name)
@@ -143,20 +143,20 @@ fn has_program_extension(name: &str) -> bool {
     }
 }
 
-/// Catégories où un exécutable est normal.
+/// Categories where an executable is normal.
 pub fn expected_in(category: &str) -> bool {
     matches!(category, "logiciel" | "jeu")
 }
 
-/// Exécutables trouvés dans un torrent.
+/// Executables found in a torrent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Found {
-    /// Les premiers, chemin dans le torrent compris.
+    /// The first ones, with the path inside the torrent.
     pub names: Vec<String>,
     pub total: u32,
 }
 
-/// Fichier d'un torrent : chemin et attribut « exécutable » (BEP 47).
+/// File of a torrent: path and "executable" attribute (BEP 47).
 pub type Entry = (String, bool);
 
 impl Found {
@@ -179,16 +179,16 @@ impl Found {
     }
 }
 
-/// Ce que l'interface affiche pour un téléchargement.
+/// What the interface displays for a download.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Alert {
     #[serde(flatten)]
     pub found: Found,
-    /// Catégorie de la fiche, si on la connaît.
+    /// Category of the listing, if known.
     pub category: Option<String>,
-    /// Inattendu pour cette catégorie : à signaler en rouge.
+    /// Unexpected for this category: to be flagged in red.
     pub unexpected: bool,
-    /// Mis en pause par le garde (l'utilisateur peut reprendre).
+    /// Paused by the guard (the user can resume).
     pub auto_paused: bool,
 }
 
@@ -204,12 +204,12 @@ impl Alert {
     }
 }
 
-/// État du garde : alertes en mémoire, et téléchargements déjà traités
-/// (gardés sur le disque pour ne jamais remettre en pause ce que
-/// l'utilisateur a repris).
+/// Guard state: alerts in memory, and downloads already handled
+/// (kept on disk so as to never pause again what
+/// the user has resumed).
 pub struct Guard {
     alerts: BTreeMap<String, Alert>,
-    /// Empreintes déjà examinées pendant cette session.
+    /// Fingerprints already examined during this session.
     seen: BTreeSet<String>,
     paused_once: BTreeSet<String>,
     file: PathBuf,
@@ -237,14 +237,14 @@ impl Guard {
         match serde_json::to_vec(&self.paused_once) {
             Ok(raw) => {
                 if let Err(e) = veldra_core::fsutil::write_private(&self.file, &raw) {
-                    eprintln!("exécutables : enregistrement impossible : {e}");
+                    eprintln!("executables: could not save: {e}");
                 }
             }
-            Err(e) => eprintln!("exécutables : {e}"),
+            Err(e) => eprintln!("executables: {e}"),
         }
     }
 
-    /// Oublie un téléchargement retiré.
+    /// Forgets a removed download.
     pub fn forget(&mut self, id: &str) {
         self.alerts.remove(id);
         self.seen.remove(id);
@@ -258,8 +258,8 @@ pub fn guard_file(torrents_dir: &Path) -> PathBuf {
     torrents_dir.join("veldra-executables.json")
 }
 
-/// Fichiers d'un torrent dont on a les métadonnées (sans les fichiers de
-/// bourrage).
+/// Files of a torrent whose metadata we have (without the padding
+/// files).
 fn paths_of(h: &ManagedTorrent) -> Option<Vec<Entry>> {
     h.with_metadata(|m| {
         m.file_infos
@@ -276,8 +276,8 @@ fn paths_of(h: &ManagedTorrent) -> Option<Vec<Entry>> {
     .ok()
 }
 
-/// Lance le garde : toutes les 5 s, examine les téléchargements dont la
-/// liste des fichiers vient d'arriver.
+/// Starts the guard: every 5 s, examines the downloads whose
+/// file list has just arrived.
 pub fn start(engine: Engine, readers: Readers, settings: Arc<RwLock<Settings>>) {
     let _ = thread::Builder::new()
         .name("executables".into())
@@ -290,7 +290,7 @@ pub fn start(engine: Engine, readers: Readers, settings: Arc<RwLock<Settings>>) 
         });
 }
 
-/// Un passage du garde. `category` : catégorie de la fiche d'une empreinte.
+/// One pass of the guard. `category`: category of the listing for a fingerprint.
 pub(super) fn check(engine: &Engine, pause: bool, category: impl Fn(&str) -> Option<String>) {
     let guard = engine.exe_guard();
     for (id, h) in engine.downloads() {
@@ -302,15 +302,15 @@ pub(super) fn check(engine: &Engine, pause: bool, category: impl Fn(&str) -> Opt
         {
             continue;
         }
-        // Fichiers en cours de vérification : la pause n'y prendrait pas,
-        // on repassera.
+        // Files being verified: the pause would not take,
+        // we will come back.
         if matches!(
             h.stats().state,
             librqbit::TorrentStatsState::Initializing { .. }
         ) {
             continue;
         }
-        // Métadonnées pas encore reçues : on repassera.
+        // Metadata not received yet: we will come back.
         let Some(paths) = paths_of(&h) else { continue };
         let found = Found::of(paths);
         let mut alert = (!found.is_empty()).then(|| Alert::new(found, category(&id)));
@@ -322,17 +322,17 @@ pub(super) fn check(engine: &Engine, pause: bool, category: impl Fn(&str) -> Opt
             drop(g);
             match engine.pause(&id) {
                 Ok(()) => a.auto_paused = true,
-                Err(e) => eprintln!("exécutables : pause impossible : {e:#}"),
+                Err(e) => eprintln!("executables: could not pause: {e:#}"),
             }
             g = guard.lock().unwrap_or_else(|e| e.into_inner());
             g.paused_once.insert(id.clone());
             g.save();
         }
-        g.alerts.insert(id, alert.expect("alerte présente"));
+        g.alerts.insert(id, alert.expect("alert present"));
     }
 }
 
-/// Réponse de « Voir les fichiers » sur une fiche.
+/// Answer of "View files" on a listing.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum Contents {
@@ -352,9 +352,9 @@ pub enum Contents {
 }
 
 impl Engine {
-    /// Fichiers du torrent d'un magnet, sans rien télécharger. À reposer
-    /// tant que la réponse est « recherche » (même recherche que
-    /// « Générer un .torrent »).
+    /// Files of a magnet's torrent, without downloading anything. To ask again
+    /// as long as the answer is "recherche" (same search as
+    /// "Generate a .torrent").
     pub fn torrent_contents(&self, magnet: &str) -> Contents {
         match self.export_torrent(magnet) {
             Export::Search => Contents::Search,
@@ -380,13 +380,13 @@ impl Engine {
     }
 }
 
-/// Attribut BEP 47 : `x` exécutable, `p` bourrage.
+/// BEP 47 attribute: `x` executable, `p` padding.
 fn attr_has(d: &BTreeMap<Vec<u8>, Value>, flag: u8) -> bool {
     matches!(d.get(b"attr".as_slice()), Some(Value::Bytes(a)) if a.contains(&flag))
 }
 
-/// Fichiers d'un .torrent (un seul fichier : son nom), avec l'attribut
-/// « exécutable ». Les fichiers de bourrage sont ignorés.
+/// Files of a .torrent (a single file: its name), with the
+/// "executable" attribute. Padding files are ignored.
 pub fn files_in_torrent(raw: &[u8]) -> anyhow::Result<Vec<Entry>> {
     let Value::Dict(root) = bencode::decode(raw)? else {
         anyhow::bail!(".torrent illisible");
@@ -451,7 +451,7 @@ mod tests {
             "Film/Codec.exe  ",
             "Film/Codec.exe:flux",
             "Film\\Codec.EXE:Zone.Identifier:$DATA",
-            // Linux et macOS : « : » est un caractère comme un autre.
+            // Linux and macOS: ":" is a character like any other.
             "Film/x:setup.sh",
             "Film/a:b.apk",
         ] {
@@ -482,7 +482,7 @@ mod tests {
         assert!(Alert::new(found.clone(), Some("film".into())).unexpected);
         assert!(Alert::new(found.clone(), Some("serie".into())).unexpected);
         assert!(Alert::new(found.clone(), Some("musique".into())).unexpected);
-        assert!(Alert::new(found.clone(), None).unexpected, "fiche inconnue");
+        assert!(Alert::new(found.clone(), None).unexpected, "unknown listing");
         assert!(!Alert::new(found.clone(), Some("logiciel".into())).unexpected);
         assert!(!Alert::new(found, Some("jeu".into())).unexpected);
     }
@@ -496,7 +496,7 @@ mod tests {
 
     #[test]
     fn bit_executable_sans_extension() {
-        // Linux / macOS : un binaire sans extension, marqué « x » dans le torrent.
+        // Linux / macOS: a binary with no extension, marked "x" in the torrent.
         let found = Found::of([
             ("Film/lecteur".into(), true),
             ("Film/film.mkv".into(), false),
@@ -538,10 +538,10 @@ mod tests {
         assert!(Guard::load(file).paused_once.is_empty());
     }
 
-    /// De bout en bout : un « film » qui contient un .exe est mis en pause
-    /// une seule fois, l'alerte est visible dans la liste, « Voir les
-    /// fichiers » le signale, et une reprise par l'utilisateur tient même
-    /// après un redémarrage.
+    /// End to end: a "movie" that contains an .exe is paused
+    /// only once, the alert is visible in the list, "View
+    /// files" flags it, and a resume by the user holds even
+    /// after a restart.
     #[test]
     fn movie_with_exe_paused_once() {
         use std::time::{Duration, Instant};
@@ -582,7 +582,7 @@ mod tests {
             torrents.clone(),
         )
         .unwrap();
-        // Lent exprès : le garde doit passer avant la fin du téléchargement.
+        // Deliberately slow: the guard must run before the download ends.
         other.apply(&Settings {
             download_limit_kib: 16,
             ..settings("l")
@@ -606,7 +606,7 @@ mod tests {
             if let Some(a) = other.list().into_iter().find_map(|t| t.executables) {
                 break a;
             }
-            assert!(started.elapsed() < Duration::from_secs(30), "trop long");
+            assert!(started.elapsed() < Duration::from_secs(30), "too long");
             std::thread::sleep(Duration::from_millis(200));
         };
         assert!(alert.unexpected && alert.auto_paused);
@@ -614,7 +614,7 @@ mod tests {
         assert!(alert.found.names[0].ends_with("Codec-setup.exe"));
         assert_eq!(other.list()[0].state, "pause");
 
-        // « Voir les fichiers » : métadonnées déjà dans le moteur.
+        // "View files": metadata already in the engine.
         match other.torrent_contents(&magnet) {
             Contents::Ready { files, found, .. } => {
                 assert_eq!(files, 2);
@@ -623,13 +623,13 @@ mod tests {
             c => panic!("{c:?}"),
         }
 
-        // L'utilisateur reprend : le garde n'y touche plus, même relancé.
+        // The user resumes: the guard no longer touches it, even when restarted.
         other.resume(&hash).unwrap();
         *other.exe_guard().lock().unwrap() = Guard::load(guard_file(&torrents));
         check(&other, true, film);
         assert_ne!(other.list()[0].state, "pause");
 
-        // Un logiciel avec un .exe : pas d'alerte rouge, pas de pause.
+        // A software with an .exe: no red alert, no pause.
         {
             let guard = other.exe_guard();
             let mut g = guard.lock().unwrap();

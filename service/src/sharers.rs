@@ -1,22 +1,22 @@
-//! Entraide entre Veldra : quand un téléchargement ne trouve personne
-//! depuis un moment, on demande aux Veldra connectés (Maillage, Iroh ou
-//! voie HTTP) s'ils partagent ce torrent en ce moment. Ceux qui disent oui
-//! sont branchés comme pairs sur le téléchargement, sans attendre le DHT.
+//! Mutual aid between Veldra: when a download finds nobody
+//! for a while, we ask the connected Veldra (Mesh, Iroh or
+//! HTTP route) whether they are sharing this torrent right now. Those who say yes
+//! are plugged in as peers on the download, without waiting for the DHT.
 //!
-//! La réponse est automatique. Pour la vie privée et contre l'abus :
-//! - on ne répond que pour l'empreinte demandée, par oui ou par non, et
-//!   seulement si le torrent tourne vraiment ici (jamais de liste) ;
-//! - un torrent privé, en pause ou encore vide n'est jamais annoncé ;
-//! - chaque demandeur a un quota par heure (identifiant Iroh ou bloc /24),
-//!   et tout le serveur un quota global ;
-//! - on ne dit rien que le BitTorrent ne dise déjà : l'adresse de ce PC
-//!   est déjà vue par tout pair du torrent ;
-//! - le partageur se connecte aussi au demandeur (utile s'il est derrière
-//!   une box fermée), mais seulement à l'adresse d'où vient vraiment la
-//!   demande, jamais à une adresse fournie, et pas plus d'une fois par
-//!   10 minutes et par torrent ;
-//! - côté demandeur : au plus un torrent par minute, 15 minutes entre deux
-//!   demandes pour le même, à 50 Veldra au plus.
+//! The answer is automatic. For privacy and against abuse:
+//! - we only answer for the requested fingerprint, with a yes or a no, and
+//!   only if the torrent is really running here (never a list);
+//! - a private, paused or still empty torrent is never announced;
+//! - each requester has a quota per hour (Iroh identifier or /24 block),
+//!   and the whole server has a global quota;
+//! - we say nothing that BitTorrent does not already say: this PC's address
+//!   is already seen by every peer of the torrent;
+//! - the sharer also connects to the requester (useful if it is behind
+//!   a closed box), but only to the address the
+//!   request really comes from, never to a supplied address, and no more than once per
+//!   10 minutes and per torrent;
+//! - requester side: at most one torrent per minute, 15 minutes between two
+//!   requests for the same one, to 50 Veldra at most.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr, SocketAddrV4};
@@ -30,37 +30,37 @@ use veldra_core::settings::Settings;
 use crate::peers::PeerList;
 use crate::torrent::Engine;
 
-/// Attente sans aucun pair avant de demander aux Veldra connectés.
+/// Wait with no peer at all before asking the connected Veldra.
 const ASK_AFTER: u64 = 2 * 60;
-/// Délai entre deux demandes pour le même torrent.
+/// Delay between two requests for the same torrent.
 const ASK_EVERY: u64 = 15 * 60;
-/// Un tour par minute, un torrent par tour.
+/// One round per minute, one torrent per round.
 const ROUND: Duration = Duration::from_secs(60);
 const MAX_PEERS: usize = 50;
 const PARALLEL: usize = 8;
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(8);
-/// Demandes reçues par heure : par demandeur, et en tout.
+/// Requests received per hour: per requester, and in total.
 const QUOTA_PER_ASKER: u32 = 60;
 const QUOTA_TOTAL: u32 = 1_200;
 const HOUR: u64 = 3_600;
-/// Connexion du partageur vers un même demandeur, pour un même torrent.
+/// Sharer connection to the same requester, for the same torrent.
 const DIAL_EVERY: u64 = 10 * 60;
 
 fn now() -> u64 {
     crate::import::text::now()
 }
 
-/// Où en est la demande pour un téléchargement (affiché dans l'encadré
-/// « Veuillez patienter »).
+/// Where the request stands for a download (shown in the
+/// "Please wait" box).
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 pub struct State {
-    /// Veldra connectés interrogés au dernier tour.
+    /// Connected Veldra queried in the last round.
     #[serde(rename = "demandes")]
     pub requests: u32,
-    /// Ceux qui partagent ce torrent en ce moment.
+    /// Those that are sharing this torrent right now.
     #[serde(rename = "partageurs")]
     pub sharers: u32,
-    /// Heure de la dernière demande (secondes).
+    /// Time of the last request (seconds).
     pub le: u64,
 }
 
@@ -69,7 +69,7 @@ fn states() -> &'static Mutex<HashMap<String, State>> {
     E.get_or_init(Mutex::default)
 }
 
-/// Dernière demande faite pour ce torrent, s'il y en a eu une.
+/// Last request made for this torrent, if there was one.
 pub fn state(hash: &str) -> Option<State> {
     states().lock().ok()?.get(hash).copied()
 }
@@ -90,16 +90,16 @@ fn enabled(settings: &RwLock<Settings>) -> bool {
     settings.read().map(|s| s.sources.peers).unwrap_or(false)
 }
 
-/// Réponse d'un Veldra qui partage le torrent demandé.
+/// Answer of a Veldra that shares the requested torrent.
 #[derive(Serialize, Deserialize)]
 struct Yes {
-    /// Port des torrents du partageur.
+    /// Port of the sharer's torrents.
     port: u16,
 }
 
-/// Choix des demandes à faire : chaque torrent attend `ASK_AFTER` sans
-/// personne, puis est redemandé toutes les `ASK_EVERY` au plus ; le plus
-/// anciennement demandé passe d'abord.
+/// Choice of the requests to make: each torrent waits `ASK_AFTER` with
+/// nobody, then is asked again every `ASK_EVERY` at most; the one asked
+/// longest ago goes first.
 #[derive(Default)]
 struct Planning {
     since: HashMap<String, u64>,
@@ -172,8 +172,8 @@ async fn run(engine: Engine, settings: Arc<RwLock<Settings>>, peers: PeerList) {
     }
 }
 
-/// Demande à chaque Veldra s'il partage ce torrent ; rend les adresses
-/// BitTorrent de ceux qui disent oui.
+/// Asks each Veldra whether it shares this torrent; returns the BitTorrent
+/// addresses of those that say yes.
 async fn ask_all(
     client: &reqwest::Client,
     hash: &str,
@@ -216,7 +216,7 @@ async fn ask_all(
     found
 }
 
-/// Adresse à laquelle un moteur torrent peut se connecter.
+/// Address a torrent engine can connect to.
 fn dialable(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
@@ -233,7 +233,7 @@ fn dialable(ip: IpAddr) -> bool {
     }
 }
 
-/// Quotas des demandes reçues, par fenêtre d'une heure.
+/// Quotas of the requests received, per one-hour window.
 #[derive(Default)]
 struct Quotas {
     window: u64,
@@ -275,7 +275,7 @@ fn quotas() -> &'static Mutex<Quotas> {
     Q.get_or_init(Mutex::default)
 }
 
-/// Lit `hash=<40 hex>` et `port=` (facultatif) de la requête.
+/// Reads `hash=<40 hex>` and `port=` (optional) from the request.
 fn parse_query(query: &str) -> Option<(String, Option<u16>)> {
     let mut hash = None;
     let mut port = None;
@@ -291,13 +291,13 @@ fn parse_query(query: &str) -> Option<(String, Option<u16>)> {
     Some((hash?, port))
 }
 
-/// Répond à `GET /v1/partage?hash=<empreinte>&port=<port>` ; rend la
-/// requête si elle ne le concerne pas.
+/// Answers `GET /v1/partage?hash=<fingerprint>&port=<port>`; returns the
+/// request if it does not concern it.
 pub fn handle(request: Request, enabled: bool) -> Option<Request> {
     let Some(query) = request.url().strip_prefix("/v1/partage?") else {
         return Some(request);
     };
-    let json = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
+    let json = Header::from_bytes("Content-Type", "application/json").expect("valid header");
     let no = || Response::from_string("{}").with_status_code(404);
     let (Some((hash, their_port)), true) = (parse_query(query), enabled) else {
         let _ = request.respond(no().with_header(json));
@@ -317,7 +317,7 @@ pub fn handle(request: Request, enabled: bool) -> Option<Request> {
     };
     let response = match engine.sharing_port(&hash) {
         Some(port) => {
-            // On se connecte aussi au demandeur, à son adresse réelle.
+            // We also connect to the requester, at its real address.
             let back = their_port.and_then(|p| {
                 let ip =
                     crate::quic::ip_of_origin(request.remote_addr()).filter(|ip| dialable(*ip))?;
@@ -366,18 +366,18 @@ mod tests {
     fn waits_then_spaces_out_requests() {
         let mut p = Planning::default();
         let w = vec![H.to_owned()];
-        assert_eq!(p.next(&w, 1_000), None, "pas avant 2 minutes");
+        assert_eq!(p.next(&w, 1_000), None, "not before 2 minutes");
         assert_eq!(p.next(&w, 1_000 + ASK_AFTER), Some(H.to_owned()));
         assert_eq!(
             p.next(&w, 1_000 + ASK_AFTER + 60),
             None,
-            "15 minutes entre deux"
+            "15 minutes between two"
         );
         assert_eq!(
             p.next(&w, 1_000 + ASK_AFTER + ASK_EVERY),
             Some(H.to_owned())
         );
-        // Un torrent qui a trouvé quelqu'un repart de zéro.
+        // A torrent that found someone starts again from zero.
         assert_eq!(p.next(&[], 5_000), None);
         assert_eq!(p.next(&w, 5_000), None);
     }
@@ -403,9 +403,9 @@ mod tests {
         assert!(!q.allow("iroh:x", 10));
         assert!(
             q.allow("iroh:y", 10),
-            "un autre demandeur a son propre quota"
+            "another requester has its own quota"
         );
-        assert!(q.allow("iroh:x", 10 + HOUR), "nouvelle heure");
+        assert!(q.allow("iroh:x", 10 + HOUR), "new hour");
         let ip: IpAddr = "203.0.113.5".parse().unwrap();
         assert!(q.may_dial(ip, H, 0));
         assert!(!q.may_dial(ip, H, 60));

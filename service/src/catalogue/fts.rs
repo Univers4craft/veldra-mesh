@@ -1,14 +1,14 @@
-//! Index plein texte des fiches (`fiches_fts`). Sa colonne `id` n'est pas
-//! indexée : retirer ou modifier une ligne « WHERE id = … » relisait tout
-//! l'index, à chaque fiche ajoutée (le gros de la charge pendant un import).
-//! Chaque ligne a donc pour numéro (`rowid`) une empreinte de l'identifiant
-//! de sa fiche, calculée par `fts_row`, qui la retrouve directement.
+//! Full-text index of listings (`fiches_fts`). Its `id` column is not
+//! indexed: removing or modifying a row "WHERE id = ..." re-read the whole
+//! index, for each listing added (the bulk of the load during an import).
+//! Each row therefore has as its number (`rowid`) a fingerprint of the identifier
+//! of its listing, computed by `fts_row`, which finds it directly.
 
 use rusqlite::functions::FunctionFlags;
 use rusqlite::Connection;
 
-/// Numéro de ligne de l'index pour une fiche : FNV-1a sur 63 bits, stable
-/// d'une version à l'autre.
+/// Row number of the index for a listing: 63-bit FNV-1a, stable
+/// from one version to the next.
 pub fn fts_row(id: &str) -> i64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for b in id.bytes() {
@@ -18,7 +18,7 @@ pub fn fts_row(id: &str) -> i64 {
     (hash & (i64::MAX as u64)) as i64
 }
 
-/// Fonction SQL `fts_row(id)`.
+/// SQL function `fts_row(id)`.
 pub fn register(db: &Connection) -> rusqlite::Result<()> {
     db.create_scalar_function(
         "fts_row",
@@ -28,7 +28,7 @@ pub fn register(db: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-/// Refait l'index avec ces numéros (une fois, à la mise à jour).
+/// Rebuilds the index with these numbers (once, at update).
 pub fn renumber(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "BEGIN;
@@ -99,8 +99,8 @@ mod migration_tests {
         .total
     }
 
-    /// Une fiche X reçue d'un autre Veldra (étiquette ou genre) reste
-    /// cachée tant que le X est masqué : recherche, fiche, image.
+    /// An X listing received from another Veldra (tag or genre) stays
+    /// hidden as long as X is hidden: search, listing, image.
     #[test]
     fn listing_x_from_another_veldra_hidden() {
         let c = Catalogue::in_memory().unwrap();
@@ -139,7 +139,7 @@ mod migration_tests {
             let c = Catalogue::open(&path).unwrap();
             c.insert(&listing(&id, "Gladiator"), "src").unwrap();
             c.insert(&listing(&id, "Dune"), "src").unwrap();
-            // Index d'une ancienne version : numéros quelconques.
+            // Index from an old version: arbitrary numbers.
             c.db.execute_batch(
                 "DELETE FROM fiches_fts;
                  INSERT INTO fiches_fts (id, title, body)
@@ -169,6 +169,6 @@ mod migration_tests {
             c.insert(&listing(&id, &format!("Film {i}")), "src")
                 .unwrap();
         }
-        eprintln!("20 000 fiches : {:?}", start.elapsed());
+        eprintln!("20,000 listings: {:?}", start.elapsed());
     }
 }

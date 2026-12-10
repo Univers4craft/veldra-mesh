@@ -1,12 +1,12 @@
-//! Échange de fiches entre utilisateurs de Veldra Mesh.
+//! Listing exchange between Veldra Mesh users.
 //!
-//! Chaque service ouvre un petit serveur public, en lecture seule, qui donne
-//! ses fiches transmissibles (Archive.org, partages, fiches reçues ; jamais
-//! celles des sources personnelles). Le nœud DHT annonce ce port au point de
-//! rendez-vous du jour ; on y trouve les autres et on leur demande leurs
-//! fiches récentes. Toute fiche reçue est vérifiée (signature) avant d'entrer
-//! au catalogue, avec l'origine « pair ». Les sources que chacun propose
-//! passent par le même chemin (voir `proposals`).
+//! Each service opens a small public read-only server that provides
+//! its transmissible listings (Archive.org, shares, received listings; never
+//! those from personal sources). The DHT node announces this port at the day's
+//! rendezvous point; the others are found there and asked for their
+//! recent listings. Every received listing is verified (signature) before entering
+//! the catalog, with the origin "peer". The sources each user proposes
+//! go through the same path (see `proposals`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, Ipv4Addr, SocketAddrV4};
@@ -27,28 +27,28 @@ use crate::quotas::Daily;
 
 pub const ORIGIN: &str = "pair";
 const PAGE: u32 = 40;
-/// Pages de 40 fiches prises à chaque relevé et par pair : de quoi
-/// recevoir un gros catalogue d’un coup plutôt que par tranches de 400.
+/// Pages of 40 listings taken at each survey and per peer: enough to
+/// receive a large catalog at once rather than in slices of 400.
 const MAX_PAGES: u32 = 250;
 const MAX_PEERS: usize = 50;
 const MAX_PAGE_BYTES: usize = 32 * 1024 * 1024;
-/// Fils qui répondent en parallèle sur le serveur public. tiny_http n'a pas
-/// de délai d'écriture : un pair qui cesse de lire (fenêtre TCP fermée)
-/// bloque pour toujours le fil qui lui répond. Avec un seul fil, tout le
-/// serveur se figeait : plus de présences échangées, donc plus personne dans
-/// le Maillage ni dans le chat, alors que le DHT voyait toujours les pairs.
+/// Threads answering in parallel on the public server. tiny_http has no
+/// write timeout: a peer that stops reading (closed TCP window)
+/// blocks forever the thread answering it. With a single thread, the whole
+/// server froze: no more presence exchanged, so nobody left in
+/// the Mesh or in the chat, while the DHT still saw the peers.
 const SERVER_WORKERS: usize = 16;
-/// Demandes de pairs en attente au-delà desquelles on répond « occupé ».
+/// Pending peer requests beyond which we answer "busy".
 const SERVER_QUEUE: usize = 64;
 const PULL_EVERY: Duration = Duration::from_secs(10 * 60);
 const FIRST_PULL_AFTER: Duration = Duration::from_secs(90);
 
-/// Dernière requête reçue d'Internet sur le serveur de fiches (secondes).
+/// Last request received from the Internet on the listing server (seconds).
 static LAST_INBOUND: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 const INBOUND_FRESH: u64 = 30 * 60;
 
-/// Vrai si un pair d'Internet a joint ce PC depuis moins de 30 minutes :
-/// preuve directe que les ports sont ouverts.
+/// True if an Internet peer reached this PC less than 30 minutes ago:
+/// direct proof that the ports are open.
 pub fn inbound_recently() -> bool {
     let last = LAST_INBOUND.load(std::sync::atomic::Ordering::Relaxed);
     last > 0 && crate::import::text::now().saturating_sub(last) < INBOUND_FRESH
@@ -65,7 +65,7 @@ fn note_inbound(from: Option<&std::net::SocketAddr>) {
     }
 }
 
-/// Heure (secondes) du prochain relevé des catalogues des pairs.
+/// Time (seconds) of the next survey of the peers' catalogs.
 static NEXT_PULL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub fn next_pull() -> u64 {
@@ -79,24 +79,24 @@ fn plan_pull(after: Duration) {
     );
 }
 
-/// Autres services Veldra vus au rendez-vous (rempli par le nœud DHT).
+/// Other Veldra services seen at the rendezvous (filled by the DHT node).
 pub type PeerList = Arc<RwLock<Vec<SocketAddrV4>>>;
 
 #[derive(Serialize, Deserialize)]
 struct Page {
     #[serde(rename = "fiches")]
     listings: Vec<Listing>,
-    /// Curseur à redemander pour la suite.
+    /// Cursor to request again for the rest.
     next: i64,
     more: bool,
-    /// Tampons de preuve de travail des clés de la page (voir `quotas`).
-    /// Absent chez les versions d'avant : la clé a alors le petit quota.
+    /// Proof-of-work stamps of the page's keys (see `quotas`).
+    /// Absent from older versions: the key then gets the small quota.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[serde(rename = "cles")]
     keys: BTreeMap<String, u64>,
 }
 
-/// Page de compléments TMDB (voir `veldra_core::complement`).
+/// Page of TMDB complements (see `veldra_core::complement`).
 #[derive(Serialize, Deserialize)]
 struct ComplementPage {
     complements: Vec<Complement>,
@@ -104,7 +104,7 @@ struct ComplementPage {
     more: bool,
 }
 
-/// Page d'avis (`GET /v1/avis?apres=`), retraits compris.
+/// Page of reviews (`GET /v1/avis?apres=`), revocations included.
 #[derive(Serialize, Deserialize)]
 struct ReviewPage {
     #[serde(rename = "avis")]
@@ -113,8 +113,8 @@ struct ReviewPage {
     more: bool,
 }
 
-/// Démarre le serveur de fiches et la récupération chez les pairs. Renvoie
-/// l'adresse locale du serveur (à brancher derrière le port public).
+/// Starts the listing server and the retrieval from peers. Returns
+/// the local address of the server (to plug behind the public port).
 #[allow(clippy::too_many_arguments)]
 pub fn start(
     port: u16,
@@ -128,8 +128,8 @@ pub fn start(
     creator_mail: Arc<crate::creator_mail::CreatorMail>,
     shop: Arc<crate::shop::Shop>,
 ) -> Option<std::net::SocketAddr> {
-    // Le serveur n'écoute que sur ce PC : la porte d'entrée du port public
-    // (`quic::front`) et les flux Iroh lui passent les requêtes.
+    // The server only listens on this PC: the front door of the public port
+    // (`quic::front`) and the Iroh streams pass requests to it.
     let _ = port;
     let mut internal = None;
     match Server::http((Ipv4Addr::LOCALHOST, 0)) {
@@ -156,16 +156,16 @@ pub fn start(
                     .spawn(move || serve(server, c, s, p, m, u, mail, b));
             }
         }
-        Err(e) => eprintln!("serveur de fiches impossible : {e}"),
+        Err(e) => eprintln!("listing server unavailable : {e}"),
     }
     rt.spawn(pull_loop(catalogue, settings, peers, proposals, shop));
     internal
 }
 
-/// Une file bornée entre la réception et les fils : quand les pairs
-/// demandent plus vite qu'on ne répond, le surplus reçoit « occupé » tout de
-/// suite au lieu de garder sa connexion ouverte (des milliers s'empilaient
-/// jusqu'à épuiser les fichiers ouverts).
+/// A bounded queue between reception and the threads: when peers
+/// ask faster than we answer, the surplus gets "busy" right
+/// away instead of keeping its connection open (thousands piled up
+/// until open files ran out).
 type Queue = Arc<Mutex<std::sync::mpsc::Receiver<tiny_http::Request>>>;
 
 fn bounded(server: Server) -> Queue {
@@ -188,7 +188,7 @@ fn bounded(server: Server) -> Queue {
     Arc::new(Mutex::new(rx))
 }
 
-/// Prochaine demande de pair de la file bornée.
+/// Next peer request from the bounded queue.
 fn next_request(
     rx: &Mutex<std::sync::mpsc::Receiver<tiny_http::Request>>,
 ) -> Result<tiny_http::Request, ()> {
@@ -210,8 +210,8 @@ fn serve(
     creator_mail: Arc<crate::creator_mail::CreatorMail>,
     shop: Arc<crate::shop::Shop>,
 ) {
-    let json = Header::from_bytes("Content-Type", "application/json").expect("en-tête valide");
-    // Un relais se signale (anonymement) pour figurer dans le Maillage des autres.
+    let json = Header::from_bytes("Content-Type", "application/json").expect("valid header");
+    // A relay announces itself (anonymously) to appear in the others' Mesh.
     let own = crate::relay::active().then(|| crate::seen_relays::own_id(messaging.node_hex()));
     if let Some(id) = &own {
         crate::seen_relays::set_own(id.clone());
@@ -223,8 +223,8 @@ fn serve(
             _ => None,
         };
         note_inbound(direct.as_ref());
-        // Un relais venu relever nos fiches se signale par le même en-tête
-        // (lu seulement sur la route des fiches ; un seul relais par adresse).
+        // A relay that came to survey our listings announces itself through the same header
+        // (read only on the listings route; a single relay per address).
         if request.url().starts_with("/v1/fiches?") {
             let header = request
                 .headers()
@@ -370,16 +370,16 @@ async fn pull_loop(
     else {
         return;
     };
-    // Dernière date reçue de chaque pair, pour ne demander que la suite.
+    // Last date received from each peer, to ask only for what follows.
     let mut seen: HashMap<SocketAddrV4, (i64, i64, i64)> = HashMap::new();
     let daily = daily();
     plan_pull(FIRST_PULL_AFTER);
     crate::disk_sleep::pause(FIRST_PULL_AFTER).await;
     loop {
-        // Veille des disques : relevé seulement pendant les séances.
+        // Disk sleep: survey only during sessions.
         let busy = crate::disk_sleep::busy();
         if enabled(&settings) {
-            // Tampons de nos propres clés, avant d'en servir les fiches.
+            // Stamps of our own keys, before serving their listings.
             let own = catalogue.clone();
             let _ = tokio::task::spawn_blocking(move || crate::quotas::refresh_own(&own)).await;
             let list = usable(&peers);
@@ -391,7 +391,7 @@ async fn pull_loop(
                 let daily = daily.clone();
                 tasks.spawn(async move {
                     let last = pull(&client, &catalogue, &daily, peer, since).await;
-                    // Les compléments après les fiches qu'ils complètent.
+                    // Complements after the listings they complete.
                     let last_c = pull_complements(&client, &catalogue, peer, since_c).await;
                     let last_r = pull_reviews(&client, &catalogue, peer, since_r).await;
                     if let Ok(list) =
@@ -408,7 +408,7 @@ async fn pull_loop(
                 seen.insert(peer, last);
             }
             trim(&catalogue, &settings);
-            // Réputation des partageurs avec les avis reçus.
+            // Sharers' reputation with the received reviews.
             if let Ok(cat) = catalogue.lock() {
                 let _ = cat.refresh_reputation(crate::import::text::now());
             }
@@ -420,8 +420,8 @@ async fn pull_loop(
     }
 }
 
-/// Pairs qu'on peut joindre : adresses publiques, du réseau local, ou
-/// alias d'un pair joint par Iroh.
+/// Peers we can reach: public addresses, local network, or
+/// alias of a peer reached through Iroh.
 pub fn usable(peers: &PeerList) -> Vec<SocketAddrV4> {
     peers
         .read()
@@ -436,7 +436,7 @@ pub fn usable(peers: &PeerList) -> Vec<SocketAddrV4> {
         .collect()
 }
 
-/// Garde les fiches de pairs dans la place réservée par l'utilisateur.
+/// Keeps peer listings within the space reserved by the user.
 fn trim(catalogue: &Mutex<Catalogue>, settings: &RwLock<Settings>) {
     let Ok(limit_mb) = settings.read().map(|s| s.cache_limit_mb) else {
         return;
@@ -446,8 +446,8 @@ fn trim(catalogue: &Mutex<Catalogue>, settings: &RwLock<Settings>) {
     }
 }
 
-/// Récupère les compléments TMDB d'un pair (vérifiés, bornés, seulement
-/// pour des fiches connues) et renvoie le curseur où reprendre.
+/// Retrieves a peer's TMDB complements (verified, bounded, only
+/// for known listings) and returns the cursor to resume from.
 async fn pull_complements(
     client: &reqwest::Client,
     catalogue: &Mutex<Catalogue>,
@@ -456,7 +456,7 @@ async fn pull_complements(
 ) -> i64 {
     for _ in 0..MAX_PAGES {
         let url = format!("http://{peer}/v1/complements?apres={since}");
-        // Un pair d'une version plus ancienne répond 404 : rien à faire.
+        // A peer of an older version answers 404: nothing to do.
         let Ok(page) = fetch_json::<ComplementPage>(client, &url).await else {
             break;
         };
@@ -475,8 +475,8 @@ async fn pull_complements(
     since
 }
 
-/// Relève les avis d'un pair après ses fiches (un avis sur une fiche
-/// inconnue est ignoré).
+/// Surveys a peer's reviews after its listings (a review on an
+/// unknown listing is ignored).
 async fn pull_reviews(
     client: &reqwest::Client,
     catalogue: &Mutex<Catalogue>,
@@ -485,7 +485,7 @@ async fn pull_reviews(
 ) -> i64 {
     for _ in 0..MAX_PAGES {
         let url = format!("http://{peer}/v1/avis?apres={since}");
-        // Un pair d'une version plus ancienne répond 404 : rien à faire.
+        // A peer of an older version answers 404: nothing to do.
         let Ok(page) = fetch_json::<ReviewPage>(client, &url).await else {
             break;
         };
@@ -505,8 +505,8 @@ async fn pull_reviews(
     since
 }
 
-/// Récupère les fiches d'un pair et renvoie le curseur où reprendre.
-/// Chaque clé de publication est tenue à son quota (voir `quotas`).
+/// Retrieves a peer's listings and returns the cursor to resume from.
+/// Each publication key is held to its quota (see `quotas`).
 async fn pull(
     client: &reqwest::Client,
     catalogue: &Mutex<Catalogue>,
@@ -533,16 +533,16 @@ async fn pull(
     since
 }
 
-/// Quotas du jour par clé, communs au relevé et à la recherche chez les
-/// autres Veldra (voir `recherche`).
+/// Daily quotas per key, shared by the survey and the search among
+/// the other Veldra instances (see `peer_search`).
 pub(crate) fn daily() -> Arc<Daily> {
     static DAILY: std::sync::OnceLock<Arc<Daily>> = std::sync::OnceLock::new();
     DAILY.get_or_init(Default::default).clone()
 }
 
-/// Fait entrer au catalogue les fiches reçues d'un pair : signature vérifiée,
-/// fiches déjà connues ignorées, chaque clé tenue à son quota (voir
-/// `quotas`). Renvoie le nombre de fiches ajoutées.
+/// Brings the listings received from a peer into the catalog: signature verified,
+/// already known listings ignored, each key held to its quota (see
+/// `quotas`). Returns the number of listings added.
 pub(crate) fn admit(
     catalogue: &Mutex<Catalogue>,
     daily: &Daily,
@@ -550,8 +550,8 @@ pub(crate) fn admit(
     keys: &BTreeMap<String, u64>,
 ) -> Result<usize, ()> {
     if let Ok(cat) = catalogue.lock() {
-        // Seulement les tampons des clés reçues : un pair ne peut pas faire
-        // écrire des milliers de lignes avec une seule réponse.
+        // Only the stamps of the received keys: a peer cannot make
+        // thousands of rows be written with a single response.
         for (publisher, nonce) in keys {
             if listings.iter().any(|f| &f.body.publisher == publisher) {
                 let _ = cat.record_key_work(publisher, *nonce);
@@ -566,7 +566,7 @@ pub(crate) fn admit(
             || cat.contains(&listing.id()).unwrap_or(true);
         let publisher = &listing.body.publisher;
         if !known && daily.admits(&cat, publisher, now) {
-            // `insert` vérifie la signature et rejette toute fiche invalide.
+            // `insert` verifies the signature and rejects any invalid listing.
             if cat.insert(listing, ORIGIN).is_ok() {
                 daily.accepted(publisher, now);
                 crate::arrivals::new_listing();
@@ -577,7 +577,7 @@ pub(crate) fn admit(
     Ok(added)
 }
 
-/// Une page de fiches, avec l'identifiant de relais du pair s'il en est un.
+/// A page of listings, with the peer's relay identifier if it is one.
 async fn fetch_page(client: &reqwest::Client, url: &str) -> anyhow::Result<(Page, Option<String>)> {
     let mut request = client.get(url);
     if let Some(id) = crate::seen_relays::own() {
@@ -614,7 +614,7 @@ pub(crate) async fn fetch_json<T: serde::de::DeserializeOwned>(
 mod tests {
     use super::*;
 
-    /// Sert le catalogue `a` sur un port local, comme le ferait un pair.
+    /// Serves catalog `a` on a local port, as a peer would.
     fn serve_local(a: Arc<Mutex<Catalogue>>, rt: &tokio::runtime::Runtime) -> SocketAddrV4 {
         let server = Server::http("127.0.0.1:0").unwrap();
         let addr = match server.server_addr() {
@@ -662,14 +662,14 @@ mod tests {
         crate::testdata::seed(&a.lock().unwrap()).unwrap();
         let b = Mutex::new(Catalogue::in_memory().unwrap());
         let rt = runtime();
-        // Pas de `refresh_own` : la clé arrive sans preuve de travail.
+        // No `refresh_own`: the key arrives without proof of work.
         let addr = serve_local(a, &rt);
         let client = reqwest::Client::new();
         let daily = Daily::default();
         rt.block_on(pull(&client, &b, &daily, addr, 0));
         let n = b.lock().unwrap().since(0, 1000).unwrap().len() as u64;
         assert_eq!(n, crate::quotas::daily(0));
-        // Le lendemain, la clé reprend jusqu'à son quota total, pas au-delà.
+        // The next day, the key resumes up to its total quota, not beyond.
         let tomorrow = Daily::default();
         rt.block_on(pull(&client, &b, &tomorrow, addr, 0));
         let n = b.lock().unwrap().since(0, 1000).unwrap().len() as u64;
@@ -680,7 +680,7 @@ mod tests {
     fn peer_receives_listings_from_another() {
         let a = Arc::new(Mutex::new(Catalogue::in_memory().unwrap()));
         crate::testdata::seed(&a.lock().unwrap()).unwrap();
-        // Le pair calcule le tampon de sa clé et le joint à ses pages.
+        // The peer computes its key's stamp and attaches it to its pages.
         crate::quotas::refresh_own(&a);
         let b = Mutex::new(Catalogue::in_memory().unwrap());
         let rt = runtime();
@@ -692,7 +692,7 @@ mod tests {
         assert!(last > 0);
         let n = |c: &Catalogue| c.since(0, 1000).unwrap().len();
         assert_eq!(n(&b.lock().unwrap()), n(&a.lock().unwrap()));
-        // Deuxième passage : rien de nouveau, rien en double.
+        // Second pass: nothing new, nothing duplicated.
         assert_eq!(rt.block_on(pull(&client, &b, &daily, addr, last)), last);
         assert_eq!(n(&b.lock().unwrap()), n(&a.lock().unwrap()));
     }
@@ -707,7 +707,7 @@ mod tests {
         let rt = runtime();
         let addr = serve_local(a.clone(), &rt);
         let client = reqwest::Client::new();
-        // Un avis écrit chez A, sur une de ses fiches.
+        // A review written at A, on one of its listings.
         let author = veldra_core::Identity::generate();
         let now = crate::import::text::now();
         {
@@ -726,7 +726,7 @@ mod tests {
             .unwrap();
             assert_eq!(cat.insert_review(&review, now, true), Ok(true));
         }
-        // Sans la fiche, B ignore l'avis ; avec, il le garde.
+        // Without the listing, B ignores the review; with it, it keeps it.
         assert!(rt.block_on(pull_reviews(&client, &b, addr, 0)) > 0);
         assert!(b.lock().unwrap().reviews_since(0, 10).unwrap().is_empty());
         rt.block_on(pull(&client, &b, &Daily::default(), addr, 0));

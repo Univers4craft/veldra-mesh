@@ -1,7 +1,7 @@
-//! Outil « Créer un torrent » du bureau : fabrique le .torrent d'un fichier
-//! ou d'un dossier choisi par l'utilisateur, en tâche de fond, et le range
-//! dans `<téléchargements>/Torrents créés`. Une seule création à la fois.
-//! Le contenu reste sous la responsabilité de l'utilisateur.
+//! Desktop "Create a torrent" tool: builds the .torrent of a file
+//! or a folder chosen by the user, in the background, and stores it
+//! in `<downloads>/Torrents créés`. Only one creation at a time.
+//! The content remains the user's responsibility.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -54,7 +54,7 @@ impl Maker {
         }
     }
 
-    /// Lance la création ; refuse si une autre tourne déjà.
+    /// Starts the creation; refuses if another one is already running.
     pub fn start(
         &self,
         rt: &tokio::runtime::Handle,
@@ -127,7 +127,7 @@ fn is_tracker(url: &str) -> bool {
         && !url.chars().any(char::is_whitespace)
 }
 
-/// Nom de fichier sans caractère interdit sous Windows ni Linux.
+/// File name without characters forbidden on Windows or Linux.
 fn safe_file_name(name: &str) -> String {
     let clean: String = name
         .chars()
@@ -148,7 +148,7 @@ fn safe_file_name(name: &str) -> String {
     }
 }
 
-/// `nom.torrent`, ou `nom (2).torrent` s'il existe déjà.
+/// `name.torrent`, or `name (2).torrent` if it already exists.
 fn free_name(dir: &Path, base: &str) -> PathBuf {
     let first = dir.join(format!("{base}.torrent"));
     if !first.exists() {

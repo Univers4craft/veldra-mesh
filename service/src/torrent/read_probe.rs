@@ -1,6 +1,6 @@
-//! Essai de bout en bout de la lecture pendant le téléchargement : un PC
-//! qui partage, un PC qui télécharge lentement et lit la fin du fichier
-//! avant d'avoir le reste (le moteur fait venir ces morceaux en priorité).
+//! End-to-end trial of reading while downloading: one PC
+//! that shares, one PC that downloads slowly and reads the end of the file
+//! before having the rest (the engine brings these pieces in first).
 
 use std::path::Path;
 use std::sync::Arc;
@@ -51,7 +51,7 @@ fn reads_end_of_a_not_yet_received_video() {
     let port = seeder.session.listen_addr().unwrap().port();
 
     let rt = tokio::runtime::Runtime::new().unwrap();
-    // 1 Mio/s : le fichier entier prendrait 16 s.
+    // 1 MiB/s: the whole file would take 16 s.
     let leech = Engine::start_in(
         rt.handle().clone(),
         &settings(&root.join("l"), 1024),
@@ -84,7 +84,7 @@ fn reads_end_of_a_not_yet_received_video() {
         .unwrap();
     assert!(
         leech.read_file(&hash, exe.index, 0, None).is_err(),
-        "un .exe ne doit jamais être servi"
+        "an .exe must never be served"
     );
 
     let item = leech.list().into_iter().find(|t| t.id == hash).unwrap();
@@ -108,10 +108,10 @@ fn reads_end_of_a_not_yet_received_video() {
         .progress;
     assert!(
         progress < 0.9,
-        "la fin a été lue avant le reste ({progress})"
+        "the end was read before the rest ({progress})"
     );
     eprintln!(
-        "fin lue en {:?}, {:.0} % reçus",
+        "end read in {:?}, {:.0} % received",
         started.elapsed(),
         progress * 100.0
     );

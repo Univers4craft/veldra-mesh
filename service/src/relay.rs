@@ -1,19 +1,19 @@
-//! Côté serveur du relais (Réglages › Serveur de l'application).
+//! Server side of the relay (Settings › Server in the application).
 //!
-//! Un relais est ce même service, lancé sans fenêtre sur un serveur
-//! Debian/Ubuntu avec `VELDRA_RELAIS=1` : il garde les fiches du réseau et
-//! les ressert (serveur de fiches, DHT) quand les PC sont éteints. Il n'a
-//! aucune interface web : l'application le pilote par SSH, à travers le
-//! script `veldra-relais`, qui appelle ces sous-commandes :
+//! A relay is this same service, started without a window on a Debian/Ubuntu
+//! server with `VELDRA_RELAIS=1`: it keeps the network's listings and
+//! serves them again (listing server, DHT) when the PCs are off. It has no
+//! web interface: the application drives it over SSH, through the
+//! `veldra-relais` script, which calls these subcommands:
 //!
-//!   veldrad relais-etat <mode> <actif>  état complet en JSON
-//!   veldrad relais-config               réglages (JSON) lus sur l'entrée
-//!   veldrad relais-ports                ports à ouvrir (fiches, torrents, DHT)
-//!   veldrad relais-torznab <action>     Torznab du relais (voir `torznab`)
-//!   veldrad relais-seance               séance de la veille des disques
+//!   veldrad relais-etat <mode> <actif>  full state as JSON
+//!   veldrad relais-config               settings (JSON) read from stdin
+//!   veldrad relais-ports                ports to open (listings, torrents, DHT)
+//!   veldrad relais-torznab <action>     relay Torznab (see `torznab`)
+//!   veldrad relais-seance               disk sleep session
 //!
-//! Dans l'image Docker, il n'y a ni SSH ni systemd : le même état et les
-//! mêmes réglages passent par la connexion directe (`crate::direct`).
+//! In the Docker image, there is neither SSH nor systemd: the same state and
+//! settings go through the direct connection (`crate::direct`).
 
 use std::io::Read;
 
@@ -27,44 +27,44 @@ use veldra_core::{local_api, paths, release};
 
 use crate::torrent::disk;
 
-/// Vrai quand ce service tourne comme relais sur un serveur.
+/// True when this service runs as a relay on a server.
 pub fn active() -> bool {
     std::env::var_os("VELDRA_RELAIS").is_some()
 }
 
-/// Les réglages d'un relais que l'application peut changer.
+/// The settings of a relay that the application can change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RelayConfig {
-    /// Place gardée pour les fiches du réseau, en Mo.
+    /// Space kept for the network's listings, in MB.
     pub cache_limit_mb: u32,
-    /// Ko/s, 0 = illimité.
+    /// KB/s, 0 = unlimited.
     pub upload_limit_kib: u32,
-    /// Garder et relayer aussi les fiches de contenu X.
+    /// Also keep and relay listings of X content.
     pub keep_adult: bool,
     pub archive_org: bool,
     pub peers: bool,
-    /// « jour », « semaine » ou « mois ».
+    /// "day", "week" or "month".
     pub refresh: String,
-    /// Collections Archive.org et flux RSS (pas de dossier : rien à partager ici).
+    /// Archive.org collections and RSS feeds (no folder: nothing to share here).
     pub custom: Vec<CustomSource>,
     pub upnp: bool,
     #[serde(rename = "fiche_port")]
     pub listing_port: u16,
     pub torrent_port: u16,
     pub dht_port: u16,
-    /// Conteneur Docker seulement : dossiers partagés, pris parmi les
-    /// sous-dossiers de `VELDRA_PARTAGES`. Absent = partages inchangés.
+    /// Docker container only: shared folders, chosen among the
+    /// subfolders of `VELDRA_PARTAGES`. Absent = shares unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shares: Option<Vec<SharedFolder>>,
-    /// Veille des disques. Absente (application plus ancienne) = inchangée.
+    /// Disk sleep. Absent (older application) = unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(rename = "veille")]
     pub disk_sleep: Option<DiskSleep>,
-    /// Mises à jour du serveur. Absent (application plus ancienne) = inchangé.
+    /// Server updates. Absent (older application) = unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(rename = "maj")]
     pub update: Option<ServerUpdate>,
-    /// Ressources (petit NAS). Absent = inchangé.
+    /// Resources (small NAS). Absent = unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(rename = "ressources")]
     pub resources: Option<Resources>,
@@ -97,8 +97,8 @@ impl RelayConfig {
         }
     }
 
-    /// Applique ces réglages ; le reste du fichier ne bouge pas. Les
-    /// valeurs hors limites sont corrigées comme pour l'application.
+    /// Applies these settings; the rest of the file does not change. Values
+    /// outside the limits are corrected as for the application.
     pub fn apply_to(&self, mut s: Settings) -> Settings {
         s.cache_limit_mb = self.cache_limit_mb;
         s.upload_limit_kib = self.upload_limit_kib;
@@ -138,7 +138,7 @@ impl RelayConfig {
     }
 }
 
-/// Partages demandés, limités aux sous-dossiers directs de `root`.
+/// Requested shares, limited to the direct subfolders of `root`.
 fn shares_in(root: &std::path::Path, list: &[SharedFolder]) -> Vec<SharedFolder> {
     list.iter()
         .filter(|f| crate::direct::listen::inside(root, &f.path))
@@ -146,7 +146,7 @@ fn shares_in(root: &std::path::Path, list: &[SharedFolder]) -> Vec<SharedFolder>
         .collect()
 }
 
-/// Dossier proposé au partage (conteneur Docker).
+/// Folder offered for sharing (Docker container).
 #[derive(Serialize)]
 struct Folder {
     name: String,
@@ -156,12 +156,12 @@ struct Folder {
 #[derive(Serialize)]
 struct State {
     mode: String,
-    /// État systemd du service : « active », « inactive », « failed »…
+    /// systemd state of the service: "active", "inactive", "failed"...
     service: String,
     build: u64,
     commit: &'static str,
     platform: String,
-    /// Réponse de l'API du service (absente s'il est arrêté).
+    /// Response of the service API (absent if it is stopped).
     status: Option<local_api::NetStatus>,
     config: RelayConfig,
     #[serde(rename = "fiches")]
@@ -171,41 +171,41 @@ struct State {
     data_bytes: u64,
     disk_free: Option<u64>,
     disk_total: Option<u64>,
-    /// Plus grande place possible pour les fiches sur ce disque, en Mo.
+    /// Largest possible space for listings on this disk, in MB.
     cache_ceiling_mb: u32,
-    /// Conteneur Docker : sous-dossiers de `VELDRA_PARTAGES`.
+    /// Docker container: subfolders of `VELDRA_PARTAGES`.
     #[serde(skip_serializing_if = "Option::is_none")]
     folders: Option<Vec<Folder>>,
-    /// Torznab du relais (adresse, clé, réseau privé), pour brancher le
-    /// Prowlarr de l'utilisateur ; absent si le service est arrêté.
+    /// Relay Torznab (address, key, private network), to connect the
+    /// user's Prowlarr; absent if the service is stopped.
     torznab: Option<serde_json::Value>,
-    /// Veille des disques en cours (séances), absente si désactivée ou
-    /// si le service est arrêté.
+    /// Disk sleep in progress (sessions), absent if disabled or
+    /// if the service is stopped.
     #[serde(rename = "veille")]
     disk_sleep: Option<serde_json::Value>,
-    /// Mises à jour du serveur (version, dernière publiée, réglages),
-    /// absentes si le service est arrêté.
+    /// Server updates (version, latest published, settings),
+    /// absent if the service is stopped.
     #[serde(rename = "maj")]
     update: Option<serde_json::Value>,
-    /// Page web du serveur : port (absent si coupée) et compte reçu de
-    /// l'application (pseudo et date, jamais la clé).
+    /// Web page of the server: port (absent if off) and account received from
+    /// the application (nickname and date, never the key).
     page_web: Option<u16>,
     #[serde(rename = "compte_web")]
     web_account: Option<serde_json::Value>,
-    /// Accès de la page web : « public », « reseau » ou « tunnel » (absent
-    /// si coupée).
+    /// Access to the web page: "public", "reseau" or "tunnel" (absent
+    /// if off).
     #[serde(rename = "page_web_acces")]
     web_page_access: Option<&'static str>,
-    /// Empreinte du certificat HTTPS de la page publique.
+    /// Fingerprint of the HTTPS certificate of the public page.
     #[serde(rename = "page_web_empreinte")]
     web_page_fingerprint: Option<String>,
-    /// Ce relais sait allumer ou couper sa page web sur demande.
+    /// This relay can turn its web page on or off on request.
     #[serde(rename = "page_web_reglable")]
     web_page_adjustable: bool,
 }
 
-/// Actions Torznab que l'application peut demander au relais. Elles passent
-/// par l'API locale du service en marche (mêmes règles que sur un PC).
+/// Torznab actions that the application can request from the relay. They go
+/// through the local API of the running service (same rules as on a PC).
 fn torznab_call(action: &str) -> Result<serde_json::Value, String> {
     let (method, path, body): (&str, &str, Option<&[u8]>) = match action {
         "etat" => ("GET", "/v1/torznab", None),
@@ -219,7 +219,7 @@ fn torznab_call(action: &str) -> Result<serde_json::Value, String> {
     serde_json::from_slice(&raw).map_err(|_| "Réponse Torznab illisible.".to_owned())
 }
 
-/// Clé du serveur : ses fichiers d'identité, pour la sauvegarde.
+/// Server key: its identity files, for the backup.
 pub fn export_keys() -> veldra_core::server_key::ServerKeys {
     use base64::Engine;
     use veldra_core::server_key::{fingerprint, ServerKeys, FILES};
@@ -244,8 +244,8 @@ pub fn export_keys() -> veldra_core::server_key::ServerKeys {
     }
 }
 
-/// Remet les fichiers d'identité d'une sauvegarde (le service redémarre
-/// ensuite pour les prendre).
+/// Restores the identity files from a backup (the service then restarts
+/// to pick them up).
 pub fn import_keys(keys: veldra_core::server_key::ServerKeys) -> std::io::Result<()> {
     let keys = keys.checked().map_err(std::io::Error::other)?;
     let data = paths::data_dir();
@@ -255,15 +255,15 @@ pub fn import_keys(keys: veldra_core::server_key::ServerKeys) -> std::io::Result
         }
     }
     eprintln!(
-        "clé du serveur : sauvegarde restaurée ({})",
+        "server key: backup restored ({})",
         keys.fingerprint
     );
     Ok(())
 }
 
-/// Mises à jour du serveur que l'application peut demander : rechercher,
-/// installer la version prête, revenir à la précédente. Renvoie l'état des
-/// mises à jour du relais.
+/// Server updates that the application can request: search,
+/// install the ready version, go back to the previous one. Returns the state of the
+/// relay's updates.
 pub fn update_call(action: &str) -> Result<serde_json::Value, String> {
     let path = match action {
         "verifier" => "/v1/maj/verifier",
@@ -282,12 +282,12 @@ pub fn update_call(action: &str) -> Result<serde_json::Value, String> {
     serde_json::from_slice(&raw).map_err(|_| "Réponse illisible.".to_owned())
 }
 
-/// Torznab, pour la connexion directe d'un conteneur.
+/// Torznab, for the direct connection of a container.
 pub fn torznab_value(action: &str) -> Result<serde_json::Value, String> {
     torznab_call(action)
 }
 
-/// État complet, pour la connexion directe d'un conteneur.
+/// Full state, for the direct connection of a container.
 pub fn state_value(mode: &str, service: &str) -> serde_json::Value {
     serde_json::to_value(state(mode.into(), service.into())).unwrap_or_default()
 }
@@ -340,7 +340,7 @@ pub fn command(name: &str) -> std::io::Result<()> {
             std::io::stdin().take(64 * 1024).read_to_end(&mut raw)?;
             let page = serde_json::from_slice(&raw)
                 .map_err(|e| std::io::Error::other(format!("réglage illisible : {e}")))?;
-            // Lu par le script : « port accès » (pare-feu), ou « port coupee ».
+            // Read by the script: "port access" (firewall), or "port coupee".
             match crate::web_page::configure(page)? {
                 Some((port, access)) => println!("{port} {}", access.name()),
                 None => println!("{} coupee", crate::web_page::DEFAULT_PORT),
@@ -443,7 +443,7 @@ fn state(mode: String, service: String) -> State {
     }
 }
 
-/// Nombre de fiches (et de fiches reçues des autres), en lecture seule.
+/// Number of listings (and of listings received from others), read-only.
 pub(crate) fn count_listings(path: &std::path::Path) -> (u64, u64) {
     use rusqlite::{Connection, OpenFlags};
     let Ok(db) = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY) else {
@@ -488,7 +488,7 @@ mod tests {
         assert_eq!(next.network.listing_port, 50_000);
         assert!(
             next.sources.custom.is_empty(),
-            "pas de dossier sur un relais"
+            "no folder on a relay"
         );
     }
 

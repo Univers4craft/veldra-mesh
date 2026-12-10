@@ -1,6 +1,6 @@
-//! Côté application de la connexion directe : demandes signées au conteneur
-//! Docker (voir `crate::direct`). Le conteneur n'est joint que sur une
-//! adresse du réseau local ; le jeton ne quitte jamais ce PC.
+//! Application side of the direct connection: signed requests to the Docker
+//! container (see `crate::direct`). The container is only reached at an
+//! address of the local network; the token never leaves this PC.
 
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::time::Duration;
@@ -11,10 +11,10 @@ use super::Config;
 use crate::direct::{self, H_DATE, H_NONCE, H_SIGNATURE, PREFIX};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
-/// Taille maximale d'une réponse.
+/// Maximum size of a response.
 const MAX_REPLY: usize = 4 * 1024 * 1024;
 
-/// Adresse du conteneur, seulement si elle est sur le réseau local.
+/// Address of the container, only if it is on the local network.
 fn address(config: &Config) -> Result<SocketAddr, String> {
     let all: Vec<SocketAddr> = (config.host.as_str(), config.port)
         .to_socket_addrs()
@@ -30,7 +30,7 @@ fn address(config: &Config) -> Result<SocketAddr, String> {
         })
 }
 
-/// Une demande au conteneur ; renvoie le JSON de la réponse.
+/// A request to the container; returns the JSON of the response.
 pub fn call(
     rt: &tokio::runtime::Handle,
     config: &Config,
@@ -41,7 +41,7 @@ pub fn call(
     call_with(rt, config, &super::token(config)?, method, route, body)
 }
 
-/// Comme [`call`], avec un jeton donné (conteneur pas encore enregistré).
+/// Like [`call`], with a given token (container not yet registered).
 pub fn call_with_token(
     rt: &tokio::runtime::Handle,
     config: &Config,
@@ -162,9 +162,9 @@ mod tests {
         assert!(address(&config("2001:db8::1")).is_err());
     }
 
-    /// Essai réel contre un conteneur lancé à la main :
-    /// VELDRA_TEST_DIRECT=hôte:port VELDRA_TEST_JETON=… \
-    /// cargo test -p veldrad -- --ignored vrai_conteneur --nocapture
+    /// Real trial against a container started by hand:
+    /// VELDRA_TEST_DIRECT=host:port VELDRA_TEST_JETON=… \
+    /// cargo test -p veldrad -- --ignored real_container --nocapture
     #[test]
     #[ignore]
     fn real_container() {
@@ -176,13 +176,13 @@ mod tests {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let rt = runtime.handle();
         let state = call_with(rt, &c, &token, "GET", "etat", None).unwrap();
-        println!("état : {state}");
+        println!("state: {state}");
         assert_eq!(state["mode"], "docker");
         let app_log = call_with(rt, &c, &token, "GET", "journal", None).unwrap();
-        println!("journal : {}", app_log["text"]);
+        println!("log: {}", app_log["text"]);
         let wrong = "0".repeat(64);
         let err = call_with(rt, &c, &wrong, "GET", "etat", None).unwrap_err();
-        println!("mauvais jeton : {err}");
+        println!("wrong token: {err}");
         assert!(err.contains("Jeton invalide"), "{err}");
         let mut relay: crate::relay::RelayConfig =
             serde_json::from_value(state["config"].clone()).unwrap();
@@ -195,7 +195,7 @@ mod tests {
         }
         let body = serde_json::to_vec(&relay).unwrap();
         call_with(rt, &c, &token, "PUT", "config", Some(&body)).unwrap();
-        // Le conteneur redémarre le service : on attend qu'il réponde.
+        // The container restarts the service: we wait for it to answer.
         let mut after = None;
         for _ in 0..60 {
             std::thread::sleep(Duration::from_secs(2));
@@ -206,8 +206,8 @@ mod tests {
                 }
             }
         }
-        let after = after.expect("le conteneur n'est pas revenu");
-        println!("après : {}", after["config"]);
+        let after = after.expect("the container did not come back");
+        println!("after: {}", after["config"]);
         assert_eq!(after["config"]["cache_limit_mb"], 2048);
     }
 }

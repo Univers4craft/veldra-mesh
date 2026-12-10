@@ -1,7 +1,7 @@
-//! Vidéos rendues lisibles : quand le lecteur intégré ou la télé ne sait
-//! pas lire un fichier (MKV, AVI, HEVC, son DTS…), Veldra en prépare une
-//! copie MP4 (H.264 + AAC) avec FFmpeg, gardée dans un cache. Le fichier
-//! téléchargé n'est jamais modifié.
+//! Videos made playable: when the built-in player or the TV cannot
+//! play a file (MKV, AVI, HEVC, DTS sound…), Veldra prepares an
+//! MP4 copy (H.264 + AAC) with FFmpeg, kept in a cache. The downloaded
+//! file is never modified.
 
 pub mod convert;
 pub mod install;
@@ -22,7 +22,7 @@ use crate::api::Reply;
 use crate::torrent::Engine;
 use probe::Plan;
 
-/// Copies gardées au plus (les plus anciennes partent).
+/// Copies kept at most (the oldest go).
 const KEEP: usize = 4;
 
 #[derive(Debug, Clone, Default)]
@@ -48,7 +48,7 @@ fn key(id: &str, index: usize, lang: &str) -> String {
     format!("{}-{index}-{lang}", id.to_ascii_lowercase())
 }
 
-/// Langue du son : deux lettres minuscules, sinon aucune préférence.
+/// Audio language: two lowercase letters, otherwise no preference.
 pub fn clean_lang(lang: &str) -> &str {
     if lang.len() == 2 && lang.bytes().all(|b| b.is_ascii_lowercase()) {
         lang
@@ -57,10 +57,10 @@ pub fn clean_lang(lang: &str) -> &str {
     }
 }
 
-/// Copie lisible déjà prête.
+/// Playable copy already ready.
 pub fn ready(id: &str, index: usize, lang: &str) -> Option<PathBuf> {
-    // L'empreinte vient de l'adresse demandée : jamais de « ..\ » (Windows)
-    // ni d'autre caractère qui sortirait du dossier des copies.
+    // The fingerprint comes from the requested address: never "..\" (Windows)
+    // nor any other character that would leave the copies folder.
     if !(id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())) {
         return None;
     }
@@ -70,8 +70,8 @@ pub fn ready(id: &str, index: usize, lang: &str) -> Option<PathBuf> {
 
 #[derive(Debug, Serialize)]
 pub struct Status {
-    /// « direct », « pret », « en_cours », « a_faire », « pas_fini »,
-    /// « sans_ffmpeg » ou « erreur ».
+    /// "direct", "pret", "en_cours", "a_faire", "pas_fini",
+    /// "sans_ffmpeg" or "erreur".
     pub state: &'static str,
     pub plan: Option<Plan>,
     pub progress: f64,
@@ -126,7 +126,7 @@ pub fn status(engine: &Engine, id: &str, index: usize, lang: &str) -> anyhow::Re
     Ok(s)
 }
 
-/// Lance la préparation de la copie lisible (en tâche de fond).
+/// Starts the preparation of the playable copy (in the background).
 pub fn start(engine: &Engine, id: &str, index: usize, lang: &str) -> anyhow::Result<()> {
     let lang = clean_lang(lang).to_owned();
     let k = key(id, index, &lang);
@@ -180,7 +180,7 @@ pub fn start(engine: &Engine, id: &str, index: usize, lang: &str) -> anyhow::Res
     Ok(())
 }
 
-/// Garde les `KEEP - 1` copies les plus récentes avant d'en faire une.
+/// Keeps the `KEEP - 1` most recent copies before making one.
 fn trim(dir: &std::path::Path) {
     let mut files: Vec<_> = std::fs::read_dir(dir)
         .into_iter()
@@ -195,8 +195,8 @@ fn trim(dir: &std::path::Path) {
     }
 }
 
-/// `/v1/lisible/<empreinte>/<n>?langue=fr` (état, POST pour lancer) et
-/// `/v1/ffmpeg` (état, POST pour installer).
+/// `/v1/lisible/<empreinte>/<n>?langue=fr` (state, POST to start) and
+/// `/v1/ffmpeg` (state, POST to install).
 pub fn route(engine: &Engine, rt: &tokio::runtime::Handle, request: &mut Request) -> Option<Reply> {
     let url = request.url().to_owned();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));

@@ -1,7 +1,7 @@
-//! Installation d'une version reçue : les nouveaux fichiers remplacent ceux
-//! du dossier d'installation (à côté de `veldrad`). L'ancien fichier est
-//! d'abord renommé (`.ancien`), ce que Windows autorise même pour un
-//! programme en cours d'exécution, puis le nouveau prend sa place.
+//! Installation of a received version: the new files replace those
+//! of the install folder (next to `veldrad`). The old file is
+//! first renamed (`.ancien`), which Windows allows even for a
+//! running program, then the new one takes its place.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,21 +12,21 @@ use super::store::Store;
 
 const OLD: &str = "ancien";
 const NEW: &str = "nouveau";
-/// Serveur : la version d'avant, gardée pour « Revenir à la version
-/// précédente » (et le retour automatique du conteneur Docker).
+/// Server: the previous version, kept for "Revert to the previous
+/// version" (and the automatic rollback of the Docker container).
 pub const PREVIOUS: &str = "precedent";
-/// Conteneur Docker : version qui ne démarrait pas, mise de côté par le
-/// lanceur.
+/// Docker container: version that did not start, set aside by the
+/// launcher.
 pub const REFUSED: &str = "refusee";
 
-/// Dossier d'installation, ou `None` quand ce PC ne doit pas se mettre à
-/// jour seul : version compilée à la main (dossier `target` de cargo), ou
-/// installée par un paquet du système (.deb, .rpm, AppImage) dans un dossier
-/// que l'utilisateur ne peut pas modifier.
+/// Install folder, or `None` when this PC must not update
+/// by itself: version built by hand (cargo `target` folder), or
+/// installed by a system package (.deb, .rpm, AppImage) in a folder
+/// the user cannot modify.
 pub fn install_dir() -> Option<PathBuf> {
-    // Conteneur Docker : les binaires de l'image appartiennent à root ; les
-    // versions reçues vont sur le volume des données (voir
-    // outils/docker/veldra-docker.sh, qui lance la plus récente des deux).
+    // Docker container: the image binaries belong to root; the
+    // received versions go on the data volume (see
+    // outils/docker/veldra-docker.sh, which launches the most recent of the two).
     if let Some(dir) = std::env::var_os("VELDRA_INSTALL_DIR").map(PathBuf::from) {
         let _ = fs::create_dir_all(&dir);
         return (dir.is_absolute() && writable(&dir)).then_some(dir);
@@ -45,7 +45,7 @@ fn writable(dir: &Path) -> bool {
 }
 
 pub fn install(store: &Store, package: &Package, dir: &Path) -> std::io::Result<()> {
-    // Tout est préparé avant de toucher à quoi que ce soit.
+    // Everything is prepared before touching anything.
     for f in &package.files {
         let source = store
             .file(&f.sha256)
@@ -70,8 +70,8 @@ pub fn install(store: &Store, package: &Package, dir: &Path) -> std::io::Result<
     Ok(())
 }
 
-/// Serveur : garde une copie du programme en cours (`veldrad.precedent`)
-/// avant d'installer une nouvelle version.
+/// Server: keeps a copy of the running program (`veldrad.precedent`)
+/// before installing a new version.
 pub fn keep_previous(dir: &Path) -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
     let target = with_suffix(&dir.join(service_name()), PREVIOUS);
@@ -81,8 +81,8 @@ pub fn keep_previous(dir: &Path) -> std::io::Result<()> {
     fs::rename(staged, target)
 }
 
-/// Serveur : remet la version précédente à la place de la version en cours.
-/// Renvoie faux s'il n'y en a pas.
+/// Server: puts the previous version back in place of the running one.
+/// Returns false if there is none.
 pub fn restore_previous(dir: &Path) -> std::io::Result<bool> {
     let target = dir.join(service_name());
     let previous = with_suffix(&target, PREVIOUS);
@@ -98,13 +98,13 @@ pub fn restore_previous(dir: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
-/// Une version précédente est gardée.
+/// A previous version is kept.
 pub fn has_previous(dir: &Path) -> bool {
     with_suffix(&dir.join(service_name()), PREVIOUS).exists()
 }
 
-/// Conteneur Docker : numéro de la version mise de côté par le lanceur parce
-/// qu'elle ne démarrait pas (le fichier est retiré après lecture).
+/// Docker container: number of the version set aside by the launcher because
+/// it did not start (the file is removed after reading).
 pub fn take_refused(dir: &Path) -> Option<u64> {
     let path = with_suffix(&dir.join(service_name()), REFUSED);
     if !path.exists() {
@@ -124,12 +124,12 @@ fn service_name() -> String {
     format!("veldrad{}", std::env::consts::EXE_SUFFIX)
 }
 
-/// macOS : les binaires remplacés ne correspondent plus au sceau de
-/// l'application (« Veldra Mesh.app »). Elle est donc signée à nouveau, sans
-/// identité (signature « ad hoc », comme à la compilation), avec l'outil
-/// `codesign` fourni avec macOS. Les anciens binaires sont retirés d'abord :
-/// codesign refuse des fichiers en trop dans Contents/MacOS. Les processus
-/// en cours gardent leur copie ouverte jusqu'au redémarrage.
+/// macOS: the replaced binaries no longer match the seal of
+/// the application ("Veldra Mesh.app"). It is therefore signed again, without
+/// identity ("ad hoc" signature, as at build time), with the
+/// `codesign` tool shipped with macOS. The old binaries are removed first:
+/// codesign refuses extra files in Contents/MacOS. The running
+/// processes keep their copy open until restart.
 #[cfg(target_os = "macos")]
 fn reseal(dir: &Path) {
     let Some(bundle) = dir
@@ -171,7 +171,7 @@ fn restore(target: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Au démarrage : les fichiers laissés par la mise à jour précédente.
+/// At startup: the files left by the previous update.
 pub fn cleanup(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;

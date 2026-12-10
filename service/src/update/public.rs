@@ -1,4 +1,4 @@
-//! Partie publique : ce que les autres Veldra peuvent demander à ce PC.
+//! Public part: what the other Veldra instances can request from this PC.
 
 use std::sync::Arc;
 
@@ -7,7 +7,7 @@ use veldra_core::release::is_sha256;
 
 use super::Updater;
 
-/// Répond aux routes `/v1/maj…` ; rend la requête si elle n'en est pas une.
+/// Answers the `/v1/maj…` routes; returns the request if it is not one of them.
 pub fn handle(updater: &Arc<Updater>, request: Request) -> Option<Request> {
     let url = request.url().to_owned();
     if url == "/v1/maj" {
@@ -24,7 +24,7 @@ pub fn handle(updater: &Arc<Updater>, request: Request) -> Option<Request> {
     let Some(sha) = url.strip_prefix("/v1/maj/fichier/") else {
         return Some(request);
     };
-    // Seuls les fichiers de la version connue sont servis.
+    // Only the files of the known version are served.
     let listed = updater.release().is_some_and(|r| {
         r.body
             .packages
@@ -35,7 +35,7 @@ pub fn handle(updater: &Arc<Updater>, request: Request) -> Option<Request> {
         .then(|| updater.file(sha))
         .flatten()
         .and_then(|p| std::fs::File::open(p).ok());
-    // Un gros fichier ne bloque pas les autres demandes.
+    // A large file does not block the other requests.
     std::thread::spawn(move || {
         let _ = match file {
             Some(f) => request.respond(Response::from_file(f)),
@@ -46,5 +46,5 @@ pub fn handle(updater: &Arc<Updater>, request: Request) -> Option<Request> {
 }
 
 fn json() -> Header {
-    Header::from_bytes("Content-Type", "application/json").expect("en-tête valide")
+    Header::from_bytes("Content-Type", "application/json").expect("valid header")
 }

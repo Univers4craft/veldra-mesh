@@ -1,6 +1,6 @@
-//! Livres : Google Books (résumés et couvertures des éditions françaises),
-//! puis Open Library (sans clé), puis Wikipédia par Wikidata pour le
-//! résumé des œuvres connues (classiques surtout).
+//! Books: Google Books (summaries and covers of French editions),
+//! then Open Library (no key), then Wikipedia via Wikidata for the
+//! summary of well-known works (mostly classics).
 
 use serde_json::Value;
 
@@ -11,7 +11,7 @@ use super::{clean, google_books, similarity, words, Client, Info};
 
 const LITERARY: Kind = Kind {
     source: "wikidata",
-    // Œuvre littéraire, livre, roman, œuvre écrite, nouvelle, poème, essai.
+    // Literary work, book, novel, written work, short story, poem, essay.
     classes: &[
         "Q7725634",
         "Q571",
@@ -49,10 +49,10 @@ const LITERARY: Kind = Kind {
 
 const SEARCH: &str = "https://openlibrary.org/search.json";
 const COVERS: &str = "https://covers.openlibrary.org/b/id";
-/// Open Library demande de rester raisonnable : une requête par seconde.
+/// Open Library asks to stay reasonable: one request per second.
 pub static PACE: Pace = Pace::new(1000);
 
-/// Titre à chercher pour un nom de fichier de livre.
+/// Title to search for from a book file name.
 pub fn query(raw: &str) -> String {
     clean(&book_name(&archive_name(raw))).title
 }
@@ -75,7 +75,7 @@ pub async fn lookup(
         chain.add(open_library(client, &title).await, true);
     }
     if !chain.done() && wikidata::PACE.open() {
-        // Sous le titre officiel trouvé, sinon sous le nom du fichier.
+        // Under the official title found, otherwise under the file name.
         let names: Vec<String> = chain
             .title()
             .map(str::to_owned)
@@ -105,7 +105,7 @@ async fn open_library(client: &Client, title: &str) -> anyhow::Result<Option<Inf
     let Some(mut info) = json.and_then(|json| best(&json, title)) else {
         return Ok(None);
     };
-    // Le résumé est sur la page de l'œuvre.
+    // The summary is on the work's page.
     PACE.wait().await;
     if let Ok(work) = client
         .json(
@@ -123,8 +123,8 @@ async fn open_library(client: &Client, title: &str) -> anyhow::Result<Option<Inf
     Ok(Some(info))
 }
 
-/// Identifiant Archive.org d'un livre audio (« trois_mousquetaires_0810_librivox ») :
-/// des mots séparés par des « _ », un numéro et la mention LibriVox.
+/// Archive.org identifier of an audio book ("trois_mousquetaires_0810_librivox"):
+/// words separated by "_", a number and the LibriVox mention.
 fn archive_name(raw: &str) -> String {
     if raw.contains(' ') || !raw.contains('_') {
         return raw.to_owned();
@@ -139,8 +139,8 @@ fn archive_name(raw: &str) -> String {
         .join(" ")
 }
 
-/// Nom de fichier d'un livre sans ce qui gêne la recherche : site de
-/// diffusion, extension, groupe (« -G11DF3 »), mentions entre parenthèses.
+/// Book file name without what hinders the search: distribution
+/// site, extension, group ("-G11DF3"), mentions in parentheses.
 fn book_name(raw: &str) -> String {
     let mut s = raw.replace("&amp;", "&").replace('_', " ");
     if let Some(rest) = s.trim_start().strip_prefix('[') {
@@ -177,8 +177,8 @@ fn book_name(raw: &str) -> String {
     gutenberg(&s.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
-/// Titres du Projet Gutenberg : « Account Of Egypt, An -- Volume 1 »,
-/// « Jill the reckless / by P. G. Wodehouse », « Siddhartha 8-bit text ».
+/// Project Gutenberg titles: "Account Of Egypt, An -- Volume 1",
+/// "Jill the reckless / by P. G. Wodehouse", "Siddhartha 8-bit text".
 fn gutenberg(title: &str) -> String {
     let mut t = title.replace("8-bit text", "");
     for cut in [" -- ", " / ", "; "] {
@@ -195,10 +195,10 @@ fn gutenberg(title: &str) -> String {
     t.to_owned()
 }
 
-/// Le livre trouvé correspond au nom : même titre, ou titre et auteur tous
-/// deux présents dans le nom (« Psychopompe - Amélie Nothomb »). Les tomes
-/// s'écrivent de plusieurs façons (« T01 », « Tome 1 », « Vol. 1 ») : on les
-/// ramène tous au simple numéro avant de comparer.
+/// The book found matches the name: same title, or title and author both
+/// present in the name ("Psychopompe - Amélie Nothomb"). Volumes
+/// are written in several ways ("T01", "Tome 1", "Vol. 1"): we
+/// reduce them all to the plain number before comparing.
 pub fn matches(query: &str, found: &str, authors: &[&str]) -> bool {
     let (query, found) = (tomes(query), tomes(found));
     if similarity(&query, &found) >= 0.7 {
@@ -212,7 +212,7 @@ pub fn matches(query: &str, found: &str, authors: &[&str]) -> bool {
     within(&found) && authors.iter().any(|a| words(a).len() >= 2 && within(a))
 }
 
-/// « Blacksad T01 », « Blacksad - Tome 1 », « Blacksad Vol. 01 » → « Blacksad 1 ».
+/// "Blacksad T01", "Blacksad - Tome 1", "Blacksad Vol. 01" → "Blacksad 1".
 fn tomes(text: &str) -> String {
     let mut out = Vec::new();
     for word in text.split_whitespace() {
@@ -368,7 +368,7 @@ mod tests {
         .title;
         assert_eq!(name, "Psychopompe - Amélie Nothomb");
         assert_eq!(best(&json, &name).unwrap().id.1, "/works/OL9W");
-        // Titre seul présent, sans l'auteur : refusé.
+        // Title alone present, without the author: refused.
         assert!(best(&json, "Psychopompe et autres textes de Durand").is_none());
         assert_eq!(
             book_name("[ Torrent911.ms ] Bonnes postures (2022)_ePub"),

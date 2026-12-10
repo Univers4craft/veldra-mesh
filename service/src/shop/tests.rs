@@ -1,5 +1,5 @@
-//! Essais de bout en bout : publication chez A, relevé et installation
-//! chez B par le serveur public, mise à jour automatique, désinstallation.
+//! End-to-end trials: publication at A, collection and installation
+//! at B through the public server, automatic update, uninstallation.
 
 use std::net::SocketAddrV4;
 use std::sync::{Arc, RwLock};
@@ -48,7 +48,7 @@ fn image(id: Option<&str>, bytes: &[u8]) -> Value {
     })
 }
 
-/// Serveur public de A, comme celui des pairs.
+/// A's public server, like the peers' one.
 fn serve(a: Arc<Shop>) -> SocketAddrV4 {
     let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
     let addr = match server.server_addr() {
@@ -88,7 +88,7 @@ fn publication_pickup_install_and_update() {
     let v1 = publish(&a, image(None, &png(1))).unwrap();
     let id = v1.body.id.clone();
     assert!(v1.verify());
-    // L'auteur a son fond installé, servi avec son type.
+    // The author has their wallpaper installed, served with its type.
     assert_eq!(a.file(&id).unwrap(), ("image/png".to_owned(), png(1)));
 
     let addr = serve(a.clone());
@@ -107,10 +107,10 @@ fn publication_pickup_install_and_update() {
     assert_eq!(b.file(&id).unwrap().1, png(1));
     assert_eq!(b.installed().len(), 1);
 
-    // Personne d'autre ne peut publier sous cet identifiant.
+    // Nobody else can publish under this identifier.
     assert!(publish(&b, image(Some(&id), &png(9))).is_err());
 
-    // Nouvelle version : relevée, puis installée toute seule (mode auto).
+    // New version: collected, then installed by itself (auto mode).
     let v2 = publish(&a, image(Some(&id), &png(2))).unwrap();
     assert_eq!(v2.body.version, 2);
     rt.block_on(b.pull_peer(&client, addr));
@@ -119,7 +119,7 @@ fn publication_pickup_install_and_update() {
     wait_for(&b, "installe");
     assert_eq!(state(&b).1, Some(2));
     assert_eq!(b.file(&id).unwrap().1, png(2));
-    // L'ancien paquet n'est plus gardé.
+    // The old package is no longer kept.
     assert!(!b.has_package(&v1.body.package_sha256));
 
     b.hide(&id, true).unwrap();
@@ -128,7 +128,7 @@ fn publication_pickup_install_and_update() {
     assert!(b.file(&id).is_none());
     assert!(b.installed().is_empty());
     assert!(!b.has_package(&v2.body.package_sha256));
-    // Chez l'auteur, le paquet reste après la désinstallation.
+    // At the author's, the package stays after the uninstallation.
     a.uninstall(&id).unwrap();
     assert!(a.file(&id).is_some());
 }
@@ -156,7 +156,7 @@ fn packages_refused_and_scene() {
         installed[0]["scene_json"],
         String::from_utf8_lossy(scene).as_ref()
     );
-    // Un logiciel sans moteur torrent ne peut pas être publié ici.
+    // Software without a torrent engine cannot be published here.
     let soft = json!({
         "form": "logiciel", "name": "Outil", "preview_b64": b64(JPEG),
         "path": std::env::temp_dir(), "platforms": ["linux"],
@@ -218,13 +218,13 @@ fn plugins_published_installed_and_served() {
     let id = v1.body.id.clone();
     assert_eq!(v1.body.software_version, "1.0.0");
     assert_eq!(v1.body.permissions, vec!["storage".to_owned()]);
-    // Un plugin n'est ni un fond ni un logiciel.
+    // A plugin is neither a wallpaper nor software.
     assert!(a.list(None, "").is_empty());
     assert!(a.installed().is_empty());
     assert_eq!(a.plugins().len(), 1);
-    // Un fond ne devient pas un plugin.
+    // A wallpaper does not become a plugin.
     assert!(publish(&a, image(Some(&id), &png(1))).is_err());
-    // Une archive sans manifeste est refusée.
+    // An archive without a manifest is refused.
     let bare = veldra_core::shop::zip::write(&[("index.html", b"x")], false);
     assert!(publish(&a, plugin(None, &bare)).is_err());
 
@@ -245,7 +245,7 @@ fn plugins_published_installed_and_served() {
     assert!(b.plugin_file(&id, "../articles.json").is_none());
     assert!(b.plugin_file(&id, "manifest.json").is_some());
 
-    // Un plugin se met à jour à la main par défaut.
+    // A plugin updates by hand by default.
     let view = &b.list(Some(veldra_core::shop::Form::Plugin), "")[0];
     assert_eq!(view["auto"], false);
     assert_eq!(view["installed_permissions"], json!(["storage"]));
@@ -256,12 +256,12 @@ fn plugins_published_installed_and_served() {
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(plugin_state(&b), ("maj".to_owned(), Some(1)));
     assert_eq!(b.plugin_file(&id, "js/app.js").unwrap().1, b"1.0.0");
-    // Mode automatique choisi, mêmes permissions : installée seule.
+    // Automatic mode chosen, same permissions: installed by itself.
     b.set_auto(&id, true).unwrap();
     b.after_pull();
     wait_plugin(&b, "installe");
     assert_eq!(b.plugin_file(&id, "js/app.js").unwrap().1, b"1.1.0");
-    // Une permission de plus : la mise à jour attend l'utilisateur.
+    // One more permission: the update waits for the user.
     publish(
         &a,
         plugin(Some(&id), &plugin_zip("2.0.0", r#""storage","internet""#)),
@@ -294,13 +294,13 @@ fn plugin_on_trial() {
     let id = super::plugins::TEST_ID;
     assert_eq!(a.plugins().len(), 1);
     assert_eq!(a.plugin_file(id, "js/app.js").unwrap().1, b"0.1.0");
-    // Rien n'est publié.
+    // Nothing is published.
     assert!(a.list(Some(veldra_core::shop::Form::Plugin), "").is_empty());
     a.remove_test();
     assert!(a.plugins().is_empty());
 }
 
-/// Liste de retrait signée par une clé de publication d'essai.
+/// Revocation list signed by a trial publication key.
 fn revocations(b: &Shop, key: &Identity, number: u64, id: &str, versions: Vec<u32>) -> Vec<u8> {
     use veldra_core::shop::revocation::{RevocationsBody, Revoked};
     b.test_release_keys
@@ -335,9 +335,9 @@ fn plugin_that_can_exfiltrate_data_is_never_automatic() {
     wait_plugin(&b, "installe");
     let view = &b.list(Some(veldra_core::shop::Form::Plugin), "")[0];
     assert_eq!(view["auto_locked"], true);
-    // Le mode automatique est refusé, même demandé.
+    // Automatic mode is refused, even when requested.
     assert!(b.set_auto(&id, true).is_err());
-    // Même s'il avait été mis à la main dans le fichier.
+    // Even if it had been set by hand in the file.
     b.store().installed.get_mut(&id).unwrap().auto = true;
     b.store().installed.get_mut(&id).unwrap().auto_chosen = true;
     publish(&a, plugin(Some(&id), &plugin_zip("1.0.1", perms))).unwrap();
@@ -345,7 +345,7 @@ fn plugin_that_can_exfiltrate_data_is_never_automatic() {
     b.after_pull();
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(plugin_state(&b), ("maj".to_owned(), Some(1)));
-    // La mise à jour en attente n'est signalée qu'une fois.
+    // The pending update is reported only once.
     assert_eq!(b.store().installed[&id].update_reported, 2);
 }
 
@@ -363,7 +363,7 @@ fn plugin_removed_from_all_veldras() {
     wait_plugin(&b, "installe");
     assert_eq!(b.plugins().len(), 1);
 
-    // Une liste signée par une clé inconnue est ignorée.
+    // A list signed by an unknown key is ignored.
     let stranger = Identity::generate();
     let forged = {
         use veldra_core::shop::revocation::{RevocationsBody, Revoked};
@@ -384,7 +384,7 @@ fn plugin_removed_from_all_veldras() {
     assert!(!b.receive_revocations(&forged));
     assert_eq!(b.plugins().len(), 1);
 
-    // La version 1 est retirée : le plugin ne s'ouvre plus chez B.
+    // Version 1 is revoked: the plugin no longer opens at B.
     let key = Identity::generate();
     let list = revocations(&b, &key, 2, &id, vec![1]);
     assert!(b.receive_revocations(&list));
@@ -393,11 +393,11 @@ fn plugin_removed_from_all_veldras() {
     let view = &b.list(Some(veldra_core::shop::Form::Plugin), "")[0];
     assert_eq!(view["revoked"], "envoie le catalogue ailleurs");
     assert!(b.install(&id).is_err());
-    // Une liste plus ancienne ne revient pas en arrière.
+    // An older list does not roll back.
     let older = revocations(&b, &key, 1, &"f".repeat(32), vec![]);
     assert!(!b.receive_revocations(&older));
 
-    // A relaie la liste de B à un autre Veldra (de pair en pair).
+    // A relays B's list to another Veldra (peer to peer).
     let addr_b = serve(b.clone());
     let c = shop(&rt, Arc::new(RwLock::new(vec![addr_b])));
     c.test_release_keys
@@ -408,15 +408,15 @@ fn plugin_removed_from_all_veldras() {
     assert!(c.store().revoked(&id, 1).is_some());
     assert!(c.store().revoked(&id, 2).is_none());
 
-    // Une version corrigée (2) s'installe et s'ouvre de nouveau.
+    // A fixed version (2) installs and opens again.
     publish(&a, plugin(Some(&id), &plugin_zip("1.0.1", r#""storage""#))).unwrap();
     rt.block_on(b.pull_peer(&client, addr));
     b.install(&id).unwrap();
     wait_plugin(&b, "installe");
     assert_eq!(b.plugins().len(), 1);
 
-    // Gardée sur le disque, vérifiée à la réouverture (clé du logiciel :
-    // ici aucune ne correspond, la liste d'essai n'est donc pas reprise).
+    // Kept on disk, verified on reopening (software key:
+    // here none matches, so the trial list is not picked up).
     b.save(false);
     assert!(b.dir.join("retraits.json").is_file());
     let again = super::store::Store::open(&b.dir, String::new());
@@ -437,7 +437,7 @@ fn old_plugins_go_back_to_manual() {
     }
     a.save(true);
     let again = super::store::Store::open(&a.dir, String::new());
-    // Le plugin repasse en manuel, le fond reste automatique.
+    // The plugin goes back to manual, the wallpaper stays automatic.
     assert!(!again.installed[&p.body.id].auto);
     assert!(again.installed[&w.body.id].auto);
 }

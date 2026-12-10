@@ -1,7 +1,7 @@
-//! Archive.org (Internet Archive) : films, séries, concerts, livres et livres
-//! audio du domaine public ou sous licence libre. Chaque œuvre y a un torrent
-//! officiel, seedé par Archive.org lui-même : les fiches créées ici se
-//! téléchargent donc pour de vrai.
+//! Archive.org (Internet Archive): movies, series, concerts, books and audio
+//! books in the public domain or under a free licence. Each work has an official
+//! torrent there, seeded by Archive.org itself: the listings created here
+//! therefore really download.
 
 use std::collections::BTreeMap;
 
@@ -30,7 +30,7 @@ const TRACKERS: [&str; 2] = [
     "http://bt2.archive.org:6969/announce",
 ];
 
-/// Une collection d'Archive.org à importer.
+/// An Archive.org collection to import.
 pub struct Collection {
     pub id: String,
     pub category: Category,
@@ -50,13 +50,13 @@ impl Collection {
         }
     }
 
-    /// Collection ajoutée par l'utilisateur dans les réglages.
+    /// Collection added by the user in the settings.
     pub fn custom(id: &str, category: Category) -> Self {
         Self::new(id, category, &[], 0, 200)
     }
 }
 
-/// Collections importées quand la source « Archive.org » est active.
+/// Collections imported when the "Archive.org" source is active.
 pub fn builtin() -> Vec<Collection> {
     vec![
         Collection::new("feature_films", Category::Film, &[], 100_000_000, 300),
@@ -188,7 +188,7 @@ pub async fn search(client: &reqwest::Client, source: &Collection) -> anyhow::Re
         .unwrap_or_default())
 }
 
-/// Vignette d'Archive.org, gardée seulement si c'est une vraie image légère.
+/// Archive.org thumbnail, kept only if it is a real light image.
 pub async fn thumbnail(client: &reqwest::Client, id: &str) -> Option<String> {
     let url = format!("https://archive.org/services/img/{}", encode(id));
     let bytes = client
@@ -204,16 +204,16 @@ pub async fn thumbnail(client: &reqwest::Client, id: &str) -> Option<String> {
     small_image(&bytes)
 }
 
-/// Lien magnet avec les trackers d'Archive.org et, en `xs`, l'adresse du
-/// fichier .torrent officiel (qui contient aussi les sources web).
+/// Magnet link with Archive.org's trackers and, in `xs`, the address of the
+/// official .torrent file (which also contains the web sources).
 fn magnet(btih: &str, title: &str, id: &str) -> String {
     let torrent = format!("https://archive.org/download/{id}/{id}_archive.torrent");
     let trackers: Vec<String> = TRACKERS.iter().map(|t| (*t).to_owned()).collect();
     super::magnet(btih, title, &trackers, Some(&torrent))
 }
 
-/// Identifiant de collection : déjà limité à `[A-Za-z0-9_.-]` par les
-/// réglages ; on l'échappe quand même pour la syntaxe de recherche.
+/// Collection identifier: already limited to `[A-Za-z0-9_.-]` by the
+/// settings; we still escape it for the search syntax.
 fn encode_query(id: &str) -> String {
     id.chars()
         .filter(|c| c.is_ascii_alphanumeric() || "_-.".contains(*c))

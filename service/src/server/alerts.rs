@@ -1,11 +1,11 @@
-//! Alertes du serveur (Réglages › Serveur › Alertes) : le PC relit l'état
-//! du relais de temps en temps et prévient, dans les notifications de
-//! l'accueil et du système, quand :
-//! - le serveur ne répond plus depuis 15 minutes, puis quand il revient ;
-//! - il reste moins de 10 Go libres sur son disque ;
-//! - une mise à jour du serveur s'est installée, ou a échoué.
+//! Server alerts (Settings › Server › Alerts): the PC re-reads the relay
+//! state from time to time and notifies, in the home and system
+//! notifications, when:
+//! - the server has not answered for 15 minutes, then when it comes back;
+//! - less than 10 GB remain free on its disk;
+//! - a server update was installed, or failed.
 //!
-//! Chaque alerte se coupe à part. Rien n'est envoyé ailleurs que sur ce PC.
+//! Each alert can be switched off separately. Nothing is sent anywhere but this PC.
 
 use std::time::Duration;
 
@@ -15,13 +15,13 @@ use serde_json::Value;
 use crate::home::notify;
 
 const FILE: &str = "serveur-alertes.json";
-/// Hors ligne depuis au moins ce temps avant de prévenir.
+/// Offline for at least this long before notifying.
 const DOWN_AFTER: u64 = 15 * 60;
-/// Disque presque plein en dessous de ce seuil…
+/// Disk almost full below this threshold…
 const DISK_LOW: u64 = 10 * 1024 * 1024 * 1024;
-/// …et de nouveau prévenu seulement après être remonté au-dessus de celui-ci.
+/// …and notified again only after rising back above this one.
 const DISK_OK: u64 = 12 * 1024 * 1024 * 1024;
-/// Écart entre deux relevés : conteneur (réseau local) et serveur SSH.
+/// Interval between two reads: container (local network) and SSH server.
 const EVERY_DIRECT: Duration = Duration::from_secs(5 * 60);
 const EVERY_SSH: Duration = Duration::from_secs(10 * 60);
 const LINK: &str = "reglages:s-serveur";
@@ -70,26 +70,26 @@ pub fn set_prefs(prefs: &Prefs) -> Result<(), String> {
         .map_err(|_| "Impossible d'enregistrer les alertes.".to_owned())
 }
 
-/// Ce que le PC a déjà vu du serveur, pour ne prévenir qu'une fois.
+/// What the PC has already seen of the server, to notify only once.
 #[derive(Debug, Default)]
 pub struct Watch {
-    /// Premier relevé sans réponse de la série en cours.
+    /// First read without an answer of the current series.
     down_since: Option<u64>,
     down_told: bool,
     disk_told: bool,
-    /// Version (build) vue au relevé précédent.
+    /// Version (build) seen at the previous read.
     build: Option<u64>,
-    /// Dernière erreur de mise à jour déjà signalée.
+    /// Last update error already reported.
     error_told: String,
     blocked_told: u64,
 }
 
-/// Une notification à pousser : code et valeurs.
+/// A notification to push: code and values.
 pub type Alert = (&'static str, Vec<(&'static str, String)>);
 
 impl Watch {
-    /// Un relevé : `state` est l'état du relais, ou `None` s'il n'a pas
-    /// répondu (ou que son service est arrêté).
+    /// A read: `state` is the relay state, or `None` if it did not
+    /// answer (or its service is stopped).
     pub fn observe(&mut self, now: u64, state: Option<&Value>, prefs: Prefs) -> Vec<Alert> {
         let mut out = Vec::new();
         let Some(state) = state else {
@@ -164,13 +164,13 @@ fn gigas(bytes: u64) -> String {
     format!("{},{}", tenths / 10, tenths % 10)
 }
 
-/// Relève l'état du serveur tant qu'un serveur est enregistré et installé.
+/// Reads the server state as long as a server is registered and installed.
 pub fn start() {
     std::thread::Builder::new()
         .name("alertes-serveur".into())
         .spawn(|| {
             let mut watch = Watch::default();
-            // Laisse le service finir de démarrer.
+            // Let the service finish starting.
             std::thread::sleep(Duration::from_secs(90));
             loop {
                 let wait = match super::load() {
@@ -228,7 +228,7 @@ mod tests {
         assert!(w.observe(300, None, p).is_empty());
         assert!(w.observe(900, None, p).is_empty());
         assert_eq!(kinds(&w.observe(1200, None, p)), ["serveur_hors_ligne"]);
-        assert!(w.observe(1500, None, p).is_empty(), "une seule fois");
+        assert!(w.observe(1500, None, p).is_empty(), "only once");
         assert_eq!(
             kinds(&w.observe(1800, Some(&up(1, 50 * GB)), p)),
             ["serveur_revenu"]
