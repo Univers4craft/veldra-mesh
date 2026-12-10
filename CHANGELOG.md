@@ -8,6 +8,8 @@ On release, that block becomes the version heading.
 ## Non publié · Unreleased
 
 ### Corrections · Fixes
+- 🇫🇷 Catalogue : la recherche par années triée par titre est instantanée sur un gros catalogue (2,3 s → quelques ms sur 100 000 fiches) (#200).
+- 🇬🇧 Catalogue: searching by years sorted by title is instant on a big catalogue (2.3 s → a few ms on 100,000 listings) (#200).
 - 🇫🇷 Interface : le chat, la carte « Sources du catalogue » et les choix UPnP / source des mises à jour ne sont plus écrasés à côté du panneau de droite ; sur la page web d'un serveur, Torznab s'affiche après la connexion au lieu de « Session expirée » (#205, #206).
 - 🇬🇧 Interface: the chat, the "Catalogue sources" card and the UPnP / update source choices are no longer squeezed next to the right panel; on a server's web page, Torznab shows after signing in instead of "Session expired" (#205, #206).
 - 🇫🇷 Interface : le panneau de droite (réseau, contacts en ligne, téléchargements) réapparaît, ainsi que les animations et l'affichage adapté aux petites fenêtres, cassés par le passage du code en anglais (#203).

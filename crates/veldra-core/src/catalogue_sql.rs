@@ -27,12 +27,20 @@ pub const SAME_AS_F: &str = "SELECT 1 FROM fiches g JOIN fiche_search gs ON gs.i
 /// `f` is not a worse copy than another (fewer sources, then
 /// more recent). Takes one parameter: the threshold of doubtful sharers
 /// (`DOUBTFUL`), whose copies do not count.
+///
+/// The `CASE` repeats the name test of `SAME_AS_F` on purpose: it makes
+/// SQLite compare the sources only for real copies. Without it, the four
+/// source subqueries ran for every listing of the same size, before the
+/// name test: 2.3 s instead of 0.2 s for a year range sorted by title on
+/// 100,000 listings (#200).
 pub fn hide_lesser() -> String {
     format!(
         "NOT EXISTS ({SAME_AS_F}
-           AND g.id NOT IN (SELECT id FROM fiches_reputation WHERE score <= ?)
-           AND ({pg} > {pf} OR ({pg} = {pf} AND (g.added_at < f.added_at
-                OR (g.added_at = f.added_at AND g.id < f.id)))))",
+           AND CASE WHEN gs.name = (SELECT name FROM fiche_search WHERE id = f.id) THEN (
+             g.id NOT IN (SELECT id FROM fiches_reputation WHERE score <= ?)
+             AND ({pg} > {pf} OR ({pg} = {pf} AND (g.added_at < f.added_at
+                  OR (g.added_at = f.added_at AND g.id < f.id))))
+           ) ELSE 0 END)",
         pg = peers_of!("g"),
         pf = peers_of!("f"),
     )

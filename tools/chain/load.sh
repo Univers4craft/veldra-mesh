@@ -50,6 +50,7 @@ bench "text, two words" '{"query":"silver river","sort":"recent","offset":0,"lim
 bench "text, no result" '{"query":"zzzqqqxxx","sort":"recent","offset":0,"limit":60}'
 bench "category" '{"category":"film","query":"","sort":"recent","offset":0,"limit":60}'
 bench "years + title sort" '{"query":"","year_min":1980,"year_max":1999,"sort":"titre","offset":0,"limit":60}'
+bench "one empty year + title sort" '{"query":"","year_min":1901,"year_max":1901,"sort":"titre","offset":0,"limit":60}'
 bench "deep page" '{"query":"","sort":"recent","offset":6000,"limit":60}'
 bench "size sort" '{"query":"","sort":"taille","offset":0,"limit":60}'
 
