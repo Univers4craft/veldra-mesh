@@ -27,10 +27,6 @@ ignore = [
     { id = "RUSTSEC-2026-0620", reason = "versions compilées en stable : moteur AVX-512 jamais utilisé" },
     # chrono n'est plus maintenu : remplacement par jiff ou time (issue « plus tard »).
     { id = "RUSTSEC-2026-0543", reason = "remplacement prévu, pas de faille connue" },
-    # SQLite embarqué < 3.54 (rusqlite 0.32) : mémoire non initialisée lue avec un
-    # fichier -wal piégé. Attaque locale seulement (fichiers du profil). Passage
-    # à rusqlite 0.41 suivi par une issue « important ».
-    { id = "RUSTSEC-2026-0459", reason = "local seulement ; rusqlite 0.41 à venir (issue important)" },
 ]
 
 [licenses]

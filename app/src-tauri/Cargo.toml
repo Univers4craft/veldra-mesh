@@ -24,7 +24,7 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "q
 zeroize = "1"
 hex = "0.4"
 base64 = "0.22"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 
 # Notifications du système quand la fenêtre est fermée (icône de la barre).
 [target.'cfg(target_os = "linux")'.dependencies]

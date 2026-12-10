@@ -43,7 +43,7 @@ impl Pool {
     fn open(path: &Path, count: usize, epoch: Instant) -> rusqlite::Result<Self> {
         let slots = (0..count)
             .map(|_| {
-                let cat = Catalogue::open_reader(path)?;
+                let mut cat = Catalogue::open_reader(path)?;
                 let deadline = Arc::new(AtomicU64::new(0));
                 let watched = deadline.clone();
                 cat.db.progress_handler(
@@ -52,7 +52,7 @@ impl Pool {
                         let at = watched.load(Ordering::Relaxed);
                         at != 0 && epoch.elapsed().as_millis() as u64 > at
                     }),
-                );
+                )?;
                 Ok(Slot {
                     db: Mutex::new(cat),
                     deadline,

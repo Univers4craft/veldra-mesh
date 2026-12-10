@@ -10,6 +10,8 @@ On release, that block becomes the version heading.
 ### Corrections · Fixes
 - 🇫🇷 Partages : un fichier supprimé du dossier partagé (ex. `createNFO.bat`) n'est plus recréé, rempli de zéros, au démarrage suivant ; l'installateur Windows arrête aussi le service avant la mise à jour (#184).
 - 🇬🇧 Shares: a file deleted from a shared folder (e.g. `createNFO.bat`) is no longer recreated, filled with zeros, on the next start; the Windows installer also stops the service before updating (#184).
+- 🇫🇷 Sécurité : SQLite embarqué mis à jour (rusqlite 0.41, SQLite 3.54) contre une lecture de mémoire non initialisée avec un fichier -wal piégé (RUSTSEC-2026-0459) ; p521 mis à jour (fuite possible de clé privée, utilisé par le SSH du serveur) (#192).
+- 🇬🇧 Security: bundled SQLite updated (rusqlite 0.41, SQLite 3.54) against an uninitialised memory read with a crafted -wal file (RUSTSEC-2026-0459); p521 updated (possible private key leak, used by the server's SSH) (#192).
 
 ### Projet · Project
 - 🇫🇷 Sécurité : contrôles automatiques à chaque push (cargo audit, cargo deny, clippy strict, CodeQL, hadolint, trivy) et fuzzing des entrées réseau ; serde_json mis à jour (3 failles RustSec) ([docs/SECURITE.md](docs/SECURITE.md)).

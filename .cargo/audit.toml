@@ -6,7 +6,6 @@ ignore = [
     "RUSTSEC-2026-0293", # ringbuf 0.4 via librqbit-utp : éléments u8
     "RUSTSEC-2026-0620", # curve25519-dalek : moteur AVX-512 (nightly) jamais livré
     "RUSTSEC-2026-0543", # chrono abandonné : remplacement prévu
-    "RUSTSEC-2026-0459", # SQLite embarqué : local seulement, rusqlite 0.41 à venir
 ]
 informational_warnings = ["unmaintained", "unsound", "yanked"]
 
