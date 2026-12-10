@@ -18,11 +18,11 @@ const FILE_NAME = () => (locale().startsWith('fr') ? 'guide-plugins-veldra-mesh.
 export function buildPluginGuide(root, { back }) {
     const text = guideText();
     root.replaceChildren(el('article', { class: 'plugin-guide' },
-        el('button', { class: 'btn btn--ghost btn--sm boutique-detail__back', type: 'button', onclick: back },
-            icon('chevron', 'icon--sm'), t('boutique.back')),
+        el('button', { class: 'btn btn--ghost btn--sm shop-detail__back', type: 'button', onclick: back },
+            icon('chevron', 'icon--sm'), t('shop.back')),
         el('h3', { text: t('plugins.guide.title') }),
         el('p', { class: 'plugin-guide__lead', text: t('plugins.guide.lead') }),
-        el('div', { class: 'boutique-detail__actions' },
+        el('div', { class: 'shop-detail__actions' },
             el('button', { class: 'btn btn--primary', type: 'button', onclick: () => download(text) },
                 icon('download', 'icon--sm'), t('plugins.guide.download'))),
         el('pre', { class: 'plugin-guide__text', text })));

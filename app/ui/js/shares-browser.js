@@ -113,7 +113,7 @@ export function sharesBrowser(view, { onChange, open }) {
             return;
         }
         const hexes = new Map(shown.map((i) => [i.id, i.hex]));
-        const images = { observe: (node) => { const hex = hexes.get(node.dataset.ficheId); if (hex) setImage(node, hex); } };
+        const images = { observe: (node) => { const hex = hexes.get(node.dataset.listingId); if (hex) setImage(node, hex); } };
         renderShowcase(showcase, shown, { byGenre: false, makeCard, open, images });
     }
 
@@ -161,7 +161,7 @@ function statusText(item) {
 function card(item, open) {
     const meta = [item.year, t(`category.${item.category}`), item.size ? formatBytes(item.size) : null].filter(Boolean).join(' · ');
     return el('button', {
-        class: 'poster-card share-card', type: 'button', dataset: { ficheId: item.id, status: item.status }, onclick: () => open(item),
+        class: 'poster-card share-card', type: 'button', dataset: { listingId: item.id, status: item.status }, onclick: () => open(item),
     },
     poster(item.category, item.title, item.hex),
     el('span', { class: 'poster-card__info' },

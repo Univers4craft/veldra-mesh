@@ -11,7 +11,7 @@
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { bindDialog, debounce, el, errorMessage, icon, setLoading, toast } from './ui.js';
-import { hexCover, openFiche } from './desktop/covers.js';
+import { hexCover, openListing } from './desktop/covers.js';
 
 const REFRESH_MS = 60_000;
 
@@ -173,7 +173,7 @@ export function initWishes() {
                 el('span', { class: 'wish__by', text: e.by.slice(0, 4).join(', ') + (count > 4 ? '…' : '') }),
                 el('div', { class: 'wish__actions' },
                     e.available
-                        ? el('button', { class: 'btn btn--primary btn--sm', type: 'button', onclick: () => openFiche(e.available) },
+                        ? el('button', { class: 'btn btn--primary btn--sm', type: 'button', onclick: () => openListing(e.available) },
                             icon('download', 'icon--sm'), t('wish.open'))
                         : [
                             !e.mine && el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('wish.metoo'), onclick: () => ask(e.kind, e.tmdb) }),

@@ -6,7 +6,7 @@
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { el, formatBytes, icon } from './ui.js';
-import { ratingBadge } from './fiche-reviews.js';
+import { ratingBadge } from './listing-reviews.js';
 
 export const CATEGORIES = ['film', 'serie', 'musique', 'livre', 'document', 'logiciel', 'jeu', 'image', 'autre'];
 /** Deux versions d'une même œuvre sont séparées par au moins ce nombre de cartes. */
@@ -92,7 +92,7 @@ export function lazyImages(root) {
             queue.delete(node);
             observer.unobserve(node);
             running += 1;
-            api.catalogueImage(node.dataset.ficheId)
+            api.catalogueImage(node.dataset.listingId)
                 .then((r) => { if (r.image_hex) setImage(node, r.image_hex); })
                 .catch(() => { /* affiche générée gardée */ })
                 .finally(() => { running -= 1; pump(); });
@@ -112,10 +112,10 @@ export function card(item, onOpen, images) {
     const meta = [item.subtitle, item.year].filter(Boolean).join(' · ') || t(`category.${item.category}`);
     const art = poster(item.category, item.title, null);
     if (item.has_image) {
-        art.dataset.ficheId = item.id;
+        art.dataset.listingId = item.id;
         images.observe(art);
     }
-    return el('button', { class: 'poster-card', type: 'button', onclick: onOpen, dataset: { ficheId: item.id } },
+    return el('button', { class: 'poster-card', type: 'button', onclick: onOpen, dataset: { listingId: item.id } },
         art,
         el('span', { class: 'poster-card__info' },
             el('span', { class: 'poster-card__title', text: item.title }),

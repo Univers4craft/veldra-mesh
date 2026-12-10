@@ -44,10 +44,10 @@
 .person__dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border: 2px solid var(--color-surface); border-radius: var(--radius-full); background: var(--color-text-muted); }
 .person__dot[data-online="true"] { background: var(--color-success); }
 
-@media (max-width: 900px) {
+@media (max-width: 900px) 
     .talk, .talk--dm { grid-template-columns: minmax(0, 1fr); }
     .talk__side { max-height: 200px; }
-}
+
 
 /* Pièces jointes */
 .composer__file { display: flex; align-items: center; gap: var(--space-2); font-size: 0.85rem; color: var(--color-text-muted); }

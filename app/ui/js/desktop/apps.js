@@ -89,7 +89,7 @@ export function buildApp(id, body, ctx) {
 const BUILDERS = {
     boutique(body) {
         // Chargée à l'ouverture : la Boutique lit elle-même la liste des applications.
-        import('./boutique.js').then((m) => m.buildBoutique(body));
+        import('./shop.js').then((m) => m.buildShop(body));
         return null;
     },
 
@@ -123,8 +123,8 @@ const BUILDERS = {
             if (speeds.length > SPARK_POINTS) speeds.shift();
             const rows = active.slice(0, 4).map((item) => el('li', { class: 'widget-dl' },
                 el('button', {
-                    class: 'widget-dl__name', type: 'button', text: item.name, title: t('dl.openFiche'),
-                    onclick: () => openFicheOf(item.id),
+                    class: 'widget-dl__name', type: 'button', text: item.name, title: t('dl.openListing'),
+                    onclick: () => openListingOf(item.id),
                 }),
                 el('progress', { class: 'progress', max: '100', value: String(Math.round(item.progress * 100)) }),
                 el('span', { class: 'widget__meta', text: `${Math.round(item.progress * 100)} % · ↓ ${speed(item.download_bps)}${item.eta_secs ? ` · ${formatDuration(item.eta_secs)}` : ''}` })));
@@ -191,7 +191,7 @@ const BUILDERS = {
             const counts = [...result.counts].sort((a, b) => b[1] - a[1]);
             const max = Math.max(1, ...counts.map(([, n]) => n));
             body.replaceChildren(
-                el('p', { class: 'widget__big', text: t('home.ficheCount', { n: result.total.toLocaleString(locale()) }) }),
+                el('p', { class: 'widget__big', text: t('home.listingCount', { n: result.total.toLocaleString(locale()) }) }),
                 el('ul', { class: 'widget-bars' }, ...counts.map(([cat, n]) => el('li', { class: 'widget-bars__row' },
                     el('span', { class: 'widget-bars__label', text: t(`category.${cat}`) }),
                     el('span', { class: 'widget-bars__track' }, el('span', { class: 'widget-bars__fill', dataset: { category: cat, width: String(Math.round((n / max) * 100)) } })),
@@ -257,12 +257,12 @@ function posterButton(item) {
     return button;
 }
 
-async function openFicheOf(hash) {
+async function openListingOf(hash) {
     try {
         const { id } = await api.catalogueTorrent(hash);
         document.dispatchEvent(new CustomEvent('fiche:open', { detail: id }));
     } catch {
-        toast(t('dl.noFiche'));
+        toast(t('dl.noListing'));
     }
 }
 

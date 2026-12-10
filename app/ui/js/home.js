@@ -17,7 +17,7 @@ import { buildCustomize } from './desktop/customize.js';
 import { createIcons } from './desktop/icons.js';
 import { createNotifications, follow } from './desktop/notifications.js';
 import { createLiveWallpaper } from './desktop/live-wallpaper.js';
-import { createBoutiqueWallpaper, isBoutique, PREFIX } from './desktop/boutique-wallpaper.js';
+import { createShopWallpaper, isShop, PREFIX } from './desktop/shop-wallpaper.js';
 import { buildSettings } from './desktop/settings-app.js';
 import { defaultState, isAvailable, loadState, saveState } from './desktop/state.js';
 import { IMAGE_KEY, WALLPAPERS } from './desktop/wallpapers.js';
@@ -42,7 +42,7 @@ export function initHome() {
     let timers = [];
 
     const live = createLiveWallpaper(q('live'), () => !view.hidden && !document.hidden);
-    const shop = createBoutiqueWallpaper(root, q('live'), () => !view.hidden && !document.hidden);
+    const shop = createShopWallpaper(root, q('live'), () => !view.hidden && !document.hidden);
     const notices = createNotifications(q('bell'), q('bell-count'), q('notifs'),
         document.querySelector('[data-home-badge]'));
     const wm = createWindowManager(q('windows'), { onChange: save, onFocus: renderTasks });
@@ -217,7 +217,7 @@ export function initHome() {
      * source de fonds (Boutique, « boutique:<id> ») s'ajoute ici.
      */
     function applyWallpaper(name) {
-        if (isBoutique(name)) {
+        if (isShop(name)) {
             // Fond de la Boutique : image en fond CSS, vidéo ou scène devant.
             root.dataset.wallpaper = 'image';
             live.set(null);

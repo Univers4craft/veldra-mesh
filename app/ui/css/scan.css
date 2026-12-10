@@ -8,7 +8,7 @@
 .scan-card--done .scan-card__dot { background: var(--color-primary); }
 .scan-card--nokey .scan-card__dot { background: var(--color-warning); }
 .scan-card--error .scan-card__dot { background: var(--color-danger); }
-@keyframes scan-blink { to { opacity: 0.35; } }
+@keyframes scan-blink  to { opacity: 0.35; } 
 .scan-card__what, .scan-card__when { color: var(--color-text-muted); font-size: 0.85rem; }
 .scan-card__figures { display: flex; gap: var(--space-5); flex-wrap: wrap; }
 .scan-card__current { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -31,10 +31,10 @@
 .scan-bar__fill[data-category="image"] { background: var(--cat-image); }
 .scan-bar__fill[data-category="autre"] { background: var(--cat-autre); }
 
-@media (max-width: 700px) {
+@media (max-width: 700px) 
     .scan-row { grid-template-columns: 1fr 1fr 1fr; }
     .scan-row > :nth-child(4), .scan-row > :nth-child(5) { display: none; }
-}
+
 .scan-page { display: grid; gap: var(--space-4); }
 .scan-page__head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-3); }
 

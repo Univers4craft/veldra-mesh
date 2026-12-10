@@ -9,11 +9,11 @@
 .os-win__body.plugin-window { display: block; height: 100%; padding: 0; overflow: hidden; }
 .plugin-window .plugin-frame { border-radius: 0; }
 
-.boutique-badge--plugin { background: var(--color-accent); color: var(--color-background); }
-.boutique__plugins-head { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
-.boutique-detail__perms { display: grid; gap: var(--space-2); }
-.boutique-detail__perms h4 { font-size: 0.9rem; }
-.boutique-detail__note { font-size: 0.8rem; color: var(--color-warning); }
+.shop-badge--plugin { background: var(--color-accent); color: var(--color-background); }
+.shop__plugins-head { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.shop-detail__perms { display: grid; gap: var(--space-2); }
+.shop-detail__perms h4 { font-size: 0.9rem; }
+.shop-detail__note { font-size: 0.8rem; color: var(--color-warning); }
 
 .plugin-perms { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
 .plugin-perms__item { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-primary); border-radius: var(--radius-sm); background: var(--color-surface); }
@@ -33,4 +33,4 @@
 .plugin-changes { display: grid; gap: var(--space-2); }
 .plugin-changes__same, .plugin-changes__removed { font-size: 0.85rem; color: var(--color-text-muted); }
 .plugin-revoked { border-color: var(--color-danger, var(--color-warning)); }
-.boutique-detail__auto--locked { color: var(--color-text-muted); }
+.shop-detail__auto--locked { color: var(--color-text-muted); }

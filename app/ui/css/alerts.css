@@ -15,7 +15,7 @@
 .alerts__empty { margin: 0; text-align: center; }
 .chip .icon--sm { width: 14px; height: 14px; }
 .chip__count--fresh { color: var(--color-accent); }
-@media (max-width: 1100px) {
+@media (max-width: 1100px) 
     .alerts__form { grid-template-columns: 1fr 1fr; }
     .alerts__form input { grid-column: 1 / -1; }
-}
+

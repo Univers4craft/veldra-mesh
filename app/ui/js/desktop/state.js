@@ -50,7 +50,7 @@ export function defaultState() {
         traySpeed: true,
         startup: 'restore',
         startupApps: ['downloads', 'new'],
-        boutiqueAuto: true,
+        shopAuto: true,
         hiddenIcons: [],
         // Applications facultatives installées depuis la Boutique
         installedApps: [],

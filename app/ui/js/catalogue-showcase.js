@@ -44,7 +44,7 @@ function heroBlock(item, open, images) {
     const art = poster(item.category, item.title, null);
     art.classList.add('showcase__art');
     if (item.has_image) {
-        art.dataset.ficheId = item.id;
+        art.dataset.listingId = item.id;
         images.observe(art);
     }
     const meta = [item.year, item.subtitle, item.variant].filter(Boolean).join(' · ');

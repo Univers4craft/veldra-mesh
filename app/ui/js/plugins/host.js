@@ -171,7 +171,7 @@ async function run(ctx, method, p) {
             })),
         };
     }
-    case 'catalogue.fiche': need(ctx, 'catalogue'); return api.catalogueFiche(str(p.id, 200));
+    case 'catalogue.fiche': need(ctx, 'catalogue'); return api.catalogueListing(str(p.id, 200));
     case 'catalogue.open':
         need(ctx, 'catalogue');
         document.dispatchEvent(new CustomEvent('fiche:open', { detail: str(p.id, 200) }));
@@ -237,7 +237,7 @@ function confirmDownload(plugin, magnet) {
                 el('p', { text: t('plugins.dl.text', { plugin: plugin.name }) }),
                 el('p', { class: 'plugin-confirm__name', text: name })),
             el('div', { class: 'modal__foot' },
-                el('button', { class: 'btn btn--ghost', type: 'button', text: t('boutique.cancel'), onclick: () => dialog.close('no') }),
+                el('button', { class: 'btn btn--ghost', type: 'button', text: t('shop.cancel'), onclick: () => dialog.close('no') }),
                 el('button', { class: 'btn btn--primary', type: 'button', text: t('plugins.dl.ok'), onclick: () => dialog.close('yes') })));
         dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'yes'); });
         document.body.append(dialog);

@@ -3,9 +3,9 @@
  * Il imite les réponses des commandes ; il ne chiffre rien et ne garde rien.
  * `?langue=en-GB&continent=europe` simule une langue déjà choisie.
  */
-import { boutiqueCommands } from './preview-boutique.js';
+import { shopCommands } from './preview-shop.js';
 import { seedboxCommands, torznabCommands } from './preview-seedbox.js';
-import { serveurCommands } from './preview-serveur.js';
+import { serverCommands } from './preview-server.js';
 import { decorate, mediaCommands, mediaUrl } from './preview-media.js';
 import { homeCommands } from './preview-home.js';
 
@@ -87,7 +87,7 @@ const NFO_DEMO = String.raw`  ███╗   ██╗ ██████╗ █
   Audio ........ AAC 2.0 · partition de 1922
   Sous-titres .. Intertitres FR, EN (SRT)`;
 const SHARE_MEDIA = { resolution: '1080p', codec: 'HEVC 10 bits', audio: 'AAC 2.0', langues: 'Muet', sous_titres: 'FR, EN', 'nfo.1': NFO_DEMO };
-function ficheExtra(f) {
+function listingExtra(f) {
     const now = Math.floor(Date.now() / 1000);
     const key = f.id.slice(0, 2);
     const ws = '&ws=https%3A%2F%2Farchive.org%2Fdownload%2Fexemple%2F&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce';
@@ -100,7 +100,7 @@ function ficheExtra(f) {
     }[key];
     return extra ?? { genres: GENRES[key] ?? [] };
 }
-const FICHES = [
+const LISTINGS = [
     fiche('a1', 'film', 'Nosferatu', 1922, 'F. W. Murnau', 1.4 * GB, { realisation: 'F. W. Murnau', duree: '94 min' }, 'Le comte Orlok, vampire des Carpates, quitte son château pour Wisborg.'),
     fiche('a2', 'film', 'Le Voyage dans la Lune', 1902, 'Georges Méliès', 180 * MB, { realisation: 'Georges Méliès', duree: '14 min' }, 'Des savants partent pour la Lune à bord d’un obus.'),
     fiche('a3', 'film', 'Big Buck Bunny', 2008, 'Blender Foundation', 680 * MB, { realisation: 'Sacha Goedegebure' }, 'Un lapin géant face à trois rongeurs farceurs.'),
@@ -118,7 +118,7 @@ const FICHES = [
     fiche('b6', 'image', 'Photos d’Apollo 11', 1969, 'NASA', 900 * MB, { nombre: '1 400' }, 'Photographies de la mission Apollo 11.'),
 ];
 // Réputation (#29) : deux fiches de partageurs mal notés, rangées en bas.
-FICHES.push(
+LISTINGS.push(
     { ...fiche('c1', 'film', 'FILM COMPLET VF 2026', 2026, 'Exclusivité', 1.2 * GB, {}, 'Lien rapide.'), publisher_name: 'Bonplan_2026', publisher_fingerprint: 'B0B0', publisher_rank: 'douteux' },
     // Fiche d'un autre partageur, arrivée par le réseau et pas encore relevée
     // sur le DHT : aucune santé connue (cas du filtre « Celles des autres »).
@@ -128,8 +128,8 @@ FICHES.push(
     { ...fiche('c2', 'logiciel', 'Suite Pro 2026 activée', 2026, 'Version complète', 3 * GB, {}, 'Lancez setup.exe.'), publisher_name: 'Free_Soft', publisher_fingerprint: 'F7EE', publisher_rank: 'pieges' },
 );
 // Doublons : la même œuvre en d'autres versions (répartition dans la grille).
-FICHES.splice(1, 0, { ...FICHES[0], id: 'a1b'.padEnd(32, '0') });
-FICHES.splice(3, 0, { ...FICHES[0], id: 'a1c'.padEnd(32, '0') });
+LISTINGS.splice(1, 0, { ...LISTINGS[0], id: 'a1b'.padEnd(32, '0') });
+LISTINGS.splice(3, 0, { ...LISTINGS[0], id: 'a1c'.padEnd(32, '0') });
 
 
 /** Aperçu de « Générer un .torrent » : début de la fausse récupération. */
@@ -211,26 +211,26 @@ const maj = {
  * l'aperçu (a_jour, nouvelle, erreur, pause). Sans ce paramètre, une
  * version attend déjà d'être installée.
  */
-const majScenario = params.get('maj');
-if (majScenario) {
+const updateScenario = params.get('maj');
+if (updateScenario) {
     Object.assign(maj, {
         state: 'a_jour', message: '', pending: null, checked_at: Math.floor(Date.now() / 1000) - 7 * 60,
         latest: { ...maj.latest, build: maj.build, commit: maj.commit, notes: '' }, github: null,
     });
-    if (majScenario === 'pause') maj.github_pause_until = Math.floor(Date.now() / 1000) + 23 * 3600;
+    if (updateScenario === 'pause') maj.github_pause_until = Math.floor(Date.now() / 1000) + 23 * 3600;
 }
 
-function majCheck() {
+function updateCheck() {
     maj.checking = true;
     setTimeout(() => {
         const now = Math.floor(Date.now() / 1000);
         Object.assign(maj, { checking: false, checks: maj.checks + 1, checked_at: now, via: 'github', state: 'a_jour', message: '' });
-        if (majScenario === 'nouvelle') {
+        if (updateScenario === 'nouvelle') {
             const next = { build: now - 3600, commit: '7c43686d2e1f', published_at: now - 3600, notes: 'Mises à jour : GitHub vérifié toutes les 10 minutes\nNouvelle carte « Rechercher une mise à jour »', legacy: false };
             Object.assign(maj, { latest: next, github: next, pending: next, state: 'prete' });
-        } else if (majScenario === 'erreur') {
+        } else if (updateScenario === 'erreur') {
             Object.assign(maj, { via: '', state: 'erreur', message: 'GitHub ne répond pas (délai dépassé).' });
-        } else if (majScenario === 'pause') {
+        } else if (updateScenario === 'pause') {
             // GitHub muet une 2e fois : pause de 24 h, les autres Veldra répondent.
             Object.assign(maj, { via: 'pair', state: 'erreur', message: 'GitHub ne répond pas (délai dépassé).', github_pause_until: now + 24 * 3600 });
         }
@@ -255,10 +255,10 @@ function previewStep(id) {
 
 const commands = {
     catalogue_step: ({ id }) => previewStep(id),
-    ...boutiqueCommands,
+    ...shopCommands,
     ...seedboxCommands,
     ...torznabCommands,
-    ...serveurCommands,
+    ...serverCommands,
     ...homeCommands,
     auth_state: () => ({ session, profiles: profiles.map(({ pseudo, fingerprint: f }) => ({ pseudo, fingerprint: f })) }),
     check_pseudo: ({ pseudo }) => {
@@ -330,7 +330,7 @@ const commands = {
         } else if (slowSearch && q.limit > 1) await new Promise((done) => setTimeout(done, 900));
         const words = q.query.toLowerCase().split(/\s+/).filter(Boolean);
         const hidden = { pieges: ['pieges'], douteux: ['pieges', 'douteux'] }[settings.hide_publishers] ?? [];
-        const base = (settings.sources.archive_org ? FICHES : []).filter((f) => !hidden.includes(f.publisher_rank)).filter((f) =>
+        const base = (settings.sources.archive_org ? LISTINGS : []).filter((f) => !hidden.includes(f.publisher_rank)).filter((f) =>
             words.every((w) => `${f.title} ${f.subtitle} ${f.description}`.toLowerCase().includes(w))
             && (!q.year_min || f.year >= q.year_min) && (!q.year_max || f.year <= q.year_max));
         const counts = Object.entries(base.reduce((acc, f) => ({ ...acc, [f.category]: (acc[f.category] ?? 0) + 1 }), {}));
@@ -347,12 +347,12 @@ const commands = {
         const variants = ['1080p · MULTI · BluRay · x265', '720p · VOSTFR · WEB', '4K · VFF · WEB · HDR', null];
         const ratings = [{ average: 4.4, count: 12 }, null, { average: 3, count: 2 }];
         const withEp = (f, i) => ({ ...(f.category === 'serie' ? { ...f, episode: eps[i % eps.length] } : f), variant: variants[i % variants.length], genres: genreOf(f), rating: ratings[i % ratings.length] ?? undefined, copies: f.category === 'film' && i % 4 === 0 ? 3 : undefined });
-        return { total: items.length, counts, genres, items: items.slice(q.offset, q.offset + q.limit).map(withEp), suggestion: items.length === 0 && words.length ? FICHES[0].title : undefined };
+        return { total: items.length, counts, genres, items: items.slice(q.offset, q.offset + q.limit).map(withEp), suggestion: items.length === 0 && words.length ? LISTINGS[0].title : undefined };
     },
     catalogue_copies: ({ id }) => {
-        const f = FICHES.find((x) => x.id === id);
+        const f = LISTINGS.find((x) => x.id === id);
         if (!f || f.category !== 'film') return [];
-        const others = FICHES.filter((x) => x.category === 'film' && x.id !== id).slice(0, 2);
+        const others = LISTINGS.filter((x) => x.category === 'film' && x.id !== id).slice(0, 2);
         return [
             { id: others[0]?.id ?? id, publisher_name: 'Archive.org', publisher_fingerprint: '5FDA', origin: 'archive', size_bytes: f.size_bytes, peers: 38, rank: 'fiable', chosen: true },
             { id, publisher_name: f.publisher_name, publisher_fingerprint: f.publisher_fingerprint ?? 'E41B', origin: 'pair', size_bytes: f.size_bytes, peers: 0, rank: 'pieges', chosen: false },
@@ -360,11 +360,11 @@ const commands = {
         ];
     },
     catalogue_listing: ({ id }) => {
-        const f = FICHES.find((x) => x.id === id);
+        const f = LISTINGS.find((x) => x.id === id);
         const keys = { film: ['realisation', 'duree'], serie: ['saison', 'episodes'], musique: ['artiste', 'pistes'], livre: ['auteur', 'format'], document: ['format'], logiciel: ['version', 'systemes'], jeu: ['studio'], image: ['nombre'] };
         // Nosferatu : torrent piégé (un .exe), pour l'alerte des exécutables.
-        const magnet = f.id === FICHES[0].id ? 'magnet:?xt=urn:btih:6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766&dn=Exemple' : f.magnet;
-        return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...ficheExtra(f) };
+        const magnet = f.id === LISTINGS[0].id ? 'magnet:?xt=urn:btih:6c2e4f5d0a3f8e9c1d2a3f4e5d6c7b8a99887766&dn=Exemple' : f.magnet;
+        return { ...f, magnet, work: f.category === 'serie' ? 'tv:39350' : null, detail_keys: keys[f.category] ?? [], ...listingExtra(f) };
     },
     // Notes et avis : une fiche déjà notée par deux personnes.
     listing_reviews: () => previewReviews(),
@@ -384,7 +384,7 @@ const commands = {
     },
     catalogue_torrent: ({ hash }) => {
         if (hash !== torrents[0]?.id) throw 'Aucune fiche pour ce téléchargement.';
-        return { id: FICHES[0].id };
+        return { id: LISTINGS[0].id };
     },
     catalogue_image: () => ({ image_hex: null }),
     trailer_open: () => null,
@@ -392,7 +392,7 @@ const commands = {
         import: { running: false, imported: 0, last_error: null, finished_at: Math.floor(Date.now() / 1000) },
         used_bytes: 48 * MB,
         max_mb: 600 * 1024,
-        counts: Object.fromEntries([['archive', settings.sources.archive_org ? FICHES.length : 0], ...settings.sources.custom.map((c) => [c.id, 0])]),
+        counts: Object.fromEntries([['archive', settings.sources.archive_org ? LISTINGS.length : 0], ...settings.sources.custom.map((c) => [c.id, 0])]),
     }),
     catalogue_import: () => ({}),
     catalogue_masked: () => [{ publisher: 'b'.repeat(64), publisher_name: 'Spammeur', publisher_fingerprint: '9C1E', at: Math.floor(Date.now() / 1000) - 86400 }],
@@ -594,7 +594,7 @@ const commands = {
             precipitation_probability_max: [20, 80, 10, 0, 60, 70, 5],
         },
     }),
-    update_pending: () => ({ pending: !majScenario, current: 1, installed: 2 }),
+    update_pending: () => ({ pending: !updateScenario, current: 1, installed: 2 }),
     update_restart: () => location.reload(),
     pick_file: () => '/home/demo/Vidéos/Mon court métrage.mkv',
     maker_start: () => ({ running: true, done_bytes: 0, total_bytes: 700 * MB, result: null, error: null }),
@@ -642,7 +642,7 @@ const commands = {
         };
     },
     update_status: () => ({ ...maj, app_build: 1764868800 }),
-    update_check: () => majCheck(),
+    update_check: () => updateCheck(),
     update_set_source: ({ source }) => Object.assign(maj, {
         source,
         state: source === 'aucune' ? 'desactivees' : 'a_jour',
@@ -673,11 +673,11 @@ const commands = {
         return m;
     },
     // Salon d'une fiche : deux messages déjà là, une personne masquable.
-    listing_chat: () => ({ room: 'ab'.repeat(20), me: ME, messages: ficheChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) }),
+    listing_chat: () => ({ room: 'ab'.repeat(20), me: ME, messages: listingChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) }),
     listing_chat_send: ({ text, replyTo }) => {
         const sent = { ...message(ME, session?.pseudo ?? 'moi', text, replyTo), room: 'ab'.repeat(20) };
-        ficheChatMessages.push(sent);
-        return { room: sent.room, sent, messages: ficheChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) };
+        listingChatMessages.push(sent);
+        return { room: sent.room, sent, messages: listingChatMessages.filter((m) => !chatHidden.some((h) => h.user === m.from)) };
     },
     chat_hidden: () => chatHidden,
     chat_hide: ({ user, pseudo }) => { chatHidden = [...chatHidden.filter((h) => h.user !== user), { user, pseudo, at: nowSecs() }]; return chatHidden; },
@@ -741,7 +741,7 @@ const nowSecs = () => Math.floor(Date.now() / 1000);
 const randomId = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 const message = (from, pseudo, text, replyTo, ago = 0) => ({ id: randomId(), from, pseudo, text, sent_at: nowSecs() - ago, reply_to: replyTo ?? null });
 let chatHidden = [];
-const ficheChatMessages = [
+const listingChatMessages = [
     message(PEOPLE[0].user, PEOPLE[0].pseudo, 'Quelqu\'un a des sous-titres FR synchronisés pour cette version ?', null, 2 * 86400),
     message(PEOPLE[1].user, PEOPLE[1].pseudo, 'Oui, ceux de la VOSTFR WEB collent parfaitement, aucun décalage.', null, 86400),
 ];

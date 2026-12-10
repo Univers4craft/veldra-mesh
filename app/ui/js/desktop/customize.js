@@ -11,8 +11,8 @@ import { card, createPanes, group, row, segment, switchRow } from './form.js';
 import { LIVE_WALLPAPERS, drawPreview } from './live-wallpaper.js';
 import { CHOICES, TRANSPARENCY_MAX } from './state.js';
 import { IMAGE_KEY, STILL_WALLPAPERS, WALLPAPERS } from './wallpapers.js';
-import { previewUrl } from './boutique-common.js';
-import { PREFIX, installedWallpapers } from './boutique-wallpaper.js';
+import { previewUrl } from './shop-common.js';
+import { PREFIX, installedWallpapers } from './shop-wallpaper.js';
 
 const MAX_SIDE = 1920;
 const TRANSPARENCY_STEP = 5;
@@ -46,15 +46,15 @@ export function buildCustomize(body, desk) {
                 imageSwatch())),
             group(t('home.c.live'), el('div', { class: 'os-swatches' },
                 ...LIVE_WALLPAPERS.map((wp) => liveSwatch(wp, state.wallpaper === wp, () => pick(wp))))),
-            group(t('home.c.boutique'), boutiqueSwatches(pick)),
+            group(t('home.c.shop'), shopSwatches(pick)),
         ];
     }
 
     /** Fonds installés depuis la Boutique, et un raccourci vers elle. */
-    function boutiqueSwatches(pick) {
+    function shopSwatches(pick) {
         const more = el('button', { class: 'os-swatch os-swatch--more', type: 'button', onclick: () => document.dispatchEvent(new CustomEvent('desktop:open', { detail: 'boutique' })) },
             el('span', { class: 'os-swatch__img os-swatch__img--image' }, icon('shop')),
-            el('span', { class: 'os-swatch__label', text: t('home.c.boutiqueMore') }));
+            el('span', { class: 'os-swatch__label', text: t('home.c.shopMore') }));
         const box = el('div', { class: 'os-swatches' }, more);
         installedWallpapers().then((list) => box.prepend(...list.map((wp) => {
             const value = `${PREFIX}${wp.id}`;

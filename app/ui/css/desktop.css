@@ -111,7 +111,7 @@
 .os-win--active { border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border)); }
 .os-win--moving { opacity: 0.92; user-select: none; }
 .os-win--max { width: 100%; height: 100%; transform: none; border-radius: 0; }
-@keyframes os-open { from { opacity: 0; scale: 0.96; } to { opacity: 1; scale: 1; } }
+@keyframes os-open  from { opacity: 0; scale: 0.96; } to { opacity: 1; scale: 1; } 
 .os-win__bar { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); cursor: grab; user-select: none; touch-action: none; }
 .os-win--max .os-win__bar { cursor: default; }
 .os-win__icon { color: var(--color-primary); }
@@ -165,7 +165,7 @@
 .os-start__app { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1); border: 0; border-radius: var(--radius-md); background: none; color: var(--os-text); font: inherit; font-size: 0.78rem; text-align: center; cursor: pointer; --cell: 92px; }
 .os-start__app:hover, .os-start__app:focus-visible { background: var(--os-selected); outline: none; }
 
-@media (max-width: 700px) {
+@media (max-width: 700px) 
     .os-tray__speed { display: none; }
     .os-clock__time { font-size: 2.6rem; }
-}
+

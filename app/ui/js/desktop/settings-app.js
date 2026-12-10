@@ -28,7 +28,7 @@ export function buildSettings(body, desk) {
         { id: 'taskbar', icon: 'view-list', label: t('home.s.taskbar'), build: taskbarPane },
         { id: 'startup', icon: 'play', label: t('home.s.startup'), build: startupPane },
         { id: 'icons', icon: 'view-wall', label: t('home.s.icons'), build: iconsPane },
-        { id: 'boutique', icon: 'package', label: t('home.s.boutique'), build: boutiquePane },
+        { id: 'boutique', icon: 'package', label: t('home.s.shop'), build: shopPane },
         { id: 'reset', icon: 'refresh', label: t('home.s.reset'), build: resetPane },
     ], t('home.w.settings'));
     desk.watch(body, redraw);
@@ -91,8 +91,8 @@ export function buildSettings(body, desk) {
         ];
     }
 
-    function boutiquePane() {
-        return [card(switchRow(t('home.s.boutiqueAuto'), state.boutiqueAuto, (on) => quiet({ boutiqueAuto: on }), t('home.s.boutiqueAutoHint')))];
+    function shopPane() {
+        return [card(switchRow(t('home.s.shopAuto'), state.shopAuto, (on) => quiet({ shopAuto: on }), t('home.s.shopAutoHint')))];
     }
 
     function resetPane() {

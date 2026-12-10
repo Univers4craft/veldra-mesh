@@ -61,6 +61,6 @@
 .cal-item__text strong, .cal-item__text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-item__text small { color: var(--color-text-muted); }
 
-@media (max-width: 720px) {
+@media (max-width: 720px) 
     .cal-main--side { grid-template-columns: minmax(0, 1fr); }
-}
+

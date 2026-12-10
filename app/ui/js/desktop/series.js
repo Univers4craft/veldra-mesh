@@ -51,16 +51,16 @@ export function buildSeries(body) {
                 el('span', { class: 'sw-result__title', text: item.year ? `${item.title} (${item.year})` : item.title }),
                 el('button', {
                     class: 'btn btn--primary btn--sm', type: 'button', text: t('series.follow'),
-                    onclick: () => followFiche(item),
+                    onclick: () => followListing(item),
                 }))));
         } catch (err) {
             toast(errorMessage(err), 'error');
         }
     }, 300));
 
-    async function followFiche(item) {
+    async function followListing(item) {
         try {
-            const f = await api.catalogueFiche(item.id);
+            const f = await api.catalogueListing(item.id);
             if (!f.work?.startsWith('tv:')) {
                 toast(t('series.noWork'), 'error');
                 return;

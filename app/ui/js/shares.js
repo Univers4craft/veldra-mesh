@@ -300,7 +300,7 @@ export function initShares() {
         const hasNfo = !share.library && Boolean(nfoOf(state?.media));
         return el('li', { class: 'card share', dataset: { status } },
             icon('folder', 'share__icon'),
-            el('span', { class: 'share__title' }, name, hasNfo && el('span', { class: 'share__nfo', text: t('fiche.nfo') })),
+            el('span', { class: 'share__title' }, name, hasNfo && el('span', { class: 'share__nfo', text: t('listing.nfo') })),
             el('span', { class: 'share__meta', text: `${parts.join(' · ')} — ${share.path}` }),
             tech && el('span', { class: 'share__meta share__tech', text: tech }),
             preparing && el('progress', {

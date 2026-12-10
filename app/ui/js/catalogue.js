@@ -7,19 +7,19 @@
 import { SERVICE_BUSY, SERVICE_DOWN, api } from './api.js';
 import { bindFilterPopover, bindViewModes, buildFilterPanel, readFilters } from './catalogue-filters.js';
 import { CATEGORIES, card, lazyImages, originLabel, poster, spread } from './catalogue-cards.js';
-import { ficheChat } from './fiche-chat.js';
-import { ficheExtras } from './fiche-extras.js';
-import { ficheReviews } from './fiche-reviews.js';
+import { listingChat } from './listing-chat.js';
+import { listingExtras } from './listing-extras.js';
+import { listingReviews } from './listing-reviews.js';
 import { renderShowcase } from './catalogue-showcase.js';
 import { downloadButton } from './destination.js';
 import { locale, t } from './i18n.js';
 import { bindDialog, debounce, el, errorMessage, formatBytes, formatDate, icon, toast } from './ui.js';
-import { executablesCheck } from './fiche-executables.js';
-import { healthWithRecheck } from './fiche-recheck.js';
-import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './fiche-parts.js';
+import { executablesCheck } from './listing-executables.js';
+import { healthWithRecheck } from './listing-recheck.js';
+import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './listing-parts.js';
 import { followButton } from './channels.js';
 import { laterButton, laterIds, laterMark } from './later.js';
-import { ficheCopies } from './fiche-copies.js';
+import { listingCopies } from './listing-copies.js';
 import { moreProgress, randomId, stepNow } from './catalogue-more.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
@@ -68,7 +68,7 @@ export function initCatalogue() {
     const more = view.querySelector('[data-cat-more]');
     const showcase = view.querySelector('[data-cat-showcase]');
     const search = document.querySelector('[data-search]');
-    const dialog = document.getElementById('fiche-dialog');
+    const dialog = document.getElementById('listing-dialog');
     bindDialog(dialog);
 
     const state = {
@@ -132,7 +132,7 @@ export function initCatalogue() {
     // Ouvrir une fiche depuis une autre vue (un téléchargement, par exemple).
     document.addEventListener('fiche:open', (event) => {
         location.hash = 'catalogue';
-        openFiche(dialog, event.detail);
+        openListing(dialog, event.detail);
     });
     const images = lazyImages(document.getElementById('content'));
 
@@ -440,12 +440,12 @@ export function initCatalogue() {
         search.dispatchEvent(new Event('input', { bubbles: true }));
     });
     const makeCard = (item) => {
-        const node = card(item, () => openFiche(dialog, item.id), images);
+        const node = card(item, () => openListing(dialog, item.id), images);
         node.append(laterMark(item));
         return node;
     };
     const drawShowcase = () => renderShowcase(showcase, state.items, {
-        byGenre: Boolean(state.category), makeCard, images, open: (item) => openFiche(dialog, item.id),
+        byGenre: Boolean(state.category), makeCard, images, open: (item) => openListing(dialog, item.id),
     });
     bindViewModes(view.querySelector('[data-cat-modes]'), grid, (mode) => {
         state.mode = mode;
@@ -557,12 +557,12 @@ function renderGenres(container, genres, active, total) {
     );
 }
 
-async function openFiche(dialog, id) {
-    const body = dialog.querySelector('[data-fiche-body]');
+async function openListing(dialog, id) {
+    const body = dialog.querySelector('[data-listing-body]');
     try {
-        const f = await api.catalogueFiche(id);
+        const f = await api.catalogueListing(id);
         dialog.querySelector('.modal__title').textContent = t(`category.${f.category}`);
-        body.replaceChildren(ficheView(f));
+        body.replaceChildren(listingView(f));
         if (!dialog.open) dialog.showModal();
     } catch (err) {
         toast(errorMessage(err), 'error');
@@ -645,8 +645,8 @@ function maskButton(f) {
 /** Ligne sous le titre : année, durée, saison, version, taille. */
 function metaLine(f) {
     const d = f.details ?? {};
-    const bits = [f.year, d.duree, d.saison && t('fiche.season', { n: d.saison }), d.episodes && t('fiche.episodes', { n: d.episodes }),
-        d.version && t('fiche.version', { v: d.version }), d.artiste, d.auteur, f.size_bytes ? formatBytes(f.size_bytes) : null].filter(Boolean);
+    const bits = [f.year, d.duree, d.saison && t('listing.season', { n: d.saison }), d.episodes && t('listing.episodes', { n: d.episodes }),
+        d.version && t('listing.version', { v: d.version }), d.artiste, d.auteur, f.size_bytes ? formatBytes(f.size_bytes) : null].filter(Boolean);
     return el('div', { class: 'fp-meta' }, bits.map((b) => el('span', { text: String(b) })));
 }
 
@@ -662,7 +662,7 @@ const box = (title, ...body) => {
  * détails, le NFO et le salon ; à droite la santé, le partageur et les
  * avis.
  */
-function ficheView(f) {
+function listingView(f) {
     const rows = [];
     const row = (label, value) => {
         if (value === null || value === undefined || value === '') return;
@@ -692,13 +692,13 @@ function ficheView(f) {
     }, icon('play', 'icon--sm'), t('cat.trailer'));
 
     const allOfWork = ['film', 'serie'].includes(f.category) && el('button', {
-        class: 'btn btn--ghost btn--block fiche__work', type: 'button',
+        class: 'btn btn--ghost btn--block listing__work', type: 'button',
         onclick: () => document.dispatchEvent(new CustomEvent('catalogue:work', {
             detail: { work: f.work ?? null, title: f.year ? `${f.title} (${f.year})` : f.title },
         })),
     }, icon('grid', 'icon--sm'), t(f.category === 'serie' ? 'cat.workSerie' : 'cat.workFilm'));
 
-    const extras = ficheExtras(f);
+    const extras = listingExtras(f);
     const owned = extras.pop();
     const actions = el('div', { class: 'fb-actions' },
         trailer, torrentFileButton(f), exeCheck.button, allOfWork, ...extras);
@@ -706,7 +706,7 @@ function ficheView(f) {
 
     const head = el('header', { class: 'fb-head' },
         el('div', { class: 'fb-head__text' },
-            el('h3', { class: 'fiche__title fb-title', text: f.title }),
+            el('h3', { class: 'listing__title fb-title', text: f.title }),
             metaLine(f)),
         el('div', { class: 'fb-head__tags' }, variantTags(f), healthPill(f)));
 
@@ -715,18 +715,18 @@ function ficheView(f) {
         !f.magnet && el('p', { class: 'field__help', text: t('cat.noLink') }));
 
     const center = el('div', { class: 'fb-col fb-col--center' },
-        ficheCopies(f),
+        listingCopies(f),
         exeCheck.result,
-        box(null, f.description && el('p', { class: 'fiche__desc', text: f.description }), genreTags(f),
-            f.tags?.length > 0 && el('div', { class: 'fiche__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag })))),
-        box(t('fiche.details'), rows.length > 0 && el('dl', { class: 'kv' }, rows)),
-        box([icon('info', 'icon--sm'), t('fiche.nfo')], nfoBlock(f)),
-        ficheChat(f));
+        box(null, f.description && el('p', { class: 'listing__desc', text: f.description }), genreTags(f),
+            f.tags?.length > 0 && el('div', { class: 'listing__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag })))),
+        box(t('listing.details'), rows.length > 0 && el('dl', { class: 'kv' }, rows)),
+        box([icon('info', 'icon--sm'), t('listing.nfo')], nfoBlock(f)),
+        listingChat(f));
 
     const right = el('div', { class: 'fb-col fb-col--right' },
         box(null, healthWithRecheck(f)),
-        box(t('fiche.publisher'), publisherBlock(f, el('div', { class: 'channel-follow__group' }, followButton(f), maskButton(f)))),
-        box(t('fiche.reviews'), ficheReviews(f, { titled: false })));
+        box(t('listing.publisher'), publisherBlock(f, el('div', { class: 'channel-follow__group' }, followButton(f), maskButton(f)))),
+        box(t('listing.reviews'), listingReviews(f, { titled: false })));
 
-    return el('div', { class: 'fiche fiche-b' }, head, el('div', { class: 'fb-cols' }, left, center, right));
+    return el('div', { class: 'fiche listing-b' }, head, el('div', { class: 'fb-cols' }, left, center, right));
 }

@@ -78,7 +78,7 @@ export function initChannels() {
                     el('span', { class: 'muted', text: ` · ${c.fingerprint}` })),
                 c.fresh > 0 && el('span', { class: 'badge', text: t('channels.fresh', { n: c.fresh }) })),
             el('div', { class: 'channel__stats muted' },
-                el('span', { text: t(c.fiches === 1 ? 'channels.fiche' : 'channels.fiches', { n: c.fiches }) }),
+                el('span', { text: t(c.fiches === 1 ? 'channels.listing' : 'channels.listings', { n: c.fiches }) }),
                 el('span', { text: t('channels.last', { when: ago(c.last_added) }) })),
             el('div', { class: 'channel__actions' },
                 bell,

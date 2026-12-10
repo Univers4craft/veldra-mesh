@@ -8,7 +8,7 @@
 import { api } from './api.js';
 import * as details from './download-details.js';
 import { availabilityLine, problemBox, queueSummary, isSearching, renderHealth, searchingBox } from './download-problems.js';
-import { executablesBox } from './fiche-executables.js';
+import { executablesBox } from './listing-executables.js';
 import { playbackLine } from './resume.js';
 import { seedButton, seedLine } from './seed-time.js';
 import { locale, t } from './i18n.js';
@@ -117,12 +117,12 @@ function stateLabel(item) {
 }
 
 /** Ouvre la fiche du catalogue d'où vient ce téléchargement. */
-async function openFicheOf(item) {
+async function openListingOf(item) {
     try {
         const { id } = await api.catalogueTorrent(item.id);
         document.dispatchEvent(new CustomEvent('fiche:open', { detail: id }));
     } catch {
-        toast(t('dl.noFiche'), 'error');
+        toast(t('dl.noListing'), 'error');
     }
 }
 
@@ -147,8 +147,8 @@ function row(item, { act, askRemove, health, toggle, refresh }) {
                 class: 'download__name download__name--link',
                 type: 'button',
                 text: item.name,
-                title: t('dl.openFiche'),
-                onclick: () => openFicheOf(item),
+                title: t('dl.openListing'),
+                onclick: () => openListingOf(item),
             }),
             el('span', { class: `badge${warn ? ' badge--warning' : ''}`, text: item.problem === 'aucun_pair' ? t('dl.state.attente') : isSearching(item) ? t('dl.state.metadonnees') : stateLabel(item) }),
             details.mainButton(item),

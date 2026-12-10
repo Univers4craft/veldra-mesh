@@ -15,7 +15,7 @@ import { bindCacheLimit } from './cache-limit.js';
 import { bindMaskedPublishers } from './masked-publishers.js';
 import { bindPorts } from './settings-ports.js';
 import { initVpn } from './settings-vpn.js';
-import { initServeur } from './serveur/index.js';
+import { initServer } from './server/index.js';
 import { initTorznab } from './torznab.js';
 import { initDestination } from './destination.js';
 import { initSources } from './sources.js';
@@ -50,7 +50,7 @@ export function initSettings({ onRenamed, onDeleted }) {
     const sources = initSources(view.querySelector('#s-sources'), save);
     const rescan = initRescan(view.querySelector('[data-rescan]'));
     initVpn();
-    initServeur();
+    initServer();
     initTorznab();
     initDestination(view);
     // Réglage changé ailleurs (contenu X depuis le catalogue, par exemple).

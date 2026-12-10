@@ -62,7 +62,7 @@ export function openShareInfo(share, state, name) {
         el('dl', { class: 'kv share-info__kv' }, rows),
         info.overview ? el('p', { class: 'share-info__overview', text: info.overview }) : null,
         el('section', { class: 'share-info__nfo' },
-            el('h3', { class: 'share-info__title' }, icon('info', 'icon--sm'), t('fiche.nfo')),
+            el('h3', { class: 'share-info__title' }, icon('info', 'icon--sm'), t('listing.nfo')),
             nfo
                 ? el('pre', { class: 'fp-nfo', text: nfo })
                 : el('p', { class: 'field__help', text: t(state?.status === 'partage' ? 'shares.noNfo' : 'shares.nfoLater') }),

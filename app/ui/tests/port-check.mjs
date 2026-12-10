@@ -42,7 +42,7 @@ for (const name of ['torrent_port', 'fiche_port', 'dht_port']) {
     assert.ok(tag, `champ ${name} introuvable`);
     assert.ok(!tag.includes('type="number"'), `${name} ne doit pas être type="number"`);
 }
-const serveur = readFileSync(join(ui, 'js/serveur/config.js'), 'utf8');
+const serveur = readFileSync(join(ui, 'js/server/config.js'), 'utf8');
 assert.ok(!/max: '65535'/.test(serveur), 'Réglages › Serveur : port encore en type number');
 
 console.log('Ports : lecture des valeurs collées correcte.');

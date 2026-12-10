@@ -23,14 +23,14 @@ export function hexCover(hex, category, title, extraClass = '') {
     return el('span', { class: `cover ${extraClass}` }, poster(category, title, hex ?? null));
 }
 
-export function openFiche(id) {
+export function openListing(id) {
     document.dispatchEvent(new CustomEvent('fiche:open', { detail: id }));
 }
 
 /** Lance le téléchargement d'une fiche ; vrai si c'est parti. */
-export async function downloadFiche(id, quiet = false) {
+export async function downloadListing(id, quiet = false) {
     try {
-        const f = await api.catalogueFiche(id);
+        const f = await api.catalogueListing(id);
         if (!f.magnet) throw new Error(t('cat.noLink'));
         await api.torrentAdd(f.magnet);
         if (!quiet) toast(t('dl.added', { name: f.title }));

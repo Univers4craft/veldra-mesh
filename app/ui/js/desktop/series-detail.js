@@ -8,7 +8,7 @@ import { api } from '../api.js';
 import { imageDataUrl } from '../catalogue-cards.js';
 import { t } from '../i18n.js';
 import { el, icon, toast } from '../ui.js';
-import { cover, downloadFiche, openFiche } from './covers.js';
+import { cover, downloadListing, openListing } from './covers.js';
 import { airLabel, episodeCode, progressOf, statusBadge } from './series-parts.js';
 
 const QUALITIES = ['', '720p', '1080p', '2160p'];
@@ -37,7 +37,7 @@ export function buildDetail(s, report, { back, act }) {
     fillGenres(genres, show.genres ?? []);
     if (!show.overview && s.cover) {
         // Pas encore de fiche TMDB : le résumé et les genres de la fiche du catalogue.
-        api.catalogueFiche(s.cover).then((f) => {
+        api.catalogueListing(s.cover).then((f) => {
             overview.textContent = f.description || '';
             if (!show.genres?.length && f.details?.genres) fillGenres(genres, f.details.genres.split(',').map((g) => g.trim()));
         }).catch(() => {});
@@ -100,7 +100,7 @@ function episodeCards(s, show) {
     if (show.last) cards.push(box('last', t('series.lastAir'), airLabel(show.last), show.last.name));
     cards.push(s.latest
         ? box('cat', t('series.inCatalogue'), s.latest.episode, t('series.torrentsCount', { n: s.torrents }),
-            el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('series.open'), onclick: () => openFiche(s.latest.fiche) }))
+            el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('series.open'), onclick: () => openListing(s.latest.fiche) }))
         : box('cat', t('series.inCatalogue'), t('series.noEpisodeShort'), null));
     return cards;
 }
@@ -143,7 +143,7 @@ function seasonsBlock(s, report, act) {
 
     const get = async (ids) => {
         let n = 0;
-        for (const id of ids) if (await downloadFiche(id, true)) n += 1;
+        for (const id of ids) if (await downloadListing(id, true)) n += 1;
         if (n) toast(t('seasons.started', { n }));
         await act(async () => {});
     };

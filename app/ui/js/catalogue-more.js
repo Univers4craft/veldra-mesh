@@ -180,7 +180,7 @@ export function moreProgress({ more, grid, page, onCancel }) {
                 /* durées inconnues : seulement les étapes cochées */
             }
             if (run !== current) return;
-            const posters = cards.map((c) => c.querySelector('.poster[data-fiche-id]')).filter(Boolean);
+            const posters = cards.map((c) => c.querySelector('.poster[data-listing-id]')).filter(Boolean);
             const imagesStart = Date.now();
             current.step = 4;
             current.fill = 0;

@@ -53,18 +53,18 @@ export function searchingBox(item) {
         el('div', { class: 'download-search__text' },
             el('strong', { text: t(`dl.search.${step}`, { n: item.peers_seen }) }),
             el('p', { text: t('dl.search.wait') }),
-            entraideLine(item)));
+            mutualAidLine(item)));
 }
 
 /**
  * Après quelques minutes sans personne, le service demande aux Veldra
  * connectés s'ils partagent ce fichier (`service/src/partageurs.rs`).
  */
-function entraideLine(item) {
+function mutualAidLine(item) {
     const e = item.entraide;
     if (!e || !e.demandes) return null;
     const key = e.partageurs > 0 ? 'dl.search.entraideOui' : 'dl.search.entraideNon';
-    return el('p', { class: 'download-search__entraide', text: t(key, { n: e.partageurs > 0 ? e.partageurs : e.demandes }) });
+    return el('p', { class: 'download-search__mutual-aid', text: t(key, { n: e.partageurs > 0 ? e.partageurs : e.demandes }) });
 }
 
 /** Pairs vus et connectés, et si des données vérifiées arrivent vraiment. */
@@ -94,7 +94,7 @@ export function problemBox(item, health) {
     return el('div', { class: `alert ${severe ? 'alert--danger' : 'alert--warning'} download__problem`, role: 'status' },
         el('strong', { text: t(`dl.problem.${code}.title`, vars) }),
         el('p', { text }),
-        code === 'aucun_pair' && entraideLine(item),
+        code === 'aucun_pair' && mutualAidLine(item),
         item.error && code !== 'espace_disque' && el('p', { class: 'download__detail', text: t('dl.detail', { error: item.error }) }),
         el('div', { class: 'row' },
             action && el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: action.run, text: action.label }),

@@ -11,8 +11,8 @@ import { fr as frBase } from './locales/fr.js';
 import { en as enBase } from './locales/en.js';
 import { frHome } from './locales/fr-home.js';
 import { enHome } from './locales/en-home.js';
-import { frServeur } from './locales/fr-serveur.js';
-import { enServeur } from './locales/en-serveur.js';
+import { frServer } from './locales/fr-server.js';
+import { enServer } from './locales/en-server.js';
 import { frTorznab } from './locales/fr-torznab.js';
 import { enTorznab } from './locales/en-torznab.js';
 import { frDestination } from './locales/fr-destination.js';
@@ -26,8 +26,8 @@ import { pt as ptBase } from './locales/pt.js';
 import { TRANSLATED, chatRoom } from './languages.js';
 
 // Accueil, suivi de séries et demandes : textes rangés à part.
-const fr = { ...frBase, ...frHome, ...frServeur, ...frTorznab, ...frDestination, ...frWiki };
-const en = { ...enBase, ...enHome, ...enServeur, ...enTorznab, ...enDestination, ...enWiki };
+const fr = { ...frBase, ...frHome, ...frServer, ...frTorznab, ...frDestination, ...frWiki };
+const en = { ...enBase, ...enHome, ...enServer, ...enTorznab, ...enDestination, ...enWiki };
 // Espagnol, allemand, italien, portugais : une clé pas encore traduite
 // s'affiche en anglais.
 const DICTIONARIES = {

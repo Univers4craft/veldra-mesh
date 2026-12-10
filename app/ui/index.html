@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="css/auth.css">
     <link rel="stylesheet" href="css/layout.css">
     <link rel="stylesheet" href="css/catalogue.css">
-    <link rel="stylesheet" href="css/fiche.css">
+    <link rel="stylesheet" href="css/listing.css">
     <link rel="stylesheet" href="css/catalogue-filters.css">
     <link rel="stylesheet" href="css/catalogue-showcase.css">
     <link rel="stylesheet" href="css/shares.css">
@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="css/calendar.css">
     <link rel="stylesheet" href="css/desktop-apps.css">
     <link rel="stylesheet" href="css/tools.css">
-    <link rel="stylesheet" href="css/boutique.css">
+    <link rel="stylesheet" href="css/shop.css">
     <link rel="stylesheet" href="css/downloads-media.css">
     <link rel="stylesheet" href="css/notifications.css">
     <link rel="stylesheet" href="css/follow-apps.css">
@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="css/wishes.css">
     <link rel="stylesheet" href="css/plugins.css">
     <link rel="stylesheet" href="css/mesh.css">
-    <link rel="stylesheet" href="css/serveur.css">
+    <link rel="stylesheet" href="css/server.css">
     <link rel="stylesheet" href="css/wiki.css">
     <link rel="stylesheet" href="css/seed-time.css">
     <link rel="stylesheet" href="css/channels.css">
@@ -41,7 +41,7 @@
     <link rel="stylesheet" href="css/later.css">
     <link rel="stylesheet" href="css/alerts.css">
     <link rel="stylesheet" href="css/my-stats.css">
-    <link rel="stylesheet" href="css/fiche-copies.css">
+    <link rel="stylesheet" href="css/listing-copies.css">
     <link rel="stylesheet" href="css/library.css">
     <script type="module" src="js/app.js"></script>
 </head>
@@ -268,8 +268,8 @@
 
         <div class="update-banner" data-update-banner hidden>
             <svg class="icon icon--sm"><use href="#i-refresh"/></svg>
-            <span data-i18n="maj.banner">Une nouvelle version est installée. Redémarrez pour en profiter.</span>
-            <button class="btn btn--primary btn--sm" type="button" data-update-restart data-i18n="maj.restart">Redémarrer</button>
+            <span data-i18n="update.banner">Une nouvelle version est installée. Redémarrez pour en profiter.</span>
+            <button class="btn btn--primary btn--sm" type="button" data-update-restart data-i18n="update.restart">Redémarrer</button>
         </div>
 
         <main class="content" id="content">
@@ -1002,7 +1002,7 @@
                                         <input class="input" type="text" name="torrent_port" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="ports-error">
                                     </label>
                                     <label class="field">
-                                        <span class="field__label" data-i18n="set.portFiche">Fiches (TCP)</span>
+                                        <span class="field__label" data-i18n="set.portListing">Fiches (TCP)</span>
                                         <input class="input" type="text" name="fiche_port" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="ports-error">
                                     </label>
                                     <label class="field">
@@ -1290,7 +1290,7 @@
                         <section class="card section" id="s-maj">
                             <div class="section__head">
                                 <h2 class="section__title" data-i18n="set.updates">Mises à jour</h2>
-                                <p class="section__text" data-i18n="maj.intro">Choisissez d'où viennent les nouvelles versions de Veldra Mesh. Chacune est vérifiée avant d'être installée.</p>
+                                <p class="section__text" data-i18n="update.intro">Choisissez d'où viennent les nouvelles versions de Veldra Mesh. Chacune est vérifiée avant d'être installée.</p>
                             </div>
                             <div class="maj" data-updates></div>
                         </section>
@@ -1407,24 +1407,24 @@
 
 <dialog class="modal" id="update-dialog" aria-labelledby="update-title">
     <div class="modal__head">
-        <h2 class="modal__title" id="update-title" data-i18n="maj.askTitle">Mise à jour prête</h2>
+        <h2 class="modal__title" id="update-title" data-i18n="update.askTitle">Mise à jour prête</h2>
     </div>
     <div class="modal__body">
-        <p data-i18n="maj.ask">Une nouvelle version de Veldra Mesh est installée. Puis-je redémarrer maintenant ?</p>
-        <p class="muted" data-i18n="maj.askLater">Sinon, je vous le redemande dans 15 minutes, et la mise à jour se fera quand vous fermerez Veldra Mesh.</p>
+        <p data-i18n="update.ask">Une nouvelle version de Veldra Mesh est installée. Puis-je redémarrer maintenant ?</p>
+        <p class="muted" data-i18n="update.askLater">Sinon, je vous le redemande dans 15 minutes, et la mise à jour se fera quand vous fermerez Veldra Mesh.</p>
         <div class="row">
-            <button class="btn btn--ghost" type="button" data-update-later data-i18n="maj.later">Plus tard</button>
-            <button class="btn btn--primary" type="button" data-update-now data-i18n="maj.restartNow">Redémarrer maintenant</button>
+            <button class="btn btn--ghost" type="button" data-update-later data-i18n="update.later">Plus tard</button>
+            <button class="btn btn--primary" type="button" data-update-now data-i18n="update.restartNow">Redémarrer maintenant</button>
         </div>
     </div>
 </dialog>
 
-<dialog class="modal modal--wide modal--fiche" id="fiche-dialog" aria-labelledby="fiche-title">
+<dialog class="modal modal--wide modal--listing" id="listing-dialog" aria-labelledby="listing-title">
     <div class="modal__head">
-        <h2 class="modal__title" id="fiche-title" data-i18n="cat.ficheTitle">Fiche</h2>
+        <h2 class="modal__title" id="listing-title" data-i18n="cat.listingTitle">Fiche</h2>
         <button class="icon-btn" type="button" data-close data-i18n-title="common.close" title="Fermer" aria-label="Fermer"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>
-    <div class="modal__body" data-fiche-body></div>
+    <div class="modal__body" data-listing-body></div>
 </dialog>
 
 <dialog class="modal" id="creator-dialog" aria-labelledby="creator-title">

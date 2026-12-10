@@ -137,7 +137,7 @@ export function initSources(section, save) {
         section.querySelector('[data-source-empty]').hidden = custom.length > 0;
         section.querySelectorAll('[data-source-count]').forEach((badge) => {
             const n = counts[badge.dataset.sourceCount] ?? 0;
-            badge.textContent = t('set.ficheCount', { n });
+            badge.textContent = t('set.listingCount', { n });
         });
     }
 
@@ -161,7 +161,7 @@ export function initSources(section, save) {
         }, icon('trash', 'icon--sm'));
         const folder = source.kind === 'dossier';
         const kind = t({ rss: 'set.kindRss', dossier: 'set.kindFolder' }[source.kind] ?? 'set.kindArchive');
-        const meta = [kind, !folder && t(`category.${source.category}`), (folder && counts[source.id] == null ? t('set.counting') : t('set.ficheCount', { n: counts[source.id] ?? 0 })),
+        const meta = [kind, !folder && t(`category.${source.category}`), (folder && counts[source.id] == null ? t('set.counting') : t('set.listingCount', { n: counts[source.id] ?? 0 })),
             source.shared && t('set.sharedTag'), source.adult && t('set.adultTag')].filter(Boolean).join(' · ');
         // Un dossier peut changer de catégorie (ses fiches sont alors refaites).
         const category = folder && el('select', { class: 'input select source__category', 'aria-label': t('set.sourceCategory') });
