@@ -1,10 +1,10 @@
-# Tests Linux supplémentaires, sur de vraies distributions (Debian 13 et
-# Ubuntu 24.04 dans WSL2 sur la machine de test Windows) : tests du cœur et du
-# service sous Debian, compilation de l'application de bureau Linux sous Ubuntu.
-# Travail lourd : la nuit seulement (1 h UTC, sur dev), ou à la main. La
-# machine de test a 8 Go : WSL est limité à 2,5 Go, 2 compilations en
-# parallèle, un job à la fois, cache sccache et dossier target gardés.
-# Voir docs/ORGANISATION.md.
+# Extra Linux tests on real distributions (Debian 13 and Ubuntu 24.04 in WSL2
+# on the Windows test machine): core and service tests on Debian, Linux desktop
+# app build on Ubuntu.
+# Heavy work: nightly only (01:00 UTC, on dev), or by hand. The test machine
+# has 8 GB: WSL is capped at 2.5 GB, 2 parallel compile jobs, one job at a
+# time, sccache cache and target directory kept between runs.
+# See docs/ORGANISATION.md.
 name: Linux (WSL)
 on:
   schedule:
@@ -22,7 +22,7 @@ jobs:
       SCCACHE_CACHE_SIZE: 8G
       CARGO_INCREMENTAL: "0"
     steps:
-      - name: Récupérer le code
+      - name: Fetch the code
         env:
           JETON: ${{ forgejo.token }}
         run: |
@@ -36,7 +36,7 @@ jobs:
         run: cd code && cargo test --locked -p veldra-core -p veldrad --no-fail-fast
 
   ubuntu:
-    # Après Debian : les deux distributions partagent la mémoire de WSL.
+    # After Debian: both distributions share the WSL memory.
     needs: debian
     runs-on: wsl-ubuntu
     timeout-minutes: 120
@@ -47,7 +47,7 @@ jobs:
       SCCACHE_CACHE_SIZE: 8G
       CARGO_INCREMENTAL: "0"
     steps:
-      - name: Récupérer le code
+      - name: Fetch the code
         env:
           JETON: ${{ forgejo.token }}
         run: |
@@ -57,5 +57,5 @@ jobs:
             "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.event_name == 'schedule' && 'refs/heads/dev' || forgejo.ref }}"
           git checkout -q --force FETCH_HEAD
           echo "Commit testé : $(git rev-parse HEAD) ($(. /etc/os-release; echo "$PRETTY_NAME"))"
-      - name: Application de bureau Linux (veldra + veldrad)
+      - name: Linux desktop app (veldra + veldrad)
         run: cd code && cargo build --locked -p veldra -p veldrad

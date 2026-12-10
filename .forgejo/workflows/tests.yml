@@ -1,16 +1,16 @@
-# Tests de chaque push sur le Forgejo de travail (pas sur GitHub) :
-# compilation + tests de veldra-core et veldrad, sous Linux (runner « linux »,
-# conteneur Rust) et sous Windows (runner « windows », la machine de test).
-# Les deux doivent être verts avant de publier dev sur GitHub
-# (outils/circuit/publier-dev.sh). Voir docs/ORGANISATION.md.
+# Tests for every push to the work Forgejo (not GitHub): build + tests of
+# veldra-core and veldrad, on Linux ("linux" runner, Rust container) and on
+# Windows ("windows" runner, the test machine). Both must be green before dev
+# is published to GitHub (outils/circuit/publier-dev.sh). See
+# docs/ORGANISATION.md.
 #
-# Pour aller vite (la machine de test n'a que 8 Go) :
-# - outils/circuit/a-tester.sh saute les tests si ce commit est déjà vert
-#   (passage d'une branche à dev) ou si le push ne touche pas le Rust testé ;
-# - dossier target gardé entre les jobs ; sous Windows, cache de compilation
-#   sccache (partagé avec les autres builds de la machine) et linker rust-lld.
+# Kept fast (the test machine only has 8 GB):
+# - outils/circuit/a-tester.sh skips the tests when this commit is already
+#   green (a branch moving to dev) or when the push touches no tested Rust;
+# - target directory kept between jobs; on Windows, sccache build cache
+#   (shared with the machine's other builds) and the rust-lld linker.
 #
-# GitHub ignore le dossier .forgejo : ce fichier n'y lance rien.
+# GitHub ignores the .forgejo directory: this file runs nothing there.
 name: Tests
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
     runs-on: linux
     timeout-minutes: 90
     steps:
-      - name: Récupérer le code
+      - name: Fetch the code
         env:
           JETON: ${{ forgejo.token }}
         run: |
@@ -32,7 +32,7 @@ jobs:
             "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
           git checkout -q --force FETCH_HEAD
           echo "Commit testé : $(git rev-parse HEAD)"
-      - name: Faut-il tester ?
+      - name: Do we need to test?
         id: tri
         env:
           JETON: ${{ forgejo.token }}
@@ -51,19 +51,19 @@ jobs:
       RUSTC_WRAPPER: C:\ci\outils\sccache\sccache.exe
       SCCACHE_DIR: C:\ci\cache\sccache
       SCCACHE_CACHE_SIZE: 20G
-      # Compilation incrémentale gardée : avec le dossier target conservé,
-      # c'est elle qui rend rapide la recompilation du crate modifié (sccache
-      # sert alors aux dépendances et aux autres dossiers de la machine).
+      # Incremental builds kept: with the persistent target directory, they
+      # make rebuilding the changed crate fast (sccache then serves the
+      # dependencies and the machine's other build directories).
       CARGO_BUILD_JOBS: "4"
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
-      - name: Récupérer le code
+      - name: Fetch the code
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         env:
           JETON: ${{ forgejo.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          # Dossier gardé entre deux jobs : le cache de compilation sert aux deux.
+          # Directory kept between jobs: the build cache serves both.
           $dir = 'C:\ci\veldra-mesh'
           if (-not (Test-Path "$dir\.git")) { git init -q $dir }
           Set-Location $dir
@@ -72,7 +72,7 @@ jobs:
           git checkout -q --force FETCH_HEAD
           git clean -fdq -e target
           "Commit testé : $(git rev-parse HEAD)"
-      - name: Faut-il tester ?
+      - name: Do we need to test?
         id: tri
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         env:

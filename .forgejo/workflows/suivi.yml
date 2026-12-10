@@ -1,7 +1,7 @@
-# Recopie le suivi de GitHub (issues, étiquettes, jalons, PR fusionnées) dans
-# ce Forgejo et tient à jour la page de wiki « Feuille de route » (Idées /
-# Prévu / En cours / Fait). Toutes les 30 minutes, ou à la main.
-# Travail léger : runner Linux, pas la machine de test.
+# Mirrors GitHub tracking (issues, labels, milestones, merged PRs) into this
+# Forgejo and keeps the "Feuille de route" wiki page up to date (Ideas /
+# Planned / In progress / Done). Every 30 minutes, or by hand.
+# Light work: Linux runner, not the test machine.
 name: Suivi
 on:
   schedule:
@@ -13,7 +13,7 @@ jobs:
     runs-on: linux
     timeout-minutes: 15
     steps:
-      - name: Récupérer le script
+      - name: Fetch the script
         env:
           JETON: ${{ forgejo.token }}
         run: |
@@ -23,9 +23,11 @@ jobs:
           git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
             "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.sha }}"
           git checkout -q FETCH_HEAD -- outils/circuit/synchro-suivi.py
-      - name: Synchroniser GitHub → Forgejo
+      - name: Sync GitHub → Forgejo
         env:
           FORGEJO_URL: ${{ forgejo.server_url }}
           FORGEJO_DEPOT: ${{ forgejo.repository }}
           FORGEJO_JETON: ${{ forgejo.token }}
+          # Open work whose "en cours" label is not set on GitHub yet.
+          SUIVI_EN_COURS: "186 188 189"
         run: python3 suivi/outils/circuit/synchro-suivi.py

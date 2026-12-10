@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Remet le Forgejo de travail à jour après une fusion sur GitHub :
-#   1. main de GitHub -> main du Forgejo ;
-#   2. dev est reconstruite sur ce main : les commits déjà publiés (jusqu'au
-#      dernier tag publie/AAAA-MM-JJ) sont retirés, les suivants rejoués.
-# Sans tag publie/* en attente, dev est simplement rebasée sur main.
-# En cas de conflit, rien n'est poussé : le script le dit et s'arrête.
+# Brings the work Forgejo up to date after a merge on GitHub:
+#   1. GitHub main -> Forgejo main;
+#   2. dev is rebuilt on that main: already published commits (up to the
+#      latest publie/YYYY-MM-DD tag) are dropped, the later ones replayed.
+# With no pending publie/* tag, dev is simply rebased onto main.
+# On conflict nothing is pushed: the script says so and stops.
 #
 #   outils/circuit/synchro-main.sh
 #
-# Remotes : REMOTE_FORGEJO (défaut forgejo), REMOTE_GITHUB (défaut origin).
+# Remotes: REMOTE_FORGEJO (default forgejo), REMOTE_GITHUB (default origin).
 set -euo pipefail
 [ -f "$HOME/.config/veldra-circuit/env" ] && . "$HOME/.config/veldra-circuit/env"
 : "${REMOTE_FORGEJO:=forgejo}"
@@ -26,12 +26,12 @@ if git merge-base --is-ancestor "$MAIN" "$DEV"; then
   exit 0
 fi
 
-# Dernier lot publié encore contenu dans dev (tag le plus récent).
+# Latest published batch still contained in dev (most recent tag).
 BASE=""
 for t in $(git tag -l 'publie/*' --sort=-creatordate); do
   if git merge-base --is-ancestor "$t" "$DEV"; then BASE=$t; break; fi
 done
-# Le lot doit être fusionné sur GitHub (PR de la branche semaine/AAAA-MM-JJ).
+# The batch must be merged on GitHub (PR of the semaine/YYYY-MM-DD branch).
 if [ -n "$BASE" ] && ! git merge-base --is-ancestor "$BASE" "$MAIN"; then
   ETAT=$(gh pr view "${GITHUB_FOURCHE:-Univers4craft}:semaine/${BASE#publie/}" \
     --repo "${GITHUB_DEPOT:-Veldra-opensource/veldra-mesh}" --json state -q .state 2>/dev/null || echo INCONNU)

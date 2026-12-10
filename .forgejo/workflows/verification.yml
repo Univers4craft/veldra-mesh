@@ -1,16 +1,16 @@
-# Vérifications avant publication sur la machine de test Windows (Windows) : compilation
-# release, mise à jour depuis la dernière version publiée, scan d'un partage,
-# Torznab, maillage. Script : outils/circuit/verifier-avant-publication.ps1.
-# Lancé à la demande, sur dev en général : par outils/circuit/publier-dev.sh
-# quand la vérification manque, ou à la main (Actions › Vérification).
-# Pas à chaque push : il arrête quelques minutes le Veldra Mesh permanent de
-# la machine de test Windows. Doit être vert pour publier dev sur GitHub.
+# Pre-release checks on the Windows test machine: release build, update from
+# the latest published version, share scan, Torznab, mesh.
+# Script: outils/circuit/verifier-avant-publication.ps1.
+# Run on demand, usually on dev: by outils/circuit/publier-dev.sh when the
+# check is missing, or by hand (Actions › Vérification).
+# Not on every push: it stops the test machine's permanent Veldra Mesh for a
+# few minutes. Must be green to publish dev to GitHub.
 name: Vérification
 on:
   workflow_dispatch:
     inputs:
       precedente:
-        description: "Version de départ (vide = dernière v* publiée sur GitHub)"
+        description: "Starting version (empty = latest v* published on GitHub)"
         required: false
         default: ""
 
@@ -19,15 +19,15 @@ jobs:
     runs-on: windows
     timeout-minutes: 180
     env:
-      # Cache de compilation partagé avec les tests (pas de rust-lld ici : on
-      # vérifie des exécutables liés comme ceux qu'on publie).
+      # Build cache shared with the tests (no rust-lld here: we check
+      # executables linked like the ones we publish).
       RUSTC_WRAPPER: C:\ci\outils\sccache\sccache.exe
       SCCACHE_DIR: C:\ci\cache\sccache
       SCCACHE_CACHE_SIZE: 20G
       CARGO_INCREMENTAL: "0"
       CARGO_BUILD_JOBS: "4"
     steps:
-      - name: Récupérer le code
+      - name: Fetch the code
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         env:
           JETON: ${{ forgejo.token }}
@@ -41,7 +41,7 @@ jobs:
           git checkout -q --force FETCH_HEAD
           git clean -fdq -e target
           "Commit vérifié : $(git rev-parse HEAD)"
-      - name: Vérifications avant publication
+      - name: Pre-release checks
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
           $s = [scriptblock]::Create((Get-Content -Raw -Encoding UTF8 'C:\ci\veldra-mesh-verification\outils\circuit\verifier-avant-publication.ps1'))

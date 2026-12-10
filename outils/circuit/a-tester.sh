@@ -1,17 +1,17 @@
 #!/bin/sh
-# Dit s'il faut lancer les tests Rust pour ce push : écrit « oui » ou « non ».
-# Appelé par les workflows Forgejo, dans le dossier du code récupéré.
+# Tells whether the Rust tests must run for this push: prints "oui" (yes) or
+# "non" (no). Called by the Forgejo workflows, in the fetched code directory.
 #
-# « non » dans deux cas :
-#   1. ce commit a déjà un statut vert pour le même job (le même commit
-#      passe d'une branche de chantier à dev : inutile de le retester) ;
-#   2. aucun fichier qui compte pour les tests n'a changé depuis le push
-#      précédent (interface, documentation, images…).
-# Dans le doute (avant inconnu, API muette…), « oui ».
+# "non" in two cases:
+#   1. this commit already has a green status for the same job (the same
+#      commit moves from a work branch to dev: no need to test it again);
+#   2. no file that matters for the tests changed since the previous push
+#      (UI, documentation, images…).
+# When in doubt (unknown previous commit, silent API…), "oui".
 #
-# Variables : DEPOT_URL (adresse du dépôt Forgejo), JETON, AVANT (commit
-# d'avant le push, peut être vide ou 000…), CONTEXTE (ex. « Tests / linux »),
-# CHEMINS (motifs grep -E des fichiers qui comptent, facultatif).
+# Variables: DEPOT_URL (Forgejo repository URL), JETON (token), AVANT (commit
+# before the push, may be empty or 000…), CONTEXTE (e.g. "Tests / linux"),
+# CHEMINS (grep -E patterns of the files that matter, optional).
 set -u
 CHEMINS=${CHEMINS:-'^(crates/|service/|vendor/|Cargo\.(toml|lock)$|rust-toolchain|\.cargo/|\.forgejo/workflows/tests\.yml$|outils/circuit/a-tester\.sh$)'}
 SHA=$(git rev-parse HEAD)
@@ -27,7 +27,7 @@ if [ -n "${CONTEXTE:-}" ]; then
 fi
 
 case "${AVANT:-}" in ""|0000000000000000000000000000000000000000)
-  # Nouvelle branche : on compare à dev (au pire, on teste un peu trop).
+  # New branch: compare with dev (at worst, we test a bit too much).
   git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 "$DEPOT_URL" refs/heads/dev 2>/dev/null \
     || oui "pas de point de comparaison"
   AVANT=$(git rev-parse FETCH_HEAD) ;;

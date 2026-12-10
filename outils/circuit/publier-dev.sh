@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Publie la branche dev du Forgejo de travail sur GitHub, en UNE seule PR,
-# seulement si tout est vert sur Forgejo (tests Linux + Windows et
-# vérification sur la machine de test Windows) pour le dernier commit de dev.
+# Publishes the work Forgejo's dev branch to GitHub as ONE single PR, only
+# when everything is green on Forgejo (Linux + Windows tests and the checks on
+# the Windows test machine) for dev's latest commit.
 #
-#   outils/circuit/publier-dev.sh            # contrôle, puis pousse et ouvre la PR
-#   outils/circuit/publier-dev.sh --controle # contrôle seulement
+#   outils/circuit/publier-dev.sh            # check, then push and open the PR
+#   outils/circuit/publier-dev.sh --controle # check only
 #
-# Ne publie AUCUNE version : la PR est fusionnée par damien, et une version
-# (tag v*) n'est faite qu'avec son accord. Voir docs/ORGANISATION.md.
+# Publishes NO release: damien merges the PR, and a release (v* tag) is only
+# made with his approval. See docs/ORGANISATION.md.
 #
-# Réglages (fichier ~/.config/veldra-circuit/env, ou variables d'environnement) :
-#   FORGEJO_URL        adresse du Forgejo de travail
-#   FORGEJO_DEPOT      propriétaire/dépôt sur ce Forgejo
-#   FORGEJO_JETON      jeton d'API Forgejo (lecture du dépôt), ou
-#   FORGEJO_JETON_FICHIER + FORGEJO_JETON_CLE : fichier « cle: valeur » qui le contient
-#   GITHUB_DEPOT       défaut Veldra-opensource/veldra-mesh
-#   GITHUB_FOURCHE     défaut Univers4craft (branche poussée sur cette fourche)
-#   REMOTE_FORGEJO     défaut forgejo ; REMOTE_GITHUB défaut origin ; REMOTE_FOURCHE défaut fourche
+# Settings (~/.config/veldra-circuit/env file, or environment variables):
+#   FORGEJO_URL        work Forgejo URL
+#   FORGEJO_DEPOT      owner/repository on that Forgejo
+#   FORGEJO_JETON      Forgejo API token (repository read), or
+#   FORGEJO_JETON_FICHIER + FORGEJO_JETON_CLE: "key: value" file holding it
+#   GITHUB_DEPOT       default Veldra-opensource/veldra-mesh
+#   GITHUB_FOURCHE     default Univers4craft (branch pushed to that fork)
+#   REMOTE_FORGEJO     default forgejo; REMOTE_GITHUB default origin; REMOTE_FOURCHE default fourche
 set -euo pipefail
 
 [ -f "$HOME/.config/veldra-circuit/env" ] && . "$HOME/.config/veldra-circuit/env"
@@ -42,7 +42,7 @@ SHA=$(git rev-parse "$REMOTE_FORGEJO/dev")
 COURT=${SHA:0:9}
 echo "dev sur Forgejo : $COURT — $(git log -1 --format=%s "$SHA")"
 
-# 1. dev contient tout main de GitHub (sinon : outils/circuit/synchro-main.sh).
+# 1. dev contains all of GitHub's main (otherwise: outils/circuit/synchro-main.sh).
 if ! git merge-base --is-ancestor "$REMOTE_GITHUB/main" "$SHA"; then
   echo "ÉCHEC : dev ne contient pas le dernier main de GitHub. Lancer d'abord outils/circuit/synchro-main.sh." >&2
   exit 1
@@ -50,15 +50,15 @@ fi
 NB=$(git rev-list --count "$REMOTE_GITHUB/main..$SHA")
 [ "$NB" -gt 0 ] || { echo "Rien à publier : dev = main de GitHub."; exit 0; }
 
-# 2. Tout est vert sur Forgejo pour ce commit : tests (statuts du commit) et
-# vérification (lancée à la demande, elle ne pose pas de statut : on lit ses
-# exécutions). En cours = pas encore publiable, sans relancer.
+# 2. Everything is green on Forgejo for this commit: tests (commit statuses)
+# and the check (run on demand, it sets no status: we read its runs).
+# Still running = not publishable yet, without restarting it.
 { api "commits/$SHA/status"; echo; api "actions/runs?limit=50"; } | SHA="$SHA" python3 -c '
 import json, os, sys
 statut, runs = [json.loads(l) for l in sys.stdin.read().split("\n") if l.strip()][:2]
 sha = os.environ["SHA"]
 etats = {}
-# Contexte Forgejo : « <workflow> / <job> (<événement>) », le plus récent par contexte.
+# Forgejo context: "<workflow> / <job> (<event>)", the latest per context.
 for s in statut.get("statuses") or []:
     etats.setdefault(s["context"].rsplit(" (", 1)[0], s["status"])
 verif = [r["status"] for r in runs.get("workflow_runs") or []
@@ -76,8 +76,8 @@ sys.exit(0 if ok else 1)
 ' > /tmp/veldra-circuit-etat.$$ || {
   cat /tmp/veldra-circuit-etat.$$
   if grep -qE "vérification Windows +(absent|failure|cancelled)" /tmp/veldra-circuit-etat.$$; then
-    # La vérification ne se lance pas seule (elle arrête quelques minutes le
-    # Veldra Mesh permanent de la machine de test Windows) : on la lance ici.
+    # The check never starts on its own (it stops the test machine's permanent
+    # Veldra Mesh for a few minutes): start it here.
     curl -fsS -X POST -H "Authorization: token $FORGEJO_JETON" -H 'Content-Type: application/json' \
       -d '{"ref":"dev"}' "$FORGEJO_URL/api/v1/repos/$FORGEJO_DEPOT/actions/workflows/verification.yml/dispatches" >/dev/null \
       && echo "Vérification lancée pour $COURT : relancer ce script quand elle est finie (~20 min)."
@@ -92,7 +92,7 @@ echo "Tout est vert. $NB commit(s) à publier :"
 git log --format='  - %s' "$REMOTE_GITHUB/main..$SHA"
 [ "$CONTROLE_SEUL" = 1 ] && exit 0
 
-# 3. Une branche datée sur la fourche, une PR sur GitHub, un tag sur Forgejo.
+# 3. A dated branch on the fork, a PR on GitHub, a tag on Forgejo.
 JOUR=$(date +%Y-%m-%d)
 BRANCHE="semaine/$JOUR"
 git push -q "$REMOTE_FOURCHE" "$SHA:refs/heads/$BRANCHE" --force-with-lease="$BRANCHE"

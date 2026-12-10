@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""Recopie le suivi de GitHub vers le Forgejo de travail.
+"""Mirrors GitHub tracking into the work Forgejo.
 
-Ce qui est recopié : étiquettes, jalons, issues (ouvertes et fermées, avec
-leur état et leurs étiquettes), et une page de wiki « Feuille de route » en
-quatre colonnes (Idées / Prévu / En cours / Fait) avec l'historique des PR
-fusionnées. GitHub reste la référence : ce script ne fait que recopier.
+What is copied: labels, milestones, issues (open and closed, with their state
+and labels), and a "Feuille de route" wiki page in four columns (Idées /
+Prévu / En cours / Fait, i.e. Ideas / Planned / In progress / Done) with the
+merged PR history. GitHub stays the reference: this script only copies.
 
-Le statut d'une issue vient de ses étiquettes GitHub (idée, prévu, en cours,
-fait). Une issue fermée est « Fait ». Une issue ouverte sans statut est
-« Prévu ». Un fichier facultatif, ~/.config/veldra-circuit/suivi.json
-({"en_cours": [186, 188]}), force « En cours » pour les chantiers dont
-l'étiquette n'a pas pu être posée sur GitHub.
+An issue's status comes from its GitHub labels (idée, prévu, en cours, fait).
+A closed issue is "Fait". An open issue without a status is "Prévu".
+SUIVI_EN_COURS ("186 188") or an optional ~/.config/veldra-circuit/suivi.json
+({"en_cours": [186, 188]}) forces "En cours" for work whose label could not
+be set on GitHub.
 
-Lancé toutes les 30 minutes par .forgejo/workflows/suivi.yml (variables
-FORGEJO_URL, FORGEJO_DEPOT, FORGEJO_JETON). À la main, il lit
-~/.config/veldra-circuit/env (FORGEJO_JETON_FICHIER + FORGEJO_JETON_CLE).
-GitHub (dépôt public, GITHUB_DEPOT, par défaut Veldra-opensource/veldra-mesh)
-est lu sans compte ; SUIVI_GITHUB_JETON facultatif (pas GITHUB_TOKEN : sous Forgejo Actions, c'est le jeton Forgejo).
+Run every 30 minutes by .forgejo/workflows/suivi.yml (variables FORGEJO_URL,
+FORGEJO_DEPOT, FORGEJO_JETON). By hand, it reads ~/.config/veldra-circuit/env
+(FORGEJO_JETON_FICHIER + FORGEJO_JETON_CLE). GitHub (public repository,
+GITHUB_DEPOT, default Veldra-opensource/veldra-mesh) is read anonymously;
+SUIVI_GITHUB_JETON is optional (not GITHUB_TOKEN: under Forgejo Actions that
+is the Forgejo token).
 
-Usage : synchro-suivi.py [--essai]
+Usage: synchro-suivi.py [--essai]   (--essai = dry run)
 """
 import base64
 import json
@@ -100,7 +101,7 @@ def fj_tout(chemin):
 
 
 def gh(chemin):
-    """Lit toutes les pages d'une liste de l'API GitHub."""
+    """Reads every page of a GitHub API list."""
     tout, url = [], f"https://api.github.com/{chemin}"
     entetes = {"Accept": "application/vnd.github+json", "User-Agent": "veldra-synchro-suivi"}
     if os.environ.get("SUIVI_GITHUB_JETON"):
@@ -155,7 +156,7 @@ def statut(issue, forces):
 def synchro_issues(etiquettes, jalons, forces):
     locales = {}
     for i in fj_tout(f"/repos/{DEPOT}/issues?state=all&type=issues"):
-        # Marque posée par ce script, seule et en toute fin du texte.
+        # Marker set by this script, alone at the very end of the body.
         m = re.search(r"<!-- github:(\d+) -->\s*$", i.get("body") or "")
         if m:
             locales[int(m.group(1))] = i
@@ -165,8 +166,8 @@ def synchro_issues(etiquettes, jalons, forces):
             continue
         num = i["number"]
         titre = f"[GH#{num}] {i['title']}"
-        # Le texte vient de GitHub (n'importe qui peut ouvrir une issue) : on
-        # neutralise toute fausse marque qu'il contiendrait.
+        # The body comes from GitHub (anyone can open an issue): neutralise
+        # any fake marker it might contain.
         texte_github = (i.get("body") or "").replace("<!-- github:", "&lt;!-- github:")
         corps = (f"Issue GitHub : {i['html_url']} (recopiée automatiquement, "
                  f"à modifier sur GitHub)\n\n---\n\n{texte_github}\n\n{MARQUE.format(num)}")
@@ -238,11 +239,11 @@ def ecrire_wiki(titre, contenu):
 
 
 def main():
-    forces = set()
+    forces = {int(n) for n in os.environ.get("SUIVI_EN_COURS", "").split()}
     chemin = os.path.join(CONF, "suivi.json")
     if os.path.exists(chemin):
         with open(chemin, encoding="utf-8") as f:
-            forces = set(json.load(f).get("en_cours", []))
+            forces |= set(json.load(f).get("en_cours", []))
     etiquettes = synchro_etiquettes()
     jalons = synchro_jalons()
     issues = synchro_issues(etiquettes, jalons, forces)

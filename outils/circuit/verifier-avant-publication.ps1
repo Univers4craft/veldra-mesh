@@ -1,27 +1,26 @@
-# Vérifications avant publication, sur la machine de test Windows.
-# Lancé par .forgejo/workflows/verification.yml à chaque push sur dev, ou à la
-# main depuis le dépôt :
+# Pre-release checks, on the Windows test machine.
+# Run by .forgejo/workflows/verification.yml (on demand), or by hand from the
+# repository:
 #   powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 'outils\circuit\verifier-avant-publication.ps1')))"
 #
-# Ce qui est vérifié (détail et partie manuelle : docs/ORGANISATION.md) :
-#   1. la version candidate (veldrad + application) se compile sous Windows ;
-#   2. la dernière version publiée (portable, depuis GitHub) démarre ;
-#   3. mise à jour : la candidate remplace la précédente sur les mêmes données
-#      (réglages et jeton gardés, numéro de version changé) ;
-#   4. scan d'un partage : analyse d'un dossier + création d'un .torrent ;
-#   5. Torznab (ce que Prowlarr/Radarr appellent) : caps et recherche ;
-#   6. maillage : des relais du maillage sont joints.
-# Rien n'est publié sur le maillage : pas de pseudo, aucun partage déclaré.
+# What is checked (details and manual part: docs/ORGANISATION.md):
+#   1. the candidate version (veldrad + app) builds on Windows;
+#   2. the latest published version (portable, from GitHub) starts;
+#   3. update: the candidate replaces the previous one on the same data
+#      (settings and token kept, version number changed);
+#   4. share scan: folder analysis + .torrent creation;
+#   5. Torznab (what Prowlarr/Radarr call): caps and search;
+#   6. mesh: mesh relays are reached.
+# Nothing is published on the mesh: no nickname, no share declared.
 #
-# Un Veldra Mesh qui tourne déjà sur le PC (port 47811 pris) est arrêté pendant
-# les vérifications puis relancé dans la session de l'utilisateur, avec les
-# mêmes arguments.
+# A Veldra Mesh already running on the PC (port 47811 taken) is stopped during
+# the checks, then restarted in the user's session with the same arguments.
 param(
     [string]$Depot = 'C:\ci\veldra-mesh-verification',
     [string]$Travail = 'C:\ci\verification',
-    # Dossier à analyser (vide = petit dossier de test créé ici).
+    # Folder to analyse (empty = small test folder created here).
     [string]$Partage = '',
-    # Version de départ (vide = dernière version « v* » publiée sur GitHub).
+    # Starting version (empty = latest "v*" version published on GitHub).
     [string]$Precedente = '',
     [switch]$SansCompilation
 )
@@ -78,8 +77,8 @@ function Arreter($process) {
     Start-Sleep -Seconds 2
 }
 
-# Relance un programme dans la session ouverte de l'utilisateur (tâche
-# planifiée éphémère) : ni la session SSH ni le job du runner ne le gardent.
+# Restarts a program in the user's open session (short-lived scheduled
+# task): neither the SSH session nor the runner job keeps it alive.
 function Relancer([string]$exe, [string]$arguments) {
     $service = New-Object -ComObject Schedule.Service; $service.Connect()
     $dossier = $service.GetFolder('\')
@@ -101,7 +100,7 @@ try {
     New-Item -ItemType Directory -Force $Travail | Out-Null
     Get-ChildItem $Travail -Exclude '*.log' | Remove-Item -Recurse -Force
 
-    # --- 1. Compilation de la candidate.
+    # --- 1. Build the candidate.
     Etape '1. Compilation de la version candidate (release)'
     Set-Location $Depot
     $commit = (git rev-parse HEAD).Trim()
@@ -116,11 +115,11 @@ try {
     $candidate = Join-Path $Depot 'target\release'
     Ok 'veldrad.exe et veldra.exe compilés'
 
-    # --- Veldra Mesh qui tourne déjà sur ce PC : arrêté le temps des vérifications.
+    # --- Veldra Mesh already running on this PC: stopped during the checks.
     $installes = @(Get-CimInstance Win32_Process -Filter "Name = 'veldrad.exe' OR Name = 'veldra.exe'" |
         Where-Object { $_.ExecutablePath -and -not $_.ExecutablePath.StartsWith($Travail, 'OrdinalIgnoreCase') })
     $aRelancer = @($installes | ForEach-Object {
-        # Arguments d'origine : la ligne de commande sans le chemin de l'exe.
+        # Original arguments: the command line without the exe path.
         $ligne = "$($_.CommandLine)".Trim()
         $args0 = if ($ligne.StartsWith('"')) { $ligne.Substring($ligne.IndexOf('"', 1) + 1) } else { $ligne.Substring([Math]::Min($ligne.Length, $_.ExecutablePath.Length)) }
         [pscustomobject]@{ Exe = $_.ExecutablePath; Arguments = $args0.Trim(); Nom = $_.Name }
@@ -132,7 +131,7 @@ try {
         Start-Sleep -Seconds 3
     }
 
-    # --- 2. Dernière version publiée.
+    # --- 2. Latest published version.
     Etape '2. Dernière version publiée (portable)'
     $rels = Invoke-RestMethod 'https://api.github.com/repos/Veldra-opensource/veldra-mesh/releases?per_page=30' -Headers @{ 'User-Agent' = 'veldra-verification' }
     $rel = $rels | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -like 'v*' -and
@@ -148,14 +147,14 @@ try {
     $avant = Appel GET '/v1/maj'
     Ok "$($rel.tag_name) démarre (build $($avant.build), commit $($avant.commit))"
 
-    # Réglage témoin, pour vérifier que la mise à jour garde les données.
+    # Marker setting, to check that the update keeps the data.
     $reglages = Appel GET '/v1/settings'
     $reglages.max_active_downloads = 7
     Appel PUT '/v1/settings' $reglages | Out-Null
     $jetonAvant = (Get-Content -Raw "$app\donnees\api-token").Trim()
     Arreter $p
 
-    # --- 3. Mise à jour vers la candidate, mêmes données.
+    # --- 3. Update to the candidate, same data.
     Etape '3. Mise à jour : la candidate remplace la précédente'
     Copy-Item "$candidate\veldrad.exe", "$candidate\veldra.exe" $app -Force
     $p = Demarrer $app
@@ -167,7 +166,7 @@ try {
     if ((Appel GET '/v1/settings').max_active_downloads -eq 7) { Ok 'réglages gardés' } else { Echec 'réglages perdus à la mise à jour' }
     if ((Get-Content -Raw "$app\donnees\api-token").Trim() -eq $jetonAvant) { Ok 'jeton d''API gardé' } else { Echec 'jeton d''API changé' }
 
-    # --- 4. Scan d'un partage.
+    # --- 4. Share scan.
     Etape '4. Scan d''un partage'
     if (-not $Partage) {
         $Partage = Join-Path $Travail 'partage'
@@ -178,7 +177,7 @@ try {
     }
     $analyse = Attendre { $a = Appel POST '/v1/shares/analyse' @{ path = $Partage; fresh = $true }; if ($a.done) { $a } } 600 'analyse du partage'
     if ($analyse.items.Count -gt 0) { Ok "analyse : $($analyse.items.Count) élément(s) en $($analyse.ms) ms" } else { Echec 'analyse : aucun élément trouvé' }
-    # Chemin d'un élément : relatif au dossier analysé, avec des « / ».
+    # Item path: relative to the analysed folder, with "/".
     $cible = if ($analyse.items.Count -gt 0 -and $analyse.items[0].path) { Join-Path $Partage ($analyse.items[0].path -replace '/', '\') } else { $Partage }
     Appel POST '/v1/outils/torrent' @{ path = $cible } | Out-Null
     $fait = Attendre { $s = Appel GET '/v1/outils/torrent'; if (-not $s.running) { $s } } 900 'création du .torrent'
@@ -187,7 +186,7 @@ try {
     # --- 5. Torznab.
     Etape '5. Torznab (Prowlarr, Radarr)'
     $t = Appel GET '/v1/torznab'
-    # local_url = http://127.0.0.1:47811/torznab, api_path = /api (ce que Prowlarr appelle).
+    # local_url = http://127.0.0.1:47811/torznab, api_path = /api (what Prowlarr calls).
     $base = "$($t.local_url)".TrimEnd('/'); if (-not $base.EndsWith($t.api_path)) { $base += $t.api_path }
     $caps = Invoke-WebRequest "${base}?t=caps&apikey=$($t.key)" -UseBasicParsing -TimeoutSec 30
     if ($caps.Content -match '<caps') { Ok 'caps' } else { Echec 'caps : réponse inattendue' }
@@ -196,7 +195,7 @@ try {
     $refus = try { (Invoke-WebRequest "${base}?t=caps&apikey=mauvaise" -UseBasicParsing -TimeoutSec 30).Content } catch { '' }
     if ($refus -match '<caps') { Echec 'une clé Torznab fausse est acceptée' } else { Ok 'clé fausse refusée' }
 
-    # --- 6. Maillage.
+    # --- 6. Mesh.
     Etape '6. Maillage'
     try {
         $relais = Attendre { $r = Appel GET '/v1/maillage/relais'; if ($r.relais.Count -gt 0) { $r.relais } } 180 'relais du maillage'
