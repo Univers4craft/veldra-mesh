@@ -1,15 +1,15 @@
-//! « Me créer ma clé » : une fenêtre de navigation sur le site du service
-//! (TMDB, AcoustID, Twitch pour IGDB), où l'utilisateur se connecte ou crée
-//! son compte, puis demande sa clé d'API.
+//! "Create my key": a browsing window on the service's website
+//! (TMDB, AcoustID, Twitch for IGDB), where the user logs in or creates
+//! their account, then requests their API key.
 //!
-//! Un bandeau aux couleurs de l'application le guide. Il repère la clé dès
-//! que la page l'affiche (sinon, l'utilisateur la colle dans le bandeau) et
-//! propose de l'ajouter au logiciel. Le clic mène vers une adresse fictive
-//! que la fenêtre intercepte ; la clé est vérifiée auprès du service avant
-//! d'aller dans le trousseau.
+//! A banner in the application's colors guides them. It spots the key as soon
+//! as the page displays it (otherwise, the user pastes it into the banner) and
+//! offers to add it to the software. The click leads to a fictitious address
+//! that the window intercepts; the key is verified with the service before
+//! going into the keychain.
 //!
-//! La fenêtre n'a accès à aucune commande de l'application (elle n'est pas
-//! dans les droits de `capabilities/default.json`).
+//! The window has no access to any application command (it is not
+//! in the rights of `capabilities/default.json`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -21,23 +21,23 @@ use crate::commands::{blocking, CommandResult};
 use crate::keycheck;
 use crate::state::AppState;
 
-/// Adresse fictive (le domaine `.invalid` n'existe jamais) : les clés sont
-/// dans le fragment, qui ne quitte jamais la machine.
+/// Fictitious address (the `.invalid` domain never exists): the keys are
+/// in the fragment, which never leaves the machine.
 const HANDOFF_HOST: &str = "veldra-mesh.invalid";
 const SCRIPT: &str = include_str!("keyhelper/banner.js");
 const STYLE: &str = include_str!("keyhelper/banner.css");
-/// Textes du bandeau, fournis par l'interface dans sa langue.
+/// Banner texts, provided by the interface in its language.
 const TEXTS: [&str; 9] = [
     "brand", "login", "goto", "request", "found", "add", "refused", "paste", "secret",
 ];
 
-/// Un service et les clés que sa page donne.
+/// A service and the keys its page gives.
 struct Provider {
     id: &'static str,
     start: &'static str,
-    /// Page où la clé s'affiche (le bouton « Aller à la page de la clé »).
+    /// Page where the key is displayed (the "Go to the key page" button).
     key_page: &'static str,
-    /// Domaine du site (sous-domaines compris).
+    /// Domain of the site (subdomains included).
     site: &'static str,
     keys: &'static [ApiKey],
 }
@@ -110,8 +110,8 @@ pub async fn key_helper_open(
         .initialization_script(&init)
         .on_navigation(move |url| {
             if url.host_str() == Some(HANDOFF_HOST) {
-                // « tmdb=… » ou « igdb_client_id=…&igdb_client_secret=… » ;
-                // les clés n'ont que des lettres, chiffres, « - », « _ » et « . ».
+                // "tmdb=..." or "igdb_client_id=...&igdb_client_secret=...";
+                // the keys only have letters, digits, "-", "_" and ".".
                 let values: BTreeMap<String, String> = url
                     .fragment()
                     .unwrap_or_default()
@@ -134,7 +134,7 @@ fn js<T: serde::Serialize + ?Sized>(value: &T) -> CommandResult<String> {
     serde_json::to_string(value).map_err(|e| e.to_string())
 }
 
-/// Clés reçues du bandeau : vérifiées, enregistrées, puis la fenêtre se ferme.
+/// Keys received from the banner: verified, saved, then the window closes.
 async fn receive(app: AppHandle, p: &'static Provider, values: BTreeMap<String, String>) {
     let found: Option<Vec<(ApiKey, String)>> = p
         .keys
@@ -194,7 +194,7 @@ async fn save(app: &AppHandle, found: Vec<(ApiKey, String)>) -> CommandResult<bo
     Ok(true)
 }
 
-/// Format attendu de chaque clé (le service la vérifie ensuite).
+/// Expected format of each key (the service then verifies it).
 fn plausible(key: ApiKey, v: &str) -> bool {
     let token = |min: usize, max: usize| {
         (min..=max).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_alphanumeric())
@@ -210,7 +210,7 @@ fn plausible(key: ApiKey, v: &str) -> bool {
             v3 || v4
         }
         ApiKey::AcoustId => token(6, 40),
-        // Clé d'API Google : « AIza » puis 35 caractères.
+        // Google API key: "AIza" then 35 characters.
         ApiKey::GoogleBooks => {
             v.len() == 39
                 && v.starts_with("AIza")
@@ -227,7 +227,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnait_les_formats_de_cle() {
+    fn recognizes_key_formats() {
         assert!(plausible(ApiKey::Tmdb, "0123456789abcdef0123456789abcdef"));
         assert!(plausible(
             ApiKey::Tmdb,

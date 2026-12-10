@@ -1,14 +1,14 @@
-//! Enveloppes scellées : chiffrer pour une clé publique, sans échange préalable.
+//! Sealed envelopes: encrypt for a public key, with no prior exchange.
 //!
-//! Chaque enveloppe tire une clé X25519 éphémère, calcule le secret partagé
-//! avec la clé du destinataire, en dérive une clé (HKDF-SHA256) et chiffre
-//! avec XChaCha20-Poly1305. Seul le détenteur de la clé privée du
-//! destinataire peut l'ouvrir ; l'expéditeur lui-même ne le peut plus.
+//! Each envelope draws an ephemeral X25519 key, computes the shared secret
+//! with the recipient's key, derives a key from it (HKDF-SHA256) and encrypts
+//! with XChaCha20-Poly1305. Only the holder of the recipient's
+//! private key can open it; the sender themselves can no longer do so.
 //!
-//! Format : clé éphémère (32 octets) ‖ nonce (24) ‖ texte chiffré + étiquette (16).
+//! Format: ephemeral key (32 bytes) ‖ nonce (24) ‖ ciphertext + tag (16).
 //!
-//! Une identité Ed25519 donne directement sa clé X25519 (même courbe, autre
-//! forme) : écrire à quelqu'un ne demande que sa clé publique d'identité.
+//! An Ed25519 identity directly gives its X25519 key (same curve, other
+//! form): writing to someone only requires their public identity key.
 
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
@@ -23,7 +23,7 @@ const INFO: &[u8] = b"veldra-mesh scelle v1";
 const HEADER: usize = 32 + 24;
 pub const OVERHEAD: usize = HEADER + 16;
 
-/// Clé privée X25519.
+/// X25519 private key.
 pub struct BoxKey {
     secret: Zeroizing<[u8; 32]>,
 }
@@ -53,8 +53,8 @@ impl BoxKey {
         hex::encode(self.public())
     }
 
-    /// Ouvre une enveloppe adressée à cette clé ; `None` si elle a été
-    /// abîmée ou n'est pas pour nous.
+    /// Opens an envelope addressed to this key; `None` if it was
+    /// damaged or is not for us.
     pub fn open(&self, sealed: &[u8]) -> Option<Vec<u8>> {
         if sealed.len() < OVERHEAD {
             return None;
@@ -66,10 +66,10 @@ impl BoxKey {
         cipher.decrypt(nonce, &sealed[HEADER..]).ok()
     }
 
-    /// Preuve de détention de cette clé, pour le service `peer` : un secret
-    /// que seuls les deux détenteurs des clés privées peuvent calculer
-    /// (X25519 entre les deux clés fixes), lié à `context` (usage, heure).
-    /// Les deux côtés obtiennent la même valeur.
+    /// Proof of holding this key, for service `peer`: a secret
+    /// that only the two holders of the private keys can compute
+    /// (X25519 between the two fixed keys), bound to `context` (use, time).
+    /// Both sides get the same value.
     pub fn proof_for(&self, peer: &[u8; 32], context: &str) -> Option<[u8; 32]> {
         let shared = MontgomeryPoint(*peer).mul_clamped(*self.secret);
         if shared.to_bytes() == [0u8; 32] {
@@ -95,7 +95,7 @@ impl BoxKey {
 
 const PROOF_INFO: &[u8] = b"veldra-mesh preuve v1:";
 
-/// Chiffre `plaintext` pour la clé publique X25519 `recipient`.
+/// Encrypts `plaintext` for the X25519 public key `recipient`.
 pub fn seal(recipient: &[u8; 32], plaintext: &[u8]) -> Option<Vec<u8>> {
     let ephemeral = BoxKey::generate();
     let ephemeral_public = ephemeral.public();
@@ -111,7 +111,7 @@ pub fn seal(recipient: &[u8; 32], plaintext: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Clé X25519 qui correspond à une identité Ed25519 donnée en hexadécimal.
+/// X25519 key matching an Ed25519 identity given in hexadecimal.
 pub fn box_public_of_identity(public_key_hex: &str) -> Option<[u8; 32]> {
     let bytes: [u8; 32] = hex::decode(public_key_hex).ok()?.try_into().ok()?;
     let key = VerifyingKey::from_bytes(&bytes).ok()?;
@@ -130,7 +130,7 @@ fn cipher(
     ephemeral: &[u8; 32],
     recipient: &[u8; 32],
 ) -> Option<XChaCha20Poly1305> {
-    // Point de petit ordre : le secret partagé serait nul et prévisible.
+    // Small-order point: the shared secret would be zero and predictable.
     if shared.to_bytes() == [0u8; 32] {
         return None;
     }
@@ -150,7 +150,7 @@ mod tests {
     use crate::Identity;
 
     #[test]
-    fn seul_le_destinataire_ouvre() {
+    fn only_the_recipient_opens() {
         let bob = BoxKey::generate();
         let eve = BoxKey::generate();
         let sealed = seal(&bob.public(), b"bonjour").unwrap();
@@ -159,7 +159,7 @@ mod tests {
     }
 
     #[test]
-    fn une_enveloppe_abimee_est_refusee() {
+    fn damaged_envelope_is_refused() {
         let bob = BoxKey::generate();
         let mut sealed = seal(&bob.public(), b"bonjour").unwrap();
         let last = sealed.len() - 1;
@@ -169,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn deux_enveloppes_du_meme_texte_different() {
+    fn two_envelopes_of_same_text_differ() {
         let bob = BoxKey::generate();
         assert_ne!(
             seal(&bob.public(), b"x").unwrap(),
@@ -178,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn on_ecrit_a_une_identite_avec_sa_seule_cle_publique() {
+    fn write_to_an_identity_with_only_its_public_key() {
         let alice = Identity::generate();
         let public = box_public_of_identity(&alice.public_key_hex()).unwrap();
         assert_eq!(public, alice.box_key().public());
@@ -187,12 +187,12 @@ mod tests {
     }
 
     #[test]
-    fn cle_de_petit_ordre_refusee() {
+    fn small_order_key_refused() {
         assert!(seal(&[0u8; 32], b"x").is_none());
     }
 
     #[test]
-    fn preuve_calculable_par_les_deux_detenteurs_seulement() {
+    fn proof_computable_by_the_two_holders_only() {
         let (a, b, eve) = (BoxKey::generate(), BoxKey::generate(), BoxKey::generate());
         let proof = a.proof_for(&b.public(), "attente:1").unwrap();
         assert_eq!(b.proof_for(&a.public(), "attente:1").unwrap(), proof);

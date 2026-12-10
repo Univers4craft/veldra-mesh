@@ -1,22 +1,22 @@
-//! Rescan complet de la base (Réglages › Sources du catalogue) : toutes les
-//! fiches incomplètes sont cherchées à nouveau par TMDB et les autres
-//! sources d'infos, et les fiches « Autre » de ce PC triées à nouveau, sans
-//! attendre le délai de 30 jours.
+//! Full rescan of the database (Settings › Catalogue sources): all
+//! incomplete listings are searched again by TMDB and the other info
+//! sources, and the "Other" listings of this PC sorted again, without
+//! waiting for the 30-day delay.
 //!
-//! Le rescan ne fait aucune recherche lui-même : il efface les essais déjà
-//! notés (`enrich_tried`) des fiches visées, après en avoir gardé une copie,
-//! et les passages habituels les reprennent en arrière-plan, après les
-//! nouvelles fiches. La liste des fiches visées sert à suivre l'avancement ;
-//! annuler remet les essais copiés des fiches pas encore reprises.
+//! The rescan does no search itself: it clears the attempts already
+//! recorded (`enrich_tried`) for the targeted listings, after keeping a copy of them,
+//! and the usual passes pick them up in the background, after the
+//! new listings. The list of targeted listings is used to track progress;
+//! cancelling puts back the copied attempts of the listings not yet reprocessed.
 
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 
 use super::meta::TRIED_PREFIX as META_PREFIX;
 use super::Catalogue;
-use crate::meta::CLASSE_TRIED_PREFIX;
+use crate::meta::CLASS_TRIED_PREFIX;
 
-/// Avancement lu par l'interface.
+/// Progress read by the interface.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Progress {
     pub started_at: u64,
@@ -32,7 +32,7 @@ impl Progress {
     }
 }
 
-/// Fiche sans affiche ou sans résumé.
+/// Listing without poster or without summary.
 const INCOMPLETE: &str = "(f.has_image = 0
      OR NOT EXISTS (SELECT 1 FROM fiche_search s WHERE s.id = f.id AND s.has_desc))";
 
@@ -63,10 +63,10 @@ impl Catalogue {
         )
     }
 
-    /// Lance un rescan : note les fiches visées et efface leurs essais.
-    /// `mine` : clé de ce PC (tri des fiches « Autre ») ; `with_tmdb` : clé
-    /// TMDB présente (sinon les films et séries restent à leur dernier essai
-    /// TMDB, que les autres sources attendent). Rend le nombre de fiches.
+    /// Starts a rescan: records the targeted listings and clears their attempts.
+    /// `mine`: key of this PC (sorting of "Other" listings); `with_tmdb`: TMDB
+    /// key present (otherwise movies and series stay at their last TMDB
+    /// attempt, which the other sources wait for). Returns the number of listings.
     pub fn rescan_begin(&self, mine: &str, with_tmdb: bool, now: u64) -> rusqlite::Result<u64> {
         self.init_rescan()?;
         let tx = self.db.unchecked_transaction()?;
@@ -88,7 +88,7 @@ impl Catalogue {
              WHERE tmdb OR meta OR classe"
         );
         let total = tx.execute(&sql, params![mine, with_tmdb])? as u64;
-        // Copie des essais effacés, remise en place si le rescan est annulé.
+        // Copy of the cleared attempts, put back if the rescan is cancelled.
         tx.execute_batch(&format!(
             "INSERT OR IGNORE INTO rescan_backup (source, at, version)
                  SELECT t.source, t.at, t.version FROM rescan_items r
@@ -98,7 +98,7 @@ impl Catalogue {
                  JOIN enrich_tried t ON t.source = '{META_PREFIX}' || r.src WHERE r.meta
              UNION ALL
                  SELECT t.source, t.at, t.version FROM rescan_items r
-                 JOIN enrich_tried t ON t.source = '{CLASSE_TRIED_PREFIX}' || r.src WHERE r.classe;
+                 JOIN enrich_tried t ON t.source = '{CLASS_TRIED_PREFIX}' || r.src WHERE r.classe;
              DELETE FROM enrich_tried WHERE source IN (SELECT source FROM rescan_backup);"
         ))?;
         tx.execute(
@@ -110,8 +110,8 @@ impl Catalogue {
         Ok(total)
     }
 
-    /// Avancement du dernier rescan (`None` : jamais lancé). Lisible depuis
-    /// une connexion de lecture.
+    /// Progress of the last rescan (`None`: never started). Readable from
+    /// a read connection.
     pub fn rescan_progress(&self) -> rusqlite::Result<Option<Progress>> {
         let state = self
             .db
@@ -129,7 +129,7 @@ impl Catalogue {
                 },
             )
             .optional();
-        // Tables pas encore créées (connexion de lecture ouverte avant) : rien.
+        // Tables not yet created (read connection opened before): nothing.
         let mut state = match state {
             Ok(state) => state,
             Err(rusqlite::Error::SqliteFailure(_, Some(m))) if m.contains("no such table") => None,
@@ -141,9 +141,9 @@ impl Catalogue {
         Ok(state)
     }
 
-    /// Fiches visées déjà reprises : chaque étape prévue a été refaite
-    /// depuis `started`, ou n'a plus lieu d'être (fiche complétée, rangée,
-    /// complément reçu, fiche disparue).
+    /// Targeted listings already reprocessed: each planned step has been redone
+    /// since `started`, or no longer applies (listing completed, sorted,
+    /// complement received, listing gone).
     fn rescan_done(&self, started: u64) -> rusqlite::Result<u64> {
         let tried = |prefix: &str| {
             format!(
@@ -156,18 +156,18 @@ impl Catalogue {
                  (r.tmdb = 0 OR {tmdb} OR NOT {INCOMPLETE} OR f.category NOT IN ('film', 'serie')
                   OR EXISTS (SELECT 1 FROM complements c WHERE c.fiche_id = f.id))
                  AND (r.meta = 0 OR {meta} OR NOT {INCOMPLETE})
-                 AND (r.classe = 0 OR {classe} OR f.category != 'autre'))",
+                 AND (r.classe = 0 OR {class} OR f.category != 'autre'))",
             tmdb = tried(""),
             meta = tried(META_PREFIX),
-            classe = tried(CLASSE_TRIED_PREFIX),
+            class = tried(CLASS_TRIED_PREFIX),
         );
         self.db
             .query_row(&sql, [started as i64], |r| r.get::<_, i64>(0))
             .map(|n| n as u64)
     }
 
-    /// Clôt le rescan en cours (toutes les fiches reprises, ou passages
-    /// terminés) : le chiffre final est gardé, la liste oubliée.
+    /// Closes the current rescan (all listings reprocessed, or passes
+    /// finished): the final figure is kept, the list forgotten.
     pub fn rescan_finish(&self, now: u64) -> rusqlite::Result<()> {
         self.init_rescan()?;
         let Some(p) = self.rescan_progress()?.filter(Progress::active) else {
@@ -182,15 +182,15 @@ impl Catalogue {
         tx.commit()
     }
 
-    /// Annule le rescan : les fiches pas encore reprises retrouvent leurs
-    /// anciens essais, et ne seront plus cherchées avant leur date habituelle.
+    /// Cancels the rescan: listings not yet reprocessed get their
+    /// old attempts back, and will not be searched again before their usual date.
     pub fn rescan_cancel(&self, now: u64) -> rusqlite::Result<()> {
         self.init_rescan()?;
         let Some(p) = self.rescan_progress()?.filter(Progress::active) else {
             return Ok(());
         };
         let tx = self.db.unchecked_transaction()?;
-        // Un essai refait depuis le début du rescan est gardé (OR IGNORE).
+        // An attempt redone since the start of the rescan is kept (OR IGNORE).
         tx.execute_batch(
             "INSERT OR IGNORE INTO enrich_tried (source, at, version)
                  SELECT source, at, version FROM rescan_backup;
@@ -208,19 +208,19 @@ impl Catalogue {
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use super::*;
     use crate::catalogue::source_key;
 
-    fn fiche(
+    fn listing(
         key: &Identity,
         category: Category,
         title: &str,
         image: bool,
-    ) -> veldra_core::fiche::Fiche {
-        FicheBody {
+    ) -> veldra_core::listing::Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category,
             title: title.into(),
@@ -246,47 +246,47 @@ mod tests {
     }
 
     #[test]
-    fn rescan_suivi_puis_annule() {
+    fn rescan_tracked_then_cancelled() {
         let c = Catalogue::in_memory().unwrap();
         let key = Identity::generate();
         let mine = key.public_key_hex();
-        let film = fiche(&key, Category::Film, "film", false);
-        let livre = fiche(&key, Category::Livre, "livre", false);
-        let complet = fiche(&key, Category::Musique, "complet", true);
-        let autre = fiche(&key, Category::Autre, "autre", false);
-        for f in [&film, &livre, &complet, &autre] {
+        let film = listing(&key, Category::Film, "film", false);
+        let book = listing(&key, Category::Book, "livre", false);
+        let complete = listing(&key, Category::Music, "complet", true);
+        let other = listing(&key, Category::Other, "autre", false);
+        for f in [&film, &book, &complete, &other] {
             c.insert(f, "archive").unwrap();
         }
         let (sf, sl, sa) = (
             source_key(&film).unwrap(),
-            source_key(&livre).unwrap(),
-            source_key(&autre).unwrap(),
+            source_key(&book).unwrap(),
+            source_key(&other).unwrap(),
         );
         c.mark_tried(&sf, 50, 5).unwrap();
         c.mark_tried(&format!("{META_PREFIX}{sl}"), 50, 3).unwrap();
         assert!(c.rescan_progress().unwrap().is_none());
 
-        // Film (TMDB + autres sources), livre, « Autre » ; pas la fiche complète.
+        // Movie (TMDB + other sources), book, "Other"; not the complete listing.
         assert_eq!(c.rescan_begin(&mine, true, 100).unwrap(), 3);
         let p = c.rescan_progress().unwrap().unwrap();
         assert_eq!((p.total, p.done, p.active()), (3, 0, true));
-        // Les essais ont été effacés : les passages reprennent ces fiches.
+        // The attempts were cleared: the passes pick these listings up again.
         assert!(!c
             .missing_info(crate::catalogue::Todo::Imports, 10, 5, 0)
             .unwrap()
             .is_empty());
 
-        // Le livre est repris, la fiche « Autre » est rangée en logiciel.
+        // The book is picked up, the "Other" listing is sorted into software.
         c.mark_tried(&format!("{META_PREFIX}{sl}"), 120, 3).unwrap();
-        c.mark_tried(&format!("{CLASSE_TRIED_PREFIX}{sa}"), 120, 2)
+        c.mark_tried(&format!("{CLASS_TRIED_PREFIX}{sa}"), 120, 2)
             .unwrap();
         assert_eq!(c.rescan_progress().unwrap().unwrap().done, 2);
-        // Le film n'est repris que par TMDB : il manque les autres sources.
+        // The movie is only picked up by TMDB: the other sources are missing.
         c.mark_tried(&sf, 130, 5).unwrap();
         assert_eq!(c.rescan_progress().unwrap().unwrap().done, 2);
 
-        // Annulé : l'essai TMDB refait pendant le rescan est gardé, pas
-        // l'ancien.
+        // Cancelled: the TMDB attempt redone during the rescan is kept, not
+        // the old one.
         c.rescan_cancel(140).unwrap();
         let p = c.rescan_progress().unwrap().unwrap();
         assert!(p.cancelled && !p.active());
@@ -302,12 +302,12 @@ mod tests {
     }
 
     #[test]
-    fn annuler_remet_les_anciens_essais() {
+    fn cancel_restores_the_old_attempts() {
         let c = Catalogue::in_memory().unwrap();
         let key = Identity::generate();
-        let livre = fiche(&key, Category::Livre, "livre", false);
-        c.insert(&livre, "archive").unwrap();
-        let tried = format!("{META_PREFIX}{}", source_key(&livre).unwrap());
+        let book = listing(&key, Category::Book, "livre", false);
+        c.insert(&book, "archive").unwrap();
+        let tried = format!("{META_PREFIX}{}", source_key(&book).unwrap());
         c.mark_tried(&tried, 50, 3).unwrap();
         assert_eq!(
             c.rescan_begin(&key.public_key_hex(), false, 100).unwrap(),
@@ -315,19 +315,19 @@ mod tests {
         );
         assert!(c.missing_meta(10, 3, 4, 60, true).unwrap().len() == 1);
         c.rescan_cancel(110).unwrap();
-        // Ancien essai remis : la fiche attend de nouveau sa date habituelle.
+        // Old attempt put back: the listing waits for its usual date again.
         assert!(c.missing_meta(10, 3, 4, 40, true).unwrap().is_empty());
     }
 
     #[test]
-    fn fin_garde_le_chiffre() {
+    fn end_keeps_the_figure() {
         let c = Catalogue::in_memory().unwrap();
         let key = Identity::generate();
-        let livre = fiche(&key, Category::Livre, "livre", false);
-        c.insert(&livre, "archive").unwrap();
+        let book = listing(&key, Category::Book, "livre", false);
+        c.insert(&book, "archive").unwrap();
         c.rescan_begin(&key.public_key_hex(), false, 100).unwrap();
         c.mark_tried(
-            &format!("{META_PREFIX}{}", source_key(&livre).unwrap()),
+            &format!("{META_PREFIX}{}", source_key(&book).unwrap()),
             105,
             3,
         )

@@ -1,7 +1,7 @@
-//! Musique : TheAudioDB, pour le texte de présentation d'un album (souvent
-//! en français) et sa pochette. On utilise la clé publique de test que
-//! TheAudioDB publie pour les petits projets libres (« 123 ») : ce n'est
-//! pas un secret. Elle est limitée à 30 requêtes par minute.
+//! Music: TheAudioDB, for the description text of an album (often
+//! in French) and its cover. We use the public test key that
+//! TheAudioDB publishes for small free projects ("123"): it is not
+//! a secret. It is limited to 30 requests per minute.
 
 use serde_json::Value;
 
@@ -12,7 +12,7 @@ use super::{similarity, Client, Info};
 const SEARCH: &str = "https://www.theaudiodb.com/api/v1/json/123/searchalbum.php";
 pub static PACE: Pace = Pace::new(2100);
 
-/// Il faut l'artiste : TheAudioDB ne cherche pas un album seul.
+/// The artist is required: TheAudioDB does not search an album alone.
 pub async fn lookup(
     client: &Client,
     artist: Option<&str>,
@@ -73,7 +73,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn presentation_en_francais() {
+    fn presentation_in_french() {
         let json: Value = serde_json::from_str(
             r#"{"album":[{"idAlbum":"2374909","strAlbum":"Civilisation","strArtist":"OrelSan",
                 "intYearReleased":"2021","strGenre":"Hip-Hop","strDescriptionEN":null,

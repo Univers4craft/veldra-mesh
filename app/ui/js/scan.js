@@ -1,14 +1,14 @@
 /**
- * Réglages › Scan : les sources d'infos du catalogue (TMDB, musique, livres,
- * TVmaze/AniList, jeux, logiciels et presse) et l'import des sources, en direct,
- * puis l'état du catalogue par catégorie.
+ * Settings › Scan: the catalogue's info sources (TMDB, music, books,
+ * TVmaze/AniList, games, software and press) and the sources import, live,
+ * then the catalogue state by category.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
 import { el, errorMessage, toast } from './ui.js';
 
 const EVERY = 3000;
-/** Sources, dans l'ordre d'affichage, avec les catégories qu'elles traitent. */
+/** Sources, in display order, with the categories they handle. */
 export const SOURCES = [
     { id: 'tmdb', key: 'tmdb', cats: ['film', 'serie'] },
     { id: 'tvmaze', key: null, cats: ['serie', 'film'] },
@@ -40,7 +40,7 @@ export function initScan() {
             const data = await api.scanStatus();
             render(data);
         } catch {
-            /* service indisponible : nouvel essai au prochain tour */
+            /* service unavailable: retry on the next tick */
         }
     }
 
@@ -53,7 +53,7 @@ export function initScan() {
     }
 
     const visible = () => !view.hidden && !settings.hidden;
-    // Mis à jour en direct seulement quand la page est à l'écran.
+    // Updated live only when the page is on screen.
     const follow = () => {
         clearInterval(timer);
         timer = null;
@@ -65,7 +65,7 @@ export function initScan() {
     document.addEventListener('settings:shown', () => setTimeout(follow));
 }
 
-/** État d'une source : idle, nokey, running, error ou done. */
+/** State of a source: idle, nokey, running, error or done. */
 export function scanState(s) {
     return !s ? 'idle' : !s.available ? 'nokey' : s.running ? 'running' : s.error ? 'error' : 'done';
 }

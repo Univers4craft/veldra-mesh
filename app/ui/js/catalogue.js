@@ -1,60 +1,60 @@
 /**
- * Catalogue : onglets par catégorie avec compteurs, recherche (barre du
- * haut), filtres d'année, tri, grille d'affiches et fiche détaillée.
- * Tout le contenu des fiches vient du réseau : il passe par `el()`, jamais
- * par du HTML.
+ * Catalogue: tabs per category with counters, search (top
+ * bar), year filters, sort, poster grid and listing details.
+ * All the listing content comes from the network: it goes through `el()`, never
+ * through HTML.
  */
 import { SERVICE_BUSY, SERVICE_DOWN, api } from './api.js';
 import { bindFilterPopover, bindViewModes, buildFilterPanel, readFilters } from './catalogue-filters.js';
 import { CATEGORIES, card, lazyImages, originLabel, poster, spread } from './catalogue-cards.js';
-import { ficheChat } from './fiche-chat.js';
-import { ficheExtras } from './fiche-extras.js';
-import { ficheReviews } from './fiche-reviews.js';
+import { listingChat } from './listing-chat.js';
+import { listingExtras } from './listing-extras.js';
+import { listingReviews } from './listing-reviews.js';
 import { renderShowcase } from './catalogue-showcase.js';
 import { downloadButton } from './destination.js';
 import { locale, t } from './i18n.js';
 import { bindDialog, debounce, el, errorMessage, formatBytes, formatDate, icon, toast } from './ui.js';
-import { executablesCheck } from './fiche-executables.js';
-import { healthWithRecheck } from './fiche-recheck.js';
-import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './fiche-parts.js';
+import { executablesCheck } from './listing-executables.js';
+import { healthWithRecheck } from './listing-recheck.js';
+import { genreTags, healthPill, nfoBlock, publisherBlock, variantTags } from './listing-parts.js';
 import { followButton } from './channels.js';
 import { laterButton, laterIds, laterMark } from './later.js';
-import { ficheCopies } from './fiche-copies.js';
+import { listingCopies } from './listing-copies.js';
 import { moreProgress, randomId, stepNow } from './catalogue-more.js';
 
 export { CATEGORIES, episodeBadge, poster } from './catalogue-cards.js';
 const PAGE = 50;
-/** En dessous, la recherche part aussi chez les autres Veldra. */
+/** Below that, the search also goes to the other Veldra. */
 const FEW = 20;
-/** Même question pas reposée aux autres Veldra avant 2 minutes. */
+/** Same question not asked again to the other Veldra within 2 minutes. */
 const ASK_AGAIN_AFTER = 2 * 60_000;
-/** Bandeau « Recherche… » si ce PC n'a pas répondu dans ce délai. */
+/** "Searching…" banner if this PC has not answered within this delay. */
 const LOCAL_BUSY_AFTER = 150;
-/** Service qui redémarre : la grille l'attend au plus… avant de lire le disque. */
+/** Service restarting: the grid waits for it at most… before reading the disk. */
 const RESTART_WAIT_MS = 45_000;
-/** Service débordé (recherche de plus d'une minute) : essais avant de lire le disque. */
+/** Service overloaded (search of more than a minute): attempts before reading the disk. */
 const BUSY_TRIES = 2;
-/** Nouvel essai après… */
+/** New attempt after… */
 const RETRY_MS = 2_000;
-/** Lecture de l'étape en cours pendant l'attente, toutes les… */
+/** Reading of the current step during the wait, every… */
 const STEP_POLL_MS = 500;
-/** La durée d'attente s'affiche au-delà de… */
+/** The waiting time is displayed beyond… */
 const SHOW_SECONDS_AFTER = 3_000;
-/** Réponse ignorée : une recherche plus récente a pris le relais. */
+/** Response ignored: a more recent search took over. */
 const STALE = Symbol('stale');
-/** Pendant la recherche chez les autres Veldra, la grille est relue à ce rythme. */
+/** During the search on the other Veldra, the grid is reread at this rate. */
 const REMOTE_REFRESH = 1500;
-/** Relecture prolongée quand des fiches reçues entrent encore au catalogue. */
+/** Extended rereading while received listings are still entering the catalogue. */
 const REMOTE_TAIL = 20_000;
 /**
- * Pause de frappe avant de chercher. Une ou deux lettres trouvent des
- * dizaines de milliers de fiches (plusieurs secondes sur un gros
- * catalogue) : on attend un peu plus, la suite arrive souvent.
+ * Typing pause before searching. One or two letters find
+ * tens of thousands of listings (several seconds on a large
+ * catalogue): we wait a bit longer, the rest often arrives.
  */
 const TYPING_PAUSE = 250;
 const SHORT_TYPING_PAUSE = 700;
 
-/** Remplit une liste déroulante avec les catégories, traduites. */
+/** Fills a dropdown with the categories, translated. */
 export function fillCategories(select, selected = 'film') {
     select.replaceChildren(...CATEGORIES.map((c) => new Option(t(`category.${c}`), c, false, c === selected)));
 }
@@ -68,26 +68,26 @@ export function initCatalogue() {
     const more = view.querySelector('[data-cat-more]');
     const showcase = view.querySelector('[data-cat-showcase]');
     const search = document.querySelector('[data-search]');
-    const dialog = document.getElementById('fiche-dialog');
+    const dialog = document.getElementById('listing-dialog');
     bindDialog(dialog);
 
     const state = {
         category: null, genre: null, query: '', offset: 0, loaded: false, request: 0, later: false,
         mode: 'affiches', items: [], memo: { recent: [], waiting: [] }, work: null,
     };
-    // « Voir tous les torrents de la série » : bandeau au-dessus de la grille.
+    // "See all the torrents of the series": banner above the grid.
     const workBar = el('div', { class: 'cat-work', hidden: true });
     genres.after(workBar);
-    // Recherche en cours (sur ce PC, puis chez les autres Veldra) : bandeau
-    // animé au-dessus de la grille, pour qu'on voie que ça cherche.
+    // Search in progress (on this PC, then on the other Veldra): animated
+    // banner above the grid, so that it is visible that it is searching.
     const busyText = el('span', { class: 'cat-busy__text' });
     const busyHint = el('span', { class: 'cat-busy__hint' });
     const busyBar = el('div', { class: 'cat-busy', role: 'status', 'aria-live': 'polite', hidden: true },
         el('span', { class: 'cat-busy__spin', 'aria-hidden': 'true' }), busyText, busyHint);
     workBar.after(busyBar);
     /**
-     * `remote` : la question en cours chez les autres Veldra (sa clé), sinon '' ;
-     * `detail` : ce que fait le service pendant une recherche lente ({ text, hint }).
+     * `remote`: the current question on the other Veldra (its key), otherwise '';
+     * `detail`: what the service is doing during a slow search ({ text, hint }).
      */
     const busy = { local: false, remote: '', detail: null };
     function showBusy() {
@@ -102,7 +102,7 @@ export function initCatalogue() {
         busyHint.textContent = detail ? detail.hint
             : remoteOn && !busy.local && grid.children.length > 0 ? t('cat.remoteHint') : '';
     }
-    // Service arrêté : le catalogue est lu directement sur le disque.
+    // Service stopped: the catalogue is read directly from the disk.
     const offlineBar = el('div', { class: 'cat-offline', role: 'status', hidden: true },
         icon('alert', 'icon--sm'), el('span', { text: t('cat.offlineBanner') }));
     busyBar.after(offlineBar);
@@ -129,10 +129,10 @@ export function initCatalogue() {
                 icon('close', 'icon--sm'), t('cat.workClear')));
     }
 
-    // Ouvrir une fiche depuis une autre vue (un téléchargement, par exemple).
+    // Open a listing from another view (a download, for example).
     document.addEventListener('fiche:open', (event) => {
         location.hash = 'catalogue';
-        openFiche(dialog, event.detail);
+        openListing(dialog, event.detail);
     });
     const images = lazyImages(document.getElementById('content'));
 
@@ -144,18 +144,18 @@ export function initCatalogue() {
             genre: state.genre,
             query: state.query,
             work: state.work?.work ?? null,
-            // « À voir plus tard » : seulement les fiches gardées (aucune → rien).
+            // "Watch later": only the kept listings (none → nothing).
             ...(state.later ? { ids: laterIds().length ? laterIds() : ['-'] } : {}),
             offset: state.offset,
             limit: PAGE,
         };
     }
 
-    // « Charger plus » : panneau animé avec l'étape en cours (voir catalogue-more.js).
+    // "Load more": animated panel with the current step (see catalogue-more.js).
     const progress = moreProgress({
         more, grid, page: PAGE,
         onCancel: () => {
-            // La réponse qui arrivera sera ignorée ; le bouton revient.
+            // The response that will arrive will be ignored; the button comes back.
             state.request += 1;
             state.offset = Math.max(0, state.offset - PAGE);
             more.hidden = false;
@@ -163,11 +163,11 @@ export function initCatalogue() {
     });
 
     /**
-     * Recherche de la grille : on attend le service au lieu de basculer
-     * tout de suite sur la lecture du disque (dont les nombres seraient
-     * calculés autrement). Pendant l'attente, le bandeau dit ce qu'il fait :
-     * étape de la recherche, ménage du catalogue, redémarrage. La lecture du
-     * disque ne sert que si le service ne revient pas.
+     * Grid search: we wait for the service instead of switching
+     * right away to reading the disk (whose numbers would be
+     * computed differently). During the wait, the banner says what it is doing:
+     * search step, catalogue cleanup, restart. Reading the
+     * disk is only used if the service does not come back.
      */
     async function searchWaiting(q, ticket) {
         const suivi = randomId();
@@ -197,7 +197,7 @@ export function initCatalogue() {
                     if (Number.isInteger(a?.etape)) wait.step = a.etape;
                     wait.menage = a?.menage ?? null;
                 } catch {
-                    /* service arrêté ou occupé : la raison est déjà affichée */
+                    /* service stopped or busy: the reason is already displayed */
                 }
                 if (polling) describe();
             }
@@ -222,7 +222,7 @@ export function initCatalogue() {
                 }
             }
             if (ticket !== state.request) throw STALE;
-            // Le service ne revient pas : lecture directe du disque.
+            // The service does not come back: direct disk read.
             return await api.catalogueSearchOnce({ ...q, secours: true });
         } finally {
             polling = false;
@@ -234,7 +234,7 @@ export function initCatalogue() {
         state.offset = append ? state.offset + PAGE : 0;
         const ticket = ++state.request;
         const suivi = append ? progress.begin() : (progress.end(), null);
-        // Au-delà d'un instant sans réponse, le bandeau « Recherche… » s'affiche.
+        // Beyond a moment without a response, the "Searching…" banner is displayed.
         const slow = append ? 0 : setTimeout(() => {
             if (ticket !== state.request) return;
             busy.local = true;
@@ -244,7 +244,7 @@ export function initCatalogue() {
             const result = append
                 ? await api.catalogueSearch({ ...query(), suivi })
                 : await searchWaiting(query(), ticket);
-            if (ticket !== state.request) return; // une recherche plus récente a pris le relais
+            if (ticket !== state.request) return; // a more recent search took over
             clearTimeout(slow);
             busy.local = false;
             renderChips(chips, result.counts, state.category, state.later);
@@ -283,8 +283,8 @@ export function initCatalogue() {
         }
     }
     /**
-     * Une recherche précédente occupait encore les autres Veldra (on tape
-     * vite) : la dernière question repart dès que la place est libre.
+     * A previous search was still occupying the other Veldra (we type
+     * fast): the last question restarts as soon as there is room.
      */
     let retry = 0;
     function retryLater(key) {
@@ -293,15 +293,15 @@ export function initCatalogue() {
             if (key === remoteKey() && lastResult) askOthers(lastResult);
         }, 3_000);
     }
-    /** « Aucune fiche » seulement quand les autres Veldra ont fini de chercher. */
+    /** "No listing" only when the other Veldra have finished searching. */
     function showEmpty(total) {
         view.querySelector('[data-cat-empty]').hidden = total > 0 || busy.remote === remoteKey();
     }
 
     /**
-     * Recherche chez les autres Veldra : quand la recherche trouve peu de
-     * fiches ici, la question part chez une vingtaine de Veldra connectés.
-     * Les fiches reçues entrent au catalogue et la grille est relue.
+     * Search on the other Veldra: when the search finds few
+     * listings here, the question goes to about twenty connected Veldra.
+     * The received listings enter the catalogue and the grid is reread.
      */
     const asked = new Map();
     let remote = { key: '', text: '' };
@@ -329,8 +329,8 @@ export function initCatalogue() {
         setRemote(key, '');
         busy.remote = key;
         showBusy();
-        // Les fiches reçues entrent au catalogue au fil des réponses : la
-        // grille est relue dès qu'il y en a de nouvelles, sans attendre la fin.
+        // The received listings enter the catalogue as responses arrive: the
+        // grid is reread as soon as there are new ones, without waiting for the end.
         let seen = result.total;
         const watch = setInterval(async () => {
             if (key !== remoteKey() || state.offset > 0) return;
@@ -341,12 +341,12 @@ export function initCatalogue() {
                     load();
                 }
             } catch {
-                /* service occupé : on regardera au prochain tour */
+                /* service busy: we will look on the next tick */
             }
         }, REMOTE_REFRESH);
         const done = (text, pending = false) => {
-            // Des fiches reçues entrent encore : la grille continue d'être
-            // relue un moment, sans bandeau.
+            // Received listings are still entering: the grid keeps being
+            // reread for a while, without a banner.
             if (pending) setTimeout(() => clearInterval(watch), REMOTE_TAIL);
             else clearInterval(watch);
             if (busy.remote === key) busy.remote = '';
@@ -357,7 +357,7 @@ export function initCatalogue() {
         try {
             const r = await api.catalogueRemoteSearch({ query: q, category: state.category });
             if (r.skipped) {
-                // Trop tôt ou une autre recherche en cours : reposée au prochain essai.
+                // Too early or another search in progress: asked again on the next attempt.
                 if (r.skipped !== 'deja-posee') asked.delete(key);
                 done('');
                 if (r.skipped === 'occupe' || r.skipped === 'trop-tot') retryLater(key);
@@ -375,18 +375,18 @@ export function initCatalogue() {
     }
 
     /**
-     * Met à jour les chiffres (onglets, genres, total) sans toucher à la
-     * grille : rien ne clignote, l'affichage reste où il est. Seuls les
-     * éléments dont le chiffre a changé sont redessinés.
+     * Updates the figures (tabs, genres, total) without touching the
+     * grid: nothing flickers, the display stays where it is. Only the
+     * elements whose figure changed are redrawn.
      */
     let lastCounts = '';
     async function refreshCounts() {
         if (!state.loaded || view.hidden) return;
         const ticket = state.request;
         try {
-            // Service seulement : la lecture du disque, lente, n'est pas pour un relevé de fond.
+            // Service only: the slow disk read is not for a background poll.
             const result = await api.catalogueSearchOnce({ ...query(), offset: 0, limit: 1, attendre: true });
-            if (ticket !== state.request) return; // une recherche a eu lieu entre-temps
+            if (ticket !== state.request) return; // a search took place in the meantime
             const counts = JSON.stringify([result.counts, result.genres, result.total]);
             if (counts === lastCounts) return;
             lastCounts = counts;
@@ -396,7 +396,7 @@ export function initCatalogue() {
             view.querySelector('[data-cat-empty]').hidden = result.total > 0 || grid.children.length > 0 || busy.remote === remoteKey();
             showSummary(result);
         } catch {
-            /* service indisponible : nouvel essai au prochain tour */
+            /* service unavailable: retry on the next tick */
         }
     }
     setInterval(refreshCounts, 30_000);
@@ -418,7 +418,7 @@ export function initCatalogue() {
     filters.addEventListener('input', debounce(() => load(), 300));
     bindFilterPopover(view.querySelector('[data-filter-pop]'), filters);
     filters.addEventListener('submit', (event) => event.preventDefault());
-    // Réinitialiser garde le réglage du contenu X, qui n'est pas un filtre.
+    // Reset keeps the X content setting, which is not a filter.
     filters.addEventListener('reset', () => {
         const keep = filters.elements.adult.value;
         setTimeout(() => {
@@ -428,7 +428,7 @@ export function initCatalogue() {
     });
     more.addEventListener('click', () => load(true));
 
-    // « Vouliez-vous dire… ? » : un clic relance la recherche sur ce titre.
+    // "Did you mean…?": one click restarts the search on this title.
     const suggest = view.querySelector('[data-cat-suggest]');
     const showSuggestion = (title) => {
         suggest.hidden = !title;
@@ -440,12 +440,12 @@ export function initCatalogue() {
         search.dispatchEvent(new Event('input', { bubbles: true }));
     });
     const makeCard = (item) => {
-        const node = card(item, () => openFiche(dialog, item.id), images);
+        const node = card(item, () => openListing(dialog, item.id), images);
         node.append(laterMark(item));
         return node;
     };
     const drawShowcase = () => renderShowcase(showcase, state.items, {
-        byGenre: Boolean(state.category), makeCard, images, open: (item) => openFiche(dialog, item.id),
+        byGenre: Boolean(state.category), makeCard, images, open: (item) => openListing(dialog, item.id),
     });
     bindViewModes(view.querySelector('[data-cat-modes]'), grid, (mode) => {
         state.mode = mode;
@@ -459,7 +459,7 @@ export function initCatalogue() {
     const onSearch = () => {
         clearTimeout(typing);
         const text = search.value.trim();
-        // Le bandeau « Recherche en cours… » s'affiche dès la frappe.
+        // The "Search in progress…" banner is displayed as soon as typing starts.
         busy.local = true;
         showBusy();
         const pause = text.length > 0 && text.length < 3 ? SHORT_TYPING_PAUSE : TYPING_PAUSE;
@@ -471,7 +471,7 @@ export function initCatalogue() {
     };
     search.addEventListener('input', onSearch);
 
-    // Contenu X : même réglage que dans Réglages, modifiable sur place.
+    // X content: same setting as in Settings, editable in place.
     const adult = filters.elements.adult;
     const showAdultSetting = (s) => { adult.value = s.hide_adult ? 'masque' : 'affiche'; };
     adult.addEventListener('change', async () => {
@@ -493,7 +493,7 @@ export function initCatalogue() {
         else refreshCounts();
     });
     document.addEventListener('catalogue:changed', () => { state.loaded = false; });
-    // « Voir » d'une alerte : ses mots, dans sa catégorie.
+    // "View" of an alert: its words, in its category.
     document.addEventListener('catalogue:search', (event) => {
         state.later = false;
         state.work = null;
@@ -532,7 +532,7 @@ function renderChips(container, counts, active, later = false) {
         dataset: { category: value },
     }, label, el('span', { class: 'chip__count', text: n.toLocaleString(locale()) }));
     const saved = laterIds().length;
-    // « Tout » d'abord, « À voir plus tard » en dernier.
+    // "All" first, "Watch later" last.
     container.replaceChildren(
         chip('', t('cat.all'), all),
         ...CATEGORIES.map((c) => chip(c, t(`category.${c}`), map.get(c) ?? 0)),
@@ -541,7 +541,7 @@ function renderChips(container, counts, active, later = false) {
     );
 }
 
-/** Sous-catégories de la catégorie choisie, avec leurs compteurs. */
+/** Subcategories of the chosen category, with their counters. */
 function renderGenres(container, genres, active, total) {
     container.hidden = genres.length === 0;
     if (container.hidden) return;
@@ -557,25 +557,25 @@ function renderGenres(container, genres, active, total) {
     );
 }
 
-async function openFiche(dialog, id) {
-    const body = dialog.querySelector('[data-fiche-body]');
+async function openListing(dialog, id) {
+    const body = dialog.querySelector('[data-listing-body]');
     try {
-        const f = await api.catalogueFiche(id);
+        const f = await api.catalogueListing(id);
         dialog.querySelector('.modal__title').textContent = t(`category.${f.category}`);
-        body.replaceChildren(ficheView(f));
+        body.replaceChildren(listingView(f));
         if (!dialog.open) dialog.showModal();
     } catch (err) {
         toast(errorMessage(err), 'error');
     }
 }
 
-/** Attente entre deux questions au service pendant la récupération. */
+/** Wait between two questions to the service during the retrieval. */
 const TORRENT_FILE_POLL_MS = 1500;
 const TORRENT_FILE_ERRORS = ['aucun_pair', 'prive', 'lien'];
 
 /**
- * « Générer un .torrent » : le service récupère les métadonnées (fichier
- * local, moteur, ou pairs du DHT), puis « Enregistrer sous » s'ouvre.
+ * "Generate a .torrent": the service retrieves the metadata (local
+ * file, engine, or DHT peers), then "Save as" opens.
  */
 function torrentFileButton(f) {
     const label = el('span', { text: t('cat.torrentFile') });
@@ -612,9 +612,9 @@ function torrentFileButton(f) {
 }
 
 /**
- * « Masquer tout de ce partageur » : sur une fiche reçue d'un autre
- * utilisateur. Deux clics (le second confirme) ; Réglages › Catalogue
- * permet de revenir en arrière.
+ * "Hide everything from this sharer": on a listing received from another
+ * user. Two clicks (the second confirms); Settings › Catalogue
+ * lets you undo it.
  */
 function maskButton(f) {
     if (f.origin !== 'pair' || !f.publisher) return null;
@@ -642,11 +642,11 @@ function maskButton(f) {
     return button;
 }
 
-/** Ligne sous le titre : année, durée, saison, version, taille. */
+/** Line under the title: year, duration, season, version, size. */
 function metaLine(f) {
     const d = f.details ?? {};
-    const bits = [f.year, d.duree, d.saison && t('fiche.season', { n: d.saison }), d.episodes && t('fiche.episodes', { n: d.episodes }),
-        d.version && t('fiche.version', { v: d.version }), d.artiste, d.auteur, f.size_bytes ? formatBytes(f.size_bytes) : null].filter(Boolean);
+    const bits = [f.year, d.duree, d.saison && t('listing.season', { n: d.saison }), d.episodes && t('listing.episodes', { n: d.episodes }),
+        d.version && t('listing.version', { v: d.version }), d.artiste, d.auteur, f.size_bytes ? formatBytes(f.size_bytes) : null].filter(Boolean);
     return el('div', { class: 'fp-meta' }, bits.map((b) => el('span', { text: String(b) })));
 }
 
@@ -657,12 +657,12 @@ const box = (title, ...body) => {
 };
 
 /**
- * Fiche « tableau de bord » : tout visible d'un coup, en trois colonnes.
- * À gauche l'affiche et les actions ; au centre la présentation, les
- * détails, le NFO et le salon ; à droite la santé, le partageur et les
- * avis.
+ * "Dashboard" listing: everything visible at once, in three columns.
+ * On the left the poster and the actions; in the center the presentation, the
+ * details, the NFO and the room; on the right the health, the sharer and the
+ * reviews.
  */
-function ficheView(f) {
+function listingView(f) {
     const rows = [];
     const row = (label, value) => {
         if (value === null || value === undefined || value === '') return;
@@ -692,13 +692,13 @@ function ficheView(f) {
     }, icon('play', 'icon--sm'), t('cat.trailer'));
 
     const allOfWork = ['film', 'serie'].includes(f.category) && el('button', {
-        class: 'btn btn--ghost btn--block fiche__work', type: 'button',
+        class: 'btn btn--ghost btn--block listing__work', type: 'button',
         onclick: () => document.dispatchEvent(new CustomEvent('catalogue:work', {
             detail: { work: f.work ?? null, title: f.year ? `${f.title} (${f.year})` : f.title },
         })),
     }, icon('grid', 'icon--sm'), t(f.category === 'serie' ? 'cat.workSerie' : 'cat.workFilm'));
 
-    const extras = ficheExtras(f);
+    const extras = listingExtras(f);
     const owned = extras.pop();
     const actions = el('div', { class: 'fb-actions' },
         trailer, torrentFileButton(f), exeCheck.button, allOfWork, ...extras);
@@ -706,7 +706,7 @@ function ficheView(f) {
 
     const head = el('header', { class: 'fb-head' },
         el('div', { class: 'fb-head__text' },
-            el('h3', { class: 'fiche__title fb-title', text: f.title }),
+            el('h3', { class: 'listing__title fb-title', text: f.title }),
             metaLine(f)),
         el('div', { class: 'fb-head__tags' }, variantTags(f), healthPill(f)));
 
@@ -715,18 +715,18 @@ function ficheView(f) {
         !f.magnet && el('p', { class: 'field__help', text: t('cat.noLink') }));
 
     const center = el('div', { class: 'fb-col fb-col--center' },
-        ficheCopies(f),
+        listingCopies(f),
         exeCheck.result,
-        box(null, f.description && el('p', { class: 'fiche__desc', text: f.description }), genreTags(f),
-            f.tags?.length > 0 && el('div', { class: 'fiche__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag })))),
-        box(t('fiche.details'), rows.length > 0 && el('dl', { class: 'kv' }, rows)),
-        box([icon('info', 'icon--sm'), t('fiche.nfo')], nfoBlock(f)),
-        ficheChat(f));
+        box(null, f.description && el('p', { class: 'listing__desc', text: f.description }), genreTags(f),
+            f.tags?.length > 0 && el('div', { class: 'listing__tags' }, f.tags.map((tag) => el('span', { class: 'badge badge--muted', text: tag })))),
+        box(t('listing.details'), rows.length > 0 && el('dl', { class: 'kv' }, rows)),
+        box([icon('info', 'icon--sm'), t('listing.nfo')], nfoBlock(f)),
+        listingChat(f));
 
     const right = el('div', { class: 'fb-col fb-col--right' },
         box(null, healthWithRecheck(f)),
-        box(t('fiche.publisher'), publisherBlock(f, el('div', { class: 'channel-follow__group' }, followButton(f), maskButton(f)))),
-        box(t('fiche.reviews'), ficheReviews(f, { titled: false })));
+        box(t('listing.publisher'), publisherBlock(f, el('div', { class: 'channel-follow__group' }, followButton(f), maskButton(f)))),
+        box(t('listing.reviews'), listingReviews(f, { titled: false })));
 
-    return el('div', { class: 'fiche fiche-b' }, head, el('div', { class: 'fb-cols' }, left, center, right));
+    return el('div', { class: 'fiche listing-b' }, head, el('div', { class: 'fb-cols' }, left, center, right));
 }

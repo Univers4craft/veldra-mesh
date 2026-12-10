@@ -1,4 +1,4 @@
-/* Cartes */
+/* Cards */
 .card {
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -7,7 +7,7 @@
 }
 .card--raised { background-color: var(--color-surface-raised); box-shadow: var(--shadow-lg); }
 
-/* Boutons */
+/* Buttons */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -64,7 +64,7 @@
 .link { border: 0; padding: 0; font: inherit; color: var(--color-primary); background: none; cursor: pointer; }
 .link:hover { text-decoration: underline; }
 
-/* Formulaires */
+/* Forms */
 .form { display: grid; gap: var(--space-4); }
 .form__hint { text-align: center; color: var(--color-text-muted); font-size: 0.9rem; }
 .field { display: grid; gap: var(--space-1); }
@@ -96,21 +96,21 @@
 .meter__bar[data-level="2"] { background-color: var(--color-warning); }
 .meter__bar[data-level="3"], .meter__bar[data-level="4"] { background-color: var(--color-success); }
 
-/* Onglets */
+/* Tabs */
 .tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-bottom: var(--space-6); border-bottom: 1px solid var(--color-border); }
 .tabs__tab { padding: var(--space-3); border: 0; font: inherit; font-weight: 600; color: var(--color-text-muted); background: none; cursor: pointer; transition: color var(--duration-base) var(--easing); }
 .tabs__tab[aria-selected="true"] { color: var(--color-text); }
 .tabs__indicator { position: absolute; bottom: -1px; left: 0; width: 50%; height: 2px; background-color: var(--color-primary); transition: transform var(--duration-base) var(--easing); }
 .tabs[data-active="register"] .tabs__indicator { transform: translateX(100%); }
 
-/* Alertes, badges, toasts */
+/* Alerts, badges, toasts */
 .alert { padding: var(--space-3); border-radius: var(--radius-md); font-size: 0.9rem; }
 .alert--danger { color: var(--color-danger); background-color: color-mix(in srgb, var(--color-danger) 12%, transparent); }
 
 .badge { padding: 1px 8px; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 600; color: var(--color-accent); background-color: color-mix(in srgb, var(--color-accent) 14%, transparent); }
 
 
-/* Notifications : une pastille à droite de la barre de recherche (js/ui.js, toast). */
+/* Notifications: a badge to the right of the search bar (js/ui.js, toast). */
 .toasts { position: fixed; top: var(--space-4); left: 50%; translate: -50% 0; display: grid; z-index: 50; pointer-events: none; }
 .toasts[data-place="search"] { translate: none; }
 .toasts[popover] { margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; background: none; width: max-content; height: auto; }
@@ -122,20 +122,20 @@
 .toast[data-kind="error"] .toast__icon { color: var(--color-danger); }
 .toast[data-kind="success"] .toast__icon { color: var(--color-success); }
 .toast.is-leaving { opacity: 0; translate: -6px 0; transition: opacity 180ms var(--easing), translate 180ms var(--easing); }
-@keyframes toast-in { from { opacity: 0; translate: -8px 0; } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast.is-leaving { transition: none; } }
+@keyframes toast-in  from { opacity: 0; translate: -8px 0; } 
+@media (prefers-reduced-motion: reduce)  .toast { animation: none; } .toast.is-leaving { transition: none; } 
 
 .avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-full); font-weight: 700; color: var(--color-on-solid); background-image: linear-gradient(135deg, var(--color-primary), var(--color-violet)); }
 
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-@keyframes fade { from { opacity: 0; } }
+@keyframes spin  to { transform: rotate(360deg); } 
+@keyframes rise  from { opacity: 0; transform: translateY(8px); } 
+@keyframes fade  from { opacity: 0; } 
 .meter__bar[data-level="1"] { width: 25%; }
 .meter__bar[data-level="2"] { width: 50%; }
 .meter__bar[data-level="3"] { width: 75%; }
 .meter__bar[data-level="4"] { width: 100%; }
 
-/* Fenêtres modales (<dialog>) */
+/* Modal windows (<dialog>) */
 .modal {
     width: min(560px, calc(100vw - 2 * var(--space-6)));
     max-height: calc(100vh - 2 * var(--space-8));
@@ -153,10 +153,10 @@
 .modal__title { font-size: 1.1rem; }
 .modal__body { display: grid; gap: var(--space-4); padding: var(--space-6); overflow-y: auto; }
 .modal__foot { display: flex; justify-content: flex-end; gap: var(--space-3); padding: var(--space-4) var(--space-6); border-top: 1px solid var(--color-border); }
-/* Action à part, à gauche du pied (ex. « Supprimer ») */
+/* Separate action, on the left of the footer (e.g. "Delete") */
 .modal__foot-start { margin-right: auto; color: var(--color-danger); }
 
-/* Pastilles de filtre */
+/* Filter chips */
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip {
     display: inline-flex;
@@ -177,7 +177,7 @@
 .chip[aria-pressed="true"] { color: var(--color-text); border-color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 16%, transparent); }
 .chip__count { font-size: 0.75rem; font-variant-numeric: tabular-nums; opacity: 0.8; }
 
-/* Choix segmenté (radios) */
+/* Segmented choice (radios) */
 .segmented { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; padding: 3px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
 .segmented label { position: relative; }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; }
@@ -185,7 +185,7 @@
 .segmented input:checked + span { color: var(--color-on-solid); background-color: var(--color-primary); }
 .segmented input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
-/* Interrupteur */
+/* Switch */
 .switch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); cursor: pointer; }
 .switch input { appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0; border-radius: var(--radius-full); background-color: var(--color-border); cursor: pointer; transition: background-color var(--duration-base) var(--easing); }
 .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: var(--radius-full); background-color: var(--color-on-solid); transition: transform var(--duration-base) var(--easing); }
@@ -193,11 +193,11 @@
 .switch input:checked::after { transform: translateX(18px); }
 .switch input:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* Listes déroulantes et curseurs */
+/* Dropdown lists and sliders */
 .select { appearance: none; padding-inline-end: var(--space-8); background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%), linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .range { width: 100%; accent-color: var(--color-primary); }
 
-/* Barres de progression */
+/* Progress bars */
 .progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: var(--radius-full); background-color: var(--color-border); overflow: hidden; }
 .progress::-webkit-progress-bar { background-color: var(--color-border); }
 .progress::-webkit-progress-value { border-radius: var(--radius-full); background-image: linear-gradient(90deg, var(--color-primary), var(--color-accent)); transition: width var(--duration-base) var(--easing); }

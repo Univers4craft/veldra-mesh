@@ -1,6 +1,6 @@
-//! Collections d'Archive.org suggérées dans Réglages > Sources : des œuvres
-//! du domaine public ou sous licence libre, choisies à la main. Les
-//! catégories les moins fournies du catalogue passent en premier.
+//! Archive.org collections suggested in Settings > Sources: works
+//! in the public domain or under a free licence, picked by hand. The
+//! least stocked categories of the catalogue come first.
 
 use std::collections::HashMap;
 
@@ -8,7 +8,7 @@ use veldra_core::settings::Settings;
 
 use crate::proposals::Suggestion;
 
-/// (identifiant, nom affiché, catégorie)
+/// (identifier, displayed name, category)
 const COLLECTIONS: [(&str, &str, &str); 15] = [
     ("Film_Noir", "Films noirs", "film"),
     ("silent_films", "Films muets", "film"),
@@ -39,8 +39,8 @@ const COLLECTIONS: [(&str, &str, &str); 15] = [
     ),
 ];
 
-/// Collections pas encore suivies, les catégories les plus pauvres d'abord.
-/// `per_category` : nombre de fiches par catégorie dans le catalogue.
+/// Collections not yet followed, the poorest categories first.
+/// `per_category`: number of listings per category in the catalogue.
 pub fn collections(settings: &Settings, per_category: &HashMap<String, u32>) -> Vec<Suggestion> {
     let builtin: Vec<String> = super::archive::builtin()
         .into_iter()
@@ -70,7 +70,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn categories_pauvres_d_abord() {
+    fn poor_categories_first() {
         let counts = HashMap::from([("film".to_owned(), 500), ("musique".to_owned(), 3)]);
         let list = collections(&Settings::default(), &counts);
         assert_eq!(list.first().map(|s| s.category.as_str()), Some("serie"));

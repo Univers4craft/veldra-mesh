@@ -1,16 +1,16 @@
 /**
- * Communauté › Wiki : guides pas à pas, intégrés à l'application (rien n'est
- * téléchargé). Les articles sont dans js/wiki/fr.js et js/wiki/en.js ; une
- * langue sans traduction affiche les articles anglais.
+ * Community › Wiki: step-by-step guides, built into the app (nothing is
+ * downloaded). The articles are in js/wiki/fr.js and js/wiki/en.js; a
+ * language without a translation shows the English articles.
  *
- * Un article est une liste de blocs, tous écrits en texte simple :
- *   { h: 'Sous-titre' }                 { p: 'Paragraphe' }
+ * An article is a list of blocks, all written as plain text:
+ *   { h: 'Subtitle' }                 { p: 'Paragraph' }
  *   { steps: ['…', '…'] }               { list: ['…', '…'] }
- *   { tip: '…' } / { warn: '…' }       { code: 'commande', copy: true }
- *   { table: [['Tête', '…'], ['…', '…']] }
- *   { go: 'Libellé', view: 'reglages', page: 's-torznab' }
- * Dans le texte, **gras** et `code` sont mis en forme ; rien n'est lu comme
- * du HTML.
+ *   { tip: '…' } / { warn: '…' }       { code: 'command', copy: true }
+ *   { table: [['Head', '…'], ['…', '…']] }
+ *   { go: 'Label', view: 'reglages', page: 's-torznab' }
+ * In the text, **bold** and `code` are formatted; nothing is read as
+ * HTML.
  */
 import { t, uiLanguage } from './i18n.js';
 import { el, icon, prefs, toast } from './ui.js';
@@ -19,7 +19,7 @@ import { articles as en } from './wiki/en.js';
 
 const LAST = 'veldra.wikiArticle';
 
-/** Texte avec **gras** et `code`, en nœuds DOM. */
+/** Text with **bold** and `code`, as DOM nodes. */
 function inline(text) {
     return String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean).map((part) => {
         if (part.startsWith('**') && part.endsWith('**')) return el('strong', { text: part.slice(2, -2) });
@@ -71,7 +71,7 @@ function renderBlock(b) {
     return null;
 }
 
-/** Tout le texte d'un article, en minuscules sans accents, pour la recherche. */
+/** All the text of an article, lowercase without accents, for the search. */
 function haystack(a) {
     const parts = [a.title, a.summary, ...a.blocks.flatMap((b) => [b.h, b.p, b.tip, b.warn, b.code, b.go,
         ...(b.steps ?? []), ...(b.list ?? []), ...(b.table ?? []).flat()])];

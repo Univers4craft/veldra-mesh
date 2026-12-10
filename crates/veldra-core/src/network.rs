@@ -1,47 +1,48 @@
-//! Réglages réseau (Réglages > Réseau) : ouverture des ports par la box.
+//! Network settings (Settings > Network): port opening by the router.
 //!
-//! En mode automatique, le service demande à la box d'ouvrir ses ports par
-//! UPnP. En mode manuel, l'utilisateur les redirige lui-même vers son PC :
-//! les ports sont donc fixes et réglables.
+//! In automatic mode, the service asks the router to open its ports through
+//! UPnP. In manual mode, the user forwards them to their PC themselves:
+//! the ports are therefore fixed and adjustable.
 
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_FICHE_PORT: u16 = 47_812;
+pub const DEFAULT_LISTING_PORT: u16 = 47_812;
 pub const DEFAULT_TORRENT_PORT: u16 = 47_813;
 pub const DEFAULT_DHT_PORT: u16 = 47_814;
-/// Port TCP où les télés du réseau local lisent les vidéos envoyées (DLNA).
+/// TCP port where TVs on the local network read the sent videos (DLNA).
 pub const CAST_PORT: u16 = 47_816;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NetworkSettings {
-    /// Vrai : ouverture automatique par UPnP ; faux : redirection manuelle.
-    /// Désactivé par défaut : demander à la box d'ouvrir des ports vers ce
-    /// PC est un choix que l'utilisateur fait lui-même (Réglages › Réseau).
+    /// True: automatic opening through UPnP; false: manual forwarding.
+    /// Disabled by default: asking the router to open ports to this
+    /// PC is a choice the user makes themselves (Settings › Network).
     pub upnp: bool,
     /// Torrents (TCP).
     pub torrent_port: u16,
-    /// Échange de fiches avec les autres Veldra (TCP).
-    pub fiche_port: u16,
-    /// Nœud DHT (UDP).
+    /// Listing exchange with other Veldra instances (TCP).
+    #[serde(rename = "fiche_port")]
+    pub listing_port: u16,
+    /// DHT node (UDP).
     pub dht_port: u16,
-    /// Carte réseau du VPN par laquelle tout doit passer ; vide : aucune.
-    /// Si elle disparaît, le service coupe son trafic au lieu de passer par
-    /// la connexion normale.
+    /// VPN network card through which everything must go; empty: none.
+    /// If it disappears, the service cuts its traffic instead of going through
+    /// the normal connection.
     pub vpn_interface: String,
-    /// Mot de réseau (facultatif). Vide : le point de rendez-vous DHT du
-    /// jour se calcule depuis le seul code source, public et identique pour
-    /// tout le monde — n'importe qui peut donc l'interroger et obtenir la
-    /// liste de tous les utilisateurs actifs ce jour-là. Avec un mot connu
-    /// seulement des personnes de confiance, le rendez-vous devient
-    /// introuvable sans lui ; ce PC ne rejoint alors plus le réseau public.
+    /// Network word (optional). Empty: the day's DHT rendezvous point
+    /// is computed from the source code alone, public and identical for
+    /// everyone: anyone can therefore query it and get the
+    /// list of all users active that day. With a word known only
+    /// to trusted people, the rendezvous becomes unfindable without it;
+    /// this PC then no longer joins the public network.
     pub rendezvous_key: String,
-    /// Avec un VPN choisi : demander au VPN un port ouvert (NAT-PMP, Proton
-    /// VPN…) et suivre ses changements. Le moteur torrent écoute alors sur
-    /// ce port à la place de `torrent_port`.
+    /// With a chosen VPN: ask the VPN for an open port (NAT-PMP, Proton
+    /// VPN...) and follow its changes. The torrent engine then listens on
+    /// that port instead of `torrent_port`.
     pub vpn_port_forward: bool,
-    /// Passerelle NAT-PMP du VPN ; vide : la première adresse du réseau du
-    /// VPN (10.2.0.1 chez Proton VPN pour l'adresse 10.2.0.2).
+    /// NAT-PMP gateway of the VPN; empty: the first address of the VPN
+    /// network (10.2.0.1 on Proton VPN for address 10.2.0.2).
     pub vpn_gateway: String,
 }
 
@@ -50,7 +51,7 @@ impl Default for NetworkSettings {
         Self {
             upnp: false,
             torrent_port: DEFAULT_TORRENT_PORT,
-            fiche_port: DEFAULT_FICHE_PORT,
+            listing_port: DEFAULT_LISTING_PORT,
             dht_port: DEFAULT_DHT_PORT,
             vpn_interface: String::new(),
             rendezvous_key: String::new(),
@@ -61,16 +62,16 @@ impl Default for NetworkSettings {
 }
 
 impl NetworkSettings {
-    /// Ports hors de 1024–65535, pris par l'API locale ou en double :
-    /// retour aux valeurs par défaut.
+    /// Ports outside 1024–65535, taken by the local API or duplicated:
+    /// back to default values.
     pub fn sanitized(mut self) -> Self {
         let d = Self::default();
         let ok = |p: u16| p >= 1024 && p != crate::local_api::PORT;
         if !ok(self.torrent_port) {
             self.torrent_port = d.torrent_port;
         }
-        if !ok(self.fiche_port) {
-            self.fiche_port = d.fiche_port;
+        if !ok(self.listing_port) {
+            self.listing_port = d.listing_port;
         }
         if !ok(self.dht_port) {
             self.dht_port = d.dht_port;
@@ -89,25 +90,25 @@ impl NetworkSettings {
             .filter(|c| !c.is_control())
             .take(128)
             .collect();
-        // Une adresse IPv4 privée seulement (la passerelle est dans le VPN).
+        // A private IPv4 address only (the gateway is inside the VPN).
         self.vpn_gateway = match self.vpn_gateway.trim().parse::<std::net::Ipv4Addr>() {
             Ok(ip) if !is_public_ipv4(ip) && !ip.is_unspecified() && !ip.is_loopback() => {
                 ip.to_string()
             }
             _ => String::new(),
         };
-        // Le DHT est en UDP : il peut partager un numéro avec un port TCP.
-        if self.torrent_port == self.fiche_port {
+        // The DHT is on UDP: it can share a number with a TCP port.
+        if self.torrent_port == self.listing_port {
             self.torrent_port = d.torrent_port;
-            self.fiche_port = d.fiche_port;
+            self.listing_port = d.listing_port;
         }
         self
     }
 
-    /// Vrai si un port a changé : le service doit redémarrer pour l'appliquer.
+    /// True if a port changed: the service must restart to apply it.
     pub fn ports_differ(&self, other: &Self) -> bool {
-        (self.torrent_port, self.fiche_port, self.dht_port)
-            != (other.torrent_port, other.fiche_port, other.dht_port)
+        (self.torrent_port, self.listing_port, self.dht_port)
+            != (other.torrent_port, other.listing_port, other.dht_port)
             || self.vpn_interface != other.vpn_interface
             || self.rendezvous_key != other.rendezvous_key
             || self.vpn_port_forward != other.vpn_port_forward
@@ -115,7 +116,7 @@ impl NetworkSettings {
     }
 }
 
-/// Adresse de la box (passerelle par défaut), lue dans la table de routage.
+/// Address of the router (default gateway), read from the routing table.
 #[cfg(target_os = "linux")]
 pub fn default_gateway() -> Option<std::net::Ipv4Addr> {
     let table = std::fs::read_to_string("/proc/net/route").ok()?;
@@ -127,8 +128,8 @@ pub fn default_gateway() -> Option<std::net::Ipv4Addr> {
     None
 }
 
-/// `/proc/net/route` : la route de destination 00000000 donne la passerelle,
-/// en hexadécimal petit-boutiste.
+/// `/proc/net/route`: the route with destination 00000000 gives the gateway,
+/// in little-endian hexadecimal.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn parse_route_table(table: &str) -> Option<std::net::Ipv4Addr> {
     table.lines().skip(1).find_map(|line| {
@@ -147,7 +148,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lit_la_passerelle() {
+    fn reads_the_gateway() {
         let table = "Iface\tDestination\tGateway \tFlags\n\
                      enp3s0\t0001A8C0\t00000000\t0001\n\
                      enp3s0\t00000000\tFE01A8C0\t0003\n";
@@ -159,30 +160,30 @@ mod tests {
     }
 
     #[test]
-    fn ports_invalides_corriges() {
+    fn invalid_ports_corrected() {
         let n = NetworkSettings {
             torrent_port: 80,
-            fiche_port: 47_811,
+            listing_port: 47_811,
             dht_port: 50_000,
             upnp: false,
             ..Default::default()
         }
         .sanitized();
         assert_eq!(
-            (n.torrent_port, n.fiche_port, n.dht_port),
-            (DEFAULT_TORRENT_PORT, DEFAULT_FICHE_PORT, 50_000)
+            (n.torrent_port, n.listing_port, n.dht_port),
+            (DEFAULT_TORRENT_PORT, DEFAULT_LISTING_PORT, 50_000)
         );
         let n = NetworkSettings {
             torrent_port: 50_001,
-            fiche_port: 50_001,
+            listing_port: 50_001,
             ..Default::default()
         }
         .sanitized();
-        assert_ne!(n.torrent_port, n.fiche_port);
+        assert_ne!(n.torrent_port, n.listing_port);
     }
 
     #[test]
-    fn passerelle_du_vpn_privee_seulement() {
+    fn vpn_gateway_private_only() {
         let gw = |g: &str| {
             NetworkSettings {
                 vpn_gateway: g.into(),
@@ -199,10 +200,10 @@ mod tests {
     }
 }
 
-/// Adresse joignable sur Internet : ni locale, ni privée, ni réservée.
-/// Le service refuse d'appeler toute autre adresse reçue du réseau (un pair du
-/// DHT, une source proposée), pour qu'on ne puisse pas lui faire interroger
-/// la box, un autre appareil du réseau local ou le PC lui-même.
+/// Address reachable on the Internet: neither local, nor private, nor reserved.
+/// The service refuses to call any other address received from the network (a
+/// DHT peer, a proposed source), so that it cannot be made to query
+/// the router, another device on the local network or the PC itself.
 pub fn is_public_ip(ip: std::net::IpAddr) -> bool {
     match ip {
         std::net::IpAddr::V4(v4) => is_public_ipv4(v4),
@@ -220,12 +221,12 @@ pub fn is_public_ipv4(ip: std::net::Ipv4Addr) -> bool {
         || ip.is_documentation()
         || ip.is_multicast()
         || a == 0
-        // Partagée par les opérateurs (CGNAT), 100.64.0.0/10.
+        // Shared by operators (CGNAT), 100.64.0.0/10.
         || (a == 100 && (64..128).contains(&b))
-        // Protocoles IETF 192.0.0.0/24, tests de performance 198.18.0.0/15.
+        // IETF protocols 192.0.0.0/24, benchmarking 198.18.0.0/15.
         || (a == 192 && b == 0 && c == 0)
         || (a == 198 && (b == 18 || b == 19))
-        // Réservée pour plus tard, 240.0.0.0/4.
+        // Reserved for later, 240.0.0.0/4.
         || a >= 240)
 }
 
@@ -234,12 +235,12 @@ pub fn is_public_ipv6(ip: std::net::Ipv6Addr) -> bool {
         return is_public_ipv4(v4);
     }
     let [first, second, ..] = ip.segments();
-    // Seules les adresses mondiales 2000::/3 sont publiques : le reste
-    // (::/8 dont les anciennes adresses « compatibles IPv4 » comme
-    // ::127.0.0.1, fc00::/7, fe80::/10, multicast…) reste refusé.
+    // Only global addresses 2000::/3 are public: the rest
+    // (::/8 including the old "IPv4-compatible" addresses such as
+    // ::127.0.0.1, fc00::/7, fe80::/10, multicast...) stays refused.
     (first & 0xe000) == 0x2000
-        // Documentation 2001:db8::/32, Teredo 2001::/32 (cache une adresse
-        // IPv4), 6to4 2002::/16 (idem).
+        // Documentation 2001:db8::/32, Teredo 2001::/32 (hides an
+        // IPv4 address), 6to4 2002::/16 (same).
         && !(first == 0x2001 && (second == 0x0db8 || second == 0))
         && first != 0x2002
 }
@@ -249,7 +250,7 @@ mod public_ip_tests {
     use super::*;
 
     #[test]
-    fn adresses_refusees() {
+    fn addresses_refused() {
         for ip in [
             "127.0.0.1",
             "10.1.2.3",
@@ -280,7 +281,7 @@ mod public_ip_tests {
     }
 
     #[test]
-    fn adresses_publiques() {
+    fn public_addresses() {
         for ip in [
             "1.1.1.1",
             "8.8.8.8",

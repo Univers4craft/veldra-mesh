@@ -1,8 +1,8 @@
 /**
- * Durée de partage d'un téléchargement : « partager 2 jours », « 7 jours »,
- * « jusqu'au… ». Le compte commence à la fin du téléchargement ; ensuite,
- * le service met le torrent en pause et les fichiers restent sur le disque.
- * La fenêtre de choix vit hors de la liste, rafraîchie toutes les 2 s.
+ * Sharing duration of a download: "share 2 days", "7 days",
+ * "until…". The count starts at the end of the download; afterwards,
+ * the service pauses the torrent and the files stay on the disk.
+ * The choice window lives outside the list, refreshed every 2 s.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
@@ -19,7 +19,7 @@ function dateText(unix) {
     return new Date(unix * 1000).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 }
 
-/** Valeur de l'<input type="date"> : aujourd'hui + n jours. */
+/** Value of the <input type="date">: today + n days. */
 function dayInput(offsetDays) {
     const d = new Date(Date.now() + offsetDays * DAY * 1000);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -61,7 +61,7 @@ async function save() {
     if (choice === 'date') {
         const value = form.elements.date.value;
         if (!value) { toast(t('seed.pickDate'), 'error'); return; }
-        // Fin de la journée choisie, heure de ce PC.
+        // End of the chosen day, time of this PC.
         until = Math.floor(new Date(`${value}T23:59:00`).getTime() / 1000);
     } else if (choice !== 'sans-fin') {
         days = Number(choice);
@@ -75,7 +75,7 @@ async function save() {
     }
 }
 
-/** Ouvre le choix de la durée pour ce téléchargement. */
+/** Opens the duration choice for this download. */
 export function openSeedTime(item, refresh) {
     if (!dialog) build();
     current = item;
@@ -93,17 +93,17 @@ export function openSeedTime(item, refresh) {
     dialog.showModal();
 }
 
-/** Libellé court du bouton de la ligne. */
+/** Short label of the row button. */
 function buttonLabel(seed) {
     if (seed.until) return t('seed.buttonUntil', { date: new Date(seed.until * 1000).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) });
     return t(seed.days === 1 ? 'seed.buttonDay' : 'seed.buttonDays', { n: seed.days });
 }
 
-/** Bouton « Partager 7 jours » de la ligne d'un téléchargement. */
+/** "Share 7 days" button of a download row. */
 export function seedButton(item, refresh) {
     if (['metadonnees', 'erreur'].includes(item.state)) return null;
     if (!item.seed) {
-        // Sans fin (par défaut) : une simple icône, pour ne pas charger la ligne.
+        // Without an end (default): a simple icon, so as not to load the row.
         return el('button', {
             class: 'icon-btn', type: 'button', title: t('seed.title'), 'aria-label': t('seed.title'),
             onclick: () => openSeedTime(item, refresh),
@@ -117,7 +117,7 @@ export function seedButton(item, refresh) {
     }, icon('clock', 'icon--sm'), el('span', { text: buttonLabel(item.seed) }));
 }
 
-/** Ligne d'état : « s'arrêtera le… », « partage terminé », « Repartager ». */
+/** Status line: "will stop on…", "sharing finished", "Share again". */
 export function seedLine(item, reshare) {
     const seed = item.seed;
     if (!seed) return null;

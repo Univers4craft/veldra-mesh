@@ -1,5 +1,5 @@
 # Signature Authenticode des exécutables Windows (workflow « Paquets »).
-# Voir docs/SIGNATURE-WINDOWS.md.
+# Voir docs/WINDOWS-SIGNING.md.
 #
 # Usage :
 #   pwsh signer-windows.ps1 azure <fichier.exe>…
@@ -26,7 +26,7 @@ $Horodatage = 'http://timestamp.acs.microsoft.com'
 function Signer-Azure([string[]]$Fichiers) {
     foreach ($nom in 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_SIGNATURE_URL', 'AZURE_SIGNATURE_COMPTE', 'AZURE_SIGNATURE_PROFIL') {
         if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($nom))) {
-            throw "$nom manquant : voir docs/SIGNATURE-WINDOWS.md"
+            throw "$nom manquant : voir docs/WINDOWS-SIGNING.md"
         }
     }
     if (-not (Get-Module -ListAvailable -Name ArtifactSigning | Where-Object { $_.Version -eq [version]$VersionModule })) {

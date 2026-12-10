@@ -1,5 +1,5 @@
-//! Transmission RPC : authentification HTTP Basic et en-tête
-//! `X-Transmission-Session-Id` (renvoyé avec une réponse 409).
+//! Transmission RPC: HTTP Basic authentication and the
+//! `X-Transmission-Session-Id` header (returned with a 409 response).
 
 use reqwest::StatusCode;
 use serde::Deserialize;
@@ -41,7 +41,7 @@ struct Item {
     error: i64,
 }
 
-/// Contenu d'un torrent, pour le publier.
+/// Content of a torrent, to publish it.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct Full {
@@ -156,7 +156,7 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
     }
 }
 
-/// Place libre du dossier de téléchargement (facultatif : ancien Transmission).
+/// Free space of the download folder (optional: old Transmission).
 async fn free_space(login: &Login<'_>) -> Option<u64> {
     let session: Value = call(login, "session-get", json!({ "fields": ["download-dir"] }))
         .await

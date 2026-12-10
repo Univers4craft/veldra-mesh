@@ -1,5 +1,5 @@
-//! Deluge (interface web, JSON-RPC sur `/json`) : connexion par cookie
-//! `_session_id`, puis rattachement au démon s'il ne l'est pas encore.
+//! Deluge (web interface, JSON-RPC on `/json`): connection by the cookie
+//! `_session_id`, then attachment to the daemon if it is not already.
 
 use std::collections::HashMap;
 
@@ -32,7 +32,7 @@ const DETAIL_FIELDS: [&str; 6] = [
     "trackers",
 ];
 
-/// Contenu d'un torrent, pour le publier.
+/// Content of a torrent, to publish it.
 #[derive(Deserialize, Default)]
 struct Full {
     #[serde(default)]
@@ -131,7 +131,7 @@ pub(super) async fn run(login: &Login<'_>, ask: Ask<'_>) -> Result<Answer, Strin
                 json!([hash, DETAIL_FIELDS]),
             )
             .await?;
-            // Empreinte inconnue : Deluge répond un objet vide.
+            // Unknown fingerprint: Deluge answers an empty object.
             let full: Full = serde_json::from_value(raw)
                 .map_err(|_| "Réponse inattendue de Deluge.".to_owned())?;
             if full.name.is_empty() {
@@ -177,7 +177,7 @@ async fn connect(login: &Login<'_>) -> Result<String, String> {
     }
 }
 
-/// L'interface web de Deluge doit être reliée à un démon : on prend le premier.
+/// The Deluge web interface must be linked to a daemon: we take the first one.
 async fn attach(login: &Login<'_>, cookie: &str) -> Result<(), String> {
     if call(login, cookie, "web.connected", json!([])).await? == json!(true) {
         return Ok(());

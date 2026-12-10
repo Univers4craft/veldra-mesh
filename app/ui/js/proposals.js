@@ -1,8 +1,8 @@
 /**
- * Sources proposées (Réglages > Sources) : celles des autres utilisateurs de
- * Veldra Mesh, puis des collections libres d'Archive.org choisies d'après ce
- * qui manque au catalogue. Le service les reçoit et les vérifie ; ici, on les affiche et on
- * les ajoute d'un clic, jamais tout seul.
+ * Proposed sources (Settings > Sources): those of the other users of
+ * Veldra Mesh, then free Archive.org collections chosen from what
+ * the catalogue lacks. The service receives and checks them; here, we display them and
+ * add them in one click, never on their own.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -17,7 +17,7 @@ export function initProposals(section, add) {
         try {
             items = await api.catalogueProposals();
         } catch {
-            // Service absent : la liste reste vide.
+            // Service absent: the list stays empty.
         }
         list.replaceChildren(...items.map(row));
         empty.hidden = items.length > 0;

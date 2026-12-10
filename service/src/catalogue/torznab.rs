@@ -1,36 +1,36 @@
-//! Ce que l'API Torznab (voir `crate::torznab`) donne de chaque fiche
-//! trouvée : lu en une seule requête pour toute la page de résultats.
+//! What the Torznab API (see `crate::torznab`) gives for each found
+//! listing: read in a single query for the whole results page.
 
 use rusqlite::params_from_iter;
 
 use super::Catalogue;
 
-/// Une fiche telle que la décrit un résultat Torznab.
+/// A listing as described by a Torznab result.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TorznabRow {
     pub id: String,
     pub category: String,
     pub title: String,
     pub year: Option<u16>,
-    /// Nom du torrent (« Show.S01E02.1080p… »), celui que lisent Sonarr et
-    /// Radarr ; à défaut, le titre de la fiche.
+    /// Torrent name ("Show.S01E02.1080p..."), the one Sonarr and
+    /// Radarr read; failing that, the listing's title.
     pub torrent: Option<String>,
     pub size_bytes: u64,
     pub published_at: u64,
     pub magnet: String,
-    /// Empreinte du torrent (40 caractères hexadécimaux).
+    /// Torrent fingerprint (40 hexadecimal characters).
     pub hash: String,
-    /// Sources vues sur le DHT au dernier relevé (le nôtre ou celui d'un
-    /// pair, voir `health`) ; rien si le torrent n'a jamais été relevé.
+    /// Sources seen on the DHT at the last probe (ours or a peer's,
+    /// see `health`); nothing if the torrent was never probed.
     pub peers: Option<u32>,
-    /// Identifiant TMDB inscrit par l'éditeur de la fiche.
+    /// TMDB identifier entered by the listing's publisher.
     pub tmdb: Option<u64>,
 }
 
 impl Catalogue {
-    /// Fiches `ids` qui ont un lien magnet, dans l'ordre demandé. Une fiche
-    /// sans lien magnet ne peut pas être téléchargée par un autre logiciel :
-    /// elle n'est pas rendue.
+    /// Listings `ids` that have a magnet link, in the requested order. A listing
+    /// without a magnet link cannot be downloaded by other software:
+    /// it is not returned.
     pub fn torznab_rows(&self, ids: &[String]) -> rusqlite::Result<Vec<TorznabRow>> {
         if ids.is_empty() {
             return Ok(Vec::new());
@@ -66,7 +66,7 @@ impl Catalogue {
             })?
             .collect::<rusqlite::Result<_>>()?;
         rows.retain(|r| r.magnet.starts_with("magnet:"));
-        // Une même fiche peut porter deux empreintes : une seule ligne.
+        // The same listing can carry two fingerprints: a single row.
         let mut seen = std::collections::HashSet::new();
         rows.retain(|r| seen.insert(r.id.clone()));
         rows.sort_by_key(|r| ids.iter().position(|id| *id == r.id));
@@ -74,12 +74,12 @@ impl Catalogue {
     }
 }
 
-/// Ajoute une fiche signée avec un lien magnet (tests seulement). Le
-/// catalogue doit déjà contenir une fiche (`testdata::seed`).
+/// Adds a signed listing with a magnet link (tests only). The
+/// catalogue must already contain a listing (`testdata::seed`).
 #[cfg(test)]
 pub(crate) fn add_for_tests(
     c: &Catalogue,
-    category: Option<veldra_core::fiche::Category>,
+    category: Option<veldra_core::listing::Category>,
     title: &str,
     torrent: Option<&str>,
     hash: char,
@@ -103,9 +103,9 @@ pub(crate) fn add_for_tests(
         "magnet:?xt=urn:btih:{}&dn=x",
         hash.to_string().repeat(40)
     ));
-    let fiche = body.sign(&id).unwrap();
-    c.insert(&fiche, "pair").unwrap();
-    fiche.id()
+    let listing = body.sign(&id).unwrap();
+    c.insert(&listing, "pair").unwrap();
+    listing.id()
 }
 
 #[cfg(test)]
@@ -117,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn lignes_dans_l_ordre_avec_le_releve() {
+    fn lines_in_order_with_the_probe() {
         let c = Catalogue::in_memory().unwrap();
         crate::testdata::seed(&c).unwrap();
         let a = add(&c, "Premier", 'a', 1_000);

@@ -1,41 +1,41 @@
-//! Note et avis sur une fiche du catalogue.
+//! Rating and review of a catalogue listing.
 //!
-//! Chacun peut donner une note (1 à 5 étoiles) et un petit avis sur un
-//! torrent du catalogue : qualité de l'image, version, sous-titres…
-//! L'avis est signé par la clé de partage de son auteur et passe de Veldra
-//! en Veldra comme les fiches. Il vise le torrent (empreinte « btih ») quand
-//! la fiche en a un, sinon la fiche elle-même : un avis suit ainsi le même
-//! torrent publié par plusieurs personnes, ou une fiche refaite.
+//! Anyone can give a rating (1 to 5 stars) and a short review of a
+//! torrent in the catalogue: picture quality, version, subtitles...
+//! The review is signed by its author's share key and travels from Veldra
+//! to Veldra like listings. It targets the torrent (fingerprint "btih") when
+//! the listing has one, otherwise the listing itself: a review thus follows the same
+//! torrent published by several people, or a remade listing.
 //!
-//! Un auteur n'a qu'un avis par torrent ; le plus récent remplace l'ancien.
-//! Retirer son avis, c'est publier un avis sans note (`rating` = 0) et sans
-//! texte, pour que le retrait se propage aussi.
+//! An author has only one review per torrent; the most recent replaces the old one.
+//! Withdrawing one's review means publishing a review without a rating (`rating` = 0) and without
+//! text, so that the withdrawal also propagates.
 
 use serde::{Deserialize, Serialize};
 
 pub const REVIEW_VERSION: u32 = 1;
-/// Longueur maximale du texte d'un avis, en caractères.
+/// Maximum length of the text of a review, in characters.
 pub const MAX_TEXT: usize = 1000;
 pub const MAX_NAME: usize = 40;
 
-/// Contenu d'un avis, avant signature.
+/// Content of a review, before signing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReviewBody {
     pub version: u32,
-    /// Empreinte du torrent (40 caractères hexadécimaux, en minuscules) ou,
-    /// pour une fiche sans torrent, identifiant de la fiche (32 caractères).
+    /// Fingerprint of the torrent (40 lowercase hexadecimal characters) or,
+    /// for a listing without a torrent, identifier of the listing (32 characters).
     pub target: String,
-    /// 1 à 5 étoiles ; 0 = avis retiré.
+    /// 1 to 5 stars; 0 = withdrawn review.
     pub rating: u8,
     #[serde(default)]
     pub text: String,
-    /// Clé de partage de l'auteur (64 caractères hexadécimaux).
+    /// Share key of the author (64 hexadecimal characters).
     pub author: String,
     pub author_name: String,
     pub written_at: u64,
 }
 
-/// Avis signé par son auteur.
+/// Review signed by its author.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Review {
     #[serde(flatten)]
@@ -61,13 +61,13 @@ fn lower_hex(s: &str) -> bool {
     s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Une cible valide : empreinte de torrent ou identifiant de fiche.
+/// A valid target: torrent fingerprint or listing identifier.
 pub fn is_target(target: &str) -> bool {
     matches!(target.len(), 32 | 40) && lower_hex(target)
 }
 
-/// Texte d'avis nettoyé : sans caractères de contrôle (sauf retour à la
-/// ligne), sans espaces en trop, trois lignes vides de suite au plus.
+/// Cleaned review text: without control characters (except line
+/// breaks), without extra spaces, at most three consecutive blank lines.
 pub fn clean_text(text: &str) -> String {
     let kept: String = text
         .chars()
@@ -114,16 +114,16 @@ impl ReviewBody {
         Ok(())
     }
 
-    /// Un retrait plutôt qu'un avis.
+    /// A withdrawal rather than a review.
     pub fn is_withdrawal(&self) -> bool {
         self.rating == 0
     }
 
     fn signed_bytes(&self) -> Vec<u8> {
-        // Préfixe distinct : une signature de fiche ou de complément ne peut
-        // pas servir de signature d'avis, et inversement.
+        // Distinct prefix: a listing or complement signature cannot
+        // serve as a review signature, and conversely.
         let mut bytes = b"veldra-avis:".to_vec();
-        bytes.extend(serde_json::to_vec(self).expect("un avis se sérialise toujours"));
+        bytes.extend(serde_json::to_vec(self).expect("a review always serializes"));
         bytes
     }
 
@@ -138,7 +138,7 @@ impl ReviewBody {
 }
 
 impl Review {
-    /// Vérifie la forme et la signature. À appeler sur tout avis reçu.
+    /// Checks the form and the signature. To be called on every received review.
     pub fn verify(&self) -> Result<(), ReviewError> {
         self.body.validate()?;
         crate::identity::verify_hex(
@@ -169,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn avis_signe_et_verifie() {
+    fn review_signed_and_verified() {
         let id = Identity::generate();
         let review = body(&id, 4, "Belle image, sous-titres FR.")
             .sign(&id)
@@ -178,7 +178,7 @@ mod tests {
         let mut forged = review.clone();
         forged.body.rating = 1;
         assert_eq!(forged.verify(), Err(ReviewError::Signature));
-        // Retrait : sans note ni texte.
+        // Withdrawal: no rating or text.
         assert!(body(&id, 0, "").sign(&id).unwrap().body.is_withdrawal());
         assert_eq!(body(&id, 0, "x").sign(&id), Err(ReviewError::Rating));
         assert_eq!(body(&id, 6, "").sign(&id), Err(ReviewError::Rating));
@@ -187,14 +187,14 @@ mod tests {
         let mut bad = body(&id, 3, "");
         bad.target = "AB".repeat(20);
         assert_eq!(bad.sign(&id), Err(ReviewError::Invalid));
-        // Signé par une autre clé que celle de l'auteur.
+        // Signed by a key other than the author's.
         let other = Identity::generate();
         let stolen = body(&id, 5, "").sign(&other).unwrap();
         assert_eq!(stolen.verify(), Err(ReviewError::Signature));
     }
 
     #[test]
-    fn texte_nettoye() {
+    fn cleaned_text() {
         assert_eq!(clean_text("  a\u{7}b \n\n\n\nc  "), "ab\n\nc");
         assert!(is_target(&"0".repeat(32)));
         assert!(!is_target(&"0".repeat(33)));

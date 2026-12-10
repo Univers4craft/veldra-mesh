@@ -1,21 +1,21 @@
-//! Lancement des programmes externes sans fenêtre de console.
+//! Launching external programs without a console window.
 //!
-//! Sous Windows, un programme « console » (veldrad, ffprobe, reg, powershell…)
-//! lancé depuis la fenêtre de Veldra ou depuis le service, qui n'ont pas de
-//! console, ouvre sa propre fenêtre noire le temps de son exécution. Lancé
-//! toutes les minutes, il fait clignoter des fenêtres sur l'écran.
+//! On Windows, a "console" program (veldrad, ffprobe, reg, powershell...)
+//! launched from the Veldra window or from the service, which have no
+//! console, opens its own black window for the duration of its run. Launched
+//! every minute, it makes windows flash on the screen.
 //!
-//! Tout le code passe donc par [`command`] au lieu de `Command::new` : un
-//! test (tests/sans_console.rs) refuse tout `Command::new` ailleurs.
+//! All code therefore goes through [`command`] instead of `Command::new`: a
+//! test (tests/sans_console.rs) rejects any `Command::new` elsewhere.
 
 use std::ffi::OsStr;
 use std::process::Command;
 
-/// Drapeau Windows `CREATE_NO_WINDOW` : pas de console pour le processus.
+/// Windows `CREATE_NO_WINDOW` flag: no console for the process.
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// `Command::new(program)`, sans fenêtre de console sous Windows. Sans effet
-/// sur les autres systèmes et sur les programmes graphiques. Pour tokio :
+/// `Command::new(program)`, without a console window on Windows. No effect
+/// on other systems and on graphical programs. For tokio:
 /// `tokio::process::Command::from(command(…))`.
 pub fn command(program: impl AsRef<OsStr>) -> Command {
     #[allow(unused_mut)]
@@ -31,13 +31,13 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn lance_un_programme() {
+    fn launches_a_program() {
         let out = if cfg!(windows) {
             super::command("cmd").args(["/C", "echo ok"]).output()
         } else {
             super::command("sh").args(["-c", "echo ok"]).output()
         }
-        .expect("programme lancé");
+        .expect("program launched");
         assert!(out.status.success());
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "ok");
     }

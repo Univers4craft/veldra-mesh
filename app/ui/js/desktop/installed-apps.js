@@ -1,17 +1,17 @@
 /**
- * Applications facultatives du bureau (installées depuis la Boutique) :
- * lecture de la liste et demandes d'installation ou de retrait. Le bureau
- * (home.js) écoute `desktop:install-app` et `desktop:remove-app` (detail :
- * l'identifiant), met à jour son état puis émet `desktop:apps-changed`
- * (detail : la nouvelle liste). Les données des applications (notes,
- * événements…) ne sont jamais effacées au retrait.
+ * Optional desktop apps (installed from the Shop):
+ * reading the list and install or removal requests. The desktop
+ * (home.js) listens to `desktop:install-app` and `desktop:remove-app` (detail:
+ * the identifier), updates its state then emits `desktop:apps-changed`
+ * (detail: the new list). The apps' data (notes,
+ * events…) is never erased on removal.
  */
 import { OPTIONAL_APPS } from './apps.js';
 import { loadState } from './state.js';
 
 export { OPTIONAL_APPS };
 
-/** Identifiants des applications facultatives installées sur ce PC. */
+/** Identifiers of the optional apps installed on this PC. */
 export function installedApps() {
     return [...loadState().installedApps];
 }

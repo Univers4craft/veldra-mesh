@@ -1,7 +1,7 @@
 /**
- * Outils torrent du bureau : inspecteur (.torrent ou lien magnet), créateur
- * de torrent, calculatrice de partage et bilan d'envoi. Les noms et trackers
- * viennent de l'extérieur : ils passent par `el()`, jamais par du HTML.
+ * Desktop torrent tools: inspector (.torrent or magnet link), torrent
+ * creator, share calculator and upload summary. Names and trackers
+ * come from outside: they go through `el()`, never through HTML.
  */
 import { api } from '../api.js';
 import { toBase64 } from '../attach.js';
@@ -25,7 +25,7 @@ function copyButton(text) {
     } });
 }
 
-/** Lit un lien magnet sans réseau : empreinte, nom, taille, trackers. */
+/** Reads a magnet link without network: fingerprint, name, size, trackers. */
 export function parseMagnet(text) {
     let url;
     try {
@@ -147,7 +147,7 @@ export function buildMaker(body) {
         try {
             render(await api.makerStatus());
         } catch {
-            /* nouvel essai au prochain tour */
+            /* retry on the next tick */
         }
     }
 

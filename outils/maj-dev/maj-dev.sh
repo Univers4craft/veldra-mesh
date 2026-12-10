@@ -6,7 +6,7 @@
 #
 # Ce script n'installe que sur CE PC. Il ne publie rien : les mises à jour
 # des autres utilisateurs sont compilées et signées sur GitHub, après
-# validation du créateur (voir docs/MISES-A-JOUR.md). L'ancien envoi
+# validation du créateur (voir docs/UPDATES.md). L'ancien envoi
 # automatique du paquet Windows (paquet-windows.sh) est supprimé, et le
 # dossier maj/a-publier qu'il remplissait est vidé.
 #

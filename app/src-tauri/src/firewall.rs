@@ -1,10 +1,10 @@
-//! Autorisation dans le pare-feu du PC (Réglages > Réseau).
+//! Authorization in the PC firewall (Settings > Network).
 //!
-//! Même quand la box laisse entrer les connexions, le pare-feu du PC peut
-//! les refuser. Ce module ajoute les règles nécessaires, après la demande
-//! d'autorisation du système : fenêtre de mot de passe (pkexec) sous Linux,
-//! contrôle de compte d'utilisateur (UAC) sous Windows. Les ports viennent
-//! des réglages : ce sont des nombres, jamais du texte libre.
+//! Even when the router lets connections in, the PC firewall may
+//! refuse them. This module adds the necessary rules, after the system's
+//! authorization prompt: password window (pkexec) on Linux,
+//! User Account Control (UAC) on Windows. The ports come from
+//! the settings: they are numbers, never free text.
 
 use serde::Serialize;
 use veldra_core::network::NetworkSettings;
@@ -14,7 +14,7 @@ use crate::commands::{blocking, CommandResult};
 
 #[derive(Serialize)]
 pub struct FirewallState {
-    /// « ufw », « firewalld », « windows » ou « aucun ».
+    /// "ufw", "firewalld", "windows" or "aucun".
     pub kind: &'static str,
     pub active: bool,
 }
@@ -69,16 +69,16 @@ fn detect() -> FirewallState {
     }
 }
 
-/// Règles ufw : les trois ports de Veldra Mesh, plus les réponses UPnP de la
-/// box. Certaines box (Livebox) répondent depuis un port quelconque : ufw
-/// prend alors la réponse pour une connexion entrante et la jette.
+/// ufw rules: the three Veldra Mesh ports, plus the UPnP answers of the
+/// router. Some routers (Livebox) answer from any port: ufw
+/// then takes the answer for an incoming connection and drops it.
 fn ufw_script(n: &NetworkSettings) -> String {
     let mut rules = vec![
         format!("ufw allow {}/tcp comment 'Veldra Mesh'", n.torrent_port),
-        format!("ufw allow {}/tcp comment 'Veldra Mesh'", n.fiche_port),
+        format!("ufw allow {}/tcp comment 'Veldra Mesh'", n.listing_port),
         format!("ufw allow {}/udp comment 'Veldra Mesh'", n.dht_port),
-        // Envoi sur la télé : la télé lit la vidéo sur ce port, et les
-        // réponses de recherche des télés (SSDP) viennent du port 1900.
+        // Casting to the TV: the TV reads the video on this port, and the
+        // search answers from TVs (SSDP) come from port 1900.
         format!(
             "ufw allow {}/tcp comment 'Veldra Mesh tele'",
             veldra_core::network::CAST_PORT
@@ -89,7 +89,7 @@ fn ufw_script(n: &NetworkSettings) -> String {
             "ufw allow proto udp from {net} port 1900 comment 'Veldra Mesh tele'"
         ));
     }
-    // Torznab (Prowlarr dans Docker, sur un NAS) : réseau local seulement.
+    // Torznab (Prowlarr in Docker, on a NAS): local network only.
     for net in TORZNAB_NETS {
         rules.push(format!(
             "ufw allow proto tcp from {net} to any port {} comment 'Veldra Mesh Torznab'",
@@ -104,9 +104,9 @@ fn ufw_script(n: &NetworkSettings) -> String {
     rules.join(" && ")
 }
 
-/// Réseaux locaux d'où peuvent répondre les télés.
+/// Local networks from which TVs can answer.
 const LAN_NETS: [&str; 3] = ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"];
-/// Réseaux d'où Prowlarr peut chercher (Torznab) : box, Docker, Tailscale.
+/// Networks from which Prowlarr can search (Torznab): router, Docker, Tailscale.
 const TORZNAB_NETS: [&str; 4] = [
     "192.168.0.0/16",
     "10.0.0.0/8",
@@ -142,13 +142,13 @@ fn firewalld_script(n: &NetworkSettings) -> String {
     format!(
         "firewall-cmd --permanent --add-port={}/tcp --add-port={}/tcp --add-port={}/udp --add-port={}/tcp{box_rule}{tv_rules}{torznab_rules} && firewall-cmd --reload",
         n.torrent_port,
-        n.fiche_port,
+        n.listing_port,
         n.dht_port,
         veldra_core::network::CAST_PORT
     )
 }
 
-/// Lance un script en administrateur ; le système demande le mot de passe.
+/// Runs a script as administrator; the system asks for the password.
 fn pkexec(script: &str) -> CommandResult<()> {
     let status = veldra_core::process::command("pkexec")
         .args(["/bin/sh", "-c", script])
@@ -163,15 +163,15 @@ fn pkexec(script: &str) -> CommandResult<()> {
     }
 }
 
-/// Une règle pour le service `veldrad` (tous ses ports), après accord UAC.
+/// A rule for the `veldrad` service (all its ports), after UAC approval.
 fn windows_allow() -> CommandResult<()> {
     let exe = std::env::current_exe()
         .ok()
         .and_then(|p| Some(p.parent()?.join("veldrad.exe")))
         .filter(|p| p.exists())
         .ok_or("Service introuvable.")?;
-    // Script PowerShell passé encodé (UTF-16 LE, base 64) : aucun souci de
-    // guillemets avec un chemin qui contient des espaces.
+    // PowerShell script passed encoded (UTF-16 LE, base 64): no quoting
+    // trouble with a path that contains spaces.
     let path = exe.to_string_lossy().replace('\'', "''");
     let script = format!(
         "Start-Process -FilePath netsh -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList \
@@ -225,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    fn regles_avec_les_ports_des_reglages() {
+    fn rules_with_ports_from_settings() {
         let n = NetworkSettings {
             torrent_port: 50_001,
             ..Default::default()
@@ -234,7 +234,7 @@ mod tests {
         assert!(s.starts_with("ufw allow 50001/tcp"));
         assert!(s.contains("47814/udp"));
         assert!(firewalld_script(&n).contains("--add-port=50001/tcp"));
-        // Torznab : réseau local seulement, jamais « ufw allow 47811/tcp ».
+        // Torznab: local network only, never "ufw allow 47811/tcp".
         assert!(s.contains("ufw allow proto tcp from 192.168.0.0/16 to any port 47811"));
         assert!(!s.contains("allow 47811/tcp"));
         assert!(firewalld_script(&n).contains("source address=172.16.0.0/12 port port=47811"));

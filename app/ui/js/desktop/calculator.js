@@ -1,7 +1,7 @@
 /**
- * Calculatrice du bureau : clavier à l'écran et clavier physique, priorités
- * des opérations et parenthèses, historique de la session. Le calcul est fait
- * par un petit analyseur, jamais par `eval`.
+ * Desktop calculator: on-screen keyboard and physical keyboard, operator
+ * precedence and parentheses, session history. The calculation is done
+ * by a small parser, never by `eval`.
  */
 import { locale, t } from '../i18n.js';
 import { el } from '../ui.js';
@@ -51,7 +51,7 @@ export function buildCalculator(body) {
         } else if (key === '±') {
             expr = expr.startsWith('−(') && expr.endsWith(')') ? expr.slice(2, -1) : expr ? `−(${expr})` : '−';
         } else {
-            // Un chiffre juste après « = » commence un nouveau calcul.
+            // A digit right after "=" starts a new calculation.
             if (justEvaluated && /[0-9,]/.test(key)) expr = '';
             expr += key;
         }
@@ -81,7 +81,7 @@ function format(n) {
     return Number(n.toPrecision(12)).toLocaleString(locale(), { maximumFractionDigits: 10 });
 }
 
-/** Calcule « 2+3×(4−1) » ; NaN si l'expression est incomplète. */
+/** Computes "2+3×(4−1)"; NaN if the expression is incomplete. */
 export function evaluate(text) {
     const tokens = text.replace(/,/g, '.').match(/\d*\.?\d+|\d+\.|[+−×÷%()]/g) ?? [];
     let i = 0;

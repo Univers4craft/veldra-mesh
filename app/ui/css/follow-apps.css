@@ -1,10 +1,10 @@
-/* Applis de l'accueil : Suivi de séries, Saisons à compléter, Objectifs de partage, Doublons. */
+/* Home apps: Series tracking, Seasons to complete, Sharing goals, Duplicates. */
 .badge--success { color: var(--color-success); background-color: color-mix(in srgb, var(--color-success) 14%, transparent); }
 .input--sm { min-height: 32px; padding-block: 4px; font-size: 0.85rem; }
 .cover { display: block; flex-shrink: 0; overflow: hidden; border-radius: var(--radius-sm); }
 .cover > * { width: 100%; height: 100%; }
 
-/* Saisons à compléter */
+/* Seasons to complete */
 .seasons { display: grid; gap: var(--space-4); }
 .seasons__legend { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .seasons__legend .ep { width: auto; padding-inline: var(--space-2); }
@@ -20,7 +20,7 @@
 .ep--available:hover { color: var(--color-on-solid); background: var(--color-primary); }
 .ep--missing { color: var(--color-text-muted); background: var(--color-surface); border-color: var(--color-border); }
 
-/* Objectifs de partage */
+/* Sharing goals */
 .goals__rules, .goals__own { display: flex; align-items: end; gap: var(--space-2); flex-wrap: wrap; }
 .goals__field { display: grid; gap: 2px; font-size: 0.78rem; color: var(--color-text-muted); }
 .goal-num { width: 90px; }
@@ -31,7 +31,7 @@
 .goal__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal__foot .btn { margin-inline-start: auto; }
 
-/* Doublons */
+/* Duplicates */
 .dups { display: grid; gap: var(--space-3); }
 .dups__group { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); }
 .dups__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }

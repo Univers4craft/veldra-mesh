@@ -1,4 +1,4 @@
-//! Relais vers les routes `/v1/torznab` du service (Réglages › Torznab).
+//! Relay to the `/v1/torznab` routes of the service (Settings › Torznab).
 
 use serde_json::{json, Value};
 

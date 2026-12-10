@@ -1,16 +1,16 @@
-//! Notifications du système quand la fenêtre est fermée.
+//! System notifications when the window is closed.
 //!
-//! L'icône de la barre relit à chaque passage les notifications de
-//! l'Accueil (`/v1/notifications`). Si une nouvelle arrive pendant que la
-//! fenêtre est fermée, elle s'affiche aussi en notification du système : la
-//! bulle de Windows (toast), ou la notification du bureau sous Linux (D-Bus,
-//! GNOME, KDE, Cinnamon…). Un clic dessus ouvre Veldra Mesh sur ce dont elle
-//! parle (`veldra --notif <lien>`).
+//! The tray icon re-reads on each pass the Home notifications
+//! (`/v1/notifications`). If a new one arrives while the
+//! window is closed, it is also shown as a system notification: the
+//! Windows bubble (toast), or the desktop notification on Linux (D-Bus,
+//! GNOME, KDE, Cinnamon...). A click on it opens Veldra Mesh on what it
+//! is about (`veldra --notif <link>`).
 //!
-//! Rien ne s'affiche quand la fenêtre est ouverte (elle a déjà sa cloche),
-//! ni quand « Notifications du système » est décoché dans Réglages ›
-//! Affichage. La dernière notification vue est gardée sur le disque : une
-//! notification ne s'affiche jamais deux fois, même après un redémarrage.
+//! Nothing is shown when the window is open (it already has its bell),
+//! nor when "System notifications" is unticked in Settings ›
+//! Display. The last notification seen is kept on disk: a
+//! notification is never shown twice, even after a restart.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -22,9 +22,9 @@ use veldra_core::local_api;
 use veldra_core::paths;
 use veldra_core::settings::Settings;
 
-/// Argument qui ouvre la fenêtre sur une notification.
+/// Argument that opens the window on a notification.
 pub const ARG: &str = "--notif";
-/// Au-delà, une seule notification résume les autres.
+/// Beyond that, a single notification summarizes the others.
 const MAX_SHOWN: usize = 3;
 
 #[derive(Deserialize)]
@@ -47,14 +47,14 @@ pub struct Notice {
 }
 
 impl Notice {
-    /// Les numéros repartent de 1 quand la liste est vidée : la date passe
-    /// donc avant le numéro.
+    /// Numbers restart from 1 when the list is emptied: the date therefore
+    /// comes before the number.
     fn key(&self) -> (u64, u64) {
         (self.at, self.id)
     }
 }
 
-/// Dernière notification déjà vue (affichée, ou vue dans la fenêtre).
+/// Last notification already seen (shown, or seen in the window).
 #[derive(Default, Serialize, Deserialize, PartialEq)]
 struct Seen {
     at: u64,
@@ -79,7 +79,7 @@ impl Watch {
         Self { seen, texts: None }
     }
 
-    /// Un passage : relit les notifications et affiche les nouvelles.
+    /// One pass: re-reads the notifications and shows the new ones.
     pub fn tick(&mut self, app: &AppHandle) {
         let Some(items) = fetch() else { return };
         let fresh = pick_new(&items, self.seen);
@@ -94,10 +94,10 @@ impl Watch {
                 }
             }
         } else if first_run {
-            // Liste vide : tout ce qui arrive ensuite est nouveau.
+            // Empty list: everything that arrives next is new.
             self.seen = Some((0, 0));
         }
-        // Premier lancement : les anciennes notifications ne s'affichent pas.
+        // First launch: old notifications are not shown.
         if first_run || fresh.is_empty() || crate::instance::window_open() {
             return;
         }
@@ -110,13 +110,13 @@ impl Watch {
             show(&body, None);
             return;
         }
-        // Les plus anciennes d'abord : la plus récente reste au-dessus.
+        // Oldest first: the most recent stays on top.
         for notice in fresh.iter().rev() {
             show(&text(&texts.1, notice), notice.link.clone());
         }
     }
 
-    /// Textes `notif.<kind>` de la langue de l'interface (relus si elle change).
+    /// `notif.<kind>` texts of the interface language (re-read if it changes).
     fn texts(&mut self, app: &AppHandle) -> &(String, HashMap<String, String>) {
         let lang = InterfacePrefs::load(&paths::interface_file())
             .chat_room()
@@ -125,7 +125,7 @@ impl Watch {
             let table = load_texts(app, &lang);
             self.texts = Some((lang, table));
         }
-        self.texts.as_ref().expect("textes chargés juste au-dessus")
+        self.texts.as_ref().expect("texts loaded just above")
     }
 }
 
@@ -134,8 +134,8 @@ fn fetch() -> Option<Vec<Notice>> {
     serde_json::from_slice::<Reply>(&raw).ok().map(|r| r.items)
 }
 
-/// Notifications non lues plus récentes que `seen`, les plus récentes d'abord
-/// (l'ordre du service).
+/// Unread notifications more recent than `seen`, most recent first
+/// (the service order).
 fn pick_new(items: &[Notice], seen: Option<(u64, u64)>) -> Vec<Notice> {
     let Some(seen) = seen else {
         return Vec::new();
@@ -147,11 +147,11 @@ fn pick_new(items: &[Notice], seen: Option<(u64, u64)>) -> Vec<Notice> {
         .collect()
 }
 
-// --- Textes ----------------------------------------------------------------
+// --- Texts -----------------------------------------------------------------
 
-/// Fichiers de langue de l'interface, dans l'ordre de lecture : les suivants
-/// remplacent les précédents (une clé absente reste en anglais, comme dans
-/// l'interface).
+/// Interface language files, in reading order: later ones
+/// replace earlier ones (a missing key stays in English, as in
+/// the interface).
 fn locale_files(lang: &str) -> Vec<String> {
     match lang {
         "fr" => vec!["fr-home.js".into()],
@@ -170,7 +170,7 @@ fn load_texts(app: &AppHandle, lang: &str) -> HashMap<String, String> {
     table
 }
 
-/// Lit les lignes `'notif.<kind>': "texte",` d'un fichier de langue.
+/// Reads the lines `'notif.<kind>': "text",` of a language file.
 fn parse_locale(source: &str) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for line in source.lines() {
@@ -191,7 +191,7 @@ fn parse_locale(source: &str) -> HashMap<String, String> {
     out
 }
 
-/// Chaîne JavaScript entre ' ou " au début de `s`.
+/// JavaScript string between ' or " at the start of `s`.
 fn js_string(s: &str) -> Option<String> {
     let mut chars = s.chars();
     let quote = chars.next().filter(|c| *c == '\'' || *c == '"')?;
@@ -209,7 +209,7 @@ fn js_string(s: &str) -> Option<String> {
     None
 }
 
-/// Texte d'une notification, comme `noticeText` de l'interface.
+/// Text of a notification, like `noticeText` of the interface.
 fn text(table: &HashMap<String, String>, notice: &Notice) -> String {
     match table.get(&notice.kind) {
         Some(template) => fill(template, &notice.vars),
@@ -222,7 +222,7 @@ fn text(table: &HashMap<String, String>, notice: &Notice) -> String {
     }
 }
 
-/// Remplace `{nom}` par la valeur `nom` (laissé tel quel si absente).
+/// Replaces `{nom}` with the value `nom` (left as is if absent).
 fn fill(template: &str, vars: &BTreeMap<String, String>) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
@@ -255,12 +255,12 @@ fn summary(lang: &str, n: usize) -> String {
     }
 }
 
-// --- Affichage par le système ------------------------------------------------
+// --- Display by the system ---------------------------------------------------
 
 #[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
 const TITLE: &str = "Veldra Mesh";
 
-/// Ouvre la fenêtre sur `link` (sur les notifications sans lien).
+/// Opens the window on `link` (on notifications without a link).
 #[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
 fn open(link: Option<&str>) {
     if crate::instance::focus_window() {
@@ -274,7 +274,7 @@ fn open(link: Option<&str>) {
 #[cfg(target_os = "linux")]
 fn show(body: &str, link: Option<String>) {
     use std::sync::atomic::{AtomicUsize, Ordering};
-    /// Fils qui attendent un clic : au-delà, la notification part sans.
+    /// Threads waiting for a click: beyond that, the notification goes without.
     const MAX_WAITING: usize = 8;
     static WAITING: AtomicUsize = AtomicUsize::new(0);
 
@@ -301,11 +301,11 @@ fn show(body: &str, link: Option<String>) {
             });
         }
         Ok(_) => {}
-        Err(e) => crate::journal::write(&format!("notification du système impossible : {e}")),
+        Err(e) => crate::app_log::write(&format!("system notification failed: {e}")),
     }
 }
 
-/// Les serveurs de notifications lisent un peu de balisage dans le texte.
+/// Notification servers read a bit of markup in the text.
 #[cfg(any(target_os = "linux", test))]
 fn escape_markup(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -316,9 +316,9 @@ fn escape_markup(text: &str) -> String {
 #[cfg(windows)]
 fn show(body: &str, link: Option<String>) {
     use tauri_winrt_notification::Toast;
-    // Identifiant posé par l'installateur sur le raccourci du menu Démarrer.
-    // La version portable n'a pas de raccourci : Windows refuserait la
-    // bulle, elle passe donc par celui de PowerShell.
+    // Identifier set by the installer on the Start menu shortcut.
+    // The portable version has no shortcut: Windows would refuse the
+    // bubble, so it goes through PowerShell's.
     let app_id = if paths::is_portable() {
         Toast::POWERSHELL_APP_ID
     } else {
@@ -333,18 +333,18 @@ fn show(body: &str, link: Option<String>) {
         })
         .show();
     if let Err(e) = shown {
-        crate::journal::write(&format!("notification du système impossible : {e}"));
+        crate::app_log::write(&format!("system notification failed: {e}"));
     }
 }
 
 #[cfg(not(any(target_os = "linux", windows)))]
 fn show(_body: &str, _link: Option<String>) {}
 
-// --- Fenêtre ouverte depuis une notification -----------------------------------
+// --- Window opened from a notification -----------------------------------
 
 static OPENED_WITH: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// Démarrage de la fenêtre : garde le lien passé par `veldra --notif <lien>`.
+/// Window startup: keeps the link passed by `veldra --notif <link>`.
 pub fn remember_launch() {
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some(ARG) {
@@ -353,8 +353,8 @@ pub fn remember_launch() {
     }
 }
 
-/// Lien de la notification qui a ouvert la fenêtre, une seule fois : `None`
-/// sans notification, `""` pour une notification sans lien.
+/// Link of the notification that opened the window, only once: `None`
+/// without a notification, `""` for a notification without a link.
 #[tauri::command]
 pub fn notif_link_take() -> Option<String> {
     OPENED_WITH.lock().unwrap_or_else(|e| e.into_inner()).take()
@@ -376,7 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn seules_les_nouvelles_non_lues() {
+    fn only_new_unread() {
         let items = vec![
             notice(3, 30, false),
             notice(2, 20, true),
@@ -385,13 +385,13 @@ mod tests {
         assert!(pick_new(&items, None).is_empty());
         let fresh = pick_new(&items, Some((10, 1)));
         assert_eq!(fresh.iter().map(|n| n.id).collect::<Vec<_>>(), vec![3]);
-        // Liste vidée : les numéros repartent de 1, mais la date est plus récente.
+        // List emptied: numbers restart from 1, but the date is more recent.
         let after_clear = vec![notice(1, 50, false)];
         assert_eq!(pick_new(&after_clear, Some((30, 3))).len(), 1);
     }
 
     #[test]
-    fn lit_les_fichiers_de_langue() {
+    fn reads_language_files() {
         let src = r#"
 export const frHome = {
     'notif.title': "Notifications",
@@ -406,7 +406,7 @@ export const frHome = {
     }
 
     #[test]
-    fn les_vrais_fichiers_ont_les_textes() {
+    fn real_files_have_the_texts() {
         let fr = parse_locale(include_str!("../../ui/js/locales/fr-home.js"));
         let es = parse_locale(include_str!("../../ui/js/locales/es.js"));
         assert!(fr["fini"].contains("{name}"));
@@ -414,7 +414,7 @@ export const frHome = {
     }
 
     #[test]
-    fn texte_rempli() {
+    fn filled_text() {
         let mut table = HashMap::new();
         table.insert(
             "episode".into(),

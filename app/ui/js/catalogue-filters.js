@@ -1,16 +1,16 @@
 /**
- * Panneau « Filtres » du catalogue : construit à partir d'une liste de
- * groupes, lu en une requête pour le service, avec un compteur de filtres
- * actifs et un bouton pour tout remettre à zéro.
+ * Catalogue "Filters" panel: built from a list of
+ * groups, read in one request for the service, with a counter of active
+ * filters and a button to reset everything.
  *
- * Les valeurs envoyées sont des clés connues ; le service ignore les autres.
+ * The values sent are known keys; the service ignores the others.
  */
 import { t } from './i18n.js';
 import { el, icon, prefs } from './ui.js';
 
 const SORTS = ['recent', 'ancien', 'titre', 'titre_desc', 'annee', 'annee_asc', 'taille', 'taille_asc'];
 
-/** Groupes de pastilles : nom du champ, options, choix multiple ou unique. */
+/** Chip groups: field name, options, multiple or single choice. */
 const CHIP_GROUPS = [
     { name: 'quality', options: ['2160p', '1080p', '720p', 'sd'] },
     { name: 'language', options: ['vf', 'vfq', 'multi', 'vostfr', 'vo'] },
@@ -26,13 +26,13 @@ const CHIP_GROUPS = [
     { name: 'fiche', options: ['with_image', 'with_description'] },
 ];
 
-/** Tri : un critère par ligne, deux sens au choix. */
+/** Sort: one criterion per row, two directions to choose from. */
 const SORT_ROWS = [
     ['added', 'recent', 'ancien'], ['title', 'titre', 'titre_desc'],
     ['year', 'annee', 'annee_asc'], ['size', 'taille', 'taille_asc'],
 ];
 
-/** Raccourcis qui remplissent deux champs d'un coup (années, tailles en Mo). */
+/** Shortcuts that fill two fields at once (years, sizes in MB). */
 const YEAR_PRESETS = (now) => [
     ['thisYear', now, now], ['lastYear', now - 1, now - 1], ['last5', now - 4, now],
     ['2020s', 2020, 2029], ['2010s', 2010, 2019], ['2000s', 2000, 2009],
@@ -53,9 +53,9 @@ export function buildFilterPanel(form) {
     });
 
     /**
-     * Raccourcis exclusifs (« Toutes », « Cette année »…, « Personnaliser ») :
-     * le raccourci actif se lit dans les deux champs, qui ne se montrent que
-     * pour une plage personnalisée.
+     * Exclusive shortcuts ("All", "This year"…, "Customize"):
+     * the active shortcut is read in the two fields, which are only shown
+     * for a custom range.
      */
     const rangeChoice = (key, list, minName, maxName, prefix, limit) => {
         const range = el('div', { class: 'frange', hidden: true },
@@ -133,7 +133,7 @@ export function buildFilterPanel(form) {
             el('button', { class: 'btn btn--primary btn--sm', type: 'button', dataset: { filterClose: '' }, text: t('flt.show') })));
 }
 
-/** Ce que le panneau ajoute à la requête de recherche. */
+/** What the panel adds to the search request. */
 export function readFilters(form) {
     const data = new FormData(form);
     const int = (name, min, max) => {
@@ -158,19 +158,19 @@ export function readFilters(form) {
     };
 }
 
-/** Nombre de filtres actifs (le tri compte s'il n'est pas celui par défaut). */
+/** Number of active filters (the sort counts if it is not the default one). */
 export function countActive(form) {
     const q = readFilters(form);
     return Object.entries(q).reduce((n, [key, v]) => {
         if (key === 'sort') return n + (v !== 'recent' ? 1 : 0);
-        // Une plage (années, taille) compte pour un seul filtre.
+        // A range (years, size) counts as a single filter.
         if (key === 'year_max' || key === 'size_max_mb') return n + (v !== null && q[key.replace('max', 'min')] === null ? 1 : 0);
         if (Array.isArray(v)) return n + v.length;
         return n + (v === null || v === '' || v === false ? 0 : 1);
     }, 0);
 }
 
-/** Ouvre et ferme le panneau des filtres ; le bouton compte les filtres actifs. */
+/** Opens and closes the filter panel; the button counts the active filters. */
 export function bindFilterPopover(root, form) {
     const toggle = root.querySelector('[data-filter-toggle]');
     const count = root.querySelector('[data-filter-count]');
@@ -203,7 +203,7 @@ export function bindFilterPopover(root, form) {
 const MODES = ['affiches', 'grandes', 'vitrine', 'mur', 'liste', 'details'];
 const MODE_KEY = 'veldra.catalogue.mode';
 
-/** Façons d'afficher la grille ; le choix est gardé sur ce PC. */
+/** Ways of displaying the grid; the choice is kept on this PC. */
 export function bindViewModes(root, grid, onChange) {
     const apply = (mode) => {
         const current = MODES.includes(mode) ? mode : 'affiches';

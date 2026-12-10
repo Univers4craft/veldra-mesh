@@ -1,8 +1,8 @@
-//! Chaînes suivies : les partageurs que l'on suit, par leur clé de
-//! publication (pas leur pseudo, que n'importe qui peut prendre). Le tour
-//! de l'accueil prévient quand l'un d'eux publie ; « vu » remet à zéro
-//! le compte de nouveautés. Tout reste sur ce PC, dans `chaines.json` :
-//! personne ne sait qui suit qui.
+//! Followed channels: the sharers one follows, by their publication
+//! key (not their nickname, which anyone can take). The home
+//! round notifies when one of them publishes; "seen" resets
+//! the count of new items. Everything stays on this PC, in `chaines.json`:
+//! nobody knows who follows whom.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -12,24 +12,24 @@ use veldra_core::fsutil;
 
 use crate::catalogue::{fingerprint_hex, masked, Catalogue};
 
-/// Chaînes suivies au plus.
+/// Followed channels at most.
 pub const MAX: usize = 200;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Channel {
-    /// Clé de publication (64 caractères hexadécimaux).
+    /// Publication key (64 hexadecimal characters).
     pub publisher: String,
-    /// Pseudo au moment du suivi (le plus récent est relu dans le catalogue).
+    /// Nickname at the time of following (the most recent one is re-read from the catalogue).
     pub name: String,
-    /// Suivi depuis (secondes).
+    /// Following since (seconds).
     pub at: u64,
-    /// Prévenir quand il publie.
+    /// Notify when it publishes.
     #[serde(default = "yes")]
     pub notify: bool,
-    /// Dernière visite de la chaîne : les fiches arrivées après sont « nouvelles ».
+    /// Last visit to the channel: listings arriving after are "new".
     #[serde(default)]
     pub seen_at: u64,
-    /// Dernière notification envoyée.
+    /// Last notification sent.
     #[serde(default)]
     pub notified_at: u64,
 }
@@ -38,15 +38,16 @@ fn yes() -> bool {
     true
 }
 
-/// Une chaîne pour l'interface : ce qu'on garde, plus ce que dit le catalogue.
+/// A channel for the interface: what is kept, plus what the catalogue says.
 #[derive(Debug, Serialize)]
 pub struct ChannelView {
     #[serde(flatten)]
     pub channel: Channel,
     pub fingerprint: String,
-    pub fiches: u32,
+    #[serde(rename = "fiches")]
+    pub listings: u32,
     pub last_added: Option<u64>,
-    /// Fiches arrivées depuis la dernière visite.
+    /// Listings arrived since the last visit.
     pub fresh: u32,
 }
 
@@ -84,10 +85,10 @@ impl Channels {
         match serde_json::to_vec(list) {
             Ok(json) => {
                 if let Err(e) = fsutil::write_private(file, &json) {
-                    eprintln!("chaînes suivies non enregistrées : {e}");
+                    eprintln!("followed channels not saved: {e}");
                 }
             }
-            Err(e) => eprintln!("chaînes suivies non enregistrées : {e}"),
+            Err(e) => eprintln!("followed channels not saved: {e}"),
         }
     }
 
@@ -101,7 +102,7 @@ impl Channels {
         self.lock().iter().any(|c| c.publisher == publisher)
     }
 
-    /// Suit `publisher`. Ses fiches déjà là ne comptent pas comme nouvelles.
+    /// Follows `publisher`. Its listings already there do not count as new.
     pub fn add(&self, publisher: &str, name: &str, now: u64) -> Result<(), String> {
         let publisher = publisher.to_ascii_lowercase();
         if !masked::is_key(&publisher) {
@@ -147,7 +148,7 @@ impl Channels {
         true
     }
 
-    /// La chaîne (ou toutes) a été vue : plus de nouveautés à compter.
+    /// The channel (or all) has been seen: no more new items to count.
     pub fn mark_seen(&self, publisher: Option<&str>, now: u64) {
         let mut list = self.lock();
         for c in list
@@ -175,7 +176,7 @@ impl Channels {
                     .unwrap_or(0);
                 ChannelView {
                     fingerprint: fingerprint_hex(&channel.publisher),
-                    fiches: summary.fiches,
+                    listings: summary.listings,
                     last_added: summary.last_added,
                     fresh,
                     channel,
@@ -184,8 +185,8 @@ impl Channels {
             .collect()
     }
 
-    /// Tour de l'accueil : pour chaque chaîne à prévenir qui a publié depuis
-    /// la dernière notification, (pseudo, nombre, fiche la plus récente).
+    /// Home round: for each channel to notify that has published since
+    /// the last notification, (nickname, count, most recent listing).
     pub fn check(&self, cat: &Catalogue, now: u64) -> Vec<(String, u32, Option<String>)> {
         let mut list = self.lock();
         let mut found = Vec::new();
@@ -197,8 +198,8 @@ impl Channels {
                 continue;
             }
             c.notified_at = now;
-            let fiche = arrived.latest.map(|(id, _)| id);
-            found.push((c.name.clone(), arrived.count, fiche));
+            let listing = arrived.latest.map(|(id, _)| id);
+            found.push((c.name.clone(), arrived.count, listing));
         }
         if !found.is_empty() {
             self.save(&list);
@@ -214,11 +215,11 @@ mod tests {
     const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     #[test]
-    fn suivre_et_ne_plus_suivre() {
+    fn follow_and_unfollow() {
         let c = Channels::in_memory();
         assert!(c.add("pas-une-cle", "x", 1).is_err());
         c.add(&KEY.to_uppercase(), "Lecteur_77", 10).unwrap();
-        // Deux fois : une seule chaîne.
+        // Twice: a single channel.
         c.add(KEY, "Lecteur_77", 11).unwrap();
         assert_eq!(c.keys(), vec![KEY.to_string()]);
         assert!(c.is_followed(KEY));
@@ -229,19 +230,19 @@ mod tests {
     }
 
     #[test]
-    fn nouveautes_et_notifications() {
+    fn news_and_notifications() {
         let cat = Catalogue::in_memory().unwrap();
         let c = Channels::in_memory();
         c.add(KEY, "Lecteur_77", 100).unwrap();
-        // Rien dans le catalogue : rien à signaler.
+        // Nothing in the catalogue: nothing to report.
         assert!(c.check(&cat, 200).is_empty());
         cat.insert_bare_for_test("f1", "Metropolis", KEY, "Lecteur_77", 150);
         let found = c.check(&cat, 200);
         assert_eq!(found, vec![("Lecteur_77".into(), 1, Some("f1".into()))]);
-        // Une seule fois.
+        // Once.
         assert!(c.check(&cat, 300).is_empty());
         let view = c.view(&cat);
-        assert_eq!(view[0].fiches, 1);
+        assert_eq!(view[0].listings, 1);
         assert_eq!(view[0].fresh, 1);
         c.mark_seen(None, 400);
         assert_eq!(c.view(&cat)[0].fresh, 0);

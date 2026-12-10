@@ -1,8 +1,8 @@
 /**
- * « À voir plus tard » : un signet sur chaque fiche (carte du catalogue et
- * fiche ouverte). La liste reste sur ce PC (et dans la sauvegarde du
- * profil), jamais envoyée aux pairs. Le catalogue la montre comme un onglet,
- * et la barre latérale y mène avec le nombre de fiches gardées.
+ * "Watch later": a bookmark on each listing (catalogue card and
+ * open listing). The list stays on this PC (and in the profile
+ * backup), never sent to peers. The catalogue shows it as a tab,
+ * and the sidebar leads there with the number of kept listings.
  */
 import { t } from './i18n.js';
 import { el, icon, prefs, toast } from './ui.js';
@@ -49,8 +49,8 @@ function paint(node, on) {
 }
 
 /**
- * Signet posé sur une carte. La carte est elle-même un bouton : le signet
- * est un `span` au rôle de bouton, qui garde son clic pour lui.
+ * Bookmark placed on a card. The card is itself a button: the bookmark
+ * is a `span` with a button role, which keeps its click for itself.
  */
 export function laterMark(item) {
     const mark = el('span', { class: 'later-mark', role: 'button', tabindex: '0' }, icon('bookmark', 'icon--sm'));
@@ -67,7 +67,7 @@ export function laterMark(item) {
     return mark;
 }
 
-/** Bouton « À voir plus tard » de la fiche ouverte. */
+/** "Watch later" button of the open listing. */
 export function laterButton(item) {
     const text = el('span');
     const button = el('button', { class: 'btn btn--ghost later-button', type: 'button' }, icon('bookmark', 'icon--sm'), text);
@@ -81,7 +81,7 @@ export function laterButton(item) {
     return button;
 }
 
-/** Pastille de la barre latérale, et le lien qui ouvre l'onglet. */
+/** Sidebar badge, and the link that opens the tab. */
 function showBadge() {
     const badge = document.querySelector('[data-later-badge]');
     if (!badge) return;
@@ -93,7 +93,7 @@ function showBadge() {
 export function initLater() {
     showBadge();
     document.querySelector('[data-later-link]')?.addEventListener('click', () => {
-        // Après le changement de vue, pour que le catalogue soit prêt.
+        // After the view change, so that the catalogue is ready.
         setTimeout(() => document.dispatchEvent(new CustomEvent('catalogue:later')));
     });
 }

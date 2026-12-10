@@ -1,0 +1,61 @@
+# Extra Linux tests on real distributions (Debian 13 and Ubuntu 24.04 in WSL2
+# on the Windows test machine): core and service tests on Debian, Linux desktop
+# app build on Ubuntu.
+# Heavy work: nightly only (01:00 UTC, on dev), or by hand. The test machine
+# has 8 GB: WSL is capped at 2.5 GB, 2 parallel compile jobs, one job at a
+# time, sccache cache and target directory kept between runs.
+# See docs/HOW-WE-WORK.md.
+name: Linux (WSL)
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+jobs:
+  debian:
+    runs-on: wsl-debian
+    timeout-minutes: 120
+    env:
+      CARGO_TARGET_DIR: /home/ci/target-veldra
+      CARGO_BUILD_JOBS: "2"
+      RUSTC_WRAPPER: /usr/local/bin/sccache
+      SCCACHE_CACHE_SIZE: 8G
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Fetch the code
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          rm -rf code && git init -q code && cd code
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
+            "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.event_name == 'schedule' && 'refs/heads/dev' || forgejo.ref }}"
+          git checkout -q --force FETCH_HEAD
+          echo "Commit testé : $(git rev-parse HEAD) ($(. /etc/os-release; echo "$PRETTY_NAME"))"
+      - name: cargo test (veldra-core + veldrad)
+        run: cd code && cargo test --locked -p veldra-core -p veldrad --no-fail-fast
+
+  ubuntu:
+    # After Debian: both distributions share the WSL memory.
+    needs: debian
+    runs-on: wsl-ubuntu
+    timeout-minutes: 120
+    env:
+      CARGO_TARGET_DIR: /home/ci/target-veldra
+      CARGO_BUILD_JOBS: "2"
+      RUSTC_WRAPPER: /usr/local/bin/sccache
+      SCCACHE_CACHE_SIZE: 8G
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Fetch the code
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          rm -rf code && git init -q code && cd code
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
+            "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.event_name == 'schedule' && 'refs/heads/dev' || forgejo.ref }}"
+          git checkout -q --force FETCH_HEAD
+          echo "Commit testé : $(git rev-parse HEAD) ($(. /etc/os-release; echo "$PRETTY_NAME"))"
+      - name: Linux desktop app (veldra + veldrad)
+        run: cd code && cargo build --locked -p veldra -p veldrad

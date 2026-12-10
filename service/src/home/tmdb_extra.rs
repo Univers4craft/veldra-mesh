@@ -1,14 +1,14 @@
-//! Ce que les demandes demandent à TMDB : recherche d'une œuvre à demander.
+//! What the requests ask of TMDB: search for a work to request.
 
 use serde::Serialize;
 
 use crate::import::text::encode;
 use crate::tmdb::Tmdb;
 
-/// Résultats de recherche montrés au plus.
+/// Search results shown at most.
 const MAX_RESULTS: usize = 8;
 
-/// Une œuvre trouvée, à demander.
+/// A work found, to request.
 #[derive(Debug, Serialize)]
 pub struct Candidate {
     pub kind: String,
@@ -20,7 +20,7 @@ pub struct Candidate {
     pub poster_hex: Option<String>,
 }
 
-/// Films et séries dont le titre correspond, avec leur petite affiche.
+/// Movies and series whose title matches, with their small poster.
 pub async fn search(tmdb: &Tmdb, query: &str) -> anyhow::Result<Vec<Candidate>> {
     let q = format!(
         "query={}&language=fr-FR&include_adult=false",
@@ -67,7 +67,7 @@ pub async fn search(tmdb: &Tmdb, query: &str) -> anyhow::Result<Vec<Candidate>> 
     Ok(list)
 }
 
-/// Titre, année et petite affiche d'une œuvre, pour signer la demande.
+/// Title, year and small poster of a work, to sign the request.
 pub async fn work(tmdb: &Tmdb, kind: &str, id: u64) -> anyhow::Result<Candidate> {
     anyhow::ensure!(matches!(kind, "movie" | "tv") && id > 0, "œuvre inconnue");
     let d = tmdb.get(&format!("/{kind}/{id}"), "language=fr-FR").await?;

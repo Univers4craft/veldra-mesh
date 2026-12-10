@@ -1,8 +1,8 @@
 /**
- * Fenêtre « Personnaliser » : l'apparence du bureau seulement (fond d'écran,
- * couleur d'accent, transparence et effet verre, taille et style des icônes,
- * horloge). Le fonctionnement du bureau est dans Réglages (settings-app.js).
- * Tout reste sur ce PC.
+ * "Customize" window: the desktop appearance only (wallpaper,
+ * accent color, transparency and glass effect, icon size and style,
+ * clock). How the desktop works is in Settings (settings-app.js).
+ * Everything stays on this PC.
  */
 import { locale, t } from '../i18n.js';
 import { el, icon, prefs, toast } from '../ui.js';
@@ -11,23 +11,23 @@ import { card, createPanes, group, row, segment, switchRow } from './form.js';
 import { LIVE_WALLPAPERS, drawPreview } from './live-wallpaper.js';
 import { CHOICES, TRANSPARENCY_MAX } from './state.js';
 import { IMAGE_KEY, STILL_WALLPAPERS, WALLPAPERS } from './wallpapers.js';
-import { previewUrl } from './boutique-common.js';
-import { PREFIX, installedWallpapers } from './boutique-wallpaper.js';
+import { previewUrl } from './shop-common.js';
+import { PREFIX, installedWallpapers } from './shop-wallpaper.js';
 
 const MAX_SIDE = 1920;
 const TRANSPARENCY_STEP = 5;
 const SAMPLE_APPS = ['downloads', 'chat', 'notes'];
 
 /**
- * Remplit `body`. `desk` : { state, change(patch, source), watch(body, redraw) }
- * (voir home.js).
+ * Fills `body`. `desk`: { state, change(patch, source), watch(body, redraw) }
+ * (see home.js).
  */
 export function buildCustomize(body, desk) {
     const { state } = desk;
     let redraw = () => {};
-    // Choix qui changent l'affichage de la fenêtre : on la redessine.
+    // Choices that change the window display: it is redrawn.
     const set = (patch) => { desk.change(patch, redraw); redraw(); };
-    // Interrupteurs et curseurs : le contrôle montre déjà la valeur.
+    // Switches and sliders: the control already shows the value.
     const quiet = (patch) => desk.change(patch, redraw);
 
     redraw = createPanes(body, [
@@ -46,15 +46,15 @@ export function buildCustomize(body, desk) {
                 imageSwatch())),
             group(t('home.c.live'), el('div', { class: 'os-swatches' },
                 ...LIVE_WALLPAPERS.map((wp) => liveSwatch(wp, state.wallpaper === wp, () => pick(wp))))),
-            group(t('home.c.boutique'), boutiqueSwatches(pick)),
+            group(t('home.c.shop'), shopSwatches(pick)),
         ];
     }
 
-    /** Fonds installés depuis la Boutique, et un raccourci vers elle. */
-    function boutiqueSwatches(pick) {
+    /** Backgrounds installed from the Shop, and a shortcut to it. */
+    function shopSwatches(pick) {
         const more = el('button', { class: 'os-swatch os-swatch--more', type: 'button', onclick: () => document.dispatchEvent(new CustomEvent('desktop:open', { detail: 'boutique' })) },
             el('span', { class: 'os-swatch__img os-swatch__img--image' }, icon('shop')),
-            el('span', { class: 'os-swatch__label', text: t('home.c.boutiqueMore') }));
+            el('span', { class: 'os-swatch__label', text: t('home.c.shopMore') }));
         const box = el('div', { class: 'os-swatches' }, more);
         installedWallpapers().then((list) => box.prepend(...list.map((wp) => {
             const value = `${PREFIX}${wp.id}`;
@@ -87,7 +87,7 @@ export function buildCustomize(body, desk) {
             class: `os-swatch${active ? ' os-swatch--on' : ''}`,
             title: t(saved && active ? 'home.c.imageChange' : 'home.c.image'),
         }, preview, el('span', { class: 'os-swatch__label', text: t(saved ? 'home.c.image' : 'home.c.imageChoose') }), input);
-        // Une image déjà choisie s'applique d'un clic ; un second clic en propose une autre.
+        // An already chosen image is applied with one click; a second click offers another.
         if (saved && !active) label.addEventListener('click', (e) => { if (e.target !== input) { e.preventDefault(); set({ wallpaper: 'image' }); } });
         return label;
     }
@@ -161,7 +161,7 @@ function swatch(name, active, select) {
     }, el('span', { class: `os-swatch__img os-wp--${name}` }), el('span', { class: 'os-swatch__label', text: t(`home.wp.${name}`) }));
 }
 
-/** Vignette d'un fond animé : une image figée de l'animation. */
+/** Thumbnail of an animated background: a still frame of the animation. */
 function liveSwatch(name, active, select) {
     const button = swatch(name, active, select);
     const preview = el('canvas', { class: 'os-swatch__preview', width: 240, height: 150, 'aria-hidden': 'true' });
@@ -170,7 +170,7 @@ function liveSwatch(name, active, select) {
     return button;
 }
 
-/** Image réduite (JPEG, 1920 px au plus) pour tenir dans les préférences. */
+/** Reduced image (JPEG, 1920 px at most) to fit in the preferences. */
 async function shrink(file) {
     const bitmap = await createImageBitmap(file);
     const ratio = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));

@@ -1,14 +1,14 @@
-//! Sources du catalogue (Réglages > Sources) et dossiers partagés
-//! (Mes partages). Ces listes vivent dans `settings.json` ; tout ce qui vient
-//! du fichier ou de l'interface est vérifié ici.
+//! Catalogue sources (Settings > Sources) and shared folders
+//! (My shares). These lists live in `settings.json`; everything coming
+//! from the file or the interface is checked here.
 
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::fiche::Category;
+use crate::listing::Category;
 
-/// Catégorie « Automatique » d'un dossier de .torrent.
+/// "Automatic" category of a .torrent folder.
 pub const AUTO_CATEGORY: &str = "auto";
 
 pub const MAX_CUSTOM_SOURCES: usize = 30;
@@ -17,14 +17,14 @@ pub const MAX_SHARES: usize = 50;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CatalogueSources {
-    /// Import des œuvres libres d'Archive.org.
+    /// Import of free works from Archive.org.
     pub archive_org: bool,
-    /// Fiches reçues des autres utilisateurs de Veldra Mesh.
+    /// Listings received from other Veldra Mesh users.
     pub peers: bool,
     pub custom: Vec<CustomSource>,
-    /// Fréquence de relecture des sources : « jour », « semaine » ou
-    /// « mois ». Les fiches restent entre deux relectures, même après un
-    /// redémarrage.
+    /// Frequency of source re-reads: "jour", "semaine" or
+    /// "mois". Listings stay between two re-reads, even after a
+    /// restart.
     pub refresh: String,
 }
 
@@ -39,27 +39,27 @@ impl Default for CatalogueSources {
     }
 }
 
-/// Source ajoutée par l'utilisateur : une collection d'Archive.org, ou un
-/// flux RSS de torrents (comme dans n'importe quel client torrent).
+/// Source added by the user: an Archive.org collection, or an
+/// RSS feed of torrents (as in any torrent client).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CustomSource {
-    /// Identifiant court, attribué à la création (« src1 », « src2 »…).
+    /// Short identifier, assigned at creation ("src1", "src2"...).
     pub id: String,
-    /// « archive » ou « rss ».
+    /// "archive" or "rss".
     pub kind: String,
     pub name: String,
-    /// Identifiant de collection Archive.org ou adresse du flux.
+    /// Archive.org collection identifier or feed address.
     pub value: String,
     pub category: String,
     pub enabled: bool,
-    /// Proposée aux autres utilisateurs (voir `proposal`).
+    /// Proposed to other users (see `proposal`).
     #[serde(default)]
     pub shared: bool,
-    /// Pseudo affiché avec la proposition.
+    /// Username displayed with the proposal.
     #[serde(default)]
     pub pseudo: String,
-    /// Source de contenu X : ses fiches portent l'étiquette « adulte », et
-    /// elle est coupée (fiches retirées) tant que le contenu X est masqué.
+    /// Adult content source: its listings carry the "adulte" tag, and
+    /// it is cut off (listings withdrawn) while adult content is hidden.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub adult: bool,
 }
@@ -68,46 +68,46 @@ pub struct CustomSource {
 pub struct SharedFolder {
     pub path: PathBuf,
     pub category: String,
-    /// Titre affiché dans la fiche ; vide = nom du dossier.
+    /// Title displayed in the listing; empty = folder name.
     #[serde(default)]
     pub title: String,
     #[serde(default)]
     pub description: String,
-    /// Pseudo affiché comme publieur de la fiche.
+    /// Username displayed as the publisher of the listing.
     #[serde(default)]
     pub pseudo: String,
-    /// .torrent existant de ce dossier : on vérifie au lieu de tout recalculer.
+    /// Existing .torrent of this folder: we verify instead of recomputing everything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub torrent: Option<PathBuf>,
-    /// Bibliothèque : chaque sous-dossier (ou fichier) du dossier devient son
-    /// propre torrent, avec sa propre fiche, au lieu d'un seul torrent pour
-    /// tout le dossier.
+    /// Library: each subfolder (or file) of the folder becomes its
+    /// own torrent, with its own listing, instead of a single torrent for
+    /// the whole folder.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub library: bool,
-    /// Œuvre TMDB choisie à la main (« movie:603 », « tv:1399 »), par
-    /// exemple en répondant à une demande : la fiche prend cette œuvre au
-    /// lieu de la chercher d'après le titre. Vide = recherche habituelle.
+    /// TMDB work chosen by hand ("movie:603", "tv:1399"), for
+    /// example when answering a request: the listing takes this work
+    /// instead of searching for it from the title. Empty = usual search.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tmdb: String,
-    /// Bibliothèque : les seuls éléments choisis (nom dans le dossier), avec
-    /// leur type et leur .torrent. Vide = tous les éléments du dossier.
+    /// Library: the only elements chosen (name in the folder), with
+    /// their type and their .torrent. Empty = all elements of the folder.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<PickedItem>,
 }
 
-/// Un élément choisi d'une bibliothèque.
+/// An element chosen from a library.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PickedItem {
-    /// Chemin du sous-dossier ou du fichier dans le dossier de la
-    /// bibliothèque, avec des « / » (« Films/Dune »).
+    /// Path of the subfolder or file in the library
+    /// folder, with "/" ("Films/Dune").
     pub name: String,
     pub category: String,
-    /// .torrent existant de cet élément : on vérifie au lieu de recalculer.
+    /// Existing .torrent of this element: we verify instead of recomputing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub torrent: Option<PathBuf>,
 }
 
-/// Lit une œuvre TMDB « movie:603 » / « tv:1399 ».
+/// Reads a TMDB work "movie:603" / "tv:1399".
 pub fn parse_tmdb_work(work: &str) -> Option<(&'static str, u64)> {
     let (kind, id) = work.split_once(':')?;
     let kind = match kind {
@@ -122,7 +122,7 @@ pub fn parse_tmdb_work(work: &str) -> Option<(&'static str, u64)> {
 pub const REFRESH_CHOICES: [&str; 3] = ["jour", "semaine", "mois"];
 
 impl CatalogueSources {
-    /// Délai entre deux relectures des sources, en secondes.
+    /// Delay between two re-reads of the sources, in seconds.
     pub fn refresh_secs(&self) -> u64 {
         const DAY: u64 = 86_400;
         match self.refresh.as_str() {
@@ -140,7 +140,7 @@ impl CatalogueSources {
         self.custom.retain_mut(|s| {
             s.name = s.name.trim().chars().take(60).collect();
             s.value = s.value.trim().to_owned();
-            // « auto » : catégorie devinée torrent par torrent (dossiers).
+            // "auto": category guessed torrent by torrent (folders).
             let auto = s.kind == "dossier" && s.category == AUTO_CATEGORY;
             if !auto && Category::parse(&s.category).is_none() {
                 s.category = "autre".into();
@@ -155,7 +155,7 @@ impl CatalogueSources {
                 "dossier" => is_local_folder(&s.value),
                 _ => false,
             };
-            // Une adresse qui contient une clé personnelle ne sort jamais du PC.
+            // An address that contains a personal key never leaves the PC.
             if s.shared && crate::proposal::check_shareable(&s.kind, &s.value).is_err() {
                 s.shared = false;
             }
@@ -167,13 +167,13 @@ impl CatalogueSources {
     }
 }
 
-/// Éléments choisis d'une bibliothèque : un nom simple (pas de chemin),
-/// sans doublon, une catégorie connue, un .torrent absolu.
+/// Chosen elements of a library: a simple name (no path),
+/// without duplicates, a known category, an absolute .torrent.
 fn sanitize_picks(items: Vec<PickedItem>) -> Vec<PickedItem> {
     let mut out: Vec<PickedItem> = Vec::new();
     for mut item in items {
-        // Chemin dans le dossier, avec des « / » : jamais de « .. » ni de
-        // chemin absolu.
+        // Path in the folder, with "/": never ".." nor an
+        // absolute path.
         let simple = !item.name.contains('\\')
             && item
                 .name
@@ -196,7 +196,7 @@ fn sanitize_picks(items: Vec<PickedItem>) -> Vec<PickedItem> {
     out
 }
 
-/// Éléments qu'une bibliothèque peut choisir (comme `MAX_LIBRARY_ITEMS`).
+/// Elements a library can choose (like `MAX_LIBRARY_ITEMS`).
 pub const MAX_PICKED_ITEMS: usize = 5_000;
 
 pub fn sanitize_shares(shares: Vec<SharedFolder>) -> Vec<SharedFolder> {
@@ -211,8 +211,8 @@ pub fn sanitize_shares(shares: Vec<SharedFolder>) -> Vec<SharedFolder> {
         s.title = s.title.trim().chars().take(200).collect();
         s.description = s.description.trim().chars().take(2_000).collect();
         s.pseudo = s.pseudo.trim().chars().take(40).collect();
-        // Une bibliothèque n'a ni titre ni .torrent à elle : chaque élément
-        // a le sien.
+        // A library has no title or .torrent of its own: each element
+        // has its own.
         if s.library {
             s.title.clear();
             s.torrent = None;
@@ -235,8 +235,8 @@ pub fn sanitize_shares(shares: Vec<SharedFolder>) -> Vec<SharedFolder> {
     out
 }
 
-/// Identifiant de collection Archive.org : lettres, chiffres, `_ - .`.
-/// Dossier de .torrent : chemin absolu de ce PC (jamais transmis).
+/// Archive.org collection identifier: letters, digits, `_ - .`.
+/// .torrent folder: absolute path on this PC (never transmitted).
 pub fn is_local_folder(value: &str) -> bool {
     value.len() <= 1024 && std::path::Path::new(value).is_absolute()
 }
@@ -273,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn garde_les_sources_valables() {
+    fn keeps_valid_sources() {
         let s = CatalogueSources {
             custom: vec![
                 src("src1", "archive", "silent_films"),
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(ids, ["src1", "src2"]);
     }
 
-    /// Chemin absolu sur chaque système (Windows exige une lettre de lecteur).
+    /// Absolute path on each system (Windows requires a drive letter).
     const ABS_FILMS: &str = if cfg!(windows) {
         "C:/home/a/Films"
     } else {
@@ -298,7 +298,7 @@ mod tests {
     };
 
     #[test]
-    fn partages_absolus_et_uniques() {
+    fn absolute_and_unique_shares() {
         let f = |p: &str| SharedFolder {
             path: p.into(),
             category: "inconnue".into(),
@@ -316,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn une_bibliotheque_n_a_ni_titre_ni_torrent() {
+    fn library_has_no_title_nor_torrent() {
         let raw = serde_json::json!({
             "path": ABS_FILMS, "category": "film", "title": "Mes films",
             "torrent": "/home/a/Films.torrent", "library": true,
@@ -325,7 +325,7 @@ mod tests {
         assert!(out[0].library);
         assert!(out[0].title.is_empty());
         assert!(out[0].torrent.is_none());
-        // Réglages d'avant : un seul torrent par dossier.
+        // Settings from before: a single torrent per folder.
         let old: SharedFolder =
             serde_json::from_value(serde_json::json!({ "path": "/a", "category": "film" }))
                 .unwrap();
@@ -333,7 +333,7 @@ mod tests {
     }
 
     #[test]
-    fn oeuvre_tmdb_choisie() {
+    fn tmdb_work_picked() {
         assert_eq!(parse_tmdb_work("movie:603"), Some(("movie", 603)));
         assert_eq!(parse_tmdb_work("tv:1399"), Some(("tv", 1399)));
         assert_eq!(parse_tmdb_work("tv:0"), None);

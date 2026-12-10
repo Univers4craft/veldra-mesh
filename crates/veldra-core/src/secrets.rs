@@ -1,9 +1,9 @@
-//! Secrets gardés par le trousseau du système (Gnome Keyring / KWallet sous
-//! Linux, Gestionnaire d'identification sous Windows), jamais dans un fichier
-//! de Veldra : clés d'API personnelles et session mémorisée.
+//! Secrets kept by the system keychain (Gnome Keyring / KWallet on
+//! Linux, Credential Manager on Windows), never in a Veldra
+//! file: personal API keys and the remembered session.
 //!
-//! Le trousseau lui-même est branché par le client graphique ; ce module ne
-//! connaît que l'interface `SecretStore`, ce qui le rend testable.
+//! The keychain itself is plugged in by the graphical client; this module only
+//! knows the `SecretStore` interface, which makes it testable.
 
 use std::collections::HashMap;
 use std::fs;
@@ -23,18 +23,18 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self, key: &str) -> Result<(), SecretError>;
 }
 
-/// Clés d'API que chaque utilisateur saisit lui-même (aucune n'est fournie
-/// avec le logiciel, qui est open source).
+/// API keys that each user enters themselves (none is provided
+/// with the software, which is open source).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApiKey {
     Tmdb,
     AcoustId,
     IgdbClientId,
     IgdbClientSecret,
-    /// Facultative : Google Books répond aussi sans clé, avec un quota
-    /// plus serré.
+    /// Optional: Google Books also answers without a key, with a
+    /// tighter quota.
     GoogleBooks,
-    /// Facultative : sous-titres de la visionneuse.
+    /// Optional: viewer subtitles.
     OpenSubtitles,
 }
 
@@ -71,7 +71,7 @@ impl ApiKey {
         store.get(&self.entry())
     }
 
-    /// Une valeur vide efface la clé.
+    /// An empty value clears the key.
     pub fn set(self, store: &dyn SecretStore, value: &str) -> Result<(), SecretError> {
         let value = value.trim();
         if value.is_empty() {
@@ -82,8 +82,8 @@ impl ApiKey {
     }
 }
 
-/// « Se souvenir de moi » : la clé privée part dans le trousseau, et un petit
-/// fichier indique seulement quel compte rouvrir (sa clé publique).
+/// "Remember me": the private key goes into the keychain, and a small
+/// file only indicates which account to reopen (its public key).
 pub struct Remembered {
     file: PathBuf,
 }
@@ -97,7 +97,7 @@ impl Remembered {
         self.remember_key(&session.identity.public_key_hex(), &session.secret(), store)
     }
 
-    /// Variante sans `Session`, pour l'appeler depuis un autre fil.
+    /// Variant without `Session`, to call it from another thread.
     pub fn remember_key(
         &self,
         public_key: &str,
@@ -119,7 +119,7 @@ impl Remembered {
         }
     }
 
-    /// Rouvre la session mémorisée ; l'oublie si elle n'est plus valable.
+    /// Reopens the remembered session; forgets it if it is no longer valid.
     pub fn restore(&self, profiles: &ProfileStore, store: &dyn SecretStore) -> Option<Session> {
         let public_key = self.public_key()?;
         let secret = store
@@ -151,7 +151,7 @@ fn entry(public_key: &str) -> String {
     format!("session:{public_key}")
 }
 
-/// Trousseau en mémoire, pour les tests et quand le système n'en a pas.
+/// In-memory keychain, for tests and when the system has none.
 #[derive(Default)]
 pub struct MemorySecrets(Mutex<HashMap<String, String>>);
 

@@ -1,32 +1,33 @@
-//! Complément TMDB d'une fiche publiée par quelqu'un d'autre.
+//! TMDB complement of a listing published by someone else.
 //!
-//! On ne peut pas re-signer la fiche d'un autre éditeur. Quand ce PC trouve
-//! l'œuvre sur TMDB, il publie donc un complément à part, signé par sa clé de
-//! partage, qui désigne la fiche par son identifiant. Les pairs le reçoivent
-//! par le même chemin que les fiches, le vérifient, et l'affichent avec la
-//! fiche sans refaire la recherche. Il ne contient que des informations
-//! publiques de TMDB : jamais de clé d'API ni de donnée personnelle.
+//! One cannot re-sign another publisher's listing. When this PC finds
+//! the work on TMDB, it therefore publishes a separate complement, signed by its
+//! share key, which designates the listing by its identifier. Peers receive it
+//! through the same path as listings, verify it, and display it with the
+//! listing without redoing the search. It contains only public
+//! TMDB information: never an API key or personal data.
 
 use serde::{Deserialize, Serialize};
 
-use crate::fiche::{MAX_DESCRIPTION, MAX_IMAGE_BYTES, MAX_TAG, MAX_TAGS, MAX_TITLE};
+use crate::listing::{MAX_DESCRIPTION, MAX_IMAGE_BYTES, MAX_TAG, MAX_TAGS, MAX_TITLE};
 
 pub const COMPLEMENT_VERSION: u32 = 1;
 const MAX_LANGUAGE: usize = 8;
 
-/// Contenu d'un complément, avant signature.
+/// Content of a complement, before signing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComplementBody {
     pub version: u32,
-    /// Identifiant de la fiche complétée (voir `Fiche::id`).
-    pub fiche: String,
-    /// Identifiant TMDB de l'œuvre.
+    /// Identifier of the completed listing (see `Fiche::id`).
+    #[serde(rename = "fiche")]
+    pub listing: String,
+    /// TMDB identifier of the work.
     pub tmdb: u64,
-    /// « movie » ou « tv ».
+    /// "movie" or "tv".
     pub kind: String,
     #[serde(default)]
     pub original_title: String,
-    /// Code de langue d'origine (« en », « fr »…).
+    /// Original language code ("en", "fr"...).
     #[serde(default)]
     pub original_language: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -37,14 +38,14 @@ pub struct ComplementBody {
     pub runtime: Option<u32>,
     #[serde(default)]
     pub overview: String,
-    /// Affiche, en base 16, livrée avec le complément (jamais un lien).
+    /// Poster, in base 16, delivered with the complement (never a link).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_hex: Option<String>,
     pub publisher: String,
     pub published_at: u64,
 }
 
-/// Complément signé par son éditeur.
+/// Complement signed by its publisher.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Complement {
     #[serde(flatten)]
@@ -71,8 +72,8 @@ impl ComplementBody {
         }
         let len = |s: &str| s.chars().count();
         let hex = |s: &str| s.chars().all(|c| c.is_ascii_hexdigit());
-        let ok = self.fiche.len() == 32
-            && hex(&self.fiche)
+        let ok = self.listing.len() == 32
+            && hex(&self.listing)
             && self.tmdb > 0
             && matches!(self.kind.as_str(), "movie" | "tv")
             && len(&self.original_title) <= MAX_TITLE
@@ -101,10 +102,10 @@ impl ComplementBody {
     }
 
     fn signed_bytes(&self) -> Vec<u8> {
-        // Préfixe distinct : une signature de fiche ne peut pas servir de
-        // signature de complément, et inversement.
+        // Distinct prefix: a listing signature cannot serve as a
+        // complement signature, and conversely.
         let mut bytes = b"veldra-complement:".to_vec();
-        bytes.extend(serde_json::to_vec(self).expect("un complément se sérialise toujours"));
+        bytes.extend(serde_json::to_vec(self).expect("a complement always serializes"));
         bytes
     }
 
@@ -119,7 +120,7 @@ impl ComplementBody {
 }
 
 impl Complement {
-    /// Vérifie la forme et la signature. À appeler sur tout complément reçu.
+    /// Checks the form and the signature. To be called on every received complement.
     pub fn verify(&self) -> Result<(), ComplementError> {
         self.body.validate()?;
         crate::identity::verify_hex(
@@ -140,7 +141,7 @@ mod tests {
     fn body(id: &Identity) -> ComplementBody {
         ComplementBody {
             version: COMPLEMENT_VERSION,
-            fiche: "0123456789abcdef0123456789abcdef".into(),
+            listing: "0123456789abcdef0123456789abcdef".into(),
             tmdb: 603,
             kind: "movie".into(),
             original_title: "The Matrix".into(),
@@ -156,7 +157,7 @@ mod tests {
     }
 
     #[test]
-    fn signe_et_verifie() {
+    fn signed_and_verified() {
         let id = Identity::generate();
         let c = body(&id).sign(&id).unwrap();
         assert_eq!(c.verify(), Ok(()));
@@ -166,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_une_modification() {
+    fn refuses_a_modification() {
         let id = Identity::generate();
         let mut c = body(&id).sign(&id).unwrap();
         c.body.overview = "Autre chose.".into();
@@ -177,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn bornes_respectees() {
+    fn bounds_respected() {
         let id = Identity::generate();
         let too_long = ComplementBody {
             overview: "x".repeat(MAX_DESCRIPTION + 1),
@@ -190,7 +191,7 @@ mod tests {
         };
         assert_eq!(big_image.validate(), Err(ComplementError::Image));
         let bad_target = ComplementBody {
-            fiche: "pas-un-identifiant".into(),
+            listing: "pas-un-identifiant".into(),
             ..body(&id)
         };
         assert_eq!(bad_target.validate(), Err(ComplementError::Invalid));

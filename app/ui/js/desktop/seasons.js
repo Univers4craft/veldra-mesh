@@ -1,12 +1,12 @@
 /**
- * Appli « Saisons à compléter » : pour chaque série suivie, les épisodes
- * possédés (vert), ceux qu'on peut télécharger (bleu, d'un clic) et ceux
- * introuvables pour l'instant (gris).
+ * "Seasons to complete" app: for each followed series, the owned
+ * episodes (green), those that can be downloaded (blue, in one click) and those
+ * not found for now (grey).
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { el, toast } from '../ui.js';
-import { cover, downloadFiche } from './covers.js';
+import { cover, downloadListing } from './covers.js';
 
 export function buildSeasons(body) {
     const out = el('div', { class: 'seasons' });
@@ -14,7 +14,7 @@ export function buildSeasons(body) {
     async function getAll(list) {
         let n = 0;
         for (const id of list) {
-            if (await downloadFiche(id, true)) n += 1;
+            if (await downloadListing(id, true)) n += 1;
         }
         if (n) toast(t('seasons.started', { n }));
         await refresh();

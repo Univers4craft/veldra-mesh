@@ -1,38 +1,38 @@
-//! Réputation des partageurs (#29), calculée sur ce PC, sans serveur.
+//! Reputation of sharers (#29), computed on this PC, without a server.
 //!
-//! Elle vient des notes signées (voir `reviews`) laissées sur les fiches de
-//! chaque partageur, pesées selon qui les a écrites :
-//! - ses propres notes comptent le plus ;
-//! - puis les auteurs en qui on a confiance : ceux dont on a soi-même bien
-//!   noté une fiche ;
-//! - les clés qui ont payé leur tampon de preuve de travail (voir
-//!   `crate::quotas`) : un tampon s'achète en calcul, il ne vaut pas la
-//!   confiance ;
-//! - une clé qui note depuis plus de deux semaines compte un peu ;
-//! - une clé toute neuve compte peu.
+//! It comes from the signed ratings (see `reviews`) left on the listings of
+//! each sharer, weighted according to who wrote them:
+//! - their own ratings count the most;
+//! - then the authors we trust: those whose listing we have
+//!   rated well ourselves;
+//! - keys that paid their proof-of-work stamp (see
+//!   `crate::quotas`): a stamp is bought with computation, it is not worth
+//!   trust;
+//! - a key that has been rating for more than two weeks counts a little;
+//! - a brand-new key counts little.
 //!
-//! Contre les faux comptes : chaque auteur n'a qu'une voix par partageur
-//! (la moyenne de ses notes sur ses fiches), et chaque sorte d'auteur a
-//! un poids total borné par partageur : toutes les clés neuves réunies
-//! pèsent au plus comme un auteur de confiance, les anciennes comme deux,
-//! les clés à tampon comme trois.
+//! Against fake accounts: each author has only one vote per sharer
+//! (the average of their ratings on their listings), and each kind of author has
+//! a bounded total weight per sharer: all the new keys together
+//! weigh at most as much as one trusted author, the old ones as two,
+//! the stamped keys as three.
 //!
-//! Un avis vise souvent un torrent, que plusieurs partageurs peuvent
-//! republier : il ne compte que si un seul partageur a ce torrent sur ce
-//! PC. Quand plusieurs l'ont, rien ne dit lequel l'auteur a noté : l'avis
-//! ne compte pour personne. Republier le torrent d'un autre n'en vole
-//! donc ni les notes ni la confiance. Un partageur sans avis part
-//! de zéro (« nouveau ») ; le nombre de ses fiches reste borné par les
-//! quotas par clé (#24).
+//! A review often targets a torrent, which several sharers can
+//! republish: it only counts if a single sharer has this torrent on this
+//! PC. When several have it, nothing says which one the author rated: the review
+//! counts for nobody. Republishing someone else's torrent therefore
+//! steals neither their ratings nor their trust. A sharer without reviews starts
+//! from zero ("nouveau"); the number of their listings stays bounded by the
+//! per-key quotas (#24).
 //!
-//! Les partageurs masqués (#23) ne sont pas concernés : leurs fiches et
-//! leurs avis ont déjà quitté ce PC. Les masques restent privés : seules les
-//! notes circulent.
+//! Masked sharers (#23) are not concerned: their listings and
+//! their reviews have already left this PC. The masks stay private: only the
+//! ratings circulate.
 //!
-//! Le calcul est refait après chaque relevé des pairs et après chaque avis
-//! écrit ici. Les fiches des partageurs mal notés sont rangées dans
-//! `fiches_reputation`, par identifiant : la liste du catalogue les écarte
-//! ou les range en bas sans relire les fiches (voir `index_vues`).
+//! The computation is redone after each peer sync and after each review
+//! written here. The listings of badly rated sharers are stored in
+//! `fiches_reputation`, by identifier: the catalogue list drops them
+//! or puts them at the bottom without re-reading the listings (see `view_indexes`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -41,43 +41,43 @@ use serde::Serialize;
 
 use super::Catalogue;
 
-/// Note neutre : en dessous, l'avis tire la réputation vers le bas.
+/// Neutral rating: below it, the review pulls the reputation down.
 const NEUTRAL: f64 = 3.0;
-/// Poids fictif d'avis neutres ajouté à chaque partageur : quelques avis ne
-/// suffisent pas à faire une réputation.
+/// Fictitious weight of neutral reviews added to each sharer: a few reviews are
+/// not enough to make a reputation.
 const PRIOR: f64 = 2.0;
-/// Poids de chaque sorte d'auteur.
+/// Weight of each kind of author.
 const W_ME: f64 = 3.0;
 const W_TRUSTED: f64 = 1.0;
 const W_STAMPED: f64 = 1.0;
 const W_AGED: f64 = 0.5;
 const W_NEW: f64 = 0.25;
-/// Poids total au plus, par partageur, des clés neuves et des clés anciennes
-/// sans tampon.
+/// Total weight at most, per sharer, of new keys and old keys
+/// without a stamp.
 const CAP_NEW: f64 = 1.0;
 const CAP_AGED: f64 = 2.0;
 const CAP_STAMPED: f64 = 3.0;
 const CAP_TRUSTED: f64 = 6.0;
-/// Une clé est « ancienne » après deux semaines et trois avis reçus.
+/// A key is "old" after two weeks and three reviews received.
 const AGED_AFTER: i64 = 14 * 24 * 3600;
 const AGED_REVIEWS: i64 = 3;
-/// Note de ma part qui fait d'un partageur quelqu'un de confiance.
+/// Rating from me that makes a sharer someone trusted.
 const TRUST_RATING: f64 = 4.0;
 
-/// Seuils de score (de −2 à +2).
+/// Score thresholds (from −2 to +2).
 pub use veldra_core::catalogue_sql::{BAD, DOUBTFUL};
 const RELIABLE: f64 = 0.5;
-/// En dessous de ce poids d'avis, le partageur reste « nouveau ».
+/// Below this review weight, the sharer stays "new".
 const KNOWN_WEIGHT: f64 = 0.5;
 
-/// Réputation d'un partageur, pour la fiche.
+/// Reputation of a sharer, for the listing.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Reputation {
-    /// « fiable », « neutre », « nouveau », « douteux » ou « pieges ».
+    /// "fiable", "neutre", "nouveau", "douteux" or "pieges".
     pub rank: &'static str,
-    /// Score de −2 (très mal noté) à +2.
+    /// Score from −2 (very badly rated) to +2.
     pub score: f64,
-    /// Auteurs différents qui ont noté ses fiches.
+    /// Different authors who rated their listings.
     pub reviewers: u32,
 }
 
@@ -108,7 +108,7 @@ enum Kind {
 
 #[derive(Default)]
 struct Tally {
-    /// Par sorte d'auteur : (somme des poids, somme des poids × écart).
+    /// Per kind of author: (sum of weights, sum of weights × deviation).
     sums: HashMap<Kind, (f64, f64)>,
     reviewers: u32,
 }
@@ -128,7 +128,7 @@ impl Tally {
         self.reviewers += 1;
     }
 
-    /// (score, poids total).
+    /// (score, total weight).
     fn score(&self) -> (f64, f64) {
         let (mut weight, mut sum) = (0.0, 0.0);
         for (kind, (w, s)) in &self.sums {
@@ -162,8 +162,8 @@ impl Catalogue {
              ) WITHOUT ROWID;
              CREATE TRIGGER IF NOT EXISTS fiches_reputation_delete AFTER DELETE ON fiches
              BEGIN DELETE FROM fiches_reputation WHERE id = old.id; END;
-             -- Une nouvelle fiche d'un partageur mal noté prend son rang
-             -- tout de suite, sans attendre le prochain calcul.
+             -- A new listing from a badly rated sharer takes its rank
+             -- right away, without waiting for the next computation.
              CREATE TRIGGER IF NOT EXISTS fiches_reputation_insert AFTER INSERT ON fiches
              BEGIN
                  INSERT OR REPLACE INTO fiches_reputation (id, score)
@@ -173,11 +173,11 @@ impl Catalogue {
         )
     }
 
-    /// Recalcule la réputation de tous les partageurs notés. Ne lit que les
-    /// avis et, pour chacun, la clé de la fiche visée : rapide même sur un
-    /// gros catalogue.
+    /// Recomputes the reputation of all rated sharers. Only reads the
+    /// reviews and, for each, the key of the targeted listing: fast even on a
+    /// large catalogue.
     pub fn refresh_reputation(&self, now: u64) -> rusqlite::Result<usize> {
-        // Mes clés : les auteurs des avis écrits sur ce PC.
+        // My keys: the authors of the reviews written on this PC.
         let me: HashSet<String> = {
             let mut stmt = self
                 .db
@@ -185,7 +185,7 @@ impl Catalogue {
             let rows = stmt.query_map([], |r| r.get(0))?;
             rows.collect::<rusqlite::Result<_>>()?
         };
-        // (partageur, auteur, note) de chaque avis sur une fiche connue.
+        // (sharer, author, rating) of each review on a known listing.
         let votes: Vec<(String, String, f64)> = {
             let mut stmt = self.db.prepare(
                 "SELECT f.publisher, v.author, v.rating FROM reviews v
@@ -203,7 +203,7 @@ impl Catalogue {
             })?;
             rows.collect::<rusqlite::Result<_>>()?
         };
-        // Une voix par auteur et par partageur : la moyenne de ses notes.
+        // One vote per author and per sharer: the average of their ratings.
         let mut voices: HashMap<(String, String), (f64, u32)> = HashMap::new();
         for (publisher, author, rating) in votes {
             if publisher.eq_ignore_ascii_case(&author) {
@@ -213,7 +213,7 @@ impl Catalogue {
             e.0 += rating;
             e.1 += 1;
         }
-        // Confiance : partageurs que j'ai bien notés.
+        // Trust: sharers I rated well.
         let trusted: HashSet<&str> = voices
             .iter()
             .filter(|((_, a), (sum, n))| me.contains(a) && sum / f64::from(*n) >= TRUST_RATING)
@@ -247,7 +247,7 @@ impl Catalogue {
                 params![publisher, score, weight, tally.reviewers],
             )?;
             if score <= DOUBTFUL {
-                // Par l'index des clés : ne lit que les fiches de ce partageur.
+                // Through the keys index: only reads the listings of this sharer.
                 tx.execute(
                     "INSERT OR REPLACE INTO fiches_reputation (id, score)
                      SELECT id, ?2 FROM fiches WHERE publisher = ?1",
@@ -285,7 +285,7 @@ impl Catalogue {
         Ok(if aged { Kind::Aged } else { Kind::New })
     }
 
-    /// Réputation d'un partageur ; « nouveau » s'il n'a pas encore d'avis.
+    /// Reputation of a sharer; "nouveau" if they have no reviews yet.
     pub fn reputation_of(&self, publisher: &str) -> rusqlite::Result<Reputation> {
         let row: Option<(f64, f64, u32)> = self
             .db
@@ -304,15 +304,15 @@ impl Catalogue {
     }
 }
 
-/// Condition SQL : la fiche `f` vient d'un partageur dont le score est au
-/// plus `?`. Ne lit que des identifiants (index couvrant).
+/// SQL condition: the listing `f` comes from a sharer whose score is at
+/// most `?`. Only reads identifiers (covering index).
 pub(super) use veldra_core::catalogue_sql::BELOW_SQL;
 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, Fiche, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, Listing, ListingBody, FORMAT_VERSION};
     use veldra_core::review::{Review, ReviewBody, REVIEW_VERSION};
     use veldra_core::Identity;
 
@@ -321,8 +321,8 @@ mod tests {
 
     const NOW: u64 = 10_000_000;
 
-    fn fiche(id: &Identity, title: &str) -> Fiche {
-        FicheBody {
+    fn listing(id: &Identity, title: &str) -> Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category: Category::Film,
             title: title.into(),
@@ -376,41 +376,41 @@ mod tests {
     }
 
     #[test]
-    fn un_partageur_sans_avis_est_nouveau() {
+    fn sharer_without_reviews_is_new() {
         let c = Catalogue::in_memory().unwrap();
         let p = Identity::generate();
-        c.insert(&fiche(&p, "A"), "pair").unwrap();
+        c.insert(&listing(&p, "A"), "pair").unwrap();
         assert_eq!(rank_of(&c, &p), "nouveau");
     }
 
     #[test]
-    fn mes_notes_et_celles_de_confiance_comptent() {
+    fn my_ratings_and_trusted_ones_count() {
         let c = Catalogue::in_memory().unwrap();
         let (good, bad, me) = (
             Identity::generate(),
             Identity::generate(),
             Identity::generate(),
         );
-        let g = fiche(&good, "Bon");
-        let b = fiche(&bad, "Piège");
+        let g = listing(&good, "Bon");
+        let b = listing(&bad, "Piège");
         c.insert(&g, "pair").unwrap();
         c.insert(&b, "pair").unwrap();
         c.insert_review(&review(&g.id(), &me, 5), NOW, true)
             .unwrap();
         assert_eq!(rank_of(&c, &good), "fiable");
-        // Ma note seule à 1 étoile suffit à le classer « piégé ».
+        // My rating alone at 1 star is enough to classify them as "piégé".
         c.insert_review(&review(&b.id(), &me, 1), NOW, true)
             .unwrap();
         assert_eq!(rank_of(&c, &bad), "pieges");
     }
 
     #[test]
-    fn les_cles_neuves_ne_suffisent_pas_a_couler_un_partageur() {
+    fn new_keys_do_not_suffice_to_sink_a_sharer() {
         let c = Catalogue::in_memory().unwrap();
         let victim = Identity::generate();
-        let f = fiche(&victim, "Honnête");
+        let f = listing(&victim, "Honnête");
         c.insert(&f, "pair").unwrap();
-        // Cent fausses clés toutes neuves mettent une étoile.
+        // A hundred brand-new fake keys put one star.
         for _ in 0..100 {
             let sybil = Identity::generate();
             assert_eq!(
@@ -418,7 +418,7 @@ mod tests {
                 Ok(true)
             );
         }
-        // Au pire « douteux » (rangé plus bas), jamais caché par défaut.
+        // At worst "douteux" (sorted lower), never hidden by default.
         assert_eq!(rank_of(&c, &victim), "douteux");
         let rep = c.reputation_of(&victim.public_key_hex()).unwrap();
         assert!(rep.score > BAD, "{rep:?}");
@@ -426,11 +426,11 @@ mod tests {
     }
 
     #[test]
-    fn une_voix_par_auteur_et_par_partageur() {
+    fn one_vote_per_author_and_per_sharer() {
         let c = Catalogue::in_memory().unwrap();
         let (p, me) = (Identity::generate(), Identity::generate());
         for i in 0..5 {
-            let f = fiche(&p, &format!("F{i}"));
+            let f = listing(&p, &format!("F{i}"));
             c.insert(&f, "pair").unwrap();
             c.insert_review(&review(&f.id(), &me, 1), NOW, true)
                 .unwrap();
@@ -440,40 +440,40 @@ mod tests {
     }
 
     #[test]
-    fn la_confiance_passe_par_mes_bonnes_notes() {
+    fn trust_flows_through_my_good_ratings() {
         let c = Catalogue::in_memory().unwrap();
         let (friend, target, me) = (
             Identity::generate(),
             Identity::generate(),
             Identity::generate(),
         );
-        let ff = fiche(&friend, "Ami");
-        let tf = fiche(&target, "Cible");
+        let ff = listing(&friend, "Ami");
+        let tf = listing(&target, "Cible");
         c.insert(&ff, "pair").unwrap();
         c.insert(&tf, "pair").unwrap();
-        // L'ami seul, clé neuve : douteux à peine (une étoile, poids 0,25).
+        // The friend alone, new key: barely doubtful (one star, weight 0.25).
         c.insert_review(&review(&tf.id(), &friend, 1), NOW, false)
             .unwrap();
         assert_eq!(rank_of(&c, &target), "nouveau");
-        // J'ai bien noté l'ami : sa voix compte pleinement.
+        // I rated the friend well: their voice counts fully.
         c.insert_review(&review(&ff.id(), &me, 5), NOW, true)
             .unwrap();
         assert_eq!(rank_of(&c, &target), "douteux");
     }
 
     #[test]
-    fn fiches_mal_notees_rangees_en_bas_ou_cachees() {
+    fn badly_rated_listings_sorted_down_or_hidden() {
         let c = Catalogue::in_memory().unwrap();
         let (good, bad, me) = (
             Identity::generate(),
             Identity::generate(),
             Identity::generate(),
         );
-        // Le piège arrive en dernier : il serait en tête des ajouts récents.
-        let g1 = fiche(&good, "Bon 1");
+        // The trap comes last: it would be first among the recent additions.
+        let g1 = listing(&good, "Bon 1");
         c.insert(&g1, "pair").unwrap();
-        c.insert(&fiche(&good, "Bon 2"), "pair").unwrap();
-        let b = fiche(&bad, "Piège");
+        c.insert(&listing(&good, "Bon 2"), "pair").unwrap();
+        let b = listing(&bad, "Piège");
         c.insert(&b, "pair").unwrap();
         c.db.execute_batch(
             "UPDATE fiches SET added_at = 1 WHERE title = 'Bon 1';
@@ -485,9 +485,9 @@ mod tests {
         c.insert_review(&review(&b.id(), &me, 2), NOW, true)
             .unwrap();
         c.refresh_reputation(NOW).unwrap();
-        // Douteux : rangé en bas, pas caché au seuil « pièges ».
+        // Doubtful: sorted at the bottom, not hidden at the "pièges" threshold.
         assert_eq!(listed(&c, Some(BAD)), ["Bon 2", "Bon 1", "Piège"]);
-        // Pagination : la deuxième page commence où finit la première.
+        // Pagination: the second page starts where the first ends.
         let page = |offset| {
             c.search(&SearchQuery {
                 limit: 1,
@@ -505,7 +505,7 @@ mod tests {
             [page(0), page(1), page(2)].concat(),
             ["Bon 2", "Bon 1", "Piège"]
         );
-        // Caché au seuil « douteux », et plus compté.
+        // Hidden at the "douteux" threshold, and no longer counted.
         let found = c
             .search(&SearchQuery {
                 limit: 50,
@@ -515,7 +515,7 @@ mod tests {
             .unwrap();
         assert_eq!(found.total, 2);
         assert_eq!(found.items.len(), 2);
-        // La fiche du piège porte son rang dans la grille.
+        // The trap listing carries its rank in the grid.
         let all = c
             .search(&SearchQuery {
                 limit: 50,
@@ -524,19 +524,19 @@ mod tests {
             .unwrap();
         let p = all.items.iter().find(|f| f.title == "Piège").unwrap();
         assert_eq!(p.publisher_rank, Some("douteux"));
-        // Une nouvelle fiche du même partageur prend son rang tout de suite.
-        c.insert(&fiche(&bad, "Piège 2"), "pair").unwrap();
+        // A new listing from the same sharer takes its rank right away.
+        c.insert(&listing(&bad, "Piège 2"), "pair").unwrap();
         assert_eq!(listed(&c, Some(DOUBTFUL)).len(), 2);
     }
 
     #[test]
-    fn le_seuil_du_declencheur_suit_douteux() {
-        // Le déclencheur d'insertion écrit -0.4 en dur : il doit suivre DOUBTFUL.
+    fn trigger_threshold_follows_doubtful() {
+        // The insertion trigger writes -0.4 hard-coded: it must follow DOUBTFUL.
         assert_eq!(DOUBTFUL, -0.4);
     }
 
     #[test]
-    fn republier_le_torrent_d_un_autre_ne_vole_ni_notes_ni_confiance() {
+    fn republishing_anothers_torrent_steals_neither_ratings_nor_trust() {
         let c = Catalogue::in_memory().unwrap();
         let (honest, thief, me) = (
             Identity::generate(),
@@ -545,7 +545,7 @@ mod tests {
         );
         let magnet = format!("magnet:?xt=urn:btih:{}", "ab".repeat(20));
         let with_magnet = |id: &Identity, title: &str| {
-            let mut body = fiche(id, title).body;
+            let mut body = listing(id, title).body;
             body.magnet = Some(magnet.clone());
             body.sign(id).unwrap()
         };
@@ -557,26 +557,26 @@ mod tests {
         c.insert_review(&review(&target, &me, 5), NOW, true)
             .unwrap();
         assert_eq!(rank_of(&c, &honest), "fiable");
-        // Le voleur republie le torrent : l'avis ne compte plus pour
-        // personne, et surtout pas pour lui.
+        // The thief republishes the torrent: the review no longer counts for
+        // anybody, and above all not for them.
         c.insert(&copy, "pair").unwrap();
         assert_eq!(rank_of(&c, &thief), "nouveau");
         assert_eq!(rank_of(&c, &honest), "nouveau");
-        // Sa copie partie (masquée), l'original retrouve sa note.
+        // Their copy gone (masked), the original gets its rating back.
         c.mask_publisher(&thief.public_key_hex(), "", NOW).unwrap();
         assert_eq!(rank_of(&c, &honest), "fiable");
     }
 
     #[test]
-    fn les_cles_a_tampon_sont_bornees() {
+    fn stamp_keys_are_bounded() {
         let c = Catalogue::in_memory().unwrap();
         let victim = Identity::generate();
-        let f = fiche(&victim, "Honnête");
+        let f = listing(&victim, "Honnête");
         c.insert(&f, "pair").unwrap();
         for _ in 0..20 {
             let sybil = Identity::generate();
             let key = sybil.public_key_hex();
-            // Tampon « payé » (écrit directement : le calcul serait long).
+            // "Paid" stamp (written directly: the computation would be long).
             c.db.execute(
                 "INSERT INTO key_work (publisher, nonce, bits) VALUES (?1, 0, 30)",
                 [&key],
@@ -587,8 +587,8 @@ mod tests {
         }
         c.refresh_reputation(NOW).unwrap();
         let rep = c.reputation_of(&victim.public_key_hex()).unwrap();
-        // Poids borné à 3 : -6 / (3 + 2) = -1,2. Piège, mais pas pire que
-        // trois auteurs de confiance d'accord entre eux.
+        // Weight capped at 3: -6 / (3 + 2) = -1.2. Trap, but no worse than
+        // three trusted authors agreeing with each other.
         assert!((rep.score - -1.2).abs() < 0.01, "{rep:?}");
     }
 }

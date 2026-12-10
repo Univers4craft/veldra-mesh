@@ -1,17 +1,17 @@
-//! Œuvre de chaque fiche (« tv:1403 », « movie:603 », d'après TMDB), pour
-//! regrouper tous les torrents d'une même série ou d'un même film. Gardée
-//! dans une petite table à part : la retrouver dans `fiches.json` obligerait
-//! à relire toutes les fiches.
+//! Work of each listing ("tv:1403", "movie:603", according to TMDB), to
+//! group all the torrents of the same series or movie. Kept
+//! in a small separate table: finding it in `fiches.json` would require
+//! re-reading all the listings.
 
 use rusqlite::{params, Connection, OptionalExtension};
-use veldra_core::fiche::{Category, FicheBody};
+use veldra_core::listing::{Category, ListingBody};
 
 use super::Catalogue;
 
-/// Œuvre d'une fiche signée (identifiant TMDB inscrit par son éditeur).
-pub fn of_body(b: &FicheBody) -> Option<String> {
+/// Work of a signed listing (TMDB identifier entered by its publisher).
+pub fn of_body(b: &ListingBody) -> Option<String> {
     let kind = match b.category {
-        Category::Serie => "tv",
+        Category::Series => "tv",
         Category::Film => "movie",
         _ => return None,
     };
@@ -19,7 +19,7 @@ pub fn of_body(b: &FicheBody) -> Option<String> {
     (id > 0).then(|| format!("{kind}:{id}"))
 }
 
-/// « tv:1403 » ou « movie:603 » ; rien d'autre n'est accepté en recherche.
+/// "tv:1403" or "movie:603"; nothing else is accepted in search.
 pub fn is_valid(work: &str) -> bool {
     work.split_once(':').is_some_and(|(kind, id)| {
         matches!(kind, "tv" | "movie")
@@ -29,7 +29,7 @@ pub fn is_valid(work: &str) -> bool {
     })
 }
 
-/// Range (ou retire) l'œuvre de la fiche `id`.
+/// Stores (or removes) the work of listing `id`.
 pub fn set(db: &Connection, id: &str, work: Option<&str>) -> rusqlite::Result<()> {
     match work {
         Some(work) => db.execute(
@@ -54,8 +54,8 @@ impl Catalogue {
         )
     }
 
-    /// Remplissage unique, à la mise à jour : fiches signées puis compléments
-    /// reçus (qui l'emportent, comme à l'affichage).
+    /// One-time backfill, at update: signed listings then received complements
+    /// (which take precedence, as at display time).
     pub(super) fn index_all_works(&self) -> rusqlite::Result<()> {
         self.db.execute_batch(
             "INSERT OR REPLACE INTO fiche_works (id, work)
@@ -73,7 +73,7 @@ impl Catalogue {
         )
     }
 
-    /// L'œuvre connue pour la fiche `id`.
+    /// The work known for listing `id`.
     pub fn work_of(&self, id: &str) -> rusqlite::Result<Option<String>> {
         self.db
             .query_row("SELECT work FROM fiche_works WHERE id = ?1", [id], |r| {
@@ -87,20 +87,20 @@ impl Catalogue {
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Fiche, FORMAT_VERSION};
+    use veldra_core::listing::{Listing, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use super::*;
     use crate::catalogue::SearchQuery;
 
-    fn serie(id: &Identity, title: &str, tmdb: Option<&str>) -> Fiche {
+    fn series(id: &Identity, title: &str, tmdb: Option<&str>) -> Listing {
         let mut external_ids = BTreeMap::from([("archive_org".to_owned(), title.to_owned())]);
         if let Some(t) = tmdb {
             external_ids.insert("tmdb".into(), t.into());
         }
-        FicheBody {
+        ListingBody {
             version: FORMAT_VERSION,
-            category: Category::Serie,
+            category: Category::Series,
             title: title.into(),
             year: Some(2018),
             description: String::new(),
@@ -120,16 +120,16 @@ mod tests {
     }
 
     #[test]
-    fn tous_les_torrents_d_une_serie() {
+    fn all_torrents_of_a_series() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
-        let a = serie(&id, "FBI S01E01", Some("80748"));
+        let a = series(&id, "FBI S01E01", Some("80748"));
         c.insert(&a, "src1").unwrap();
-        c.insert(&serie(&id, "FBI S02 1080p", Some("80748")), "src1")
+        c.insert(&series(&id, "FBI S02 1080p", Some("80748")), "src1")
             .unwrap();
-        c.insert(&serie(&id, "FBI Most Wanted S01", Some("90089")), "src1")
+        c.insert(&series(&id, "FBI Most Wanted S01", Some("90089")), "src1")
             .unwrap();
-        c.insert(&serie(&id, "FBI sans TMDB", None), "src1")
+        c.insert(&series(&id, "FBI sans TMDB", None), "src1")
             .unwrap();
         assert_eq!(c.work_of(&a.id()).unwrap().as_deref(), Some("tv:80748"));
         let found = c
@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn serie_triee_par_saison_puis_episode() {
+    fn series_sorted_by_season_then_episode() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
         for t in [
@@ -155,7 +155,7 @@ mod tests {
             "The Pit S02 1080p",
             "The Pit S02E02 1080p",
         ] {
-            c.insert(&serie(&id, t, Some("250307")), "src1").unwrap();
+            c.insert(&series(&id, t, Some("250307")), "src1").unwrap();
         }
         let found = c
             .search(&SearchQuery {

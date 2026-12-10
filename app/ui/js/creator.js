@@ -1,7 +1,7 @@
 /**
- * « Un mot au créateur » : un message anonyme, avec jusqu'à trois images,
- * que seul le détenteur de la clé de mise à jour peut lire. Sur son PC, un
- * second bouton ouvre les lettres reçues.
+ * "A word to the creator": an anonymous message, with up to three images,
+ * that only the holder of the update key can read. On their PC, a
+ * second button opens the received letters.
  */
 import { api } from './api.js';
 import { prepare } from './attach.js';
@@ -10,7 +10,7 @@ import { bindDialog, el, errorMessage, formatDate, toast } from './ui.js';
 
 const MAX_IMAGES = 3;
 const INBOX_EVERY = 5 * 60_000;
-/** Identifiants des lettres déjà lues sur ce PC (la clé du créateur n'y vit qu'à un endroit). */
+/** IDs of the letters already read on this PC (the creator's key lives in only one place). */
 const READ_KEY = 'veldra.creator.read';
 
 export function initCreator() {
@@ -74,7 +74,7 @@ export function initCreator() {
     initInbox();
 }
 
-/** Lettres reçues : visibles seulement là où se trouve la clé du créateur. */
+/** Received letters: visible only where the creator's key is located. */
 function initInbox() {
     const button = document.querySelector('[data-creator-inbox]');
     const count = button.querySelector('[data-creator-count]');
@@ -95,7 +95,7 @@ function initInbox() {
             const inbox = await api.creatorInbox();
             button.hidden = !inbox.creator;
             last = inbox.notes ?? [];
-            // Oublie les lettres expirées pour que la liste des lues reste petite.
+            // Forgets expired letters so the list of read ones stays small.
             const present = new Set(last.map((note) => note.id));
             if ([...read].some((id) => !present.has(id))) {
                 read = new Set([...read].filter((id) => present.has(id)));
@@ -103,7 +103,7 @@ function initInbox() {
             }
             showCount();
         } catch {
-            /* service indisponible : nouvel essai au prochain tour */
+            /* service unavailable: retry on the next tick */
         }
     }
 
@@ -111,7 +111,7 @@ function initInbox() {
         notes.replaceChildren(...last.map((note) => noteNode(note, !read.has(note.id))));
         dialog.querySelector('[data-creator-empty]').hidden = last.length > 0;
         dialog.showModal();
-        // Ouvrir la liste vaut lecture : la pastille disparaît.
+        // Opening the list counts as reading: the badge disappears.
         last.forEach((note) => read.add(note.id));
         saveRead(read);
         showCount();
@@ -135,7 +135,7 @@ function saveRead(read) {
     try {
         localStorage.setItem(READ_KEY, JSON.stringify([...read]));
     } catch {
-        /* stockage plein ou interdit : la pastille reviendra au prochain lancement */
+        /* storage full or forbidden: the badge will come back at the next launch */
     }
 }
 

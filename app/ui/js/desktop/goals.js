@@ -1,8 +1,8 @@
 /**
- * Appli « Objectifs de partage » : un ratio et/ou une durée à atteindre pour
- * chaque téléchargement fini. Le service compte l'envoi et le temps de
- * partage ; une fois l'objectif atteint, il prévient et, si on l'a choisi,
- * met le torrent en pause. Chaque torrent peut avoir son propre objectif.
+ * "Sharing goals" app: a ratio and/or a duration to reach for
+ * each finished download. The service counts the upload and the sharing
+ * time; once the goal is reached, it notifies and, if chosen,
+ * pauses the torrent. Each torrent can have its own goal.
  */
 import { api } from '../api.js';
 import { locale, t } from '../i18n.js';
@@ -100,7 +100,7 @@ export function buildGoals(body) {
     let rulesShown = false;
     async function refresh(force = true) {
         const report = await api.goals();
-        // Les champs ne bougent pas pendant qu'on les remplit.
+        // The fields do not move while they are being filled in.
         if (!rulesShown || force) {
             ratio.value = String(report.rules.target.ratio);
             hours.value = String(report.rules.target.hours);

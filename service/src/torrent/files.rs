@@ -1,11 +1,11 @@
-//! Fichiers d'un téléchargement : liste avec progression, et lecture d'un
-//! morceau d'un fichier, même pas encore fini (le moteur fait alors venir
-//! en priorité les morceaux demandés). Sert la lecture pendant le
-//! téléchargement et la visionneuse close de l'interface.
+//! Files of a download: list with progress, and reading of a
+//! piece of a file, even not finished yet (the engine then brings in
+//! the requested pieces first). Serves playback during the
+//! download and the interface's built-in viewer.
 //!
-//! Seuls des types affichables sans danger sont servis (vidéo, audio,
-//! image, PDF, texte) ; tout le reste est refusé. Rien n'est jamais
-//! exécuté ni confié à un programme du système.
+//! Only types that are safe to display are served (video, audio,
+//! image, PDF, text); everything else is refused. Nothing is ever
+//! executed or handed to a system program.
 
 use std::io::SeekFrom;
 use std::path::Path;
@@ -19,35 +19,35 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use super::Engine;
 
-/// Octets servis au plus par demande : le lecteur redemande la suite.
+/// Bytes served at most per request: the player asks again for the rest.
 pub const CHUNK: u64 = 2 * 1024 * 1024;
-/// Attente au plus des morceaux qui manquent avant de répondre.
+/// Maximum wait for the missing pieces before answering.
 const WAIT: Duration = Duration::from_secs(40);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FileEntry {
     pub index: usize,
-    /// Chemin dans le torrent (dossiers compris).
+    /// Path in the torrent (folders included).
     pub path: String,
     pub size: u64,
-    /// Octets reçus et vérifiés.
+    /// Bytes received and verified.
     pub have: u64,
-    /// « video », « audio », « image », « pdf », « texte » ou « autre ».
+    /// "video", "audio", "image", "pdf", "texte" or "autre".
     pub kind: &'static str,
 }
 
-/// Fichier principal d'un téléchargement : le plus gros.
+/// Main file of a download: the biggest one.
 #[derive(Debug, Clone, Serialize)]
 pub struct MainFile {
     pub index: usize,
     pub kind: &'static str,
-    /// Reçu en entier.
+    /// Received in full.
     pub ready: bool,
-    /// Le torrent contient d'autres fichiers.
+    /// The torrent contains other files.
     pub others: bool,
 }
 
-/// Morceau d'un fichier, prêt à envoyer.
+/// Piece of a file, ready to send.
 pub struct Chunk {
     pub mime: &'static str,
     pub start: u64,
@@ -55,7 +55,7 @@ pub struct Chunk {
     pub bytes: Vec<u8>,
 }
 
-/// Genre d'un fichier et type servi, d'après son extension.
+/// Kind of a file and served type, from its extension.
 pub fn kind_of(path: &Path) -> (&'static str, Option<&'static str>) {
     let ext = path
         .extension()
@@ -82,7 +82,7 @@ pub fn kind_of(path: &Path) -> (&'static str, Option<&'static str>) {
         "bmp" => ("image", "image/bmp"),
         "avif" => ("image", "image/avif"),
         "pdf" => ("pdf", "application/pdf"),
-        // Montrés comme du texte brut, jamais interprétés (pas de HTML).
+        // Shown as plain text, never interpreted (no HTML).
         "txt" | "nfo" | "srt" | "vtt" | "md" | "log" | "sub" | "ass" | "ssa" | "csv" | "json"
         | "xml" | "cue" | "m3u" | "m3u8" | "ini" | "sfv" | "md5" | "sha1" | "sha256" | "htm"
         | "html" | "svg" => ("texte", "text/plain; charset=utf-8"),
@@ -91,7 +91,7 @@ pub fn kind_of(path: &Path) -> (&'static str, Option<&'static str>) {
     (kind, Some(mime))
 }
 
-/// Liste des fichiers d'un torrent dont on a les métadonnées.
+/// List of the files of a torrent whose metadata we have.
 pub fn list(h: &ManagedTorrent, progress: &[u64]) -> Vec<FileEntry> {
     h.with_metadata(|m| {
         m.file_infos
@@ -109,7 +109,7 @@ pub fn list(h: &ManagedTorrent, progress: &[u64]) -> Vec<FileEntry> {
     .unwrap_or_default()
 }
 
-/// Le plus gros fichier, pour le bouton « Lire » / « Ouvrir » de la ligne.
+/// The biggest file, for the "Play" / "Open" button of the row.
 pub fn main_file(h: &ManagedTorrent, progress: &[u64]) -> Option<MainFile> {
     h.with_metadata(|m| {
         let (index, f) = m.file_infos.iter().enumerate().max_by_key(|(_, f)| f.len)?;
@@ -130,7 +130,7 @@ impl Engine {
         Ok(list(&h, &h.stats().file_progress))
     }
 
-    /// Fichier sur le disque, et s'il est reçu en entier.
+    /// File on disk, and whether it is received in full.
     pub fn file_on_disk(
         &self,
         id: &str,
@@ -150,8 +150,8 @@ impl Engine {
         Ok((h.output_folder().join(rel), have >= len))
     }
 
-    /// Lit `[start, end]` (borne incluse, `CHUNK` au plus) d'un fichier, en
-    /// attendant au plus `WAIT` les morceaux pas encore reçus.
+    /// Reads `[start, end]` (inclusive bound, `CHUNK` at most) of a file,
+    /// waiting at most `WAIT` for the pieces not received yet.
     pub fn read_file(
         &self,
         id: &str,
@@ -187,7 +187,7 @@ impl Engine {
             .min(total - 1);
         anyhow::ensure!(last >= start, "Plage demandée invalide.");
         let len = (last - start + 1) as usize;
-        // `timeout` se crée dans le moteur (il lui faut son horloge).
+        // `timeout` is created inside the engine (it needs its clock).
         let read = self.rt.block_on(async move {
             tokio::time::timeout(WAIT, async move {
                 let mut stream = h.stream(index).await?;
@@ -214,7 +214,7 @@ impl Engine {
     }
 }
 
-/// Morceau d'une copie lisible (MP4 complet, déjà sur le disque).
+/// Piece of a playable copy (complete MP4, already on disk).
 pub fn read_ready(path: &Path, start: u64, end: Option<u64>) -> anyhow::Result<Chunk> {
     use std::io::{Read, Seek};
     let mut file = std::fs::File::open(path)?;
@@ -244,9 +244,9 @@ pub fn read_ready(path: &Path, start: u64, end: Option<u64>) -> anyhow::Result<C
     })
 }
 
-/// `/v1/torrents/<empreinte>/lire/<n>?debut=<a>&fin=<b>` : octets bruts, avec
-/// `Content-Range` (le client le transmet au lecteur). `None` pour une
-/// autre adresse.
+/// `/v1/torrents/<fingerprint>/lire/<n>?debut=<a>&fin=<b>`: raw bytes, with
+/// `Content-Range` (the client passes it on to the player). `None` for
+/// another address.
 pub fn answer_raw(
     engine: &Engine,
     request: &Request,
@@ -257,7 +257,7 @@ pub fn answer_raw(
     let [id, "lire", n] = path.split('/').collect::<Vec<_>>()[..] else {
         return None;
     };
-    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("en-tête valide");
+    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("valid header");
     let fail = |code: u16, message: String| {
         Response::from_string(serde_json::json!({ "error": message }).to_string())
             .with_status_code(code)
@@ -273,7 +273,7 @@ pub fn answer_raw(
     let Ok(index) = n.parse::<usize>() else {
         return Some(fail(400, "Fichier invalide.".into()));
     };
-    // Copie lisible préparée par FFmpeg (voir `compat`), pour la langue donnée.
+    // Playable copy prepared by FFmpeg (see `compat`), for the given language.
     let compat = query
         .split('&')
         .find_map(|p| p.strip_prefix("compat="))
@@ -304,7 +304,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn genres_des_fichiers() {
+    fn file_genres() {
         assert_eq!(
             kind_of(Path::new("Film.MKV")),
             ("video", Some("video/x-matroska"))

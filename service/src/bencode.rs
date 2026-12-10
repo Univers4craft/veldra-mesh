@@ -1,5 +1,5 @@
-//! Lecture et écriture bencode minimales, pour réécrire un .torrent
-//! (retirer le tracker) et repérer un torrent privé.
+//! Minimal bencode reading and writing, to rewrite a .torrent
+//! (remove the tracker) and spot a private torrent.
 
 use std::collections::BTreeMap;
 
@@ -11,7 +11,7 @@ pub enum Value {
     Dict(BTreeMap<Vec<u8>, Value>),
 }
 
-/// Profondeur maximale acceptée (un .torrent en a 4 ou 5).
+/// Maximum accepted depth (a .torrent has 4 or 5).
 const MAX_DEPTH: usize = 32;
 
 pub fn decode(data: &[u8]) -> anyhow::Result<Value> {
@@ -104,10 +104,10 @@ fn write(value: &Value, out: &mut Vec<u8>) {
     }
 }
 
-/// Vrai si le .torrent est marqué privé (`private` à 1 dans « info »).
-/// Un tel torrent appartient à un tracker privé : Veldra Mesh refuse de le
-/// partager, au lieu de lui retirer ce drapeau (ce que ces trackers
-/// interdisent, et qui exposerait l'adresse IP de l'utilisateur sur le DHT).
+/// True if the .torrent is marked private (`private` set to 1 in "info").
+/// Such a torrent belongs to a private tracker: Veldra Mesh refuses to
+/// share it, rather than removing this flag from it (which these trackers
+/// forbid, and which would expose the user's IP address on the DHT).
 pub fn is_private(torrent: &[u8]) -> anyhow::Result<bool> {
     let Value::Dict(root) = decode(torrent)? else {
         anyhow::bail!(".torrent illisible");
@@ -121,11 +121,11 @@ pub fn is_private(torrent: &[u8]) -> anyhow::Result<bool> {
     }
 }
 
-/// Copie d'un .torrent public sans ses trackers (l'adresse contient souvent
-/// une clé personnelle). Les valeurs gardées, dont la partie « info », sont
-/// recopiées octet pour octet : l'empreinte reste celle de l'original, même
-/// si l'outil qui a fait le .torrent n'a pas rangé ses clés dans l'ordre.
-/// Refuse un torrent privé.
+/// Copy of a public .torrent without its trackers (the address often contains
+/// a personal key). The kept values, including the "info" part, are
+/// copied byte for byte: the fingerprint stays that of the original, even
+/// if the tool that made the .torrent did not sort its keys in order.
+/// Refuses a private torrent.
 pub fn strip_trackers(torrent: &[u8]) -> anyhow::Result<Vec<u8>> {
     anyhow::ensure!(!is_private(torrent)?, "torrent privé");
     let bad = || anyhow::anyhow!(".torrent illisible");
@@ -165,7 +165,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn aller_retour() {
+    fn round_trip() {
         let raw =
             b"d8:announce14:http://t/a/key4:infod6:lengthi7e4:name1:x7:privatei1e6:source3:TRKee";
         assert_eq!(encode(&decode(raw).unwrap()), raw);
@@ -183,9 +183,9 @@ mod tests {
     }
 
     #[test]
-    fn partie_info_recopiee_telle_quelle() {
-        // Clés de « info » dans le désordre : la réécrire changerait
-        // l'empreinte du torrent.
+    fn info_part_copied_as_is() {
+        // Keys of "info" out of order: rewriting it would change
+        // the torrent's fingerprint.
         let info: &[u8] = b"d4:name1:x6:lengthi7e12:piece lengthi16384ee";
         let mut raw = b"d8:announce3:x/a4:info".to_vec();
         raw.extend_from_slice(info);

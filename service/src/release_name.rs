@@ -1,33 +1,33 @@
-//! Analyse d'un nom de release (fichier, dossier, titre de flux RSS) :
-//! « [YTS.MX] Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.x265-GRP »
-//! → titre « Dune Part Two », année 2024.
+//! Parsing of a release name (file, folder, RSS feed title):
+//! "[YTS.MX] Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.x265-GRP"
+//! -> title "Dune Part Two", year 2024.
 //!
-//! On retire le site en tête, les étiquettes techniques (qualité, source,
-//! codec, audio, langue, drapeaux de release) et le groupe en fin. On repère
-//! l'année et les marques de série (S01E02, S01, 1x02, « Saison 2 »,
-//! « Season 2 », « Intégrale »), même si la fiche est rangée dans les films.
+//! We remove the leading site, the technical tags (quality, source,
+//! codec, audio, language, release flags) and the trailing group. We detect
+//! the year and the series marks (S01E02, S01, 1x02, "Saison 2",
+//! "Season 2", "Intégrale"), even if the listing is filed under movies.
 
-/// Ce qu'on peut tirer d'un nom de release.
+/// What can be extracted from a release name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Release {
     pub title: String,
     pub year: Option<u16>,
     pub season: Option<u16>,
     pub episode: Option<u16>,
-    /// Marque de série trouvée (épisode, saison, intégrale).
+    /// Series mark found (episode, season, complete series).
     pub series: bool,
-    /// Visiblement pas un film ni une série (logiciel, jeu, magazine,
-    /// album) : inutile de chercher sur TMDB.
+    /// Visibly not a movie or a series (software, game, magazine,
+    /// album): no point searching TMDB.
     pub not_video: bool,
 }
 
-/// Extensions de fichiers qui ne sont pas des vidéos.
+/// File extensions that are not videos.
 const NOT_VIDEO_EXT: [&str; 16] = [
     "pdf", "epub", "cbr", "cbz", "iso", "exe", "msi", "dmg", "apk", "zip", "rar", "7z", "mp3",
     "flac", "nsp", "xci",
 ];
 
-/// Mots qui signalent un logiciel, un jeu ou de la musique.
+/// Words that signal software, a game or music.
 const NOT_VIDEO_WORDS: [&str; 27] = [
     "crack",
     "crackfix",
@@ -58,7 +58,7 @@ const NOT_VIDEO_WORDS: [&str; 27] = [
     "notarized",
 ];
 
-/// Sites de téléchargement souvent collés devant le titre.
+/// Download sites often stuck in front of the title.
 const SITES: [&str; 26] = [
     "torrent911",
     "torrent9",
@@ -88,15 +88,15 @@ const SITES: [&str; 26] = [
     "gktorrent",
 ];
 
-/// Extensions de domaine qui suivent un nom de site (« Torrent911 lol »).
+/// Domain extensions that follow a site name ("Torrent911 lol").
 const TLDS: [&str; 24] = [
     "com", "net", "org", "fr", "io", "to", "mx", "cc", "ws", "lol", "xyz", "tv", "me", "eu", "in",
     "my", "ke", "gs", "gy", "ps", "ph", "si", "nz", "info",
 ];
 
-/// Étiquettes techniques, comparées en minuscules.
+/// Technical tags, compared in lowercase.
 const NOISE: &[&str] = &[
-    // Définition et image.
+    // Definition and picture.
     "480p",
     "576p",
     "720p",
@@ -150,7 +150,7 @@ const NOISE: &[&str] = &[
     "sdtv",
     "tvrip",
     "vhsrip",
-    // Plateformes.
+    // Platforms.
     "nf",
     "amzn",
     "dsnp",
@@ -195,7 +195,7 @@ const NOISE: &[&str] = &[
     "7.1",
     "2.0",
     "1.0",
-    // Langues.
+    // Languages.
     "french",
     "truefrench",
     "vff",
@@ -218,7 +218,7 @@ const NOISE: &[&str] = &[
     "ger",
     "dual",
     "dubbed",
-    "subbed", // Drapeaux de release.
+    "subbed", // Release flags.
     "internal",
     "proper",
     "repack",
@@ -243,14 +243,14 @@ const NOISE: &[&str] = &[
     "avi",
 ];
 
-/// Préfixes audio suivis d'un nombre de canaux : « DDP5.1 », « AAC2.0 ».
+/// Audio prefixes followed by a channel count: "DDP5.1", "AAC2.0".
 const AUDIO_PREFIXES: [&str; 7] = ["ddp", "dd", "aac", "ac3", "eac3", "dts", "truehd"];
 
 pub fn parse(raw: &str) -> Release {
     let mut out_not_video = not_video(raw);
     let all = tokens(&separators(raw));
     let tokens: Vec<&str> = all[site_len(&all)..].iter().map(String::as_str).collect();
-    // Crochets compris : « [Win64 Multi Crack] ».
+    // Brackets included: "[Win64 Multi Crack]".
     out_not_video |= raw
         .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -283,14 +283,14 @@ pub fn parse(raw: &str) -> Release {
             i += 1;
         } else if is_year(base)
             && !title.is_empty()
-            // « Blade Runner 2049 2017 » : la dernière année est la sortie.
+            // "Blade Runner 2049 2017": the last year is the release.
             && !(!title_done
                 && tokens
                     .get(i + 1)
                     .is_some_and(|n| is_year(n) && n < &base))
         {
-            // Une année après le titre (jamais le premier mot : « 2001 »,
-            // « 1917 » sont aussi des titres).
+            // A year after the title (never the first word: "2001",
+            // "1917" are also titles).
             if out.year.is_none() {
                 out.year = base.parse().ok();
             }
@@ -300,11 +300,11 @@ pub fn parse(raw: &str) -> Release {
             && matches!(base, "2.0" | "3.0" | "4.0")
             && tokens.get(i + 1).is_some_and(|n| is_year(n))
         {
-            // « M3gan.2.0.2025 » : juste avant l'année, c'est un numéro de
-            // suite, pas un nombre de canaux audio.
+            // "M3gan.2.0.2025": right before the year, it is a sequel
+            // number, not an audio channel count.
             title.push(tok);
-        } else if let Some(prefix) = glued_integrale(tok) {
-            // « NCIS Los AngelesiNTEGRALE »
+        } else if let Some(prefix) = glued_complete(tok) {
+            // "NCIS Los AngelesiNTEGRALE"
             if !title_done {
                 title.push(prefix);
             }
@@ -313,7 +313,7 @@ pub fn parse(raw: &str) -> Release {
         } else if is_signature(tok)
             || (is_noise(base) && !(title.is_empty() && is_plain_word(base)))
         {
-            // Un mot technique en tête (« Opus », « Complete ») est le titre.
+            // A technical word at the start ("Opus", "Complete") is the title.
             if matches!(base, "complete" | "integrale" | "intégrale") {
                 out.series = true;
             }
@@ -323,7 +323,7 @@ pub fn parse(raw: &str) -> Release {
         }
         i += 1;
     }
-    // Groupe collé au dernier mot du titre : « Missionary-G11 ».
+    // Group stuck to the last word of the title: "Missionary-G11".
     if let Some(last) = title.last_mut() {
         if let Some((head, group)) = last.rsplit_once('-') {
             if !head.is_empty() && is_group(group) {
@@ -341,18 +341,18 @@ pub fn parse(raw: &str) -> Release {
     out
 }
 
-/// Logiciel, jeu, magazine ou album d'après l'extension du fichier.
+/// Software, game, magazine or album based on the file extension.
 fn not_video(raw: &str) -> bool {
     raw.rsplit_once('.')
         .is_some_and(|(_, ext)| NOT_VIDEO_EXT.contains(&ext.trim().to_ascii_lowercase().as_str()))
 }
 
-/// Noms sans espaces ni points : « love-in-the--time-of-civil-war-2014 »,
-/// « Dexter---Resurrection---S01e03 » (tirets) ou « BattleshipPotemkin »
-/// (majuscules) ; on remet des espaces entre les mots.
+/// Names without spaces or dots: "love-in-the--time-of-civil-war-2014",
+/// "Dexter---Resurrection---S01e03" (hyphens) or "BattleshipPotemkin"
+/// (capitals); spaces are put back between the words.
 fn separators(raw: &str) -> String {
     let raw = raw.trim();
-    // Extension finale retirée (« .mp4 », « .mkv »).
+    // Final extension removed (".mp4", ".mkv").
     let raw = match raw.rsplit_once('.') {
         Some((head, ext))
             if (2..=4).contains(&ext.len())
@@ -383,9 +383,9 @@ fn separators(raw: &str) -> String {
     out
 }
 
-/// Découpe en mots : points, tirets bas et crochets deviennent des espaces.
-/// Les blocs entre crochets (site, étiquettes) disparaissent. Le point d'un
-/// nombre de canaux audio (« 5.1 ») est gardé.
+/// Splits into words: dots, underscores and brackets become spaces.
+/// Blocks between brackets (site, tags) disappear. The dot of an audio
+/// channel count ("5.1") is kept.
 fn tokens(raw: &str) -> Vec<String> {
     let mut cleaned = String::with_capacity(raw.len());
     let chars: Vec<char> = raw.chars().collect();
@@ -400,13 +400,13 @@ fn tokens(raw: &str) -> Vec<String> {
             _ if depth > 0 => {}
             '.' => {
                 let digit = |j: usize| chars.get(j).is_some_and(|c| c.is_ascii_digit());
-                // Un seul chiffre avant le point : « 2021.4K » est une année.
+                // A single digit before the dot: "2021.4K" is a year.
                 let channels = i > 0
                     && digit(i - 1)
                     && (i < 2 || !digit(i - 2))
                     && digit(i + 1)
                     && !digit(i + 2);
-                // « H.264 » reste collé pour être reconnu comme codec.
+                // "H.264" stays together so it is recognized as a codec.
                 let codec = i > 0
                     && matches!(chars[i - 1], 'h' | 'H')
                     && chars.get(i + 1) == Some(&'2')
@@ -424,12 +424,12 @@ fn tokens(raw: &str) -> Vec<String> {
     cleaned.split_whitespace().map(str::to_owned).collect()
 }
 
-/// Nombre de mots de site en tête (« Torrent911 lol », « www site com - »).
+/// Number of leading site words ("Torrent911 lol", "www site com - ").
 fn site_len(tokens: &[String]) -> usize {
     let mut start = 0;
     let low = |i: usize| tokens.get(i).map(|t| t.to_lowercase()).unwrap_or_default();
     if low(0) == "www" {
-        // « www.site.com - Titre »
+        // "www.site.com - Title"
         start = 1;
         while start < tokens.len().min(5) && !TLDS.contains(&low(start).as_str()) {
             start += 1;
@@ -458,14 +458,14 @@ fn is_year(s: &str) -> bool {
     s.len() == 4 && s.parse::<u16>().is_ok_and(|y| (1880..=2100).contains(&y))
 }
 
-/// Signature collée de l'uploadeur : « byPhilou ».
+/// Uploader signature stuck on: "byPhilou".
 fn is_signature(tok: &str) -> bool {
     tok.strip_prefix("by")
         .is_some_and(|rest| rest.len() >= 3 && rest.starts_with(|c: char| c.is_uppercase()))
 }
 
-/// Mot ordinaire (lettres seules) : peut être un titre même s'il sert aussi
-/// de marque technique (« Opus », « Proper »).
+/// Ordinary word (letters only): can be a title even if it also serves
+/// as a technical mark ("Opus", "Proper").
 fn is_plain_word(low: &str) -> bool {
     !low.is_empty() && low.chars().all(char::is_alphabetic)
 }
@@ -474,14 +474,14 @@ fn is_noise(low: &str) -> bool {
     if NOISE.contains(&low) {
         return true;
     }
-    // Source collée à la langue (« FRdvdrip ») ou signature (« byPhilou »).
+    // Source stuck to the language ("FRdvdrip") or signature ("byPhilou").
     if ["dvdrip", "bdrip", "brrip", "webrip", "hdrip"]
         .iter()
         .any(|r| low.len() > r.len() && low.ends_with(r))
     {
         return true;
     }
-    // « x264-GRP », « WEB-DL » déjà vus ; le groupe suit un tiret.
+    // "x264-GRP", "WEB-DL" already seen; the group follows a hyphen.
     if let Some((head, _)) = low.split_once('-') {
         if NOISE.contains(&head) && !head.is_empty() {
             return true;
@@ -525,13 +525,13 @@ fn season_marker(low: &str) -> Option<(u16, Option<u16>)> {
     (ok(s) && ok(e) && e.len() >= 2).then(|| (s.parse().unwrap_or(0), e.parse().ok()))
 }
 
-fn glued_integrale(tok: &str) -> Option<&str> {
+fn glued_complete(tok: &str) -> Option<&str> {
     let low = tok.to_lowercase();
     let cut = low.len().checked_sub("integrale".len())?;
     (cut > 0 && low.ends_with("integrale") && tok.is_char_boundary(cut)).then(|| &tok[..cut])
 }
 
-/// Nom de groupe de release : court, sans minuscule (« G11 », « GRP »).
+/// Release group name: short, no lowercase ("G11", "GRP").
 fn is_group(s: &str) -> bool {
     (2..=12).contains(&s.len())
         && s.chars().all(|c| c.is_ascii_alphanumeric())
@@ -549,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn films_classiques() {
+    fn classic_movies() {
         let cases: &[(&str, &str, Option<u16>)] = &[
             (
                 "22.Jump.Street.2014.1080p.FRENCH.x264",
@@ -630,7 +630,7 @@ mod tests {
     }
 
     #[test]
-    fn noms_constates_sur_le_pc() {
+    fn names_observed_on_the_pc() {
         let cases: [(&str, &str, Option<u16>); 3] = [
             ("Opus.2025.Multi.720P. WEBRIP.mkv", "Opus", Some(2025)),
             (
@@ -651,7 +651,7 @@ mod tests {
     }
 
     #[test]
-    fn sites_en_tete() {
+    fn sites_first() {
         let cases: &[(&str, &str, Option<u16>)] = &[
             ("Torrent911 ps The Crow 2024", "The Crow", Some(2024)),
             (
@@ -728,7 +728,7 @@ mod tests {
     }
 
     #[test]
-    fn integrales() {
+    fn complete_collections() {
         for (raw, title) in [
             ("Torrent911 eu Lucifer COMPLETE", "Lucifer"),
             ("Succession iNTEGRALE", "Succession"),
@@ -742,7 +742,7 @@ mod tests {
     }
 
     #[test]
-    fn pas_de_serie_par_erreur() {
+    fn no_series_by_mistake() {
         for raw in [
             "Seven.1995.1080p",
             "Sex.Education.2019",
@@ -760,7 +760,7 @@ mod tests {
     }
 
     #[test]
-    fn noms_sans_espaces() {
+    fn names_without_spaces() {
         let cases: &[(&str, &str, Option<u16>)] = &[
             (
                 "love-in-the--time-of-civil-war-2014",
@@ -801,7 +801,7 @@ mod tests {
     }
 
     #[test]
-    fn pas_des_videos() {
+    fn not_videos() {
         for raw in [
             "Que Choisir Santé.N.207.Septembre.2025.pdf",
             "[ Torrent911.com ] MiCROSOFT WiNDOWS 11 PRO v10.0.22000.318.iso",

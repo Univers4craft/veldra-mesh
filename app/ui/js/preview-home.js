@@ -1,6 +1,6 @@
 /**
- * Faux service de l'aperçu navigateur : notifications, suivi de séries,
- * saisons à compléter, objectifs de partage, doublons et demandes.
+ * Fake service of the browser preview: notifications, series tracking,
+ * seasons to complete, sharing goals, duplicates and requests.
  */
 const now = () => Math.floor(Date.now() / 1000);
 const GB = 1024 ** 3;

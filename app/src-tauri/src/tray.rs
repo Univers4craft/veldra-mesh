@@ -1,12 +1,12 @@
-//! Icône de la zone de notification (`veldra --barre`).
+//! Notification area icon (`veldra --barre`).
 //!
-//! Un processus léger à part, sans fenêtre ni page web : il montre ce que
-//! fait le service quand la fenêtre est fermée. Il ne fait que lire l'API
-//! locale, toutes les 10 s au plus ; il ne relance jamais le service seul.
-//! Il affiche aussi les nouvelles notifications en notifications du
-//! système (voir `tray_notify`).
-//! Une seule icône à la fois (voir `instance`). Sans zone de notification
-//! utilisable, il s'arrête sans rien dire.
+//! A lightweight separate process, with no window or web page: it shows what
+//! the service is doing when the window is closed. It only reads the local
+//! API, every 10 s at most; it never restarts the service on its own.
+//! It also shows new notifications as system
+//! notifications (see `tray_notify`).
+//! A single icon at a time (see `instance`). Without a usable
+//! notification area, it stops without saying anything.
 
 use std::net::TcpListener;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -23,11 +23,11 @@ use crate::service::service_exe;
 use crate::tray_status::{self as status, Lang};
 use crate::update_prompt::installed_app;
 
-/// Argument qui lance Veldra Mesh en simple icône de la barre.
+/// Argument that launches Veldra Mesh as a plain tray icon.
 const ARG: &str = "--barre";
-/// Jamais plus souvent : chaque passage interroge le service.
+/// Never more often: each pass queries the service.
 const EVERY: Duration = Duration::from_secs(10);
-/// Le catalogue est relu un passage sur trois.
+/// The catalogue is re-read one pass out of three.
 const CATALOGUE_EVERY: u32 = 3;
 
 type Lines = [MenuItem<Wry>; 4];
@@ -36,34 +36,34 @@ pub fn requested() -> bool {
     std::env::args().nth(1).as_deref() == Some(ARG)
 }
 
-/// Lance l'icône à part. Si elle tourne déjà, le nouveau processus
-/// s'arrête aussitôt.
+/// Launches the icon separately. If it already runs, the new process
+/// stops right away.
 pub fn launch() {
     match installed_app() {
         Some(exe) => spawn(exe, &[ARG]),
-        None => crate::journal::write("icône de la barre : veldra introuvable à côté du programme"),
+        None => crate::app_log::write("tray icon: veldra not found next to the program"),
     }
 }
 
-/// Fenêtre principale fermée : lance l'icône de la barre, puis quitte dès
-/// qu'elle tient son port. Si elle ne vient pas, le processus reste là,
-/// fenêtre cachée, pour qu'un nouveau lancement la ramène.
+/// Main window closed: launches the tray icon, then exits as soon as
+/// it holds its port. If it does not come up, the process stays there,
+/// window hidden, so that a new launch brings it back.
 pub fn hand_over(app: AppHandle) {
     std::thread::spawn(move || {
         launch();
         for _ in 0..40 {
             std::thread::sleep(Duration::from_millis(250));
             if instance::claim(instance::TRAY_PORT).is_none() {
-                crate::journal::write("fenêtre fermée, icône de la barre lancée");
+                crate::app_log::write("window closed, tray icon launched");
                 app.exit(0);
                 return;
             }
         }
-        crate::journal::write("icône de la barre absente après 10 s : fenêtre gardée cachée");
+        crate::app_log::write("tray icon absent after 10 s: window kept hidden");
     });
 }
 
-/// Lance un processus sans console, attendu dans un fil à part (pas de zombie).
+/// Launches a process without a console, awaited in a separate thread (no zombie).
 pub(crate) fn spawn(exe: PathBuf, args: &[&str]) {
     let mut command = veldra_core::process::command(exe);
     command
@@ -75,39 +75,39 @@ pub(crate) fn spawn(exe: PathBuf, args: &[&str]) {
         Ok(mut child) => {
             std::thread::spawn(move || child.wait());
         }
-        Err(e) => crate::journal::write(&format!("lancement impossible : {e}")),
+        Err(e) => crate::app_log::write(&format!("lancement impossible : {e}")),
     }
 }
 
 pub fn run() {
     let Some(lock) = instance::claim(instance::TRAY_PORT) else {
-        crate::journal::write("icône de la barre déjà lancée");
+        crate::app_log::write("tray icon already launched");
         return;
     };
-    crate::journal::write("icône de la barre : démarrage");
+    crate::app_log::write("tray icon: starting");
     let lang = Lang::detect();
     let mut context = crate::context();
     context.config_mut().app.windows.clear();
     let built = tauri::Builder::default()
         .setup(move |app| {
-            // macOS : l'icône vit dans la barre des menus, sans icône dans le Dock.
+            // macOS: the icon lives in the menu bar, with no Dock icon.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle().clone();
-            // AppIndicator absent (Linux) : la bibliothèque panique au
-            // chargement. Pas d'icône possible, on s'arrête sans bruit.
+            // AppIndicator absent (Linux): the library panics at
+            // load time. No icon possible, we stop quietly.
             match catch_unwind(AssertUnwindSafe(|| create(&handle, lang))) {
                 Ok(Ok((tray, lines))) => {
-                    crate::journal::write("icône de la barre affichée");
+                    crate::app_log::write("tray icon displayed");
                     poll(handle, tray, lines, lock, lang)
                 }
                 Ok(Err(e)) => {
-                    crate::journal::write(&format!("icône de la barre impossible : {e}"));
+                    crate::app_log::write(&format!("tray icon failed: {e}"));
                     std::process::exit(0)
                 }
                 Err(_) => {
-                    crate::journal::write(
-                        "icône de la barre impossible (pas de zone de notification)",
+                    crate::app_log::write(
+                        "tray icon failed (no notification area)",
                     );
                     std::process::exit(0)
                 }
@@ -118,12 +118,12 @@ pub fn run() {
     let app = match built {
         Ok(app) => app,
         Err(e) => {
-            crate::journal::write(&format!("icône de la barre : démarrage impossible : {e}"));
+            crate::app_log::write(&format!("tray icon: start failed: {e}"));
             return;
         }
     };
     app.run(|_, event| {
-        // Sans fenêtre, rien ne doit fermer l'icône à part le menu.
+        // Without a window, nothing must close the icon except the menu.
         if let RunEvent::ExitRequested {
             code: None, api, ..
         } = event
@@ -189,7 +189,7 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
     }
 }
 
-/// Relit l'état du service et met l'icône à jour, toutes les 10 s.
+/// Re-reads the service state and updates the icon, every 10 s.
 fn poll(app: AppHandle, tray: TrayIcon, lines: Lines, lock: TcpListener, lang: Lang) {
     std::thread::spawn(move || {
         let mut shown: [String; 4] = Default::default();
@@ -218,9 +218,9 @@ fn poll(app: AppHandle, tray: TrayIcon, lines: Lines, lock: TcpListener, lang: L
                 let _ = tray.set_tooltip(Some(status::tooltip(&texts)));
                 shown = texts;
             }
-            // Fenêtre fermée : les nouvelles notifications passent par le système.
+            // Window closed: new notifications go through the system.
             notices.tick(&app);
-            // Nouvelle version installée : l'icône repart dessus.
+            // New version installed: the icon restarts on it.
             let stamp = installed_stamp();
             if stamp != installed {
                 installed = stamp;
@@ -237,8 +237,8 @@ fn poll(app: AppHandle, tray: TrayIcon, lines: Lines, lock: TcpListener, lang: L
     });
 }
 
-/// Dates des fichiers installés : un changement signale une mise à jour
-/// (les deux fichiers sont remplacés l'un après l'autre).
+/// Dates of the installed files: a change signals an update
+/// (the two files are replaced one after the other).
 fn installed_stamp() -> [Option<SystemTime>; 2] {
     let modified = |path: Option<PathBuf>| {
         path.and_then(|p| std::fs::metadata(p).ok())

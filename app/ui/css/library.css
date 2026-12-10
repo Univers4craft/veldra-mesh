@@ -1,4 +1,4 @@
-/* Réglages › Téléchargements › rangement façon Plex / Jellyfin (library.js). */
+/* Settings › Downloads › Plex / Jellyfin-style organization (library.js). */
 .library { display: grid; gap: var(--space-3); }
 .library__body { display: grid; gap: var(--space-3); }
 .library__body[hidden] { display: none; }
@@ -19,8 +19,8 @@
 .library__tree { margin: 0; overflow-x: auto; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.6; white-space: pre; }
 .library__server { display: grid; gap: var(--space-2); }
 .library__server-form { display: grid; grid-template-columns: 10rem minmax(12rem, 1fr) minmax(10rem, 1fr) auto; gap: var(--space-2); }
-@media (max-width: 1000px) {
+@media (max-width: 1000px) 
     .library__server-form { grid-template-columns: 1fr 1fr; }
     .library__row { grid-template-columns: auto 1fr auto auto; }
     .library__row .library__code, .library__row .library__template { grid-column: 1 / -1; grid-row: 2; }
-}
+

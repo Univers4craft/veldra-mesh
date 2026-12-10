@@ -1,14 +1,14 @@
 /**
- * Explications des téléchargements : disponibilité réelle (pairs vus,
- * connectés, données vérifiées), problème éventuel avec l'action qui le
- * règle, et bandeau d'état du moteur (port, place disque, file d'attente).
- * Les codes viennent du service (`service/src/torrent/diagnose.rs`).
+ * Download explanations: real availability (peers seen,
+ * connected, verified data), possible problem with the action that
+ * fixes it, and engine status banner (port, disk space, queue).
+ * The codes come from the service (`service/src/torrent/diagnose.rs`).
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { el, errorMessage, formatBytes, toast } from './ui.js';
 
-/** Ouvre une page des réglages (Téléchargements, Réseau…). */
+/** Opens a settings page (Downloads, Network…). */
 function openSettings(page) {
     document.dispatchEvent(new CustomEvent('settings:page', { detail: page }));
     location.hash = 'reglages';
@@ -23,7 +23,7 @@ const ACTIONS = {
     dossier: () => ({ label: t('dl.act.changeFolder'), run: () => openSettings('s-telechargements') }),
 };
 
-/** Problème → bouton d'action, s'il y en a un. */
+/** Problem → action button, if there is one. */
 const PROBLEM_ACTION = {
     pairs_injoignables: 'reseau',
     port_ferme: 'reseau',
@@ -32,10 +32,10 @@ const PROBLEM_ACTION = {
 };
 
 /**
- * Vrai tant que le téléchargement cherche encore ses premières sources :
- * métadonnées du lien magnet pas encore reçues, ou aucun pair connecté et
- * rien de reçu. Un problème diagnostiqué (au bout de quelques minutes) prend
- * le relais avec son explication.
+ * True while the download is still looking for its first sources:
+ * magnet link metadata not yet received, or no connected peer and
+ * nothing received. A diagnosed problem (after a few minutes) takes
+ * over with its explanation.
  */
 export function isSearching(item) {
     if (item.problem) return false;
@@ -43,7 +43,7 @@ export function isSearching(item) {
     return item.state === 'actif' && !item.peers && !item.downloaded_bytes && item.availability !== 'web';
 }
 
-/** Encadré animé « Veuillez patienter » pendant la recherche des sources. */
+/** Animated "Please wait" box during the search for sources. */
 export function searchingBox(item) {
     if (!isSearching(item)) return null;
     const step = item.state === 'metadonnees' ? 'metadonnees' : item.peers_seen > 0 ? 'connexion' : 'pairs';
@@ -53,21 +53,21 @@ export function searchingBox(item) {
         el('div', { class: 'download-search__text' },
             el('strong', { text: t(`dl.search.${step}`, { n: item.peers_seen }) }),
             el('p', { text: t('dl.search.wait') }),
-            entraideLine(item)));
+            mutualAidLine(item)));
 }
 
 /**
- * Après quelques minutes sans personne, le service demande aux Veldra
- * connectés s'ils partagent ce fichier (`service/src/partageurs.rs`).
+ * After a few minutes with nobody, the service asks the connected
+ * Veldra whether they share this file (`service/src/sharers.rs`).
  */
-function entraideLine(item) {
+function mutualAidLine(item) {
     const e = item.entraide;
     if (!e || !e.demandes) return null;
     const key = e.partageurs > 0 ? 'dl.search.entraideOui' : 'dl.search.entraideNon';
-    return el('p', { class: 'download-search__entraide', text: t(key, { n: e.partageurs > 0 ? e.partageurs : e.demandes }) });
+    return el('p', { class: 'download-search__mutual-aid', text: t(key, { n: e.partageurs > 0 ? e.partageurs : e.demandes }) });
 }
 
-/** Pairs vus et connectés, et si des données vérifiées arrivent vraiment. */
+/** Peers seen and connected, and whether verified data is really arriving. */
 export function availabilityLine(item) {
     if (isSearching(item)) return null;
     if (!['actif', 'metadonnees'].includes(item.state) || item.availability === 'complet') return null;
@@ -76,7 +76,7 @@ export function availabilityLine(item) {
     return el('span', { class: `availability availability--${item.availability}`, text: parts.join(' · ') });
 }
 
-/** Encadré du problème : quoi, pourquoi, que faire. */
+/** Problem box: what, why, what to do. */
 export function problemBox(item, health) {
     if (!item.problem) return null;
     const code = item.problem;
@@ -94,7 +94,7 @@ export function problemBox(item, health) {
     return el('div', { class: `alert ${severe ? 'alert--danger' : 'alert--warning'} download__problem`, role: 'status' },
         el('strong', { text: t(`dl.problem.${code}.title`, vars) }),
         el('p', { text }),
-        code === 'aucun_pair' && entraideLine(item),
+        code === 'aucun_pair' && mutualAidLine(item),
         item.error && code !== 'espace_disque' && el('p', { class: 'download__detail', text: t('dl.detail', { error: item.error }) }),
         el('div', { class: 'row' },
             action && el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: action.run, text: action.label }),
@@ -103,7 +103,7 @@ export function problemBox(item, health) {
             })));
 }
 
-/** Bandeau en haut de la liste : port des torrents et place disque. */
+/** Banner at the top of the list: torrent port and disk space. */
 export function renderHealth(node, health) {
     const notes = [];
     if (health && !health.listening) {
@@ -124,7 +124,7 @@ function note(text, action) {
         el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: action.run, text: action.label }));
 }
 
-/** Complément du résumé : file d'attente. */
+/** Summary addition: queue. */
 export function queueSummary(health) {
     if (!health || (!health.queued && !health.waiting_disk)) return '';
     const parts = [];

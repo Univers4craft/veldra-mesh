@@ -1,14 +1,14 @@
-//! Documents : la presse (« Le Monde du 27.05.2026.pdf », « Auto.Plus.N.1935
-//! .3.Octobre.2025.pdf »). Le nom du titre de presse est retrouvé, puis
-//! cherché sur Wikidata : logo, éditeur et présentation du journal. L'année
-//! est celle du numéro (dans le nom), jamais celle de la fondation.
+//! Documents: the press ("Le Monde du 27.05.2026.pdf", "Auto.Plus.N.1935
+//! .3.Octobre.2025.pdf"). The name of the press title is recovered, then
+//! searched on Wikidata: logo, publisher and presentation of the newspaper. The year
+//! is that of the issue (in the name), never that of the founding.
 
 use super::wikidata::{self, Kind};
 use super::{Client, Info};
 
 const KIND: Kind = Kind {
     source: "wikidata",
-    // Périodique, journal, magazine, quotidien, hebdomadaire.
+    // Periodical, newspaper, magazine, daily, weekly.
     classes: &["Q1002697", "Q11032", "Q41298", "Q1110794", "Q1153191"],
     reject: &[],
     props: &[],
@@ -31,7 +31,7 @@ const KIND: Kind = Kind {
     min_similarity: 0.8,
 };
 
-/// Noms collés des fichiers (« lemonde120326.pdf »).
+/// Stuck names of files ("lemonde120326.pdf").
 const GLUED: &[(&str, &str)] = &[
     ("lemonde", "Le Monde"),
     ("lequipe", "L'Équipe"),
@@ -70,7 +70,7 @@ const MONTHS: &[&str] = &[
     "december",
 ];
 
-/// Mots où s'arrête le nom du journal.
+/// Words where the newspaper name stops.
 const STOP: &[&str] = &[
     "du",
     "n",
@@ -102,7 +102,7 @@ pub async fn lookup(client: &Client, raw: &str) -> anyhow::Result<Vec<Info>> {
     let Some(name) = publication(raw) else {
         return Ok(Vec::new());
     };
-    // « Le Journal du Dimanche » : le nom va parfois au-delà du « du ».
+    // "Le Journal du Dimanche": the name sometimes goes beyond the "du".
     let mut names = Vec::new();
     if let Some(longer) = before_date(raw).filter(|l| l.len() > name.len() && l.starts_with(&name))
     {
@@ -113,7 +113,7 @@ pub async fn lookup(client: &Client, raw: &str) -> anyhow::Result<Vec<Info>> {
     Ok(found.into_iter().collect())
 }
 
-/// L'année de fondation du journal ne vaut pas pour un numéro.
+/// The founding year of the newspaper does not apply to an issue.
 pub fn with_issue_year(mut infos: Vec<Info>, raw: &str) -> Vec<Info> {
     for info in &mut infos {
         info.year = issue_year(raw);
@@ -121,8 +121,8 @@ pub fn with_issue_year(mut infos: Vec<Info>, raw: &str) -> Vec<Info> {
     infos
 }
 
-/// Nom du journal, ou rien pour un lot (« Pack Journaux… ») ou un nom trop
-/// court pour être sûr.
+/// Name of the newspaper, or nothing for a batch ("Pack Journaux...") or a name too
+/// short to be sure.
 pub fn publication(raw: &str) -> Option<String> {
     let mut s = raw.replace("&amp;", "&").replace('’', "'");
     if let Some(rest) = s.trim_start().strip_prefix('[') {
@@ -145,14 +145,14 @@ pub fn publication(raw: &str) -> Option<String> {
     for word in spaced.split_whitespace() {
         let lower = word.to_lowercase();
         let digits = word.chars().any(|c| c.is_ascii_digit());
-        // « 60 Millions de Consommateurs » : un nombre en tête fait partie du nom.
+        // "60 Millions de Consommateurs": a leading number is part of the name.
         if !kept.is_empty()
             && (digits || STOP.contains(&lower.as_str()) || MONTHS.contains(&lower.as_str()))
         {
             break;
         }
         if kept.is_empty() && digits && word.chars().any(char::is_alphabetic) {
-            // « lemonde120326 », « lequipe_230922 ».
+            // "lemonde120326", "lequipe_230922".
             let head: String = word.chars().take_while(|c| !c.is_ascii_digit()).collect();
             let head = head.to_lowercase();
             return GLUED
@@ -170,7 +170,7 @@ pub fn publication(raw: &str) -> Option<String> {
     (name.chars().filter(|c| c.is_alphanumeric()).count() >= 3).then_some(name)
 }
 
-/// Le nom jusqu'au premier nombre (« Le Journal du Dimanche - 5 Avril »).
+/// The name up to the first number ("Le Journal du Dimanche - 5 Avril").
 fn before_date(raw: &str) -> Option<String> {
     let name = publication(raw)?;
     let lower = raw.to_lowercase().replace('’', "'");
@@ -180,8 +180,8 @@ fn before_date(raw: &str) -> Option<String> {
         .find(|c: char| c.is_ascii_digit() || matches!(c, '-' | '•' | '.' | '_' | '['))
         .unwrap_or(rest.len());
     let words: Vec<&str> = rest[..cut].split_whitespace().collect();
-    // Sans mois ni « du » en fin ; un jour de la semaine peut faire partie
-    // du nom (« Le Journal du Dimanche ») : Wikidata tranchera.
+    // Without month or "du" at the end; a weekday may be part
+    // of the name ("Le Journal du Dimanche"): Wikidata will decide.
     let mut words = words;
     while let Some(last) = words.last() {
         let l = last.to_lowercase();
@@ -197,7 +197,7 @@ fn before_date(raw: &str) -> Option<String> {
     (!longer.is_empty()).then_some(longer)
 }
 
-/// Année du numéro : « 2026 » dans « Le Monde du 27.05.2026 ».
+/// Year of the issue: "2026" in "Le Monde du 27.05.2026".
 fn issue_year(raw: &str) -> Option<u16> {
     raw.split(|c: char| !c.is_ascii_digit())
         .filter(|w| w.len() == 4)
@@ -210,7 +210,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nom_du_journal() {
+    fn log_name() {
         let cases = [
             ("L’equipe du Dimanche 26 Avril 2026.pdf", "L'equipe"),
             (

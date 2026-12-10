@@ -1,22 +1,22 @@
 /**
- * « Charger plus » : pendant le chargement, le bouton laisse la place à un
- * panneau animé qui dit l'étape en cours. Les quatre premières étapes sont
- * celles de la recherche côté service (lues par `api.catalogueStep`, voir
- * `catalogue/etapes.rs`) ; la cinquième, les affiches, se compte ici.
- * Des cartes vides scintillent à la place des fiches qui arrivent.
+ * "Load more": during loading, the button gives way to an
+ * animated panel that tells the current step. The first four steps are
+ * those of the search on the service side (read by `api.catalogueStep`, see
+ * `catalogue/steps.rs`); the fifth, the posters, is counted here.
+ * Empty cards shimmer in place of the listings that are arriving.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
 import { el } from './ui.js';
 
-/** Lecture de l'étape en cours, toutes les… */
+/** Reading of the current step, every… */
 const POLL_MS = 300;
-/** Affiches : le panneau se ferme quand plus rien n'arrive depuis… */
+/** Posters: the panel closes when nothing has arrived for… */
 const IMAGES_IDLE_MS = 1500;
-/** …ou au plus tard après (les affiches loin de l'écran viendront au défilement). */
+/** …or after at most (posters far from the screen will come on scroll). */
 const IMAGES_MAX_MS = 8000;
 const SVG = 'http://www.w3.org/2000/svg';
-/** Nœuds du petit maillage, un par étape. */
+/** Nodes of the little mesh, one per step. */
 const NODES = [[22, 6], [38, 16], [36, 34], [14, 38], [6, 20]];
 
 function stepLabels() {
@@ -60,8 +60,8 @@ function meshIcon() {
 export const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
 
 /**
- * `more` : le bouton « Charger plus » ; `grid` : la grille des cartes ;
- * `onCancel` : appelé quand on annule (la réponse sera ignorée).
+ * `more`: the "Load more" button; `grid`: the card grid;
+ * `onCancel`: called on cancel (the response will be ignored).
  */
 export function moreProgress({ more, grid, page, onCancel }) {
     const labels = stepLabels();
@@ -114,9 +114,9 @@ export function moreProgress({ more, grid, page, onCancel }) {
                     current.durations = a.durees_ms ?? current.durations;
                 }
             } catch {
-                /* service occupé : on garde l'étape affichée */
+                /* service busy: keep the displayed step */
             }
-            // La barre de l'étape en cours avance doucement, sans jamais finir.
+            // The bar of the current step moves forward gently, without ever finishing.
             current.fill = Math.min(90, current.fill + (90 - current.fill) * 0.15);
             draw();
             await new Promise((done) => setTimeout(done, POLL_MS));
@@ -150,7 +150,7 @@ export function moreProgress({ more, grid, page, onCancel }) {
 
     return {
         get active() { return Boolean(run); },
-        /** Début du chargement : renvoie le numéro de suivi à joindre à la recherche. */
+        /** Start of loading: returns the tracking number to attach to the search. */
         begin() {
             end();
             const current = { id: randomId(), step: 0, fill: 10, durations: [], started: Date.now(), images: { loaded: 0, total: 0 } };
@@ -164,11 +164,11 @@ export function moreProgress({ more, grid, page, onCancel }) {
             poll(current);
             return current.id;
         },
-        /** Les fiches sont arrivées : les cartes vides laissent leur place. */
+        /** The listings have arrived: the empty cards give way. */
         clearSkeletons,
         /**
-         * Dernière étape : les affiches des nouvelles cartes. Se termine quand
-         * elles sont là, quand plus rien n'arrive, ou au bout de `IMAGES_MAX_MS`.
+         * Last step: the posters of the new cards. Ends when
+         * they are there, when nothing arrives anymore, or after `IMAGES_MAX_MS`.
          */
         async images(cards) {
             const current = run;
@@ -177,10 +177,10 @@ export function moreProgress({ more, grid, page, onCancel }) {
                 const a = await api.catalogueStep(current.id);
                 if (Array.isArray(a?.durees_ms)) current.durations = a.durees_ms;
             } catch {
-                /* durées inconnues : seulement les étapes cochées */
+                /* unknown durations: only the checked steps */
             }
             if (run !== current) return;
-            const posters = cards.map((c) => c.querySelector('.poster[data-fiche-id]')).filter(Boolean);
+            const posters = cards.map((c) => c.querySelector('.poster[data-listing-id]')).filter(Boolean);
             const imagesStart = Date.now();
             current.step = 4;
             current.fill = 0;

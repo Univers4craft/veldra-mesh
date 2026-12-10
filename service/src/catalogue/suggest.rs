@@ -1,15 +1,15 @@
-//! « Vouliez-vous dire… ? » : quand une recherche ne trouve rien, le titre
-//! du catalogue le plus proche de ce qui a été tapé.
+//! "Did you mean...?": when a search finds nothing, the title
+//! of the catalogue closest to what was typed.
 //!
-//! Les titres sont comparés sous une forme simple : minuscules, sans
-//! accents, et chiffres lus comme des lettres dans un mot qui mélange les
-//! deux (« M3GAN » → « megan »). Chaque mot tapé doit ressembler à un mot du
-//! titre (quelques lettres de différence au plus).
+//! Titles are compared in a simple form: lowercase, without
+//! accents, and digits read as letters in a word that mixes
+//! both ("M3GAN" → "megan"). Each typed word must resemble a word of the
+//! title (a few letters of difference at most).
 
 use unicode_normalization::UnicodeNormalization;
 
-/// Forme comparable d'un texte : mots en minuscules, sans accents, et
-/// « 3 » lu « e » (etc.) dans les mots qui mêlent lettres et chiffres.
+/// Comparable form of a text: lowercase words, without accents, and
+/// "3" read as "e" (etc.) in words that mix letters and digits.
 pub fn plain(text: &str) -> String {
     let folded: String = text
         .nfd()
@@ -47,7 +47,7 @@ pub fn plain(text: &str) -> String {
         .join(" ")
 }
 
-/// Le titre le plus proche de la recherche, s'il est assez proche.
+/// The title closest to the search, if close enough.
 pub fn best<'a>(query: &str, titles: impl Iterator<Item = &'a str>) -> Option<String> {
     let wanted: Vec<String> = plain(query)
         .split(' ')
@@ -74,13 +74,13 @@ pub fn best<'a>(query: &str, titles: impl Iterator<Item = &'a str>) -> Option<St
     found.map(|(_, t)| t.to_owned())
 }
 
-/// Moyenne des ressemblances de chaque mot tapé avec le meilleur mot du
-/// titre ; `None` si un mot ne ressemble à rien.
+/// Average of the similarities of each typed word with the best word of the
+/// title; `None` if a word resembles nothing.
 fn score(wanted: &[String], words: &[String]) -> Option<f64> {
     let mut total = 0.0;
     let mut counted = 0;
-    // Un chiffre ou une lettre seule (« 2.0 ») ne départage rien : le
-    // titre du catalogue n'en a peut-être pas (« M3GAN » pour « M3GAN 2.0 »).
+    // A digit or a single letter ("2.0") does not discriminate: the
+    // catalogue title may not have it ("M3GAN" for "M3GAN 2.0").
     for w in wanted.iter().filter(|w| w.chars().count() > 1) {
         counted += 1;
         let best = words
@@ -95,8 +95,8 @@ fn score(wanted: &[String], words: &[String]) -> Option<f64> {
     (counted > 0).then(|| total / counted as f64)
 }
 
-/// Mots à trait d'union écrits d'un bloc (« Spider-Man » → « spiderman »),
-/// ajoutés au titre dans l'index : on les tape souvent ainsi.
+/// Hyphenated words written as one block ("Spider-Man" → "spiderman"),
+/// added to the title in the index: they are often typed that way.
 pub fn joined(title: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     for chunk in
@@ -113,7 +113,7 @@ pub fn joined(title: &str) -> String {
     out.join(" ")
 }
 
-/// 1.0 pour deux mots identiques ; un début de mot compte presque autant.
+/// 1.0 for two identical words; a word start counts almost as much.
 fn word_similarity(typed: &str, word: &str) -> f64 {
     if typed == word {
         return 1.0;
@@ -125,7 +125,7 @@ fn word_similarity(typed: &str, word: &str) -> f64 {
     1.0 - distance(typed, word) as f64 / longest
 }
 
-/// Distance de Levenshtein (lettres ajoutées, retirées ou changées).
+/// Levenshtein distance (letters added, removed or changed).
 fn distance(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
@@ -149,14 +149,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chiffres_lus_comme_des_lettres() {
+    fn digits_read_as_letters() {
         assert_eq!(plain("M3GAN 2.0"), "megan 2 0");
         assert_eq!(plain("Blade Runner 2049"), "blade runner 2049");
         assert_eq!(plain("Amélie"), "amelie");
     }
 
     #[test]
-    fn propose_le_titre_proche() {
+    fn suggests_the_close_title() {
         let titles = ["M3GAN 2.0", "Megalopolis", "Le Mans 66", "Amélie Poulain"];
         assert_eq!(
             best("Megane 2.0", titles.into_iter()).as_deref(),
@@ -167,7 +167,7 @@ mod tests {
             Some("Amélie Poulain")
         );
         assert_eq!(best("zzzz", titles.into_iter()), None);
-        // Le titre n'a pas le « 2.0 » tapé.
+        // The title does not have the typed "2.0".
         assert_eq!(
             best("megane 2.0", ["M3GAN", "Matrix"].into_iter()).as_deref(),
             Some("M3GAN")
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn mots_a_trait_d_union_d_un_bloc() {
+    fn hyphenated_words_in_one_block() {
         assert_eq!(joined("Spider-Man: No Way Home"), "spiderman");
         assert_eq!(
             joined("Spider-Man.Brand.New.Day.2026.WEB-DL.H265"),

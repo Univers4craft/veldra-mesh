@@ -1,7 +1,7 @@
-//! Client HTTP pour les adresses venues d'autres utilisateurs (sources
-//! proposées et les torrents qu'elles citent) : il n'appelle que des adresses
-//! publiques, vérifiées après la résolution DNS et à chaque redirection. Un
-//! nom de domaine qui pointe vers le réseau local est donc refusé lui aussi.
+//! HTTP client for addresses coming from other users (proposed
+//! sources and the torrents they cite): it only calls public
+//! addresses, verified after the DNS resolution and at each redirect. A
+//! domain name that points to the local network is therefore refused too.
 
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -12,7 +12,7 @@ use veldra_core::network::is_public_ip;
 
 const MAX_REDIRECTS: usize = 5;
 
-/// Résolveur qui écarte toute adresse non publique.
+/// Resolver that discards any non-public address.
 struct PublicOnly;
 
 impl Resolve for PublicOnly {
@@ -31,8 +31,8 @@ impl Resolve for PublicOnly {
     }
 }
 
-/// Une adresse IP écrite telle quelle ne passe pas par le résolveur : on la
-/// vérifie ici. Seuls http et https sont acceptés.
+/// An IP address written as is does not go through the resolver: we
+/// check it here. Only http and https are accepted.
 pub fn url_allowed(url: &reqwest::Url) -> bool {
     let scheme_ok = matches!(url.scheme(), "http" | "https");
     let host_ok = match url.host() {
@@ -66,10 +66,10 @@ pub fn client(timeout: Duration) -> reqwest::Result<reqwest::Client> {
         .build()
 }
 
-/// Client pour parler directement à un pair (adresse IP:port déjà vérifiée
-/// par l'appelant). Un pair n'a aucune raison de rediriger : une redirection
-/// pourrait viser le réseau local et contourner cette vérification, elle
-/// n'est donc jamais suivie.
+/// Client to talk directly to a peer (IP:port address already verified
+/// by the caller). A peer has no reason to redirect: a redirect
+/// could target the local network and bypass this check, so it
+/// is never followed.
 pub fn peer_client(
     timeout: Duration,
     connect_timeout: Duration,
@@ -86,7 +86,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses_ecrites_en_ip() {
+    fn addresses_written_as_ip() {
         let ok = |u: &str| url_allowed(&reqwest::Url::parse(u).unwrap());
         assert!(ok("https://example.org/flux.xml"));
         assert!(ok("https://8.8.8.8/x"));
@@ -97,12 +97,12 @@ mod tests {
     }
 
     #[test]
-    fn un_nom_qui_mene_au_reseau_local_est_refuse() {
+    fn name_leading_to_local_network_is_refused() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
-        // « localhost » se résout en 127.0.0.1 : refusé avant toute connexion.
+        // "localhost" resolves to 127.0.0.1: refused before any connection.
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let port = server.server_addr().to_ip().unwrap().port();
         let url = format!("http://localhost.:{port}/");
@@ -114,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn un_pair_ne_peut_pas_rediriger() {
+    fn peer_cannot_redirect() {
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let port = server.server_addr().to_ip().unwrap().port();
         std::thread::spawn(move || {

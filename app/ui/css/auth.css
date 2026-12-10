@@ -11,7 +11,7 @@
     animation: fade var(--duration-base) var(--easing);
 }
 
-/* Halos lumineux qui dérivent lentement derrière l'écran de connexion. */
+/* Glowing halos that drift slowly behind the login screen. */
 .auth::before,
 .auth::after {
     content: "";
@@ -38,24 +38,24 @@
     animation: drift-b 28s ease-in-out infinite alternate;
 }
 
-@keyframes drift-a {
+@keyframes drift-a 
     50% { transform: translate(18vw, 14vh) scale(1.1); }
     100% { transform: translate(8vw, 30vh) scale(0.95); }
-}
 
-@keyframes drift-b {
+
+@keyframes drift-b 
     50% { transform: translate(-16vw, -12vh) scale(1.08); }
     100% { transform: translate(-30vw, -4vh) scale(1); }
-}
 
-@media (prefers-reduced-motion: reduce) {
+
+@media (prefers-reduced-motion: reduce) 
     .auth::before,
     .auth::after { animation: none; }
-}
+
 [data-motion="off"] .auth::before,
 [data-motion="off"] .auth::after { animation: none; }
 
-/* Onglet à part « Région et langue », au-dessus de Connexion / Créer un compte. */
+/* Separate tab "Region and language", above Sign in / Create an account. */
 .region-tab {
     display: flex;
     align-items: center;
@@ -125,6 +125,6 @@
 
 .auth__panel { animation: rise var(--duration-base) var(--easing); }
 
-@media (max-width: 860px) {
+@media (max-width: 860px) 
     .auth { grid-template-columns: 1fr; gap: var(--space-8); }
-}
+

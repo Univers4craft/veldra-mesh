@@ -1,15 +1,15 @@
-//! Mes partages : chaque dossier choisi par l'utilisateur devient un torrent
-//! partagé par le moteur intégré, avec une fiche signée au catalogue (origine
-//! « moi »), transmise aux autres utilisateurs de Veldra Mesh.
+//! My shares: each folder chosen by the user becomes a torrent
+//! shared by the built-in engine, with a signed listing in the catalogue (origin
+//! "me"), passed on to the other Veldra Mesh users.
 //!
-//! Le calcul des empreintes lit tout le dossier ; son résultat est gardé dans
-//! `shares.json` pour ne pas tout relire à chaque démarrage.
+//! Computing the fingerprints reads the whole folder; its result is kept in
+//! `shares.json` so as not to re-read everything at each startup.
 //!
-//! Un dossier « bibliothèque » (des milliers de films, de séries…) n'est pas
-//! un seul torrent : chacun de ses sous-dossiers (ou fichiers) devient son
-//! propre partage, avec sa fiche, son affiche et sa catégorie. Le dossier est
-//! relu régulièrement : un nouvel élément est partagé, un élément supprimé
-//! est retiré. Les préparations passent quelques-unes à la fois.
+//! A "library" folder (thousands of movies, series…) is not
+//! a single torrent: each of its subfolders (or files) becomes its
+//! own share, with its listing, its poster and its category. The folder is
+//! re-read regularly: a new item is shared, a deleted item
+//! is removed. Preparations run a few at a time.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
 use veldra_core::sources::SharedFolder;
 use veldra_core::{paths, Identity};
 
@@ -28,25 +28,25 @@ use crate::tmdb::{Found, Info};
 use crate::torrent::Engine;
 
 pub const ORIGIN: &str = "moi";
-/// Code d'erreur d'un .torrent privé refusé.
+/// Error code of a refused private .torrent.
 const PRIVATE: &str = "prive";
-/// Éléments partagés au plus par bibliothèque.
+/// Items shared at most per library.
 pub const MAX_LIBRARY_ITEMS: usize = 5_000;
-/// Préparations (lecture complète des fichiers) menées en même temps.
+/// Preparations (full reading of the files) run at the same time.
 const PARALLEL_PREPARE: usize = 2;
-/// Lectures des détails techniques menées en même temps.
+/// Reads of the technical details run at the same time.
 const PARALLEL_DESCRIBE: usize = 4;
-/// Relecture des bibliothèques (nouveaux ou anciens éléments).
+/// Re-reading of the libraries (new or old items).
 const RESCAN: Duration = Duration::from_secs(10 * 60);
-/// Fichiers d'accompagnement ignorés à la racine d'une bibliothèque.
+/// Accompanying files ignored at the root of a library.
 const SIDECARS: [&str; 12] = [
     "torrent", "nfo", "txt", "jpg", "jpeg", "png", "sfv", "url", "ini", "db", "part", "!qb",
 ];
 
-/// Avancement d'une bibliothèque, pour Mes partages.
+/// Progress of a library, for My shares.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LibraryItems {
-    /// Éléments trouvés dans le dossier.
+    /// Items found in the folder.
     pub total: usize,
     pub shared: usize,
     pub preparing: usize,
@@ -56,44 +56,44 @@ pub struct LibraryItems {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ShareState {
     pub path: PathBuf,
-    /// « preparation », « partage » ou « erreur ».
+    /// "preparation", "partage" or "erreur".
     pub status: String,
     pub info_hash: String,
     pub magnet: String,
     pub total_bytes: u64,
-    /// Octets déjà lus pendant la préparation (barre de progression).
+    /// Bytes already read during the preparation (progress bar).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub done_bytes: u64,
     pub error: Option<String>,
-    /// Erreur connue, traduite par l'interface : « prive » pour un .torrent
-    /// marqué privé (refusé).
+    /// Known error, translated by the interface: "prive" for a .torrent
+    /// marked private (refused).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_code: Option<String>,
-    /// Fiche telle que publiée : un changement la fait republier.
+    /// Listing as published: a change makes it republish.
     #[serde(default)]
     published: Option<SharedFolder>,
-    /// Infos trouvées sur TMDB (affiche, résumé…), ajoutées à la fiche.
+    /// Info found on TMDB (poster, summary…), added to the listing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     info: Option<Info>,
-    /// Vrai une fois la recherche TMDB faite, trouvée ou non.
+    /// True once the TMDB search is done, found or not.
     #[serde(default)]
     info_tried: bool,
-    /// Détails techniques (qualité, audio, langues…) ajoutés à la fiche.
+    /// Technical details (quality, audio, languages…) added to the listing.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     media: BTreeMap<String, String>,
-    /// Vrai une fois les détails techniques lus.
+    /// True once the technical details have been read.
     #[serde(default)]
     media_tried: bool,
-    /// Vrai une fois le .nfo cherché (il va dans `media`, voir `crate::nfo`).
+    /// True once the .nfo has been searched (it goes into `media`, see `crate::nfo`).
     #[serde(default)]
     nfo_tried: bool,
-    /// Un autre utilisateur attend ce fichier (voir `wants`).
+    /// Another user is waiting for this file (see `wants`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wanted: bool,
-    /// Élément d'une bibliothèque : le dossier bibliothèque.
+    /// Item of a library: the library folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<PathBuf>,
-    /// Bibliothèque elle-même (jamais enregistré) : ses éléments.
+    /// The library itself (never saved): its items.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<LibraryItems>,
 }
@@ -105,13 +105,13 @@ pub struct Shares {
     key: Arc<Identity>,
     rt: tokio::runtime::Handle,
     state: Arc<Mutex<BTreeMap<PathBuf, ShareState>>>,
-    /// Avancement des préparations en cours, par dossier.
+    /// Progress of the preparations under way, per folder.
     progress: Arc<Mutex<BTreeMap<PathBuf, Arc<Progress>>>>,
-    /// Réveille la recherche d'infos (TMDB) quand un partage est prêt.
+    /// Wakes the info search (TMDB) when a share is ready.
     wake: Arc<tokio::sync::Notify>,
-    /// Empreintes des partages que quelqu'un attend.
+    /// Fingerprints of the shares that someone is waiting for.
     wanted: Arc<Mutex<HashSet<String>>>,
-    /// Liste des réglages, gardée pour relire les bibliothèques.
+    /// List of the settings, kept to re-read the libraries.
     config: Arc<Mutex<Vec<SharedFolder>>>,
     prepare_slots: Arc<tokio::sync::Semaphore>,
     describe_slots: Arc<tokio::sync::Semaphore>,
@@ -129,8 +129,8 @@ impl Shares {
             .ok()
             .and_then(|raw| serde_json::from_slice(&raw).ok())
             .unwrap_or_default();
-        // Une préparation interrompue (arrêt du PC) ou ratée sera refaite ;
-        // la fiche qu'elle remplaçait est retirée en attendant.
+        // An interrupted preparation (PC shutdown) or failed one will be redone;
+        // the listing it replaced is removed in the meantime.
         let (state, unfinished): (Vec<ShareState>, Vec<ShareState>) =
             saved.into_iter().partition(|s| s.status == "partage");
         if let Ok(cat) = catalogue.lock() {
@@ -156,7 +156,7 @@ impl Shares {
             prepare_slots: Arc::new(tokio::sync::Semaphore::new(PARALLEL_PREPARE)),
             describe_slots: Arc::new(tokio::sync::Semaphore::new(PARALLEL_DESCRIBE)),
         };
-        // Partages d'une version précédente, sans détails techniques.
+        // Shares of a previous version, without technical details.
         let missing: Vec<(PathBuf, Option<PathBuf>)> = this
             .state
             .lock()
@@ -175,7 +175,7 @@ impl Shares {
         for (path, torrent) in missing {
             this.describe(path, torrent);
         }
-        // Partages d'une version sans NFO : seulement le .nfo, sans tout relire.
+        // Shares of a version without NFO: only the .nfo, without re-reading everything.
         let without_nfo: Vec<PathBuf> = this
             .state
             .lock()
@@ -192,7 +192,7 @@ impl Shares {
         let rescan = this.clone();
         this.rt.spawn(async move {
             loop {
-                crate::veille::pause(RESCAN).await;
+                crate::disk_sleep::pause(RESCAN).await;
                 let config = rescan.config.lock().map(|c| c.clone()).unwrap_or_default();
                 if !config.iter().any(|s| s.library) {
                     continue;
@@ -204,8 +204,8 @@ impl Shares {
         this
     }
 
-    /// Lit les détails techniques du partage en arrière-plan, puis republie
-    /// sa fiche.
+    /// Reads the technical details of the share in the background, then republishes
+    /// its listing.
     fn describe(&self, path: PathBuf, torrent: Option<PathBuf>) {
         let this = self.clone();
         self.rt.spawn(async move {
@@ -239,7 +239,7 @@ impl Shares {
         });
     }
 
-    /// Cherche le .nfo de partages déjà décrits, puis republie leur fiche.
+    /// Searches the .nfo of already described shares, then republishes their listing.
     fn read_nfos(&self, paths: Vec<PathBuf>) {
         let this = self.clone();
         self.rt.spawn(async move {
@@ -300,25 +300,25 @@ impl Shares {
         list
     }
 
-    /// Note les partages qu'un autre utilisateur attend.
+    /// Records the shares that another user is waiting for.
     pub fn set_wanted(&self, hashes: HashSet<String>) {
         *self.wanted.lock().unwrap_or_else(|e| e.into_inner()) = hashes;
     }
 
-    /// Aligne les torrents et les fiches sur la liste des réglages.
+    /// Aligns the torrents and listings with the settings list.
     pub fn sync(&self, wanted: &[SharedFolder]) {
         self.align(wanted, true);
     }
 
-    /// Aligne sur `wanted`, bibliothèques dépliées en leurs éléments.
-    /// `retry` : refait aussi les préparations en erreur (pas à chaque
-    /// relecture, pour ne pas relire en boucle un élément illisible).
+    /// Aligns with `wanted`, libraries unfolded into their items.
+    /// `retry`: also redoes the preparations in error (not at each
+    /// re-read, so as not to loop on an unreadable item).
     fn align(&self, wanted: &[SharedFolder], retry: bool) {
         if let Ok(mut config) = self.config.lock() {
             *config = wanted.to_vec();
         }
-        // Lecture des dossiers avant de verrouiller l'état : un disque
-        // réseau peut être lent.
+        // Reading the folders before locking the state: a network
+        // disk can be slow.
         let listed: Vec<(PathBuf, Option<Vec<PathBuf>>)> = wanted
             .iter()
             .filter(|w| w.library)
@@ -338,8 +338,8 @@ impl Shares {
             }
         }
         for share in wanted {
-            // .torrent privé (choisi avant que Veldra Mesh les refuse) : le
-            // partage public qui en venait est retiré.
+            // Private .torrent (chosen before Veldra Mesh refused them): the
+            // public share that came from it is removed.
             if share
                 .torrent
                 .as_deref()
@@ -370,7 +370,7 @@ impl Shares {
                     if s.status == "partage"
                         && self.engine.has(&s.info_hash)
                         && s.published.as_ref() == Some(share) => {}
-                // Autre .torrent choisi : on repart de zéro avec celui-là.
+                // Other .torrent chosen: we start from zero with that one.
                 Some(s)
                     if s.published
                         .as_ref()
@@ -392,8 +392,8 @@ impl Shares {
                 }
                 Some(s) if s.status == "partage" && self.engine.has(&s.info_hash) => {
                     let mut s = s.clone();
-                    // Autre titre, catégorie ou œuvre choisie : les infos TMDB
-                    // trouvées avant ne valent plus, on les recherche.
+                    // Other title, category or work chosen: the TMDB info
+                    // found before no longer holds, we search for it again.
                     if s.published
                         .as_ref()
                         .is_some_and(|p| needs_new_info(p, share))
@@ -406,8 +406,8 @@ impl Shares {
                     state.insert(share.path.clone(), s);
                 }
                 _ => {
-                    // L'empreinte d'avant reste notée : si la préparation
-                    // échoue, retirer le partage retire encore sa fiche.
+                    // The previous fingerprint stays recorded: if the preparation
+                    // fails, removing the share still removes its listing.
                     let previous = state
                         .get(&share.path)
                         .map(|s| s.info_hash.clone())
@@ -431,8 +431,8 @@ impl Shares {
         save(&state);
     }
 
-    /// Crée le torrent en arrière-plan, puis publie la fiche. `replaces` :
-    /// torrent précédent du dossier, retiré avant.
+    /// Creates the torrent in the background, then publishes the listing. `replaces`:
+    /// previous torrent of the folder, removed before.
     fn prepare(&self, share: SharedFolder, replaces: Option<String>) {
         let this = self.clone();
         let progress = Arc::new(Progress::default());
@@ -441,9 +441,9 @@ impl Shares {
             .unwrap_or_else(|e| e.into_inner())
             .insert(share.path.clone(), progress.clone());
         self.rt.spawn(async move {
-            // Une bibliothèque de mille films ne lance pas mille lectures.
+            // A library of a thousand movies does not start a thousand reads.
             let _slot = this.prepare_slots.clone().acquire_owned().await;
-            // Retiré pendant l'attente : rien à préparer.
+            // Removed while waiting: nothing to prepare.
             if !this
                 .state
                 .lock()
@@ -468,22 +468,22 @@ impl Shares {
                 .unwrap_or_else(|e| e.into_inner())
                 .remove(&share.path);
             let orphan = this.finish(&share, result);
-            // Retiré pendant la préparation : on n'en garde rien.
+            // Removed during the preparation: we keep nothing of it.
             if let Some(hash) = orphan {
                 this.engine.unseed(&hash).await;
             }
         });
     }
 
-    /// Range le résultat de la préparation. Renvoie l'empreinte à retirer si
-    /// le partage a été supprimé entre-temps.
+    /// Stores the result of the preparation. Returns the fingerprint to remove if
+    /// the share was deleted in the meantime.
     fn finish(
         &self,
         share: &SharedFolder,
         result: anyhow::Result<crate::torrent::Seeded>,
     ) -> Option<String> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        // Empreinte d'avant, si aucun autre partage ne la porte.
+        // Previous fingerprint, if no other share carries it.
         let previous = state
             .get(&share.path)
             .map(|s| s.info_hash.clone())
@@ -502,10 +502,10 @@ impl Shares {
                     if let Ok(cat) = self.catalogue.lock() {
                         let _ = cat.remove_source(&self.source_key(&entry.info_hash));
                     }
-                    // L'ancien torrent quitte aussi le moteur : resté dans sa
-                    // session sans être un partage, il serait rechargé au
-                    // prochain démarrage avec le stockage normal, qui recrée
-                    // ou réécrit les fichiers du dossier partagé.
+                    // The old torrent also leaves the engine: left in its
+                    // session without being a share, it would be reloaded at the
+                    // next startup with normal storage, which recreates
+                    // or rewrites the files of the shared folder.
                     if let Some(old) = previous {
                         let engine = self.engine.clone();
                         self.rt.spawn(async move { engine.unseed(&old).await });
@@ -526,7 +526,7 @@ impl Shares {
                 self.describe(share.path.clone(), share.torrent.clone());
             }
             Err(e) => {
-                // Un partage en erreur n'est plus annoncé au catalogue.
+                // A share in error is no longer announced to the catalogue.
                 if !entry.info_hash.is_empty() {
                     if let Ok(cat) = self.catalogue.lock() {
                         let _ = cat.remove_source(&self.source_key(&entry.info_hash));
@@ -543,7 +543,7 @@ impl Shares {
         None
     }
 
-    /// Partages prêts dont les infos n'ont pas encore été cherchées.
+    /// Ready shares whose info has not yet been searched.
     pub fn needing_info(&self) -> Vec<(SharedFolder, ShareState)> {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state
@@ -553,7 +553,7 @@ impl Shares {
             .collect()
     }
 
-    /// Range le résultat de la recherche d'infos et republie la fiche.
+    /// Stores the result of the info search and republishes the listing.
     pub fn set_info(&self, path: &Path, found: Option<Found>) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let Some(entry) = state.get_mut(path) else {
@@ -576,7 +576,7 @@ impl Shares {
             return;
         };
         let _ = cat.remove_source(&self.source_key(&state.info_hash));
-        let body = fiche_body(share, state, &self.key.public_key_hex());
+        let body = listing_body(share, state, &self.key.public_key_hex());
         match body
             .sign(&self.key)
             .map_err(|e| e.to_string())
@@ -584,7 +584,7 @@ impl Shares {
         {
             Ok(()) => {
                 state.published = Some(share.clone());
-                crate::arrivals::new_fiche();
+                crate::arrivals::new_listing();
             }
             Err(e) => state.error = Some(e),
         }
@@ -606,40 +606,40 @@ impl Shares {
     }
 }
 
-/// Source de la fiche publiée pour le partage `hash`.
+/// Source of the listing published for share `hash`.
 fn source_key(key: &Identity, hash: &str) -> String {
     format!("{}:partage:{hash}", key.public_key_hex())
 }
 
-fn fiche_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> FicheBody {
+fn listing_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> ListingBody {
     let mut body = base_body(share, state, publisher);
     if let Some(info) = &state.info {
         crate::enrich::apply(&mut body, &info.found());
     }
-    // Les infos TMDB passent avant le NFO s'il faut faire de la place.
+    // TMDB info comes before the NFO if room must be made.
     crate::nfo::fit(&mut body.details);
     body
 }
 
-fn base_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> FicheBody {
+fn base_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> ListingBody {
     let title = if share.title.is_empty() {
         folder_name(&share.path)
     } else {
         share.title.clone()
     };
-    let category = Category::parse(&share.category).unwrap_or(Category::Autre);
+    let category = Category::parse(&share.category).unwrap_or(Category::Other);
     let mut external_ids = BTreeMap::from([("partage".to_owned(), state.info_hash.clone())]);
-    // Œuvre choisie à la main : la fiche y est reliée tout de suite, même
-    // sans clé TMDB (la demande correspondante passe en « Disponible »).
+    // Work chosen by hand: the listing is linked to it right away, even
+    // without a TMDB key (the matching request turns "Available").
     if let Some((kind, id)) = veldra_core::sources::parse_tmdb_work(&share.tmdb) {
         if matches!(
             (kind, category),
-            ("movie", Category::Film) | ("tv", Category::Serie)
+            ("movie", Category::Film) | ("tv", Category::Series)
         ) {
             external_ids.insert("tmdb".to_owned(), id.to_string());
         }
     }
-    FicheBody {
+    ListingBody {
         version: FORMAT_VERSION,
         category,
         title,
@@ -662,9 +662,9 @@ fn base_body(share: &SharedFolder, state: &ShareState, publisher: &str) -> Fiche
     }
 }
 
-/// Déplie les bibliothèques de `wanted` en leurs éléments (lus dans
-/// `listed`). Un partage choisi à part l'emporte sur l'élément du même
-/// chemin. Renvoie aussi, pour chaque élément, sa bibliothèque.
+/// Unfolds the libraries of `wanted` into their items (read from
+/// `listed`). A share chosen separately wins over the item of the same
+/// path. Also returns, for each item, its library.
 fn expand(
     wanted: &[SharedFolder],
     listed: &[(PathBuf, Option<Vec<PathBuf>>)],
@@ -679,8 +679,8 @@ fn expand(
             .find(|(p, _)| p == &lib.path)
             .and_then(|(_, items)| items.clone());
         let items = match items {
-            // Éléments choisis à la main : seuls ceux-là, même rangés dans
-            // des sous-dossiers.
+            // Items chosen by hand: only those, even when stored in
+            // subfolders.
             Some(_) if !lib.items.is_empty() => lib
                 .items
                 .iter()
@@ -688,8 +688,8 @@ fn expand(
                 .filter(|p| p.exists())
                 .collect(),
             Some(items) => items,
-            // Dossier injoignable (disque débranché, partage réseau coupé) :
-            // ses éléments déjà connus restent, rien n'est retiré.
+            // Unreachable folder (disk unplugged, network share cut): its already
+            // known items stay, nothing is removed.
             None => state
                 .values()
                 .filter(|s| s.library.as_ref() == Some(&lib.path))
@@ -697,7 +697,7 @@ fn expand(
                 .collect(),
         };
         for path in items {
-            // Chacun avec son type et son .torrent.
+            // Each with its type and its .torrent.
             let picked = lib
                 .items
                 .iter()
@@ -722,9 +722,9 @@ fn expand(
     (out, parents)
 }
 
-/// Éléments d'une bibliothèque : ses sous-dossiers et ses fichiers, sans
-/// les fichiers cachés ni ceux d'accompagnement (.nfo, .torrent, images…).
-/// `None` si le dossier est illisible.
+/// Items of a library: its subfolders and its files, without
+/// hidden files or accompanying ones (.nfo, .torrent, images…).
+/// `None` if the folder is unreadable.
 pub fn library_items(path: &Path) -> Option<Vec<PathBuf>> {
     let mut items: Vec<PathBuf> = std::fs::read_dir(path)
         .ok()?
@@ -754,7 +754,7 @@ pub fn library_items(path: &Path) -> Option<Vec<PathBuf>> {
     Some(items)
 }
 
-/// État d'ensemble d'une bibliothèque, d'après ses éléments.
+/// Overall state of a library, from its items.
 fn library_summary(path: &Path, list: &[ShareState]) -> ShareState {
     let children: Vec<&ShareState> = list
         .iter()
@@ -787,7 +787,7 @@ fn library_summary(path: &Path, list: &[ShareState]) -> ShareState {
     }
 }
 
-/// Ce qui sert à trouver l'œuvre TMDB d'un partage a changé.
+/// What is used to find the TMDB work of a share has changed.
 fn needs_new_info(before: &SharedFolder, after: &SharedFolder) -> bool {
     before.title != after.title || before.category != after.category || before.tmdb != after.tmdb
 }
@@ -802,8 +802,8 @@ fn is_zero(n: &u64) -> bool {
     *n == 0
 }
 
-/// Torrents des partages enregistrés (empreinte, dossier de sortie du
-/// moteur), à connaître avant que le moteur ne les recharge.
+/// Torrents of the registered shares (fingerprint, engine output
+/// folder), to be known before the engine reloads them.
 pub fn saved_torrents() -> Vec<(String, PathBuf)> {
     let saved: Vec<ShareState> = std::fs::read(state_file())
         .ok()
@@ -828,7 +828,7 @@ fn save(state: &BTreeMap<PathBuf, ShareState>) {
     let list: Vec<&ShareState> = state.values().collect();
     if let Ok(json) = serde_json::to_vec_pretty(&list) {
         if let Err(e) = std::fs::write(state_file(), json) {
-            eprintln!("partages : enregistrement impossible ({e})");
+            eprintln!("shares: saving failed ({e})");
         }
     }
 }
@@ -838,7 +838,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fiche_d_un_partage() {
+    fn share_listing() {
         let share = SharedFolder {
             path: "/home/alice/Vidéos/Mon film".into(),
             category: "film".into(),
@@ -857,27 +857,27 @@ mod tests {
             ..Default::default()
         };
         let id = Identity::generate();
-        let body = fiche_body(&share, &state, &id.public_key_hex());
+        let body = listing_body(&share, &state, &id.public_key_hex());
         assert_eq!(body.title, "Mon film");
         assert_eq!(body.publisher_name, "alice");
         assert!(!body.external_ids.contains_key("tmdb"));
         assert!(body.sign(&id).is_ok());
 
-        // Avec un long NFO : découpé dans les détails, la fiche reste valide.
+        // With a long NFO: split into the details, the listing stays valid.
         let mut with_nfo = state.clone();
         crate::nfo::add_to(&mut with_nfo.media, &"██ NFO ██\n".repeat(900));
-        let body = fiche_body(&share, &with_nfo, &id.public_key_hex());
+        let body = listing_body(&share, &with_nfo, &id.public_key_hex());
         assert!(crate::nfo::from_details(&body.details)
             .unwrap()
             .starts_with("██ NFO ██"));
         assert!(body.sign(&id).is_ok());
 
-        // Partage choisi pour répondre à une demande : relié à son œuvre.
+        // Share chosen to answer a request: linked to its work.
         let linked = SharedFolder {
             tmdb: "movie:603".into(),
             ..share.clone()
         };
-        let body = fiche_body(&linked, &state, &id.public_key_hex());
+        let body = listing_body(&linked, &state, &id.public_key_hex());
         assert_eq!(
             body.external_ids.get("tmdb").map(String::as_str),
             Some("603")
@@ -886,7 +886,7 @@ mod tests {
             tmdb: "tv:1399".into(),
             ..share.clone()
         };
-        assert!(!fiche_body(&wrong, &state, &id.public_key_hex())
+        assert!(!listing_body(&wrong, &state, &id.public_key_hex())
             .external_ids
             .contains_key("tmdb"));
         assert!(needs_new_info(&share, &linked));
@@ -914,7 +914,7 @@ mod tests {
     }
 
     #[test]
-    fn une_bibliotheque_donne_un_partage_par_element() {
+    fn library_gives_one_share_per_item() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("Film A (2001)")).unwrap();
         std::fs::create_dir(dir.path().join("Film B (2002)")).unwrap();
@@ -934,8 +934,8 @@ mod tests {
         let listed = vec![(dir.path().to_owned(), Some(items))];
         let (out, parents) = expand(&wanted, &listed, &BTreeMap::new());
         assert_eq!(out.len(), 3);
-        // Le partage choisi à part garde son titre et n'appartient à aucune
-        // bibliothèque.
+        // The share chosen separately keeps its title and belongs to no
+        // library.
         assert_eq!(out[0].title, "Mon titre");
         assert!(!parents.contains_key(&out[0].path));
         assert!(out.iter().all(|s| !s.library && s.pseudo == "alice"));
@@ -943,7 +943,7 @@ mod tests {
     }
 
     #[test]
-    fn une_bibliotheque_choisie_ne_partage_que_sa_selection() {
+    fn chosen_library_only_shares_its_selection() {
         let dir = tempfile::tempdir().unwrap();
         for name in ["Dune", "Séries/Fallout S02", "Hades II"] {
             std::fs::create_dir_all(dir.path().join(name)).unwrap();
@@ -974,7 +974,7 @@ mod tests {
     }
 
     #[test]
-    fn une_bibliotheque_injoignable_garde_ses_elements() {
+    fn unreachable_library_keeps_its_items() {
         let known = ShareState {
             path: "/disque/Films/Film A".into(),
             status: "partage".into(),
@@ -989,7 +989,7 @@ mod tests {
     }
 
     #[test]
-    fn resume_d_une_bibliotheque() {
+    fn summarizes_library() {
         let child = |name: &str, status: &str, bytes: u64| ShareState {
             path: PathBuf::from("/Films").join(name),
             status: status.into(),

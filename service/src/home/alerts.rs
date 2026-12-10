@@ -1,36 +1,36 @@
-//! Alertes par mot-clé (onglet « Alertes » de Demandes) : prévenir dès
-//! qu'une fiche dont le titre contient ces mots arrive dans le catalogue de
-//! ce PC, pour n'importe quelle catégorie (jeu, livre, logiciel…), avec en
-//! option une catégorie, une qualité et un niveau de confiance dans le
-//! partageur. Contrairement à une Demande, rien ne part sur le réseau :
-//! tout reste dans `alertes.json`.
+//! Keyword alerts ("Alerts" tab of Requests): notify as soon as
+//! a listing whose title contains these words arrives in the catalogue of
+//! this PC, for any category (game, book, software…), with optionally
+//! a category, a quality and a level of trust in the
+//! sharer. Unlike a Request, nothing goes out on the network:
+//! everything stays in `alertes.json`.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use veldra_core::fiche::Category;
 use veldra_core::fsutil;
+use veldra_core::listing::Category;
 
 use crate::catalogue::alerts::AlertHit;
 use crate::catalogue::Catalogue;
 
-/// Alertes au plus.
+/// Alerts at most.
 pub const MAX: usize = 50;
-/// Fiches lues au plus par alerte et par tour.
+/// Listings read at most per alert and per round.
 const SCAN: u32 = 60;
 const QUALITIES: [&str; 4] = ["2160p", "1080p", "720p", "sd"];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Alert {
     pub id: u32,
-    /// Mots tels que saisis (tous doivent être dans le titre).
+    /// Words as typed (all must be in the title).
     pub words: String,
     #[serde(default)]
     pub category: Option<String>,
     #[serde(default)]
     pub quality: Option<String>,
-    /// « tous », « sans_douteux » ou « fiables ».
+    /// "tous", "sans_douteux" or "fiables".
     #[serde(default = "everyone")]
     pub publishers: String,
     pub at: u64,
@@ -38,7 +38,7 @@ pub struct Alert {
     pub seen_at: u64,
     #[serde(default)]
     pub notified_at: u64,
-    /// Arrivée de la dernière fiche trouvée.
+    /// Arrival of the last listing found.
     #[serde(default)]
     pub last_hit: Option<u64>,
 }
@@ -47,7 +47,7 @@ fn everyone() -> String {
     "tous".into()
 }
 
-/// Ce que l'interface envoie pour créer ou modifier une alerte.
+/// What the interface sends to create or edit an alert.
 #[derive(Debug, Deserialize)]
 pub struct AlertInput {
     pub words: String,
@@ -63,7 +63,7 @@ pub struct AlertInput {
 pub struct AlertView {
     #[serde(flatten)]
     pub alert: Alert,
-    /// Fiches arrivées depuis la dernière visite (99 au plus).
+    /// Listings arrived since the last visit (99 at most).
     pub fresh: u32,
 }
 
@@ -72,7 +72,7 @@ pub struct Alerts {
     file: Option<PathBuf>,
 }
 
-/// Mots à chercher : 1 à 8 mots d'au moins 2 caractères.
+/// Words to search: 1 to 8 words of at least 2 characters.
 fn words_of(text: &str) -> Vec<String> {
     text.split_whitespace()
         .map(|w| w.trim_matches(|c: char| "«»\"'".contains(c)).to_lowercase())
@@ -142,14 +142,14 @@ impl Alerts {
         match serde_json::to_vec(list) {
             Ok(json) => {
                 if let Err(e) = fsutil::write_private(file, &json) {
-                    eprintln!("alertes non enregistrées : {e}");
+                    eprintln!("alerts not saved: {e}");
                 }
             }
-            Err(e) => eprintln!("alertes non enregistrées : {e}"),
+            Err(e) => eprintln!("alerts not saved: {e}"),
         }
     }
 
-    /// Nouvelle alerte : seules les fiches arrivées ensuite comptent.
+    /// New alert: only listings arriving afterwards count.
     pub fn add(&self, input: AlertInput, now: u64) -> Result<Alert, String> {
         let input = clean(input)?;
         let mut list = self.lock();
@@ -242,8 +242,8 @@ impl Alerts {
             .collect()
     }
 
-    /// Tour de l'accueil : pour chaque alerte qui a trouvé du nouveau depuis
-    /// la dernière notification, (mots, nombre, fiche la plus récente).
+    /// Home round: for each alert that found something new since
+    /// the last notification, (words, count, most recent listing).
     pub fn check(&self, cat: &Catalogue, now: u64) -> Vec<(String, u32, String)> {
         let mut list = self.lock();
         let mut found = Vec::new();
@@ -275,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_les_valeurs_inconnues() {
+    fn refuses_unknown_values() {
         let alerts = Alerts::in_memory();
         assert!(alerts.add(input("a"), 0).is_err());
         let mut bad = input("dune");
@@ -291,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn previent_une_fois_par_arrivee() {
+    fn notifies_once_per_arrival() {
         let cat = Catalogue::in_memory().unwrap();
         let alerts = Alerts::in_memory();
         let a = alerts.add(input("dune"), 100).unwrap();

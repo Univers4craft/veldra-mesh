@@ -1,9 +1,9 @@
-//! Règles des pseudos : validation de la forme et normalisation.
+//! Username rules: validation of the form and normalization.
 //!
-//! La forme normalisée sert à détecter les pseudos « sosies » (« Al1ce »,
-//! « alice », « ALICE », « аlice » avec un а cyrillique) : deux pseudos de
-//! même forme normalisée sont considérés comme identiques. C'est cette forme
-//! qui sera réservée dans le DHT.
+//! The normalized form is used to detect "lookalike" usernames ("Al1ce",
+//! "alice", "ALICE", "аlice" with a Cyrillic а): two usernames with the
+//! same normalized form are considered identical. This is the form
+//! that will be reserved in the DHT.
 
 use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
@@ -25,7 +25,7 @@ pub enum PseudoError {
     NoLetter,
 }
 
-/// Vérifie qu'un pseudo respecte les règles d'affichage.
+/// Checks that a username respects the display rules.
 pub fn validate(pseudo: &str) -> Result<(), PseudoError> {
     let count = pseudo.chars().count();
     if !(MIN_LEN..=MAX_LEN).contains(&count) {
@@ -47,8 +47,8 @@ pub fn validate(pseudo: &str) -> Result<(), PseudoError> {
     Ok(())
 }
 
-/// Forme de comparaison : minuscules, sans accents, sans séparateurs, sosies
-/// ramenés à une seule lettre.
+/// Comparison form: lowercase, without accents, without separators, lookalikes
+/// reduced to a single letter.
 pub fn normalize(pseudo: &str) -> String {
     pseudo
         .nfkd()
@@ -59,7 +59,7 @@ pub fn normalize(pseudo: &str) -> String {
         .collect()
 }
 
-/// Ramène les caractères qui se ressemblent à l'écran à un représentant.
+/// Maps characters that look alike on screen to one representative.
 fn fold_lookalike(c: char) -> char {
     match c {
         '0' | 'о' | 'ο' => 'o',
@@ -88,14 +88,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accepte_les_pseudos_valides() {
+    fn accepts_valid_pseudos() {
         for p in ["alice", "Al_ice", "élodie.42", "a-b"] {
             assert_eq!(validate(p), Ok(()), "{p}");
         }
     }
 
     #[test]
-    fn refuse_les_pseudos_invalides() {
+    fn refuses_invalid_pseudos() {
         assert_eq!(validate("ab"), Err(PseudoError::Length));
         assert_eq!(validate(&"a".repeat(25)), Err(PseudoError::Length));
         assert_eq!(validate("dam ien"), Err(PseudoError::Characters));
@@ -105,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn les_sosies_ont_la_meme_forme() {
+    fn lookalikes_have_the_same_form() {
         let base = normalize("alice");
         for p in ["Alice", "ALICE", "Al1ce", "al_ice", "Àlïce", "аlice"] {
             assert_eq!(normalize(p), base, "{p}");

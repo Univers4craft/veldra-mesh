@@ -1,5 +1,5 @@
-//! Santé détaillée d'un téléchargement, pour le panneau « Santé » :
-//! carte des morceaux, pairs par état, progression par fichier et verdict.
+//! Detailed health of a download, for the "Health" panel:
+//! piece map, peers by state, progress per file and verdict.
 
 use librqbit::api::TorrentIdOrHash;
 use serde::Serialize;
@@ -7,23 +7,23 @@ use serde::Serialize;
 use super::files::{self, FileEntry};
 use super::Engine;
 
-/// Cases de la carte des morceaux.
+/// Cells of the piece map.
 const MAP_CELLS: usize = 120;
 
 #[derive(Debug, Default, Serialize)]
 pub struct Peers {
-    /// Annoncés (DHT, trackers, autres pairs), joignables ou non.
+    /// Announced (DHT, trackers, other peers), reachable or not.
     pub seen: u32,
-    /// En attente d'un essai de connexion.
+    /// Waiting for a connection attempt.
     pub queued: u32,
     pub connecting: u32,
-    /// Connectés en ce moment.
+    /// Connected right now.
     pub live: u32,
-    /// Connectés qui ont le fichier complet (sources complètes).
+    /// Connected and having the complete file (complete sources).
     pub seeders: u32,
-    /// Injoignables ou partis.
+    /// Unreachable or gone.
     pub dead: u32,
-    /// Connectés mais sans rien d'utile pour nous.
+    /// Connected but with nothing useful for us.
     pub not_needed: u32,
     pub tcp: u32,
     pub utp: u32,
@@ -34,15 +34,15 @@ pub struct Detail {
     pub pieces_total: u32,
     pub pieces_have: u32,
     pub piece_bytes: u32,
-    /// Part reçue de chaque case (0 à 100), dans l'ordre du torrent.
+    /// Share received of each cell (0 to 100), in the torrent's order.
     pub map: Vec<u8>,
     pub peers: Peers,
-    /// Temps moyen pour recevoir un morceau, en millisecondes.
+    /// Average time to receive a piece, in milliseconds.
     pub avg_piece_ms: Option<u64>,
-    /// Octets reçus des pairs (vérifiés ou non) depuis le démarrage.
+    /// Bytes received from peers (verified or not) since startup.
     pub fetched_bytes: u64,
     pub files: Vec<FileEntry>,
-    /// « complet », « bon », « moyen », « faible », « aucun », « arrete » ou « erreur ».
+    /// "complet", "bon", "moyen", "faible", "aucun", "arrete" or "erreur".
     pub verdict: &'static str,
 }
 
@@ -66,7 +66,7 @@ impl Engine {
             })
             .unwrap_or_default();
         let api = librqbit::Api::new(self.session.clone(), None);
-        // Carte indisponible pendant la vérification des fichiers : vide.
+        // Map unavailable during the file check: empty.
         let (map, pieces_have, pieces_total) =
             match api.api_dump_haves(TorrentIdOrHash::Hash(h.info_hash())) {
                 Ok((bits, total)) => {
@@ -101,7 +101,7 @@ impl Engine {
     }
 }
 
-/// Regroupe les morceaux en `MAP_CELLS` cases au plus.
+/// Groups the pieces into at most `MAP_CELLS` cells.
 fn cells(have: &[bool]) -> Vec<u8> {
     if have.is_empty() {
         return Vec::new();
@@ -140,7 +140,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn carte_des_morceaux() {
+    fn piece_map() {
         assert!(cells(&[]).is_empty());
         assert_eq!(cells(&[true, false]), vec![100, 0]);
         let many: Vec<bool> = (0..240).map(|i| i < 120).collect();

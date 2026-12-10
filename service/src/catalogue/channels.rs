@@ -1,32 +1,33 @@
-//! Ce que les Chaînes suivies lisent du catalogue : fiches d'une clé de
-//! partageur, dernière arrivée et nouveautés depuis une date.
+//! What the followed Channels read from the catalogue: listings of a sharer
+//! key, latest arrival and news since a date.
 
 use rusqlite::OptionalExtension;
 use serde::Serialize;
 
 use super::Catalogue;
 
-/// Résumé d'un partageur dans le catalogue de ce PC.
+/// Summary of a sharer in this PC's catalogue.
 #[derive(Debug, Default, Serialize, PartialEq, Eq)]
 pub struct PublisherSummary {
-    pub fiches: u32,
-    /// Arrivée sur ce PC de sa dernière fiche (secondes).
+    #[serde(rename = "fiches")]
+    pub listings: u32,
+    /// Arrival on this PC of their latest listing (seconds).
     pub last_added: Option<u64>,
-    /// Pseudo de sa fiche la plus récente.
+    /// Nickname from their most recent listing.
     pub name: Option<String>,
 }
 
-/// Fiches arrivées depuis une date.
+/// Listings that arrived since a date.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Arrived {
     pub count: u32,
-    /// La plus récente : identifiant et titre.
+    /// The most recent one: identifier and title.
     pub latest: Option<(String, String)>,
 }
 
 impl Catalogue {
     pub fn publisher_summary(&self, publisher: &str) -> rusqlite::Result<PublisherSummary> {
-        let (fiches, last): (u32, Option<i64>) = self.db.query_row(
+        let (listings, last): (u32, Option<i64>) = self.db.query_row(
             "SELECT COUNT(*), MAX(added_at) FROM fiches WHERE publisher = ?1",
             [publisher],
             |r| Ok((r.get(0)?, r.get(1)?)),
@@ -41,13 +42,13 @@ impl Catalogue {
             )
             .optional()?;
         Ok(PublisherSummary {
-            fiches,
+            listings,
             last_added: last.map(|t| t.max(0) as u64),
             name,
         })
     }
 
-    /// Fiches de `publisher` arrivées sur ce PC après `since`.
+    /// Listings of `publisher` that arrived on this PC after `since`.
     pub fn publisher_arrived_since(
         &self,
         publisher: &str,
@@ -73,7 +74,7 @@ impl Catalogue {
         Ok(Arrived { count, latest })
     }
 
-    /// Fiche minimale, pour les essais d'autres modules.
+    /// Minimal listing, for the tests of other modules.
     #[cfg(test)]
     pub fn insert_bare_for_test(
         &self,

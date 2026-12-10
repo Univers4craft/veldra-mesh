@@ -1,15 +1,15 @@
-//! Rythme de chaque source d'infos : un écart minimal entre deux requêtes
-//! (leur limite publiée) et un coupe-circuit. Une source qui refuse ou ne
-//! répond pas trois fois de suite est laissée de côté deux minutes, pour ne
-//! pas ralentir tout le catalogue ni insister auprès d'elle.
+//! Pace of each info source: a minimum gap between two requests
+//! (their published limit) and a circuit breaker. A source that refuses or does not
+//! answer three times in a row is set aside for two minutes, so as not to
+//! slow down the whole catalogue nor insist on it.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Échecs de suite après lesquels la source est mise de côté.
+/// Consecutive failures after which the source is set aside.
 const TRIP_AFTER: u32 = 3;
-/// Durée de la mise de côté.
+/// Duration of the time set aside.
 const COOL_DOWN: Duration = Duration::from_secs(120);
 
 pub struct Pace {
@@ -29,7 +29,7 @@ impl Pace {
         }
     }
 
-    /// Faux quand la source a trop échoué ces deux dernières minutes.
+    /// False when the source has failed too much in the last two minutes.
     pub fn open(&self) -> bool {
         if self.failures.load(Ordering::Relaxed) < TRIP_AFTER {
             return true;
@@ -46,8 +46,8 @@ impl Pace {
         false
     }
 
-    /// Réserve le prochain créneau puis l'attend : plusieurs recherches en
-    /// parallèle se rangent l'une derrière l'autre.
+    /// Reserves the next slot then waits for it: several searches in
+    /// parallel line up one behind the other.
     pub async fn wait(&self) {
         let slot = {
             let Ok(mut next) = self.next.lock() else {
@@ -61,7 +61,7 @@ impl Pace {
         tokio::time::sleep_until(slot.into()).await;
     }
 
-    /// Note le résultat d'une requête et le rend tel quel.
+    /// Records the result of a request and returns it unchanged.
     pub fn record<T>(&self, result: anyhow::Result<T>) -> anyhow::Result<T> {
         match &result {
             Ok(_) => self.failures.store(0, Ordering::Relaxed),
@@ -72,7 +72,7 @@ impl Pace {
         result
     }
 
-    /// Nouveau passage : la source a de nouveau sa chance.
+    /// New pass: the source gets its chance again.
     pub fn reset(&self) {
         self.failures.store(0, Ordering::Relaxed);
         if let Ok(mut tripped) = self.tripped.lock() {
@@ -86,7 +86,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn coupe_apres_trois_echecs() {
+    fn cuts_off_after_three_failures() {
         let p = Pace::new(0);
         for _ in 0..3 {
             assert!(p.open());

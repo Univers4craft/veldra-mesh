@@ -1,5 +1,5 @@
-//! Relais vers `/v1/torrents/<empreinte>/trackers` : trackers ajoutés à la
-//! main à un torrent en téléchargement ou en partage.
+//! Relay to `/v1/torrents/<fingerprint>/trackers`: trackers added by
+//! hand to a torrent being downloaded or shared.
 
 use std::time::Duration;
 
@@ -8,9 +8,9 @@ use serde_json::{json, Value};
 use crate::commands::CommandResult;
 use crate::proxy::{service, service_timeout};
 
-/// Chaque tracker a 16 s au plus pour répondre, tous en même temps.
+/// Each tracker has 16 s at most to answer, all at the same time.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(25);
-/// Retirer puis remettre le torrent peut prendre quelques secondes.
+/// Removing then re-adding the torrent can take a few seconds.
 const CHANGE_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn path(id: &str, rest: &str) -> CommandResult<String> {

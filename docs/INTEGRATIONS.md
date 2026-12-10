@@ -1,77 +1,77 @@
-# Intégrations tierces par les plugins
+# Third-party integrations through plugins
 
-Issue #63. Les intégrations avec d'autres logiciels (lecteur multimédia,
-serveur de médias, domotique, tableau de bord…) ne sont plus ajoutées
-dans le code de Veldra Mesh : elles se font **en plugins**, développés et
-publiés par n'importe qui dans la Boutique. Ce document dit ce qu'un
-plugin d'intégration peut lire et faire, avec quelles permissions, et ce
-qu'il ne pourra jamais faire. Le guide complet des créateurs (format,
-isolement, toutes les méthodes) est le bouton « Comment créer mon
-plugin » de la Boutique (`app/ui/js/plugins/guide-fr.js`) ; le contrat
-interne est [PLUGINS.md](PLUGINS.md).
+Issue #63. Integrations with other software (media player,
+media server, home automation, dashboard...) are no longer added
+to the Veldra Mesh code. They are done **as plugins**, developed and
+published by anyone in the Shop. This document says what an
+integration plugin can read and do, with which permissions, and what
+it can never do. The full guide for creators (format,
+isolation, all the methods) is the "How to create my
+plugin" button in the Shop (`app/ui/js/plugins/guide-fr.js`). The internal
+contract is [PLUGINS.md](PLUGINS.md).
 
-## Ce qu'un plugin peut lire et faire
+## What a plugin can read and do
 
-| Besoin | Méthode ou événement | Permission |
+| Need | Method or event | Permission |
 |---|---|---|
-| Chercher dans le catalogue (titre, année, catégorie, taille, note, partageur) | `catalogue.search` | `catalogue` |
-| Lire une fiche complète (description, lien magnet…) | `catalogue.fiche` | `catalogue` |
-| Ouvrir une fiche dans Veldra Mesh | `catalogue.open` | `catalogue` |
-| Savoir que de nouvelles fiches sont arrivées | événement `catalogue.changed` | `catalogue` |
-| Voir les téléchargements (nom, état, avancement, vitesses) | `downloads.list` | `downloads` |
-| Savoir qu'un téléchargement vient de se terminer | événement `download.finished` | `downloads` |
-| Proposer un téléchargement (l'utilisateur confirme **à chaque fois**) | `downloads.add` | `downloads` |
-| Voir l'état des partages (nom, état, taille, avancement ; **jamais le chemin**) | `shares.list` | `shares` |
-| Afficher un message en bas de l'écran | `toast` | `notify` |
-| Garder ses réglages sur ce PC (1 Mo) | `storage.*` | `storage` |
-| Parler à un autre logiciel ou service en https | `fetch` | `internet` |
-| Ajouter une page au menu, une appli à l'Accueil | manifeste | `menu`, `home` |
-| Changer l'apparence | `theme.*` | `theme` |
+| Search the catalogue (title, year, category, size, rating, sharer) | `catalogue.search` | `catalogue` |
+| Read a full listing (description, magnet link...) | `catalogue.fiche` | `catalogue` |
+| Open a listing in Veldra Mesh | `catalogue.open` | `catalogue` |
+| Know that new listings have arrived | event `catalogue.changed` | `catalogue` |
+| See downloads (name, state, progress, speeds) | `downloads.list` | `downloads` |
+| Know that a download has just finished | event `download.finished` | `downloads` |
+| Suggest a download (the user confirms **every time**) | `downloads.add` | `downloads` |
+| See the state of shares (name, state, size, progress; **never the path**) | `shares.list` | `shares` |
+| Show a message at the bottom of the screen | `toast` | `notify` |
+| Keep its settings on this PC (1 MB) | `storage.*` | `storage` |
+| Talk to another software or service over https | `fetch` | `internet` |
+| Add a page to the menu, an app to Home | manifest | `menu`, `home` |
+| Change the appearance | `theme.*` | `theme` |
 
-Les événements ne partent que vers les plugins affichés (page du menu
-ouverte une fois, ou appli de l'Accueil ouverte) qui ont la permission.
+Events only go to displayed plugins (menu page opened once, or Home app
+opened) that have the permission.
 
-## Ce qu'un plugin ne pourra jamais faire
+## What a plugin can never do
 
-- lire ou utiliser les clés (partage, messagerie, créateur), les mots de
-  passe, le trousseau, les clés d'API de Veldra Mesh ;
-- lire, écrire ou lancer des fichiers du PC, ni connaître les chemins
-  des partages ou du dossier de téléchargement ;
-- appeler les commandes internes du logiciel, lire sa page, son stockage
-  ou un autre plugin ;
-- lancer un téléchargement sans que l'utilisateur l'accepte ;
-- parler en http (seulement https), ni à quoi que ce soit sans la
-  permission `internet`.
+- read or use the keys (share, messaging, creator), passwords,
+  keychain, or API keys of Veldra Mesh;
+- read, write or run files on the PC, or learn the paths
+  of shares or of the download folder;
+- call the software's internal commands, read its page, its storage
+  or another plugin;
+- start a download without the user accepting it;
+- talk over http (https only), or to anything without the
+  `internet` permission.
 
-## Garde-fous (inchangés)
+## Safeguards (unchanged)
 
-- Avertissement et liste des permissions avant l'installation, case à
-  cocher obligatoire.
-- Mises à jour manuelles par défaut (#37) : l'utilisateur voit ce qui
-  change avant d'accepter.
-- **Jamais de mise à jour automatique pour un plugin qui peut faire
-  sortir des données** : `internet` avec `catalogue`, `downloads` ou
+- Warning and list of permissions before installation, mandatory
+  checkbox.
+- Manual updates by default (#37): the user sees what
+  changes before accepting.
+- **Never an automatic update for a plugin that can send data
+  out**: `internet` with `catalogue`, `downloads` or
   `shares` (`plugin::can_leak`).
-- Liste de retrait signée : un plugin malveillant peut être retiré de
-  toutes les Veldra (voir PLUGINS.md).
+- Signed revocation list: a malicious plugin can be withdrawn from
+  all Veldras (see PLUGINS.md).
 
-## Exemples complets
+## Full examples
 
-Dans [exemples-plugins/](exemples-plugins/) : les nouveautés du
-catalogue dans une page, une notification quand un téléchargement se
-termine, et Veldra Mesh relié à un serveur Jellyfin.
+In [exemples-plugins/](exemples-plugins/): the catalogue's new items
+in a page, a notification when a download
+finishes, and Veldra Mesh linked to a Jellyfin server.
 
-## Proposer un ajout à l'API, poser une question
+## Proposing an API addition, asking a question
 
-Ouvrir une issue avec le modèle « Plugins : question ou ajout à l'API »
-(étiquette `plugins`). Un ajout est accepté s'il répond à un besoin
-courant, s'il passe par une permission montrée à l'utilisateur, et s'il
-ne donne accès à rien de la liste « jamais » ci-dessus.
+Open an issue with the "Plugins: question or API addition" template
+(label `plugins`). An addition is accepted if it meets a common
+need, if it goes through a permission shown to the user, and if it
+gives access to nothing in the "never" list above.
 
-## Compatibilité
+## Compatibility
 
-`shares`, `catalogue.changed`, `download.finished` et les champs ajoutés
-à `catalogue.search` (taille, note, partageur, version) arrivent avec
-cette version. Un plugin qui demande `shares` est refusé par les Veldra
-plus anciennes (permission inconnue) : sans besoin des partages, mieux
-vaut ne pas la demander.
+`shares`, `catalogue.changed`, `download.finished` and the fields added
+to `catalogue.search` (size, rating, sharer, version) arrive with
+this version. A plugin that asks for `shares` is refused by older
+Veldras (unknown permission): if you do not need shares, it is better
+not to ask for it.

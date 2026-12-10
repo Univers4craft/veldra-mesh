@@ -1,8 +1,8 @@
 /**
- * Apparence changée par les plugins (permission « theme ») : seulement
- * quelques variables CSS, avec des valeurs vérifiées (couleur #hex,
- * longueur en px ou rem). Les mêmes règles que le service
- * (crates/veldra-core/src/boutique/plugin.rs).
+ * Appearance changed by plugins ("theme" permission): only
+ * a few CSS variables, with checked values (#hex color,
+ * length in px or rem). The same rules as the service
+ * (crates/veldra-core/src/shop/plugin.rs).
  */
 import { prefs } from '../ui.js';
 
@@ -12,7 +12,7 @@ export const THEME_VARS = [
     '--radius-sm', '--radius-md', '--radius-lg', '--font-size-base',
 ];
 
-/** Variable → plugin qui l'a posée en dernier. */
+/** Variable → plugin that set it last. */
 const owners = new Map();
 
 export function valueOk(name, value) {
@@ -26,7 +26,7 @@ export function valueOk(name, value) {
 
 const key = (id) => `plugin.${id}.theme`;
 
-/** Pose les variables d'un plugin ; `persist` : gardées pour le prochain lancement. */
+/** Sets a plugin's variables; `persist`: kept for the next launch. */
 export function applyTheme(id, vars, persist) {
     const clean = Object.fromEntries(Object.entries(vars ?? {})
         .filter(([name, value]) => THEME_VARS.includes(name) && valueOk(name, value)));
@@ -38,7 +38,7 @@ export function applyTheme(id, vars, persist) {
     if (persist) prefs.setJson(key(id), { ...prefs.getJson(key(id), {}), ...clean });
 }
 
-/** Retire ce qu'un plugin a changé (désinstallé, ou à sa demande). */
+/** Removes what a plugin changed (uninstalled, or at its request). */
 export function clearTheme(id, forget = true) {
     owners.forEach((owner, name) => {
         if (owner !== id) return;
@@ -48,14 +48,14 @@ export function clearTheme(id, forget = true) {
     if (forget) prefs.set(key(id), '{}');
 }
 
-/** Au démarrage : thème du manifeste, puis celui que le plugin a choisi. */
+/** At startup: manifest theme, then the one the plugin chose. */
 export function restoreTheme(plugin) {
     if (!plugin.permissions.includes('theme')) return;
     applyTheme(plugin.id, plugin.theme, false);
     applyTheme(plugin.id, prefs.getJson(key(plugin.id), {}), false);
 }
 
-/** Plugins qui ne sont plus là : leurs couleurs s'en vont. */
+/** Plugins that are no longer there: their colors go away. */
 export function dropOthers(ids) {
     [...new Set(owners.values())].filter((id) => !ids.includes(id)).forEach((id) => clearTheme(id, false));
 }

@@ -1,6 +1,6 @@
 /**
- * Design tokens : seule source des couleurs, espacements et durées.
- * Aucune couleur n'est écrite en dur ailleurs. Palette reprise de Veldra.
+ * Design tokens: the only source of colors, spacing and durations.
+ * No color is hard-coded elsewhere. Palette taken from Veldra.
  */
 :root {
     --accent-bleu: #4f7cff;
@@ -59,7 +59,7 @@
     --activity-collapsed-width: 52px;
     --topbar-height: 60px;
 
-    /* Couleurs des affiches générées, une par catégorie. */
+    /* Colors of the generated posters, one per category. */
     --cat-film: #4f7cff;
     --cat-serie: #a06bff;
     --cat-musique: #e5488f;
@@ -70,7 +70,7 @@
     --cat-image: #f07a24;
     --cat-autre: #8a96a3;
 
-    /* Fonds d'écran du bureau (Accueil). */
+    /* Desktop wallpapers (Home). */
     --wp-aurore-1: #0b1d3a;
     --wp-aurore-2: #1fb5a6;
     --wp-aurore-3: #6c3bd1;
@@ -114,7 +114,7 @@
     --os-selected: rgb(255 255 255 / 16%);
 }
 
-/* Personnalisation (Réglages > Apparence), posée sur <html>. */
+/* Personalization (Settings > Appearance), set on <html>. */
 [data-accent="turquoise"] { --color-primary: var(--accent-turquoise); }
 [data-accent="violet"] { --color-primary: var(--accent-violet); }
 [data-accent="rose"] { --color-primary: var(--accent-rose); }
@@ -145,9 +145,9 @@
     --color-text-muted: #556170;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) 
     :root {
         --duration-fast: 0ms;
         --duration-base: 0ms;
     }
-}
+

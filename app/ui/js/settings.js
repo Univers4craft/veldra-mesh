@@ -1,8 +1,8 @@
 /**
- * Réglages : une page par rubrique (compte, apparence, région et langue,
- * téléchargements, réseau, clés, catalogue, sources…). Le compte, les clés
- * d'API et les sources ont leur propre module. Chaque changement est
- * enregistré aussitôt par le service, qui corrige toute valeur hors limites.
+ * Settings: one page per section (account, appearance, region and language,
+ * downloads, network, keys, catalogue, sources…). The account, API
+ * keys and sources have their own module. Each change is
+ * saved right away by the service, which corrects any out-of-range value.
  */
 import { api } from './api.js';
 import { applyAppearance } from './appearance.js';
@@ -15,7 +15,7 @@ import { bindCacheLimit } from './cache-limit.js';
 import { bindMaskedPublishers } from './masked-publishers.js';
 import { bindPorts } from './settings-ports.js';
 import { initVpn } from './settings-vpn.js';
-import { initServeur } from './serveur/index.js';
+import { initServer } from './server/index.js';
 import { initTorznab } from './torznab.js';
 import { initDestination } from './destination.js';
 import { initSources } from './sources.js';
@@ -23,7 +23,7 @@ import { initRescan } from './rescan.js';
 import { bindSpeedPlan } from './speed-plan.js';
 import { errorMessage, formatBytes, prefs, toast } from './ui.js';
 
-/** Dernière apparence enregistrée, appliquée avant la réponse du service. */
+/** Last saved appearance, applied before the service answers. */
 const APPEARANCE_KEY = 'veldra.appearance';
 
 export function initSettings({ onRenamed, onDeleted }) {
@@ -50,10 +50,10 @@ export function initSettings({ onRenamed, onDeleted }) {
     const sources = initSources(view.querySelector('#s-sources'), save);
     const rescan = initRescan(view.querySelector('[data-rescan]'));
     initVpn();
-    initServeur();
+    initServer();
     initTorznab();
     initDestination(view);
-    // Réglage changé ailleurs (contenu X depuis le catalogue, par exemple).
+    // Setting changed elsewhere (X content from the catalogue, for example).
     document.addEventListener('settings:changed', (event) => {
         if (event.detail === current) return;
         current = event.detail;
@@ -63,7 +63,7 @@ export function initSettings({ onRenamed, onDeleted }) {
         plan.fill(current);
     });
 
-    // Sommaire : chaque rubrique a sa propre page.
+    // Table of contents: each section has its own page.
     const nav = view.querySelector('[data-settings-nav]');
     const pages = [...view.querySelectorAll('.settings-sections > section')];
     const showPage = (id) => {
@@ -177,22 +177,22 @@ export function initSettings({ onRenamed, onDeleted }) {
                 cache.fill(current);
                 plan.fill(current);
                 ports.fill(current, true);
-                api.catalogueSources().then((r) => cache.disk(r)).catch(() => { /* place inconnue : rien d'affiché */ });
+                api.catalogueSources().then((r) => cache.disk(r)).catch(() => { /* unknown space: nothing displayed */ });
                 masked.refresh();
                 if (!view.querySelector('#s-sources').hidden) sources.refresh();
                 api.torrentsHealth().then((h) => {
                     view.querySelector('[data-engine-use]').textContent = t('set.engineUse', {
                         engine: formatBytes(h.engine_bytes), partial: formatBytes(h.partial_bytes), free: formatBytes(h.free_bytes ?? 0),
                     });
-                }).catch(() => { /* place inconnue : rien d'affiché */ });
+                }).catch(() => { /* unknown space: nothing displayed */ });
             } catch (err) {
                 toast(errorMessage(err), 'error');
             }
         },
         /**
-         * Lit les réglages au démarrage pour appliquer l'apparence. La
-         * dernière apparence connue est appliquée tout de suite : la fenêtre
-         * s'affiche sans attendre que le service ait fini de démarrer.
+         * Reads the settings at startup to apply the appearance. The
+         * last known appearance is applied right away: the window
+         * is displayed without waiting for the service to finish starting.
          */
         async load() {
             const known = prefs.getJson(APPEARANCE_KEY, null);
@@ -203,7 +203,7 @@ export function initSettings({ onRenamed, onDeleted }) {
                 prefs.setJson(APPEARANCE_KEY, current.appearance);
                 document.dispatchEvent(new CustomEvent('settings:changed', { detail: current }));
             } catch {
-                /* service pas encore prêt : apparence par défaut */
+                /* service not ready yet: default appearance */
             }
         },
     };
@@ -231,7 +231,7 @@ function fill(view, s) {
     if (pubs) pubs.value = s.hide_publishers || 'pieges';
 }
 
-/** Région et langue : appliquer recharge l'interface dans la nouvelle langue. */
+/** Region and language: applying reloads the interface in the new language. */
 function bindLanguage(form) {
     const { continent, locale } = form.elements;
     const room = document.querySelector('[data-chat-room]');

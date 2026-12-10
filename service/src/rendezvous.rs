@@ -1,21 +1,21 @@
-//! Point de rendez-vous du jour : une adresse DHT convenue où chaque logiciel
-//! Veldra s'annonce, et où il trouve donc les autres.
+//! Rendezvous point of the day: an agreed DHT address where each Veldra
+//! software announces itself, and where it therefore finds the others.
 //!
-//! L'adresse change chaque jour (UTC) pour qu'on ne puisse pas surveiller
-//! indéfiniment une adresse fixe. Sans mot de réseau (le cas par défaut),
-//! cette adresse se calcule depuis le seul code source public : n'importe
-//! qui peut donc interroger le même point sur le DHT mainline public et
-//! obtenir la liste des utilisateurs d'aujourd'hui. Réglages › Réseau
-//! permet de donner un mot de réseau partagé seulement avec des personnes
-//! de confiance : le rendez-vous ne devient plus calculable par qui ne le
-//! connaît pas, au prix de ne plus rejoindre le réseau public par défaut.
+//! The address changes every day (UTC) so that a fixed address cannot be
+//! watched indefinitely. Without a network word (the default case),
+//! this address is computed from the public source code alone: anyone
+//! can therefore query the same point on the public mainline DHT and
+//! get the list of today's users. Settings › Network
+//! allows giving a network word shared only with trusted people:
+//! the rendezvous is then no longer computable by whoever does not
+//! know it, at the cost of no longer joining the public network by default.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const PREFIX: &str = "veldra:rendez-vous:v1:";
 
-/// Adresse DHT (SHA-1, 20 octets) du rendez-vous pour la date et le mot de
-/// réseau donnés. Mot vide : réseau public habituel, comme avant ce réglage.
+/// DHT address (SHA-1, 20 bytes) of the rendezvous for the given date and
+/// network word. Empty word: the usual public network, as before this setting.
 pub fn info_hash_for(date: &str, network_key: &str) -> [u8; 20] {
     let value = if network_key.is_empty() {
         format!("{PREFIX}{date}")
@@ -29,12 +29,12 @@ pub fn today_info_hash(network_key: &str) -> [u8; 20] {
     info_hash_for(&today_utc(), network_key)
 }
 
-/// Date du jour au format AAAA-MM-JJ, en UTC.
+/// Date of the day in YYYY-MM-DD format, in UTC.
 pub fn today_utc() -> String {
     day_utc(0)
 }
 
-/// Date de la veille (UTC), pour qui s'est annoncé juste avant minuit.
+/// Date of the previous day (UTC), for whoever announced just before midnight.
 pub fn yesterday_utc() -> String {
     day_utc(1)
 }
@@ -48,7 +48,7 @@ fn day_utc(days_ago: u64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// Jours depuis 1970-01-01 → (année, mois, jour). Algorithme de Howard Hinnant.
+/// Days since 1970-01-01 → (year, month, day). Algorithm by Howard Hinnant.
 pub(crate) fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -66,14 +66,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dates_connues() {
+    fn known_dates() {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(20_790), (2026, 12, 3));
         assert_eq!(civil_from_days(11_016), (2000, 2, 29));
     }
 
     #[test]
-    fn une_adresse_par_jour() {
+    fn one_address_per_day() {
         assert_ne!(
             info_hash_for("2026-12-03", ""),
             info_hash_for("2026-12-04", "")
@@ -84,10 +84,10 @@ mod tests {
         );
     }
 
-    /// Sans mot de réseau, le comportement (et donc le réseau public
-    /// existant) ne change pas.
+    /// Without a network word, the behavior (and therefore the existing
+    /// public network) does not change.
     #[test]
-    fn mot_vide_inchange() {
+    fn empty_word_unchanged() {
         assert_eq!(
             info_hash_for("2026-12-03", ""),
             sha1_smol::Sha1::from("veldra:rendez-vous:v1:2026-12-03")
@@ -96,15 +96,15 @@ mod tests {
         );
     }
 
-    /// Un mot de réseau déplace le rendez-vous, et un mot différent donne
-    /// une autre adresse : il ne suffit pas de connaître le format.
+    /// A network word moves the rendezvous, and a different word gives
+    /// another address: knowing the format is not enough.
     #[test]
-    fn mot_de_reseau_deplace_le_rendez_vous() {
-        let sans_mot = info_hash_for("2026-12-03", "");
-        let mot_a = info_hash_for("2026-12-03", "famille-dupont");
-        let mot_b = info_hash_for("2026-12-03", "autre-mot");
-        assert_ne!(sans_mot, mot_a);
-        assert_ne!(mot_a, mot_b);
-        assert_eq!(mot_a, info_hash_for("2026-12-03", "famille-dupont"));
+    fn network_word_moves_the_rendezvous() {
+        let no_word = info_hash_for("2026-12-03", "");
+        let word_a = info_hash_for("2026-12-03", "famille-dupont");
+        let word_b = info_hash_for("2026-12-03", "autre-mot");
+        assert_ne!(no_word, word_a);
+        assert_ne!(word_a, word_b);
+        assert_eq!(word_a, info_hash_for("2026-12-03", "famille-dupont"));
     }
 }

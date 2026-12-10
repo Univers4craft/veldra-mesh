@@ -1,5 +1,5 @@
-//! Fiche d'un téléchargement pour l'interface : progression, débits,
-//! pairs vus et connectés, disponibilité et problème éventuel.
+//! Summary of a download for the interface: progress, speeds,
+//! peers seen and connected, availability and possible problem.
 
 use std::time::Instant;
 
@@ -11,46 +11,47 @@ use super::watch::Watch;
 
 #[derive(Debug, Serialize)]
 pub struct TorrentInfo {
-    /// Empreinte (info hash) en hexadécimal : identifiant stable.
+    /// Fingerprint (info hash) in hexadecimal: stable identifier.
     pub id: String,
     pub name: String,
     /// « metadonnees », « demarrage », « actif », « pause », « file »,
     /// « disque », « termine » ou « erreur ».
     pub state: &'static str,
     pub progress: f64,
-    /// Octets reçus *et vérifiés* (empreinte de chaque morceau contrôlée).
+    /// Bytes received *and verified* (fingerprint of each piece checked).
     pub downloaded_bytes: u64,
     pub uploaded_bytes: u64,
     pub total_bytes: u64,
     pub download_bps: u64,
     pub upload_bps: u64,
     pub eta_secs: Option<u64>,
-    /// Message brut du moteur, pour le détail.
+    /// Raw message from the engine, for the details.
     pub error: Option<String>,
     pub folder: String,
-    /// Pairs connectés qui envoient ou reçoivent ce fichier.
+    /// Connected peers that send or receive this file.
     pub peers: u32,
-    /// Pairs annoncés (DHT, trackers, autres pairs), joignables ou non.
+    /// Announced peers (DHT, trackers, other peers), reachable or not.
     pub peers_seen: u32,
-    /// Pairs connectés qui ont le fichier complet.
+    /// Connected peers that have the complete file.
     pub seeders: u32,
     /// « complet », « web », « verifie », « connectes », « vus » ou « aucun ».
     pub availability: &'static str,
-    /// Code du problème à expliquer (voir `diagnose`), traduit par l'interface.
+    /// Code of the problem to explain (see `diagnose`), translated by the interface.
     pub problem: Option<&'static str>,
-    /// Place qui manque sur le disque, si le téléchargement l'attend.
+    /// Space missing on the disk, if the download is waiting for it.
     pub missing_bytes: Option<u64>,
-    /// Plus gros fichier : bouton « Lire » ou « Ouvrir » de la ligne.
+    /// Biggest file: "Play" or "Open" button of the row.
     pub main_file: Option<super::files::MainFile>,
-    /// Exécutables repérés dans le torrent (voir `executables`).
+    /// Executables spotted in the torrent (see `executables`).
     pub executables: Option<super::executables::Alert>,
-    /// Site d'où les morceaux arrivent en ce moment (sources web).
+    /// Site the pieces are currently coming from (web sources).
     pub web_host: Option<String>,
-    /// Durée de partage choisie (voir `duree`). Absente : sans fin.
-    pub seed: Option<super::duree::SeedInfo>,
-    /// Demande aux Veldra connectés quand personne n'est trouvé (voir
-    /// `partageurs`). Absente : pas encore demandé.
-    pub entraide: Option<crate::partageurs::Etat>,
+    /// Share duration chosen (see `duration`). Absent: endless.
+    pub seed: Option<super::duration::SeedInfo>,
+    /// Request to the connected Veldra when nobody is found (see
+    /// `sharers`). Absent: not asked yet.
+    #[serde(rename = "entraide")]
+    pub mutual_aid: Option<crate::sharers::State>,
 }
 
 const MIB: f64 = 1024.0 * 1024.0;
@@ -117,11 +118,11 @@ pub fn of(h: &ManagedTorrent, watch: &Watch, listening: bool, now: Instant) -> T
         executables: None,
         web_host: None,
         seed: None,
-        entraide: None,
+        mutual_aid: None,
         id,
     };
-    // Morceaux reçus des sources web : le moteur, mis de côté, ne les voit
-    // pas encore ; on montre l'avancée réelle.
+    // Pieces received from web sources: the engine, set aside, does not see them
+    // yet; we show the real progress.
     if let Some(job) = web {
         let done = job.done().min(job.total);
         let speed = job.speed();
@@ -143,7 +144,7 @@ pub fn of(h: &ManagedTorrent, watch: &Watch, listening: bool, now: Instant) -> T
     info
 }
 
-/// Lien magnet dont le moteur cherche encore les métadonnées.
+/// Magnet link whose metadata the engine is still looking for.
 pub fn pending(
     id: &str,
     name: &str,
@@ -182,6 +183,6 @@ pub fn pending(
         executables: None,
         web_host: None,
         seed: None,
-        entraide: None,
+        mutual_aid: None,
     }
 }

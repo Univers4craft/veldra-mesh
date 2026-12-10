@@ -1,4 +1,4 @@
-/** Petits utilitaires d'affichage partagés par les écrans. */
+/** Small display utilities shared by the screens. */
 import { locale, t } from './i18n.js';
 
 export function setText(selector, value, root = document) {
@@ -6,8 +6,8 @@ export function setText(selector, value, root = document) {
 }
 
 /**
- * Crée un élément. Le texte passe toujours par `textContent` : les fiches
- * viennent du réseau et ne doivent jamais être interprétées comme du HTML.
+ * Creates an element. Text always goes through `textContent`: listings
+ * come from the network and must never be interpreted as HTML.
  */
 export function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
@@ -37,15 +37,15 @@ export function icon(name, extra = '') {
 
 const TOAST_MS = 4500;
 const TOAST_ICONS = { error: 'alert', success: 'check-circle', info: 'info' };
-/** Écart entre la barre de recherche et la notification, en pixels. */
+/** Gap between the search bar and the notification, in pixels. */
 const TOAST_GAP = 12;
-/** Largeur minimale à côté de la recherche ; sinon, juste en dessous. */
+/** Minimum width next to the search; otherwise, just below. */
 const TOAST_MIN = 240;
 
 /**
- * Place la notification à droite de la barre de recherche, à la même
- * hauteur ; sans barre (écran de connexion), en haut au centre. CSSOM :
- * la CSP refuse les attributs style.
+ * Places the notification to the right of the search bar, at the same
+ * height; without a bar (login screen), at the top center. CSSOM:
+ * the CSP refuses style attributes.
  */
 function placeToasts(box) {
     const search = document.querySelector('.topbar .search');
@@ -76,10 +76,10 @@ function placeToasts(box) {
 }
 
 /**
- * Notification brève, à côté de la barre de recherche. Une seule à la
- * fois : la plus récente remplace la précédente, et un message identique
- * (« service occupé » répété par plusieurs appels) prolonge celle qui est
- * affichée au lieu de s'empiler.
+ * Brief notification, next to the search bar. Only one at a
+ * time: the most recent replaces the previous one, and an identical message
+ * ("service busy" repeated by several calls) extends the one that is
+ * displayed instead of stacking.
  */
 export function toast(message, kind = 'info') {
     const box = document.querySelector('[data-toasts]');
@@ -94,13 +94,13 @@ export function toast(message, kind = 'info') {
         box.replaceChildren(node);
     }
     placeToasts(box);
-    // Au-dessus des fenêtres ouvertes (<dialog>), qui passent sinon devant :
-    // on la remet en tête à chaque message.
+    // Above the open windows (<dialog>), which would otherwise be in front:
+    // it is put back on top at every message.
     if (box.showPopover) {
         try {
             if (box.matches(':popover-open')) box.hidePopover();
             box.showPopover();
-        } catch { /* ancien moteur : position fixe habituelle */ }
+        } catch { /* old engine: usual fixed position */ }
     }
     clearTimeout(node.toastTimer);
     node.toastTimer = setTimeout(() => {
@@ -108,7 +108,7 @@ export function toast(message, kind = 'info') {
         setTimeout(() => {
             node.remove();
             if (!box.childElementCount && box.hidePopover) {
-                try { box.hidePopover(); } catch { /* déjà fermée */ }
+                try { box.hidePopover(); } catch { /* already closed */ }
             }
         }, 180);
     }, TOAST_MS);
@@ -125,14 +125,14 @@ export function errorMessage(err) {
 
 const number = (n, digits = 0) => n.toLocaleString(locale(), { maximumFractionDigits: digits });
 
-/** 12345678 → « 12,3 M ». */
+/** 12345678 → "12.3 M". */
 export function formatCount(n) {
     if (n >= 1e6) return `${number(n / 1e6, 1)} M`;
     if (n >= 1e3) return `${number(n / 1e3, 1)} k`;
     return number(n);
 }
 
-/** Octets en unités binaires : 1 536 → « 1,5 Kio ». */
+/** Bytes in binary units: 1,536 → "1.5 KiB". */
 export function formatBytes(bytes) {
     const units = t('unit.bytes').split(',');
     let value = bytes;
@@ -146,7 +146,7 @@ export function formatBytes(bytes) {
 
 export const formatSpeed = (bps) => `${formatBytes(bps)}/s`;
 
-/** 3725 → « 1 h 02 min ». */
+/** 3725 → "1 h 02 min". */
 export function formatDuration(secs) {
     const d = Math.floor(secs / 86400);
     const h = Math.floor((secs % 86400) / 3600);
@@ -169,7 +169,7 @@ export function debounce(fn, delay) {
     };
 }
 
-/** Ferme une fenêtre modale par ses boutons [data-close] ou un clic à côté. */
+/** Closes a modal window through its [data-close] buttons or a click outside. */
 export function bindDialog(dialog) {
     dialog.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dialog.close()));
     dialog.addEventListener('click', (event) => {
@@ -177,18 +177,18 @@ export function bindDialog(dialog) {
     });
 }
 
-/** Lit et écrit une préférence d'affichage sans jamais bloquer l'interface. */
+/** Reads and writes a display preference without ever blocking the interface. */
 export const prefs = {
     get(key) {
         try { return localStorage.getItem(key); } catch { return null; }
     },
     set(key, value) {
-        try { localStorage.setItem(key, value); } catch { /* préférence perdue, sans gravité */ }
+        try { localStorage.setItem(key, value); } catch { /* preference lost, no harm done */ }
     },
     remove(key) {
-        try { localStorage.removeItem(key); } catch { /* idem */ }
+        try { localStorage.removeItem(key); } catch { /* same */ }
     },
-    /** Préférence enregistrée en JSON ; `fallback` si absente ou illisible. */
+    /** Preference saved as JSON; `fallback` if absent or unreadable. */
     getJson(key, fallback) {
         try { return JSON.parse(this.get(key)) ?? fallback; } catch { return fallback; }
     },

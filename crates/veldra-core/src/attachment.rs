@@ -1,17 +1,17 @@
-//! Pièces jointes du chat et des messages privés : un fichier .torrent ou une
-//! image, transportés dans le message lui-même, donc chiffrés avec lui.
+//! Attachments of the chat and of private messages: a .torrent file or an
+//! image, carried in the message itself, hence encrypted with it.
 //!
-//! La signature du message couvre l'empreinte SHA-256 du fichier, pas ses
-//! octets : un service peut retirer les octets d'un vieux message pour
-//! économiser la mémoire sans casser la signature, et quiconque reçoit les
-//! octets vérifie qu'ils correspondent à l'empreinte signée.
+//! The message signature covers the SHA-256 fingerprint of the file, not its
+//! bytes: a service can drop the bytes of an old message to
+//! save memory without breaking the signature, and anyone who receives the
+//! bytes checks that they match the signed fingerprint.
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// Images recompressées par l'application avant l'envoi (WebP ou JPEG).
+/// Images recompressed by the application before sending (WebP or JPEG).
 pub const MAX_IMAGE: usize = 400 * 1024;
 pub const MAX_TORRENT: usize = 512 * 1024;
 pub const MAX_NAME: usize = 120;
@@ -31,13 +31,13 @@ pub enum AttachmentError {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attachment {
-    /// « image » ou « torrent ».
+    /// "image" or "torrent".
     pub kind: String,
     pub mime: String,
     pub name: String,
     pub size: u64,
     pub sha256: String,
-    /// Octets en base 64 ; absents si un service les a retirés.
+    /// Bytes in base 64; absent if a service has dropped them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<String>,
 }
@@ -62,7 +62,7 @@ impl Attachment {
         Ok(a)
     }
 
-    /// Ce que couvre la signature du message : tout sauf les octets.
+    /// What the message signature covers: everything except the bytes.
     pub fn signed(&self) -> (&str, &str, &str, u64, &str) {
         (&self.kind, &self.mime, &self.name, self.size, &self.sha256)
     }
@@ -71,7 +71,7 @@ impl Attachment {
         B64.decode(self.data.as_ref()?).ok()
     }
 
-    /// Forme, taille et, si les octets sont là, concordance avec l'empreinte.
+    /// Form, size and, if the bytes are there, match with the fingerprint.
     pub fn is_valid(&self) -> bool {
         let Some(kind) = kind_of(&self.mime) else {
             return false;
@@ -93,7 +93,7 @@ impl Attachment {
             }
     }
 
-    /// Poids en mémoire des octets transportés.
+    /// In-memory weight of the carried bytes.
     pub fn carried(&self) -> usize {
         self.data.as_ref().map_or(0, String::len)
     }
@@ -117,8 +117,8 @@ fn max_size(kind: &str) -> usize {
     }
 }
 
-/// Le contenu doit être ce qu'il prétend : signature d'image connue, ou
-/// dictionnaire bencode qui contient « info ».
+/// The content must be what it claims: known image signature, or
+/// bencode dictionary that contains "info".
 fn content_matches(mime: &str, b: &[u8]) -> bool {
     match mime {
         "image/png" => b.starts_with(b"\x89PNG\r\n\x1a\n"),
@@ -129,8 +129,8 @@ fn content_matches(mime: &str, b: &[u8]) -> bool {
     }
 }
 
-/// Nom affiché : sans chemin ni caractère de contrôle, court, avec la bonne
-/// extension pour un .torrent.
+/// Displayed name: without path or control characters, short, with the right
+/// extension for a .torrent.
 fn clean_name(name: &str, kind: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("");
     let mut clean: String = base
@@ -162,7 +162,7 @@ mod tests {
     const TORRENT: &[u8] = b"d8:announce3:udp4:infod4:name1:xee";
 
     #[test]
-    fn torrent_et_image() {
+    fn torrent_and_image() {
         let t = Attachment::new("../../Film.torrent", TORRENT_TYPE, TORRENT).unwrap();
         assert_eq!(t.name, "Film.torrent");
         assert!(t.is_valid());
@@ -173,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn refus() {
+    fn refusals() {
         assert_eq!(
             Attachment::new("x.svg", "image/svg+xml", b"<svg>"),
             Err(AttachmentError::Kind)
@@ -190,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    fn octets_retires_ou_remplaces() {
+    fn bytes_removed_or_replaced() {
         let mut t = Attachment::new("a.torrent", TORRENT_TYPE, TORRENT).unwrap();
         let mut stripped = t.clone();
         stripped.data = None;

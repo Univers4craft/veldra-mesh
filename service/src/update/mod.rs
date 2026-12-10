@@ -1,23 +1,23 @@
-//! Mises à jour : compilées et signées sur GitHub, vérifiées partout.
+//! Updates: built and signed on GitHub, verified everywhere.
 //!
-//! - Chaque version est compilée par le workflow « Paquets », puis signée
-//!   avec une clé de publication qui n'existe que dans GitHub, après
-//!   validation manuelle du créateur (voir `veldra_core::release`). Aucun PC,
-//!   pas même celui du créateur, ne publie de version.
-//! - Par défaut, le service lit les Releases GitHub (voir `github`) toutes
-//!   les 10 minutes. Si GitHub ne répond pas deux fois de suite, il n'est
-//!   plus consulté pendant 24 h (le bouton « Rechercher une mise à jour »
-//!   l'essaie quand même) et le service demande aux autres Veldra
-//!   (`/v1/maj`, au plus toutes les 30 minutes) : la fiche de version et les
-//!   fichiers y sont vérifiés exactement de la même façon (signature,
-//!   empreinte SHA-256, numéro plus récent).
-//! - Chaque service garde la dernière fiche signée qu'il connaît et sert ses
-//!   fichiers aux autres : le réseau continue de se mettre à jour même si
-//!   le dépôt GitHub disparaît.
-//! - Une nouvelle version est téléchargée et vérifiée, puis attend que
-//!   l'utilisateur clique sur « Installer », sauf s'il a choisi
-//!   l'installation automatique (voir `source`). Un relais sans fenêtre
-//!   s'installe seul.
+//! - Each version is built by the "Paquets" workflow, then signed
+//!   with a publication key that exists only in GitHub, after
+//!   manual approval by the creator (see `veldra_core::release`). No PC,
+//!   not even the creator's, publishes a version.
+//! - By default, the service reads the GitHub Releases (see `github`) every
+//!   10 minutes. If GitHub does not answer twice in a row, it is
+//!   no longer queried for 24 h (the "Check for updates" button
+//!   tries it anyway) and the service asks the other Veldra instances
+//!   (`/v1/maj`, at most every 30 minutes): the version listing and the
+//!   files are verified there in exactly the same way (signature,
+//!   SHA-256 fingerprint, newer number).
+//! - Each service keeps the latest signed listing it knows and serves its
+//!   files to the others: the network keeps updating even if
+//!   the GitHub repository disappears.
+//! - A new version is downloaded and verified, then waits for
+//!   the user to click "Install", unless they chose
+//!   automatic installation (see `source`). A relay without a window
+//!   installs itself.
 
 mod apply;
 pub mod github;
@@ -39,18 +39,18 @@ use source::{Choice, Source};
 use store::Store;
 
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(120);
-/// GitHub est consulté toutes les 10 minutes (une seule requête à l'API).
+/// GitHub is queried every 10 minutes (a single request to the API).
 const CHECK_EVERY: Duration = Duration::from_secs(10 * 60);
-/// Les autres Veldra, au plus toutes les 30 minutes (jusqu'à 50 pairs
-/// interrogés : on ne les sollicite pas à chaque tour).
+/// The other Veldra instances, at most every 30 minutes (up to 50 peers
+/// queried: we do not ask them at every round).
 const PEERS_EVERY: u64 = 30 * 60;
-/// GitHub injoignable : plus aucun essai automatique pendant 24 h.
+/// GitHub unreachable: no more automatic attempts for 24 h.
 const GITHUB_PAUSE: u64 = 24 * 3600;
 const MAX_RELEASE_BYTES: usize = 256 * 1024;
-/// Code de sortie qui demande au démarrage automatique de relancer le service.
+/// Exit code that asks the automatic startup to restart the service.
 const RESTART_CODE: i32 = 75;
-/// Échecs de suite (GitHub injoignable) avant la pause de 24 h : un seul
-/// raté (Wi-Fi qui se reconnecte, sortie de veille) ne suffit pas.
+/// Consecutive failures (GitHub unreachable) before the 24 h pause: a single
+/// miss (Wi-Fi reconnecting, wake from sleep) is not enough.
 const GITHUB_FAILURES_BEFORE_PAUSE: u32 = 2;
 
 #[derive(Clone, Default, Serialize)]
@@ -58,52 +58,57 @@ pub struct Status {
     pub build: u64,
     pub commit: &'static str,
     pub platform: String,
-    /// Le logiciel contient une clé de publication : les mises à jour marchent.
+    /// The software contains a publication key: updates work.
     pub enabled: bool,
-    /// La clé du créateur est sur ce PC (lettres, contre-signature de transition).
+    /// The creator's key is on this PC (letters, transition countersignature).
     pub creator: bool,
-    /// Ce PC s'installe tout seul (faux pour une version compilée à la main).
+    /// This PC installs itself (false for a version built by hand).
     pub self_update: bool,
-    /// Dernière version connue (GitHub ou autres Veldra), signature vérifiée.
+    /// Latest known version (GitHub or other Veldra instances), signature verified.
     pub latest: Option<Latest>,
     pub state: &'static str,
     pub message: String,
     pub checked_at: u64,
-    /// Source choisie : « github », « pair » ou « aucune ».
+    /// Chosen source: "github", "pair" or "aucune".
     pub source: &'static str,
-    /// Installer sans demander.
+    /// Install without asking.
     pub auto: bool,
-    /// Dernière version trouvée sur GitHub.
+    /// Latest version found on GitHub.
     pub github: Option<Latest>,
-    /// Version téléchargée et vérifiée, qui attend le clic « Installer ».
+    /// Version downloaded and verified, waiting for the "Install" click.
     pub pending: Option<Latest>,
-    /// Une recherche (ou le téléchargement qui la suit) est en cours.
+    /// A search (or the download that follows it) is in progress.
     pub checking: bool,
-    /// Nombre de recherches terminées depuis le démarrage : la fenêtre sait
-    /// ainsi que « sa » recherche est finie.
+    /// Number of searches finished since startup: the window thus knows
+    /// that "its" search is finished.
     pub checks: u64,
-    /// D'où vient la réponse de la dernière recherche : « github », « pair »
-    /// ou « » (personne n'a répondu).
+    /// Where the answer of the last search came from: "github", "pair"
+    /// or "" (nobody answered).
     pub via: &'static str,
-    /// GitHub injoignable : pas d'essai automatique avant cette date
-    /// (secondes Unix, 0 = pas de pause).
+    /// GitHub unreachable: no automatic attempt before this date
+    /// (Unix seconds, 0 = no pause).
     pub github_pause_until: u64,
-    /// Ce service est un serveur (relais Docker, NAS ou Linux).
-    pub relais: bool,
-    /// Version du serveur en cours (« 1.4.0 »), vide avant la première.
-    pub serveur_version: &'static str,
-    /// Dernière version du serveur publiée (GitHub), signature vérifiée.
-    pub serveur: Option<ServerLatest>,
-    /// Versions du serveur publiées, de la plus récente à la plus ancienne.
-    pub historique: Vec<github::ServerEntry>,
-    /// Serveur : une version précédente est gardée (retour possible).
+    /// This service is a server (Docker, NAS or Linux relay).
+    #[serde(rename = "relais")]
+    pub relay: bool,
+    /// Current server version ("1.4.0"), empty before the first.
+    #[serde(rename = "serveur_version")]
+    pub server_version: &'static str,
+    /// Latest published server version (GitHub), signature verified.
+    #[serde(rename = "serveur")]
+    pub server: Option<ServerLatest>,
+    /// Published server versions, from most recent to oldest.
+    #[serde(rename = "historique")]
+    pub history: Vec<github::ServerEntry>,
+    /// Server: a previous version is kept (rollback possible).
     pub precedent: bool,
-    /// Serveur : version écartée (retour en arrière demandé, ou version qui
-    /// ne démarrait pas) ; elle ne sera pas réinstallée.
-    pub bloquee: u64,
+    /// Server: discarded version (rollback requested, or version that
+    /// did not start); it will not be reinstalled.
+    #[serde(rename = "bloquee")]
+    pub blocked: u64,
 }
 
-/// Dernière version du serveur.
+/// Latest server version.
 #[derive(Clone, Serialize)]
 pub struct ServerLatest {
     pub version: String,
@@ -117,7 +122,7 @@ pub struct Latest {
     pub commit: String,
     pub published_at: u64,
     pub notes: String,
-    /// Contre-signée par l'ancienne clé : les versions d'avant l'acceptent.
+    /// Countersigned by the old key: the earlier versions accept it.
     pub legacy: bool,
 }
 
@@ -133,14 +138,14 @@ impl Latest {
     }
 }
 
-/// Version prête : fichiers téléchargés et vérifiés, pas encore installés.
+/// Version ready: files downloaded and verified, not yet installed.
 struct Ready {
     package: Package,
     dir: PathBuf,
     latest: Latest,
 }
 
-/// D'où télécharger les fichiers d'une version.
+/// Where to download the files of a version from.
 enum Origin<'a> {
     Github(&'a reqwest::Client, &'a github::Found),
     Peers(&'a reqwest::Client, &'a [std::net::SocketAddrV4]),
@@ -153,14 +158,14 @@ pub struct Updater {
     source_file: PathBuf,
     choice: Mutex<Choice>,
     github_failures: AtomicU32,
-    /// Fichier qui garde la fin de la pause GitHub d'un démarrage à l'autre.
+    /// File that keeps the end of the GitHub pause from one startup to the next.
     pause_file: PathBuf,
-    /// Dernière consultation des autres Veldra (secondes Unix).
+    /// Last query of the other Veldra instances (Unix seconds).
     peers_at: AtomicU64,
     ready: Mutex<Option<Ready>>,
-    /// Version déjà annoncée sur l'Accueil (une seule notification par version).
+    /// Version already announced on the Home page (a single notification per version).
     notified: AtomicU64,
-    /// Serveur : version écartée, gardée dans `maj/bloquee`.
+    /// Server: discarded version, kept in `maj/bloquee`.
     blocked: AtomicU64,
     blocked_file: PathBuf,
 }
@@ -172,7 +177,7 @@ impl Updater {
         }
         let updater = Self::in_dir(veldra_core::paths::data_dir().join("maj"));
         updater.refresh_creator();
-        if crate::relais::active() {
+        if crate::relay::active() {
             if let Some(dir) = apply::install_dir() {
                 if let Some(build) = apply::take_refused(&dir) {
                     eprintln!(
@@ -188,7 +193,7 @@ impl Updater {
         updater
     }
 
-    /// Sans trousseau ni nettoyage du dossier d'installation (tests).
+    /// Without keychain or cleanup of the install folder (tests).
     pub fn in_dir(dir: std::path::PathBuf) -> Arc<Self> {
         let source_file = source::file(&dir);
         let chosen = source::load(&source_file);
@@ -211,7 +216,7 @@ impl Updater {
             enabled: !release::release_keys().is_empty(),
             self_update: apply::install_dir().is_some(),
             latest: store.release().as_ref().map(Latest::of),
-            state: if chosen.source == Source::Aucune {
+            state: if chosen.source == Source::Off {
                 "desactivees"
             } else {
                 "a_jour"
@@ -219,9 +224,9 @@ impl Updater {
             source: chosen.source.as_str(),
             auto: chosen.auto,
             github_pause_until: pause,
-            relais: crate::relais::active(),
-            serveur_version: release::SERVEUR_VERSION,
-            bloquee: blocked,
+            relay: crate::relay::active(),
+            server_version: release::SERVER_VERSION,
+            blocked,
             ..Status::default()
         };
         Arc::new(Self {
@@ -240,27 +245,27 @@ impl Updater {
         })
     }
 
-    /// Serveur : écarte une version (elle ne sera plus installée).
+    /// Server: discards a version (it will no longer be installed).
     fn block(&self, build: u64) {
         self.blocked.store(build, Ordering::Relaxed);
         if let Err(e) = std::fs::write(&self.blocked_file, build.to_string()) {
-            eprintln!("mise à jour : version écartée non enregistrée : {e}");
+            eprintln!("update: discarded version not saved: {e}");
         }
         if let Ok(mut s) = self.status.lock() {
-            s.bloquee = build;
+            s.blocked = build;
         }
     }
 
-    /// Une version qu'on peut installer : plus récente que celle en cours,
-    /// et pas écartée.
+    /// A version that can be installed: newer than the running one,
+    /// and not discarded.
     fn wanted(&self, build: u64) -> bool {
         build > release::current_build() && build != self.blocked.load(Ordering::Relaxed)
     }
 
-    /// Serveur : « Revenir à la version précédente ». La version en cours
-    /// est écartée, la précédente reprend sa place, puis le service redémarre.
+    /// Server: "Revert to the previous version". The running version
+    /// is discarded, the previous one takes its place, then the service restarts.
     pub fn rollback(&self) -> Result<(), String> {
-        if !crate::relais::active() {
+        if !crate::relay::active() {
             return Err("Seul un serveur revient à sa version précédente.".into());
         }
         let dir = apply::install_dir().ok_or("Ce serveur ne s'installe pas tout seul.")?;
@@ -273,16 +278,16 @@ impl Updater {
             *r = None;
         }
         self.set("installee", "Retour à la version précédente, redémarrage…");
-        eprintln!("mise à jour : retour à la version précédente, redémarrage");
+        eprintln!("update: back to the previous version, restarting");
         restart_soon(&dir);
         Ok(())
     }
 
-    /// Serveur : installe une version prête si c'est le moment (installation
-    /// automatique, et fenêtre de nuit s'il l'a choisie). Appelé toutes les
+    /// Server: installs a ready version when it is time (automatic
+    /// installation, and night window if chosen). Called every
     /// 10 minutes.
     fn apply_if_due(&self) {
-        if !crate::relais::active() || !self.server_may_install() {
+        if !crate::relay::active() || !self.server_may_install() {
             return;
         }
         let ready = self.ready.lock().ok().and_then(|mut r| r.take());
@@ -296,10 +301,10 @@ impl Updater {
         }
     }
 
-    /// Serveur : l'installation automatique est permise maintenant.
+    /// Server: automatic installation is allowed now.
     fn server_may_install(&self) -> bool {
         use chrono::Timelike;
-        let prefs = veldra_core::settings::Settings::load().relais_maj;
+        let prefs = veldra_core::settings::Settings::load().relay_update;
         prefs.auto && prefs.now_ok(chrono::Local::now().hour())
     }
 
@@ -311,7 +316,7 @@ impl Updater {
         self.choice().source
     }
 
-    /// Réglages › Mises à jour : source et installation automatique.
+    /// Settings › Updates: source and automatic installation.
     pub fn set_choice(&self, source: Option<Source>, auto: Option<bool>) -> Result<(), String> {
         let mut chosen = self.choice();
         if let Some(s) = source {
@@ -326,7 +331,7 @@ impl Updater {
         }
         self.github_failures.store(0, Ordering::Relaxed);
         if source == Some(Source::Github) {
-            // GitHub rechoisi à la main : on le réessaie tout de suite.
+            // GitHub re-chosen by hand: we retry it right away.
             self.set_github_pause(0);
         }
         if let Ok(mut s) = self.status.lock() {
@@ -335,7 +340,7 @@ impl Updater {
             if chosen.source != Source::Github {
                 s.github = None;
             }
-            if chosen.source == Source::Aucune {
+            if chosen.source == Source::Off {
                 s.state = "desactivees";
                 s.message.clear();
             } else if s.state == "desactivees" || s.state == "erreur" {
@@ -346,16 +351,16 @@ impl Updater {
         Ok(())
     }
 
-    /// Le dépôt GitHub a disparu : on garde le pair à pair (même signature
-    /// exigée), et on prévient l'utilisateur sur l'Accueil.
+    /// The GitHub repository has disappeared: we keep peer to peer (same signature
+    /// required), and notify the user on the Home page.
     fn github_off(&self, reason: &str) {
         if self.source() != Source::Github {
             return;
         }
-        if let Err(e) = self.set_choice(Some(Source::Pair), None) {
-            eprintln!("mise à jour : retour au pair à pair impossible : {e}");
+        if let Err(e) = self.set_choice(Some(Source::Peer), None) {
+            eprintln!("update: return to peer to peer impossible: {e}");
         }
-        eprintln!("mise à jour : GitHub désactivé ({reason}), retour au pair à pair");
+        eprintln!("update: GitHub disabled ({reason}), return to peer to peer");
         crate::home::notify::push("maj_github_off", &[], Some("reglages:s-maj"));
     }
 
@@ -388,7 +393,7 @@ impl Updater {
         self.status().github_pause_until > now()
     }
 
-    /// Commence (ou lève, avec 0) la pause GitHub, gardée sur le disque.
+    /// Starts (or lifts, with 0) the GitHub pause, kept on disk.
     fn set_github_pause(&self, until: u64) {
         let result = if until == 0 {
             match std::fs::remove_file(&self.pause_file) {
@@ -399,24 +404,24 @@ impl Updater {
             std::fs::write(&self.pause_file, until.to_string())
         };
         if let Err(e) = result {
-            eprintln!("mise à jour : pause GitHub non enregistrée : {e}");
+            eprintln!("update: GitHub pause not saved: {e}");
         }
         if let Ok(mut s) = self.status.lock() {
             s.github_pause_until = until;
         }
     }
 
-    /// Marque une recherche comme lancée, pour que la fenêtre l'affiche dès
-    /// le clic (avant même que la tâche ne démarre).
+    /// Marks a search as started, so that the window shows it as soon as
+    /// the click happens (even before the task starts).
     fn mark_checking(&self) {
         if let Ok(mut s) = self.status.lock() {
             s.checking = true;
         }
     }
 
-    /// Relit si la clé du créateur est sur ce PC. Le trousseau ne se lit pas
-    /// depuis une tâche asynchrone (sa bibliothèque lance son propre moteur
-    /// et planterait).
+    /// Re-reads whether the creator's key is on this PC. The keychain is not read
+    /// from an async task (its library starts its own engine
+    /// and would crash).
     fn refresh_creator(&self) {
         let creator = release::stored_creator(&Keychain).is_some();
         if let Ok(mut s) = self.status.lock() {
@@ -424,9 +429,9 @@ impl Updater {
         }
     }
 
-    /// Garde une fiche vérifiée si elle apporte quelque chose : version plus
-    /// récente, ou même version mais contre-signée pour les versions d'avant
-    /// (pour la leur transmettre).
+    /// Keeps a verified listing if it brings something: newer
+    /// version, or same version but countersigned for the earlier versions
+    /// (to pass it on to them).
     fn remember(&self, r: &Release) {
         let better = match self.store.release() {
             None => true,
@@ -447,8 +452,8 @@ impl Updater {
         }
     }
 
-    /// La clé du créateur (lettres « Un mot au créateur ») : gardée
-    /// seulement si c'est la bonne. Elle ne permet pas de publier.
+    /// The creator's key (letters "A word to the creator"): kept
+    /// only if it is the right one. It does not allow publishing.
     pub fn set_creator(&self, secret: &str) -> Result<(), String> {
         release::store_creator(&Keychain, secret).map_err(|e| e.to_string())?;
         self.refresh_creator();
@@ -461,10 +466,10 @@ impl Updater {
         Ok(())
     }
 
-    /// Transition, sur le PC du créateur et à la main : ajoute la signature de
-    /// l'ancienne clé à la dernière version validée sur GitHub, pour que les
-    /// versions d'avant (qui ne connaissent que cette clé) l'acceptent. Ne
-    /// peut rien signer d'autre qu'une fiche déjà signée par GitHub.
+    /// Transition, on the creator's PC and by hand: adds the signature of
+    /// the old key to the latest version validated on GitHub, so that the
+    /// earlier versions (which only know this key) accept it. Cannot
+    /// sign anything other than a listing already signed by GitHub.
     pub fn countersign(&self) -> Result<(), String> {
         let creator =
             release::stored_creator(&Keychain).ok_or("La clé du créateur n'est pas sur ce PC.")?;
@@ -484,19 +489,19 @@ impl Updater {
         Ok(())
     }
 
-    /// Cherche une nouvelle version à la source choisie. GitHub d'abord (sauf
-    /// pendant sa pause de 24 h, que la recherche demandée à la main ignore) ;
-    /// s'il ne répond pas, les autres Veldra.
+    /// Looks for a new version at the chosen source. GitHub first (except
+    /// during its 24 h pause, which a manually requested search ignores);
+    /// if it does not answer, the other Veldra instances.
     async fn check(&self, peers: &PeerList, manual: bool) {
         let Ok(_busy) = self.busy.try_lock() else {
-            // Une recherche ou un téléchargement est déjà en cours : c'est
-            // elle qui remettra `checking` à faux en finissant.
+            // A search or a download is already in progress: it is the one
+            // that will set `checking` back to false when it finishes.
             return;
         };
         if let Ok(mut s) = self.status.lock() {
             s.checking = true;
-            // L'erreur d'une recherche précédente ne vaut plus : celle-ci
-            // la remettra si le souci est toujours là.
+            // The error of a previous search no longer holds: this one
+            // will set it again if the problem is still there.
             if s.state == "erreur" {
                 s.state = "a_jour";
                 s.message.clear();
@@ -512,9 +517,9 @@ impl Updater {
                     ""
                 }
             }
-            Source::Pair if self.peers_due(manual) => self.check_peers(peers).await,
-            Source::Pair => "",
-            Source::Aucune => {
+            Source::Peer if self.peers_due(manual) => self.check_peers(peers).await,
+            Source::Peer => "",
+            Source::Off => {
                 self.set("desactivees", "");
                 self.checked();
                 ""
@@ -529,8 +534,8 @@ impl Updater {
         }
     }
 
-    /// Les autres Veldra : à chaque recherche manuelle, sinon au plus toutes
-    /// les 30 minutes.
+    /// The other Veldra instances: at each manual search, otherwise at most every
+    /// 30 minutes.
     fn peers_due(&self, manual: bool) -> bool {
         let now = now();
         let last = self.peers_at.load(Ordering::Relaxed);
@@ -542,8 +547,8 @@ impl Updater {
         }
     }
 
-    /// Demande la dernière Release à GitHub. Vrai si GitHub a donné une
-    /// version signée ; faux sinon (les autres Veldra prennent alors le relais).
+    /// Asks GitHub for the latest Release. True if GitHub gave a
+    /// signed version; false otherwise (the other Veldra instances then take over).
     async fn check_github(&self) -> bool {
         let client = match github::client() {
             Ok(c) => c,
@@ -553,7 +558,7 @@ impl Updater {
             }
         };
         let platform = release::platform();
-        let server = if crate::relais::active() {
+        let server = if crate::relay::active() {
             self.check_server(&client, &platform).await
         } else {
             None
@@ -577,7 +582,7 @@ impl Updater {
                 if n >= GITHUB_FAILURES_BEFORE_PAUSE {
                     self.github_failures.store(0, Ordering::Relaxed);
                     self.set_github_pause(now() + GITHUB_PAUSE);
-                    eprintln!("mise à jour : GitHub injoignable ({e}), pause de 24 h");
+                    eprintln!("update: GitHub unreachable ({e}), 24 h pause");
                 }
                 self.set("erreur", format!("GitHub ne répond pas ({e})."));
                 return false;
@@ -588,8 +593,8 @@ impl Updater {
             }
         };
         let Some(found) = found else {
-            // Le dépôt répond, mais sans version signée lisible pour ce
-            // système : les autres Veldra sont consultés aussi, au cas où.
+            // The repository answers, but without a readable signed version for this
+            // system: the other Veldra instances are queried too, just in case.
             if let Ok(mut s) = self.status.lock() {
                 s.github = None;
                 if s.state == "erreur" {
@@ -597,7 +602,7 @@ impl Updater {
                     s.message.clear();
                 }
             }
-            // Serveur : une version du serveur seul peut quand même venir.
+            // Server: a server-only version may still come.
             if let Some((_, found)) = server.as_ref() {
                 self.prepare_found(&client, found, &platform).await;
                 return true;
@@ -612,8 +617,8 @@ impl Updater {
                 s.message.clear();
             }
         }
-        // Serveur : la plus récente des deux, version de l'application ou
-        // version du serveur seul (publiée sans toucher à l'application).
+        // Server: the most recent of the two, application version or
+        // server-only version (published without touching the application).
         let best = match server.as_ref() {
             Some((_, s)) if s.release.body.build > found.release.body.build => s,
             _ => &found,
@@ -622,7 +627,7 @@ impl Updater {
         true
     }
 
-    /// Prépare une version trouvée sur GitHub si elle est à prendre.
+    /// Prepares a version found on GitHub if it is to be taken.
     async fn prepare_found(&self, client: &reqwest::Client, found: &github::Found, platform: &str) {
         if !self.wanted(found.release.body.build) {
             return;
@@ -643,11 +648,11 @@ impl Updater {
         }
     }
 
-    /// Un PC avec fenêtre ne prend jamais un paquet sans la fenêtre (version
-    /// du serveur seul arrivée par erreur) : service et fenêtre doivent
-    /// rester de la même version.
+    /// A PC with a window never takes a package without the window (server-only
+    /// version arrived by mistake): service and window must
+    /// stay on the same version.
     fn check_window_binary(&self, package: &Package) -> Result<(), String> {
-        if crate::relais::active() {
+        if crate::relay::active() {
             return Ok(());
         }
         let window = format!("veldra{}", std::env::consts::EXE_SUFFIX);
@@ -658,9 +663,9 @@ impl Updater {
         Ok(())
     }
 
-    /// Serveur : dernière version du serveur seul publiée sur GitHub, et
-    /// l'historique des versions pour la fenêtre. Une erreur ici n'empêche
-    /// pas la recherche habituelle.
+    /// Server: latest server-only version published on GitHub, and
+    /// the version history for the window. An error here does not prevent
+    /// the usual search.
     async fn check_server(
         &self,
         client: &reqwest::Client,
@@ -668,13 +673,13 @@ impl Updater {
     ) -> Option<(String, github::Found)> {
         if let Ok(list) = github::server_history(client).await {
             if let Ok(mut s) = self.status.lock() {
-                s.historique = list;
+                s.history = list;
             }
         }
         match github::latest_server(client, platform).await {
             Ok(Some((version, found))) => {
                 if let Ok(mut s) = self.status.lock() {
-                    s.serveur = Some(ServerLatest {
+                    s.server = Some(ServerLatest {
                         version: version.clone(),
                         latest: Latest::of(&found.release),
                     });
@@ -683,17 +688,17 @@ impl Updater {
             }
             Ok(None) => None,
             Err(e) => {
-                eprintln!("mise à jour du serveur : {e}");
+                eprintln!("server update: {e}");
                 None
             }
         }
     }
 
-    /// Demande la dernière version aux autres Veldra. Renvoie « pair » si au
-    /// moins l'un d'eux a donné une fiche signée, « » sinon.
+    /// Asks the other Veldra instances for the latest version. Returns "pair" if at
+    /// least one of them gave a signed listing, "" otherwise.
     async fn check_peers(&self, peers: &PeerList) -> &'static str {
-        // Les pairs joints par un tunnel ont une adresse de bouclage
-        // (127.0.0.1:port) : elles ne sont pas filtrées ici.
+        // Peers reached through a tunnel have a loopback address
+        // (127.0.0.1:port): they are not filtered here.
         let list: Vec<_> = peers.read().map(|p| p.clone()).unwrap_or_default();
         let client = match crate::vpn::client()
             .timeout(Duration::from_secs(20))
@@ -735,7 +740,7 @@ impl Updater {
             return via;
         }
         let Some(package) = best.package(&release::platform()).cloned() else {
-            return via; // Pas encore de version pour ce système.
+            return via; // No version yet for this system.
         };
         if let Err(e) =
             github::check_package(&package).and_then(|()| self.check_window_binary(&package))
@@ -752,9 +757,9 @@ impl Updater {
         via
     }
 
-    /// Télécharge et vérifie les fichiers d'une version plus récente, puis
-    /// l'installe (installation automatique, relais) ou attend le clic
-    /// « Installer ».
+    /// Downloads and verifies the files of a newer version, then
+    /// installs it (automatic installation, relay) or waits for the
+    /// "Install" click.
     async fn prepare(
         &self,
         package: Package,
@@ -820,11 +825,11 @@ impl Updater {
             dir,
             latest,
         };
-        if crate::relais::active() {
+        if crate::relay::active() {
             if self.server_may_install() {
                 return self.apply(&ready);
             }
-            let prefs = veldra_core::settings::Settings::load().relais_maj;
+            let prefs = veldra_core::settings::Settings::load().relay_update;
             if let Ok(mut s) = self.status.lock() {
                 s.pending = Some(ready.latest.clone());
                 s.state = "prete";
@@ -857,8 +862,8 @@ impl Updater {
         Ok(())
     }
 
-    /// L'utilisateur a cliqué sur « Installer » : la version prête remplace
-    /// la version en cours, puis le service redémarre.
+    /// The user clicked "Install": the ready version replaces
+    /// the running version, then the service restarts.
     pub fn install_ready(&self) -> Result<(), String> {
         let ready = self
             .ready
@@ -872,12 +877,12 @@ impl Updater {
         self.apply(&ready)
     }
 
-    /// Dossier où installer et fichiers à remplacer, ou `None` quand ce PC
-    /// ne s'installe pas tout seul.
+    /// Folder to install into and files to replace, or `None` when this PC
+    /// does not install itself.
     fn target(&self, mut package: Package) -> Option<(PathBuf, Package)> {
         let dir = apply::install_dir()?;
-        // Un relais n'a que le service : pas de fenêtre à installer.
-        if crate::relais::active() {
+        // A relay only has the service: no window to install.
+        if crate::relay::active() {
             package.files.retain(|f| f.name.starts_with("veldrad"));
         }
         Some((dir, package))
@@ -885,7 +890,7 @@ impl Updater {
 
     fn apply(&self, ready: &Ready) -> Result<(), String> {
         let label = short(&ready.latest.commit);
-        if crate::relais::active() {
+        if crate::relay::active() {
             apply::keep_previous(&ready.dir)
                 .map_err(|e| format!("version précédente non gardée : {e}"))?;
         }
@@ -896,7 +901,7 @@ impl Updater {
             s.state = "installee";
             s.message = format!("Version {label} installée, redémarrage…");
         }
-        eprintln!("mise à jour : version {label} installée, redémarrage");
+        eprintln!("update: version {label} installed, restarting");
         restart_soon(&ready.dir);
         Ok(())
     }
@@ -907,9 +912,9 @@ fn short(commit: &str) -> String {
 }
 
 impl Updater {
-    /// Un fichier de la dernière version pour un autre système (le service
-    /// Linux d'un relais installé depuis Windows, par exemple), pris dans
-    /// les fichiers de ce PC ou demandé aux autres Veldra, empreinte vérifiée.
+    /// A file of the latest version for another system (the Linux
+    /// service of a relay installed from Windows, for example), taken from
+    /// the files of this PC or requested from the other Veldra instances, fingerprint verified.
     pub async fn package_file(
         &self,
         platform: &str,
@@ -958,16 +963,16 @@ pub fn start(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList
                 updater.check(&peers, false).await;
                 updater.apply_if_due();
             }
-            crate::veille::pause(CHECK_EVERY).await;
+            crate::disk_sleep::pause(CHECK_EVERY).await;
         }
     });
 }
 
-/// Vérifie tout de suite (bouton « Rechercher une mise à jour », nouvelle
-/// source choisie) : GitHub est essayé même pendant sa pause. La fenêtre
-/// suit ensuite `checking` et `checks` dans l'état.
+/// Checks right away ("Check for updates" button, new
+/// source chosen): GitHub is tried even during its pause. The window
+/// then follows `checking` and `checks` in the state.
 pub fn check_now(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList) {
-    if updater.status().enabled && updater.source() != Source::Aucune {
+    if updater.status().enabled && updater.source() != Source::Off {
         updater.mark_checking();
     }
     rt.spawn(async move { updater.check(&peers, true).await });
@@ -997,7 +1002,7 @@ async fn fetch_file(client: &reqwest::Client, url: &str, max: u64) -> anyhow::Re
     Ok(raw)
 }
 
-/// Relance le service sur place (réglage réseau changé, VPN coupé ou revenu).
+/// Restarts the service in place (network setting changed, VPN cut or back).
 pub(crate) fn restart_in_place() {
     if let Some(dir) = std::env::current_exe()
         .ok()
@@ -1007,13 +1012,13 @@ pub(crate) fn restart_in_place() {
     }
 }
 
-/// Relance le service sur ses nouveaux fichiers. Sous Linux, systemd le
-/// relance de lui-même, et launchd sous macOS ; sinon (Windows, ou macOS
-/// sans démarrage automatique), un nouveau `veldrad` attend que l'ancien
-/// ait libéré le port.
+/// Restarts the service on its new files. On Linux, systemd restarts
+/// it by itself, and launchd on macOS; otherwise (Windows, or macOS
+/// without automatic startup), a new `veldrad` waits for the old one
+/// to release the port.
 fn restart_soon(dir: &std::path::Path) {
     let exe = dir.join(format!("veldrad{}", std::env::consts::EXE_SUFFIX));
-    // launchd donne à ses agents leur étiquette dans XPC_SERVICE_NAME.
+    // launchd gives its agents their label in XPC_SERVICE_NAME.
     let launchd = cfg!(target_os = "macos")
         && std::env::var("XPC_SERVICE_NAME").is_ok_and(|n| n == "org.veldra.veldrad");
     let respawn = cfg!(windows) || (cfg!(target_os = "macos") && !launchd);
@@ -1031,7 +1036,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rien_a_installer_sans_accord_prepare() {
+    fn nothing_to_install_without_prepared_approval() {
         let u = Updater::in_dir(tempfile::tempdir().unwrap().keep());
         assert!(u.install_ready().is_err());
         let s = u.status();
@@ -1041,43 +1046,43 @@ mod tests {
     }
 
     #[test]
-    fn choix_garde() {
+    fn choice_kept() {
         let dir = tempfile::tempdir().unwrap().keep();
         let u = Updater::in_dir(dir.clone());
         u.set_choice(None, Some(true)).unwrap();
-        u.set_choice(Some(Source::Pair), None).unwrap();
+        u.set_choice(Some(Source::Peer), None).unwrap();
         let again = Updater::in_dir(dir);
         assert_eq!(
             again.choice(),
             Choice {
-                source: Source::Pair,
+                source: Source::Peer,
                 auto: true
             }
         );
     }
 
     #[test]
-    fn pause_github_gardee_puis_levee() {
+    fn github_pause_kept_then_lifted() {
         let dir = tempfile::tempdir().unwrap().keep();
         let u = Updater::in_dir(dir.clone());
         assert!(!u.github_paused());
         let until = now() + GITHUB_PAUSE;
         u.set_github_pause(until);
         assert!(u.github_paused());
-        // Gardée après un redémarrage.
+        // Kept after a restart.
         let again = Updater::in_dir(dir.clone());
         assert_eq!(again.status().github_pause_until, until);
-        // GitHub rechoisi à la main : la pause est levée.
+        // GitHub re-chosen by hand: the pause is lifted.
         again.set_choice(Some(Source::Github), None).unwrap();
         assert!(!again.github_paused());
         assert_eq!(Updater::in_dir(dir.clone()).status().github_pause_until, 0);
-        // Une pause déjà finie est ignorée.
+        // An already finished pause is ignored.
         std::fs::write(dir.join("github-pause"), "1").unwrap();
         assert_eq!(Updater::in_dir(dir).status().github_pause_until, 0);
     }
 
     #[test]
-    fn pairs_au_plus_toutes_les_30_minutes() {
+    fn peers_at_most_every_30_minutes() {
         let u = Updater::in_dir(tempfile::tempdir().unwrap().keep());
         assert!(u.peers_due(false));
         assert!(!u.peers_due(false));

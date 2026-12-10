@@ -1,4 +1,4 @@
-//! Ajout d'un lien magnet sans bloquer l'interface.
+//! Adding a magnet link without blocking the UI.
 
 use std::time::{Duration, Instant};
 
@@ -8,12 +8,12 @@ use veldra_core::settings::Settings;
 
 use super::{parse_hash, Engine, Pending};
 
-/// Un .torrent annoncé par `xs` ne dépasse pas cette taille.
+/// A .torrent announced by `xs` does not exceed this size.
 const MAX_XS_BYTES: usize = 4 * 1024 * 1024;
 
 impl Engine {
-    /// Ajoute un lien magnet sans attendre ses métadonnées, qui peuvent
-    /// mettre plusieurs minutes à arriver des pairs.
+    /// Adds a magnet link without waiting for its metadata, which can
+    /// take several minutes to arrive from peers.
     pub fn add_magnet(&self, magnet: &str, settings: &Settings) -> anyhow::Result<String> {
         let parsed = Magnet::parse(magnet)
             .map_err(|_| anyhow::anyhow!("Ce n'est pas un lien magnet valide."))?;
@@ -45,7 +45,7 @@ impl Engine {
                     name,
                     error: None,
                     since: Instant::now(),
-                    relaunch: Some(super::entraide::Relaunch {
+                    relaunch: Some(super::mutual_aid::Relaunch {
                         output_folder: Some(settings.download_dir.to_string_lossy().into_owned()),
                         only_files: None,
                     }),
@@ -54,7 +54,7 @@ impl Engine {
         }
         let opts = AddTorrentOptions {
             output_folder: Some(settings.download_dir.to_string_lossy().into_owned()),
-            // Fichiers d'un ancien essai déjà sur le disque : vérifiés et repris.
+            // Files from an earlier attempt already on disk: verified and resumed.
             overwrite: true,
             ..Default::default()
         };
@@ -64,9 +64,9 @@ impl Engine {
         let magnet = without_local_trackers(magnet);
         let key = hash.clone();
         self.rt.spawn(async move {
-            // Le .torrent d'un dossier de l'utilisateur, ou celui fourni par
-            // la source (paramètre `xs`), donne les métadonnées tout de
-            // suite, sans attendre les pairs.
+            // The .torrent from one of the user's folders, or the one supplied by
+            // the source (`xs` parameter), gives the metadata right
+            // away, without waiting for peers.
             let add = match local {
                 Some(bytes) => AddTorrent::from_bytes(bytes),
                 None => source_or_magnet(&magnet, &key).await,
@@ -84,7 +84,7 @@ impl Engine {
                     }
                 }
             };
-            // Annulé pendant la recherche : on retire ce qui vient d'arriver.
+            // Cancelled during the search: remove what has just arrived.
             if cancelled {
                 if let Ok(h) = parse_hash(&key) {
                     let _ = session.delete(TorrentIdOrHash::Hash(h), false).await;
@@ -95,25 +95,25 @@ impl Engine {
     }
 }
 
-/// Le .torrent donné en `xs` s'il est sûr et correspond au lien, sinon le
-/// lien magnet seul (métadonnées par les pairs).
+/// The .torrent given in `xs` if it is safe and matches the link, otherwise the
+/// magnet link alone (metadata from peers).
 pub(super) async fn source_or_magnet(magnet: &str, hash: &str) -> AddTorrent<'static> {
     if let Some(url) = torrent_url(magnet) {
         match fetch_torrent(&url, hash).await {
             Ok(bytes) => return AddTorrent::from_bytes(bytes),
             Err(e) => eprintln!(
-                "torrent : .torrent de la source écarté ({e:#}), métadonnées par les pairs"
+                "torrent: source .torrent discarded ({e:#}), metadata from peers"
             ),
         }
     }
     AddTorrent::from_url(magnet.to_owned())
 }
 
-/// Télécharge le .torrent d'une adresse `xs`. Elle vient d'une fiche, donc
-/// de n'importe qui : client des adresses publiques seulement (DNS et
-/// redirections vérifiés, VPN respecté), taille bornée, et le fichier doit
-/// être celui du lien magnet (même empreinte), sinon on téléchargerait autre
-/// chose que ce que la fiche affiche.
+/// Downloads the .torrent from an `xs` address. It comes from a listing, hence
+/// from anyone: client for public addresses only (DNS and
+/// redirects checked, VPN respected), bounded size, and the file must
+/// be the one of the magnet link (same hash), otherwise we would download something other
+/// than what the listing shows.
 async fn fetch_torrent(url: &str, hash: &str) -> anyhow::Result<Vec<u8>> {
     let parsed = reqwest::Url::parse(url)?;
     anyhow::ensure!(
@@ -131,7 +131,7 @@ async fn fetch_torrent(url: &str, hash: &str) -> anyhow::Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Le .torrent est bien celui de l'empreinte `hash`.
+/// The .torrent is indeed the one for the hash `hash`.
 fn check_matches(torrent: &[u8], hash: &str) -> anyhow::Result<()> {
     let meta = librqbit::torrent_from_bytes(torrent)?;
     anyhow::ensure!(
@@ -141,9 +141,9 @@ fn check_matches(torrent: &[u8], hash: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Retire les trackers (`tr=`) qui visent ce PC ou le réseau local : un lien
-/// magnet vient d'une fiche, donc de n'importe qui, et ses annonces ne
-/// doivent pas servir à joindre la box ou les appareils de la maison.
+/// Removes the trackers (`tr=`) that target this PC or the local network: a magnet
+/// link comes from a listing, hence from anyone, and its announcements must not
+/// be used to reach the router or the home's devices.
 pub(super) fn without_local_trackers(magnet: &str) -> String {
     let Some((head, query)) = magnet.split_once('?') else {
         return magnet.to_owned();
@@ -165,8 +165,8 @@ fn public_tracker(url: &str) -> bool {
     match url.host() {
         Some(url::Host::Ipv4(ip)) => veldra_core::network::is_public_ip(ip.into()),
         Some(url::Host::Ipv6(ip)) => veldra_core::network::is_public_ip(ip.into()),
-        // `udp://` n'est pas un schéma connu de `url` : l'hôte reste du
-        // texte, même quand c'est une adresse IP.
+        // `udp://` is not a scheme known to `url`: the host stays
+        // text, even when it is an IP address.
         Some(url::Host::Domain(d)) => match d.trim_matches(['[', ']']).parse() {
             Ok(ip) => veldra_core::network::is_public_ip(ip),
             Err(_) => {
@@ -178,7 +178,7 @@ fn public_tracker(url: &str) -> bool {
     }
 }
 
-/// Adresse http(s) du fichier .torrent donnée en `xs` dans un lien magnet.
+/// http(s) address of the .torrent file given in `xs` in a magnet link.
 pub(super) fn torrent_url(magnet: &str) -> Option<String> {
     let query = magnet.split_once('?')?.1;
     query
@@ -193,7 +193,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lit_l_adresse_du_fichier_torrent() {
+    fn reads_torrent_file_address() {
         let m = "magnet:?xt=urn:btih:ab&dn=X&xs=https%3A%2F%2Farchive.org%2Fdownload%2Fx%2Fx_archive.torrent";
         assert_eq!(
             torrent_url(m).as_deref(),
@@ -203,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn un_torrent_d_une_autre_empreinte_est_refuse() {
+    fn torrent_of_another_fingerprint_is_refused() {
         let torrent =
             b"d4:infod6:lengthi1e4:name1:x12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaaee";
         let hash = librqbit::torrent_from_bytes(&torrent[..])
@@ -217,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn une_adresse_locale_n_est_pas_telechargee() {
+    fn local_address_is_not_downloaded() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn les_trackers_du_reseau_local_sont_retires() {
+    fn local_network_trackers_are_removed() {
         let m = "magnet:?xt=urn:btih:ab&tr=udp%3A%2F%2F192.168.1.1%3A80&dn=X\
                  &tr=udp%3A%2F%2Ftracker.example.org%3A1337&tr=http%3A%2F%2Flocalhost%2Fa\
                  &tr=http%3A%2F%2F127.0.0.1%3A47811%2Fv1";

@@ -1,13 +1,13 @@
-//! État d'un tracker pour un torrent : une demande « scrape » (BEP 48 pour
-//! http/https, BEP 15 pour udp) donne le nombre de partageurs et de
-//! téléchargeurs qu'il connaît, ou l'erreur qu'il renvoie.
+//! State of a tracker for a torrent: a "scrape" request (BEP 48 for
+//! http/https, BEP 15 for udp) gives the number of sharers and
+//! downloaders it knows, or the error it returns.
 //!
-//! Faite seulement quand l'utilisateur clique sur « Vérifier » dans la
-//! liste des trackers d'un torrent : jamais en tâche de fond. Elle respecte
-//! le VPN (aucune demande s'il est coupé) et ne part que vers le tracker
-//! lui-même, qui reçoit déjà les annonces du moteur pour ce torrent. Seules
-//! les adresses publiques sont interrogées (une fiche reçue ne peut pas faire
-//! appeler le réseau local), et l'UDP est lié à la carte du VPN.
+//! Done only when the user clicks "Check" in the
+//! torrent's tracker list: never in the background. It respects
+//! the VPN (no request if it is down) and only goes to the tracker
+//! itself, which already receives the engine's announces for this torrent. Only
+//! public addresses are queried (a received listing cannot make us
+//! call the local network), and UDP is bound to the VPN adapter.
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
@@ -21,14 +21,14 @@ use crate::bencode::{self, Value};
 
 const TIMEOUT: Duration = Duration::from_secs(8);
 const UDP_PROTOCOL: u64 = 0x0417_2710_1980;
-/// Réponse HTTP lue au plus.
+/// HTTP response read, at most.
 const MAX_BYTES: usize = 256 * 1024;
 const LOCAL: &str = "Tracker sur une adresse locale : pas vérifié.";
 
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
 pub struct TrackerState {
     pub url: String,
-    /// Vrai si l'utilisateur l'a ajouté lui-même (on peut le retirer).
+    /// True if the user added it themselves (it can be removed).
     pub personal: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seeders: Option<u32>,
@@ -36,12 +36,12 @@ pub struct TrackerState {
     pub leechers: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    /// Date de la vérification (secondes), absente si jamais vérifié.
+    /// Date of the check (seconds), absent if never checked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<u64>,
 }
 
-/// Partageurs et téléchargeurs connus du tracker, ou une erreur lisible.
+/// Sharers and downloaders known to the tracker, or a readable error.
 pub async fn scrape(url: &str, hash: &[u8; 20]) -> Result<(u32, u32), String> {
     if crate::vpn::is_cut() {
         return Err("VPN coupé : rien ne sort de ce PC.".into());
@@ -59,8 +59,8 @@ pub async fn scrape(url: &str, hash: &[u8; 20]) -> Result<(u32, u32), String> {
         .unwrap_or_else(|_| Err("Pas de réponse du tracker.".into()))
 }
 
-/// Adresse de scrape d'une adresse d'annonce (BEP 48) : le dernier morceau
-/// du chemin doit commencer par « announce ».
+/// Scrape address of an announce address (BEP 48): the last piece
+/// of the path must start with "announce".
 pub fn scrape_url(announce: &url::Url) -> Option<url::Url> {
     let mut url = announce.clone();
     let path = url.path().to_owned();
@@ -73,16 +73,16 @@ pub fn scrape_url(announce: &url::Url) -> Option<url::Url> {
 async fn http(announce: &url::Url, hash: &[u8; 20]) -> Result<(u32, u32), String> {
     let mut url = scrape_url(announce)
         .ok_or_else(|| "Ce tracker ne donne pas son état (pas de « scrape »).".to_owned())?;
-    // L'empreinte brute, encodée octet par octet (pas de UTF-8 possible).
+    // The raw fingerprint, encoded byte by byte (no UTF-8 possible).
     let encoded: String = hash.iter().map(|b| format!("%{b:02X}")).collect();
     let query = match url.query() {
         Some(q) if !q.is_empty() => format!("{q}&info_hash={encoded}"),
         _ => format!("info_hash={encoded}"),
     };
     url.set_query(Some(&query));
-    // L'adresse peut venir d'une fiche reçue : seulement des adresses
-    // publiques, vérifiées après la résolution DNS et à chaque redirection
-    // (pas de demande vers le réseau local de l'utilisateur).
+    // The address can come from a received listing: only public
+    // addresses, checked after the DNS resolution and at each redirect
+    // (no request to the user's local network).
     if !crate::safe_http::url_allowed(&url) {
         return Err(LOCAL.into());
     }
@@ -115,7 +115,7 @@ fn short_error(e: &reqwest::Error) -> &'static str {
     }
 }
 
-/// Lit `d5:filesd20:<empreinte>d8:completei…e10:incompletei…eeee`.
+/// Reads `d5:filesd20:<fingerprint>d8:completei…e10:incompletei…eeee`.
 pub fn parse_http(body: &[u8], hash: &[u8; 20]) -> Result<(u32, u32), String> {
     let value = bencode::decode(body).map_err(|_| "Réponse du tracker illisible.".to_owned())?;
     let Value::Dict(top) = value else {
@@ -179,9 +179,9 @@ async fn udp(announce: &url::Url, hash: &[u8; 20]) -> Result<(u32, u32), String>
     parse_udp_scrape(&reply, tid)
 }
 
-/// Socket UDP qui part de l'adresse du VPN et, sous Linux et macOS, lié à
-/// sa carte : rien ne peut sortir par la connexion normale, même avec un VPN
-/// qui ne prend pas toute la route (comme le moteur torrent).
+/// UDP socket that starts from the VPN's address and, on Linux and macOS, bound to
+/// its adapter: nothing can go out through the normal connection, even with a VPN
+/// that does not take the whole route (like the torrent engine).
 fn udp_socket() -> std::io::Result<UdpSocket> {
     let local = crate::vpn::bind_ip().unwrap_or(Ipv4Addr::UNSPECIFIED);
     let socket = socket2::Socket::new(
@@ -195,7 +195,7 @@ fn udp_socket() -> std::io::Result<UdpSocket> {
     UdpSocket::from_std(socket.into())
 }
 
-/// Envoie et attend la réponse, deux essais (l'UDP peut se perdre).
+/// Sends and waits for the reply, two attempts (UDP can get lost).
 async fn exchange(socket: &UdpSocket, ask: &[u8]) -> Result<Vec<u8>, String> {
     let mut buf = vec![0u8; 2048];
     for _ in 0..2 {
@@ -233,7 +233,7 @@ pub fn parse_udp_connect(reply: &[u8], tid: u32) -> Result<u64, String> {
         return Err("Réponse du tracker illisible.".into());
     }
     Ok(u64::from_be_bytes(
-        reply[8..16].try_into().expect("8 octets"),
+        reply[8..16].try_into().expect("8 bytes"),
     ))
 }
 
@@ -244,8 +244,8 @@ pub fn parse_udp_scrape(reply: &[u8], tid: u32) -> Result<(u32, u32), String> {
     if reply.len() < 20 || reply[..4] != 2u32.to_be_bytes() || reply[4..8] != tid.to_be_bytes() {
         return Err("Réponse du tracker illisible.".into());
     }
-    let n = |at: usize| u32::from_be_bytes(reply[at..at + 4].try_into().expect("4 octets"));
-    // Partageurs, téléchargements terminés, téléchargeurs.
+    let n = |at: usize| u32::from_be_bytes(reply[at..at + 4].try_into().expect("4 bytes"));
+    // Sharers, completed downloads, downloaders.
     Ok((n(8), n(16)))
 }
 
@@ -254,7 +254,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresse_de_scrape() {
+    fn scrape_address() {
         let s = |u: &str| scrape_url(&url::Url::parse(u).unwrap()).map(|u| u.to_string());
         assert_eq!(
             s("http://t.example/announce").as_deref(),
@@ -268,7 +268,7 @@ mod tests {
     }
 
     #[test]
-    fn lit_les_reponses() {
+    fn reads_the_responses() {
         let hash = [7u8; 20];
         let mut body = b"d5:filesd20:".to_vec();
         body.extend_from_slice(&hash);
@@ -301,12 +301,12 @@ mod tests {
     }
 
     #[test]
-    fn trackers_locaux_jamais_interroges() {
+    fn local_trackers_never_queried() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
-        // Un vrai serveur local : il ne doit recevoir aucune demande.
+        // A real local server: it must receive no request.
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let port = server.server_addr().to_ip().unwrap().port();
         let hash = [7u8; 20];
@@ -327,7 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn socket_udp_utilisable() {
+    fn usable_udp_socket() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

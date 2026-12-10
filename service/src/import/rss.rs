@@ -1,16 +1,16 @@
-//! Flux RSS (ou Atom) de torrents ajoutés par l'utilisateur, comme dans
-//! n'importe quel client torrent. Pour chaque article, le lien est trouvé
-//! dans cet ordre : lien magnet, empreinte (`torrent:infoHash`), puis fichier
-//! .torrent, téléchargé et lu pour en tirer l'empreinte et la taille.
+//! RSS (or Atom) feeds of torrents added by the user, as in
+//! any torrent client. For each item, the link is found
+//! in this order: magnet link, fingerprint (`torrent:infoHash`), then
+//! .torrent file, downloaded and read to extract the fingerprint and the size.
 //!
-//! Ces fiches restent sur ce PC : elles ne sont jamais transmises aux pairs.
+//! These listings stay on this PC: they are never passed on to peers.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use librqbit::Magnet;
 use tokio::sync::Semaphore;
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION, MAX_DESCRIPTION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION, MAX_DESCRIPTION};
 
 use super::text::{clean_html, clip, decode_entities, now};
 use super::{is_btih, magnet};
@@ -23,12 +23,12 @@ pub struct Feed {
     pub url: String,
     pub name: String,
     pub category: Category,
-    /// Adresse qui peut venir d'un autre utilisateur (domaine public en
-    /// https) : lue avec `safe_http`, et les .torrent qu'elle cite aussi.
+    /// Address that may come from another user (public domain over
+    /// https): read with `safe_http`, and so are the .torrent files it cites.
     pub guarded: bool,
 }
 
-/// Ce qu'un article dit de son contenu, avant de chercher l'empreinte.
+/// What an item says about its content, before looking for the fingerprint.
 #[derive(Debug, Default, PartialEq)]
 struct Item {
     title: String,
@@ -37,7 +37,7 @@ struct Item {
     magnet: Option<String>,
     info_hash: Option<String>,
     torrent_url: Option<String>,
-    /// Torrent marqué privé (tracker privé) : jamais transmis aux pairs.
+    /// Torrent marked private (private tracker): never passed on to peers.
     private: bool,
 }
 
@@ -46,7 +46,7 @@ pub async fn fetch(
     feed: &Feed,
     publisher: &str,
     limit: &Arc<Semaphore>,
-) -> anyhow::Result<Vec<FicheBody>> {
+) -> anyhow::Result<Vec<ListingBody>> {
     let guarded = feed.guarded;
     let raw = read_limited(client, &feed.url, MAX_FEED_BYTES, guarded)
         .await
@@ -69,7 +69,7 @@ pub async fn fetch(
             bodies.push(body(feed, publisher, item, &hash, link));
         }
     }
-    // Flux d'annonces (liens vers des pages web) : le dire plutôt que rien.
+    // Announcement feed (links to web pages): say so rather than nothing.
     if total > 0 && bodies.is_empty() {
         anyhow::bail!(
             "aucun torrent dans ce flux ({total} articles ignorés) : il faut un flux dont les articles ont un lien magnet ou un fichier .torrent"
@@ -78,7 +78,7 @@ pub async fn fetch(
     Ok(bodies)
 }
 
-/// Trouve l'empreinte et le lien magnet d'un article.
+/// Finds the fingerprint and the magnet link of an item.
 async fn resolve(
     client: &reqwest::Client,
     mut item: Item,
@@ -112,7 +112,7 @@ async fn resolve(
     Some((item, hash, link))
 }
 
-/// Taille totale d'un torrent (fichier unique ou liste de fichiers).
+/// Total size of a torrent (single file or list of files).
 pub fn total_length<B>(info: &librqbit::TorrentMetaV1Info<B>) -> u64 {
     info.length
         .or_else(|| {
@@ -123,8 +123,8 @@ pub fn total_length<B>(info: &librqbit::TorrentMetaV1Info<B>) -> u64 {
         .unwrap_or(0)
 }
 
-fn body(feed: &Feed, publisher: &str, item: Item, hash: &str, link: String) -> FicheBody {
-    FicheBody {
+fn body(feed: &Feed, publisher: &str, item: Item, hash: &str, link: String) -> ListingBody {
+    ListingBody {
         version: FORMAT_VERSION,
         category: feed.category,
         title: clip(&item.title, 200),
@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn empreinte_et_magnet_sans_telechargement() {
+    fn fingerprint_and_magnet_without_download() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

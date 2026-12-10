@@ -1,7 +1,7 @@
-//! Réglages > Compte > Sauvegarde du profil : exporter le compte, les
-//! réglages, les sources et les secrets dans un fichier `.veldra` chiffré,
-//! puis le restaurer sur un autre PC (aussi depuis l'écran de connexion).
-//! Les règles et le chiffrement vivent dans `veldra_core::backup`.
+//! Settings > Account > Profile backup: export the account,
+//! settings, sources and secrets into an encrypted `.veldra` file,
+//! then restore it on another PC (also from the login screen).
+//! The rules and the encryption live in `veldra_core::backup`.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ use crate::commands::{blocking, message, CommandResult, LOCKED};
 use crate::proxy::service;
 use crate::state::AppState;
 
-/// Configuration de la seedbox, gardée par le service à côté des réglages.
+/// Seedbox configuration, kept by the service next to the settings.
 const SEEDBOX_FILE: &str = "seedbox.json";
 
 fn now() -> u64 {
@@ -34,7 +34,7 @@ fn text(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-/// Réglages actuels : ceux du service, ou le fichier s'il est arrêté.
+/// Current settings: those of the service, or the file if it is stopped.
 async fn current_settings() -> Settings {
     match service("GET", "/v1/settings".into(), None).await {
         Ok(v) => serde_json::from_value(v).unwrap_or_else(|_| Settings::load()),
@@ -42,8 +42,8 @@ async fn current_settings() -> Settings {
     }
 }
 
-/// Exporte la sauvegarde. Renvoie le chemin du fichier, ou rien si
-/// l'utilisateur a fermé la fenêtre d'enregistrement.
+/// Exports the backup. Returns the file path, or nothing if
+/// the user closed the save window.
 #[tauri::command]
 pub async fn backup_export(
     account_password: String,
@@ -61,7 +61,7 @@ pub async fn backup_export(
     let settings = current_settings().await;
     let (store, secrets) = (Arc::clone(&state.store), Arc::clone(&state.secrets));
     blocking(move || {
-        // Le mot de passe du compte confirme que c'est bien son titulaire.
+        // The account password confirms that it is really its holder.
         let profile = store.export(&key, &account_password).map_err(message)?;
         let contents = Contents {
             created_at: now(),
@@ -127,7 +127,7 @@ fn with_extension(path: PathBuf) -> PathBuf {
     }
 }
 
-/// Choisit le fichier de sauvegarde à restaurer.
+/// Chooses the backup file to restore.
 #[tauri::command]
 pub async fn backup_pick(app: tauri::AppHandle) -> CommandResult<Option<String>> {
     blocking(move || {
@@ -142,7 +142,7 @@ pub async fn backup_pick(app: tauri::AppHandle) -> CommandResult<Option<String>>
     .await
 }
 
-/// Parties de la sauvegarde à remettre en place.
+/// Parts of the backup to put back in place.
 #[derive(Deserialize)]
 pub struct Parts {
     account: bool,
@@ -153,11 +153,11 @@ pub struct Parts {
 
 #[derive(Serialize)]
 pub struct Restored {
-    /// Pseudo du compte remis sur ce PC (à utiliser pour se connecter).
+    /// Username of the account put back on this PC (to use to log in).
     pseudo: Option<String>,
     settings: bool,
     secrets: usize,
-    /// Préférences d'affichage, que l'interface remet elle-même.
+    /// Display preferences, which the interface puts back itself.
     display: BTreeMap<String, String>,
 }
 
@@ -173,7 +173,7 @@ pub async fn backup_restore(
         blocking(move || backup::read(&PathBuf::from(path), &password).map_err(text)).await?;
     let contents = Arc::new(contents);
 
-    // Le compte d'abord : un pseudo déjà pris ici arrête tout, sans rien changer.
+    // The account first: a username already taken here stops everything, changing nothing.
     let pseudo = if parts.account {
         let c = Arc::clone(&contents);
         blocking(move || match &c.profile {
@@ -242,7 +242,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nom_de_fichier_propre() {
+    fn clean_file_name() {
         assert_eq!(safe_name("a/b..c"), "a-b--c");
         assert_eq!(
             with_extension(PathBuf::from("/tmp/x")),

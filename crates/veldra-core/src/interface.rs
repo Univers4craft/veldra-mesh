@@ -1,7 +1,7 @@
-//! Choix faits au premier lancement : continent et langue de l'interface.
+//! Choices made at first launch: continent and interface language.
 //!
-//! La liste des langues proposées vit dans l'interface ; ici on ne garde que
-//! le choix, et la règle qui range chaque langue dans un salon de discussion.
+//! The list of offered languages lives in the interface; here we only keep
+//! the choice, and the rule that places each language in a chat room.
 
 use std::fs;
 use std::path::Path;
@@ -22,7 +22,7 @@ pub const CONTINENTS: [&str; 6] = [
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InterfacePrefs {
     pub continent: Option<String>,
-    /// Étiquette de langue, par exemple « fr-CA » ou « en-GB ».
+    /// Language tag, for example "fr-CA" or "en-GB".
     pub locale: Option<String>,
 }
 
@@ -40,7 +40,7 @@ impl InterfacePrefs {
         fsutil::write_private(path, &json)
     }
 
-    /// Écarte toute valeur inconnue plutôt que de la propager.
+    /// Discards any unknown value rather than propagating it.
     pub fn sanitized(self) -> Self {
         Self {
             continent: self.continent.filter(|c| CONTINENTS.contains(&c.as_str())),
@@ -48,15 +48,15 @@ impl InterfacePrefs {
         }
     }
 
-    /// Salon de discussion de l'utilisateur, une fois la langue choisie.
+    /// Chat room of the user, once the language is chosen.
     pub fn chat_room(&self) -> Option<String> {
         self.locale.as_deref().map(chat_room)
     }
 }
 
-/// Les variantes d'une même langue partagent un salon : français de France,
-/// du Canada ou de Belgique ensemble, anglais britannique et américain
-/// ensemble, et ainsi de suite.
+/// Variants of the same language share a room: French from France,
+/// Canada or Belgium together, British and American English
+/// together, and so on.
 pub fn chat_room(locale: &str) -> String {
     locale
         .split(['-', '_'])
@@ -65,8 +65,8 @@ pub fn chat_room(locale: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// « fr », « fr-CA », « zh-Hant », « es-419 » : langue de 2 ou 3 lettres,
-/// suivie d'au plus deux sous-étiquettes courtes.
+/// "fr", "fr-CA", "zh-Hant", "es-419": language of 2 or 3 letters,
+/// followed by at most two short subtags.
 fn is_locale(value: &str) -> bool {
     let mut parts = value.split('-');
     let lang_ok = parts
@@ -85,7 +85,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn les_variantes_partagent_un_salon() {
+    fn variants_share_a_room() {
         assert_eq!(chat_room("fr-FR"), "fr");
         assert_eq!(chat_room("fr-CA"), "fr");
         assert_eq!(chat_room("en-GB"), chat_room("en-US"));
@@ -93,7 +93,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_les_valeurs_inconnues() {
+    fn refuses_unknown_values() {
         let prefs = InterfacePrefs {
             continent: Some("atlantide".into()),
             locale: Some("../../etc".into()),

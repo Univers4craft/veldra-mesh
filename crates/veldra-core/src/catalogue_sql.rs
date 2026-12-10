@@ -1,12 +1,12 @@
-//! Conditions SQL du catalogue partagées par le service et par la lecture
-//! de secours de la fenêtre (quand le service redémarre) : les deux
-//! montrent ainsi les mêmes fiches et les mêmes nombres. Elles portent sur
-//! une fiche `f` de la table `fiches`.
+//! SQL conditions of the catalogue shared by the service and by the fallback
+//! read of the window (when the service restarts): both
+//! thus show the same listings and the same counts. They apply to
+//! a listing `f` of the `fiches` table.
 
-/// Torrents morts, cachés jusqu'à ce qu'on les revoie (vue `hidden_fiches`).
+/// Dead torrents, hidden until they are seen again (view `hidden_fiches`).
 pub const HIDE_DEAD: &str = "f.id NOT IN (SELECT id FROM hidden_fiches)";
 
-/// Sources vues pour la fiche `x` (0 si jamais relevée).
+/// Sources seen for listing `x` (0 if never recorded).
 macro_rules! peers_of {
     ($x:literal) => {
         concat!(
@@ -17,16 +17,16 @@ macro_rules! peers_of {
     };
 }
 
-/// Fiches `g` qui sont une copie de `f` (même nom de torrent, même taille),
-/// encore affichées. À compléter par une condition sur `g`.
+/// Listings `g` that are a copy of `f` (same torrent name, same size),
+/// still displayed. To be completed with a condition on `g`.
 pub const SAME_AS_F: &str = "SELECT 1 FROM fiches g JOIN fiche_search gs ON gs.id = g.id
      WHERE f.size_bytes > 0 AND g.size_bytes = f.size_bytes AND g.id != f.id
        AND gs.name != '' AND gs.name = (SELECT name FROM fiche_search WHERE id = f.id)
        AND g.id NOT IN (SELECT id FROM hidden_fiches)";
 
-/// `f` n'est pas une copie moins bonne qu'une autre (moins de sources, puis
-/// plus récente). Prend un paramètre : le seuil des partageurs douteux
-/// (`DOUBTFUL`), dont les copies ne comptent pas.
+/// `f` is not a worse copy than another (fewer sources, then
+/// more recent). Takes one parameter: the threshold of doubtful sharers
+/// (`DOUBTFUL`), whose copies do not count.
 pub fn hide_lesser() -> String {
     format!(
         "NOT EXISTS ({SAME_AS_F}
@@ -38,15 +38,15 @@ pub fn hide_lesser() -> String {
     )
 }
 
-/// Seuils de réputation d'un partageur (score de −2 à +2).
+/// Reputation thresholds of a sharer (score from −2 to +2).
 pub const DOUBTFUL: f64 = -0.4;
 pub const BAD: f64 = -1.0;
 
-/// `f` vient d'un partageur dont le score est au plus le paramètre.
+/// `f` comes from a sharer whose score is at most the parameter.
 pub const BELOW_SQL: &str = "f.id IN (SELECT id FROM fiches_reputation WHERE score <= ?)";
 
-/// Seuil sous lequel les fiches sont cachées, d'après le réglage
-/// `hide_publishers` : « jamais », « pieges » ou « douteux ».
+/// Threshold below which listings are hidden, according to the setting
+/// `hide_publishers`: "jamais", "pieges" or "douteux".
 pub fn hide_threshold(setting: &str) -> Option<f64> {
     match setting {
         "douteux" => Some(DOUBTFUL),

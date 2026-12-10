@@ -1,13 +1,13 @@
-//! Source personnelle « dossier de .torrent » : les torrents publics d'un
-//! dossier de l'utilisateur, affichés dans SON catalogue seulement, et
-//! seulement s'il reste quelqu'un pour les partager (pairs trouvés sur le
-//! DHT). Comme toute source personnelle, rien n'est transmis aux autres :
-//! une fiche ne part chez eux que si l'utilisateur ajoute le dossier
-//! téléchargé à Mes partages.
+//! Personal source "folder of .torrent files": the public torrents of a
+//! folder of the user, shown in THEIR catalogue only, and
+//! only if someone is left to share them (peers found on the
+//! DHT). Like any personal source, nothing is passed on to others:
+//! a listing only goes to them if the user adds the downloaded
+//! folder to My shares.
 //!
-//! Le dossier peut contenir des milliers de .torrent : on interroge le DHT
-//! par petits lots, et chaque torrent vivant apparaît dès qu'il est vérifié.
-//! À chaque relecture, ceux qui n'ont plus personne disparaissent.
+//! The folder may contain thousands of .torrent files: the DHT is queried
+//! in small batches, and each live torrent appears as soon as it is verified.
+//! On each re-read, those that nobody has anymore disappear.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -15,22 +15,22 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use mainline::{Dht, Id};
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
 
 use super::text::{clip, encode, now};
 
-/// Lots de recherches DHT simultanées.
+/// Simultaneous DHT search batches.
 const PARALLEL: usize = 8;
-/// Garde-fou seulement : un dossier de 66 000 .torrent doit être lu en
-/// entier (l'ancienne limite de 20 000 laissait de côté tout le reste).
+/// Safeguard only: a folder of 66,000 .torrent files must be read in
+/// full (the old limit of 20,000 left out all the rest).
 const MAX_TORRENTS: usize = 250_000;
 const MAX_TORRENT_BYTES: u64 = 10 * 1024 * 1024;
-/// Temps laissé au nœud DHT pour démarrer.
+/// Time given to the DHT node to start.
 const DHT_WAIT: Duration = Duration::from_secs(120);
 
 pub type SharedDht = Arc<OnceLock<Dht>>;
 
-/// Un .torrent public du dossier.
+/// A public .torrent of the folder.
 pub struct Found {
     pub hash: String,
     pub path: PathBuf,
@@ -42,11 +42,11 @@ pub struct Found {
     release: String,
 }
 
-/// Lit les .torrent publics du dossier (les privés sont ignorés).
+/// Reads the public .torrent files of the folder (private ones are ignored).
 pub fn scan(dir: &Path) -> anyhow::Result<Vec<Found>> {
     anyhow::ensure!(dir.is_dir(), "dossier introuvable : {}", dir.display());
     let mut out = Vec::new();
-    // Ordre stable d'une lecture à l'autre (pas celui du disque).
+    // Stable order from one read to the next (not the disk's).
     let walker = walkdir::WalkDir::new(dir)
         .max_depth(3)
         .sort_by_file_name()
@@ -81,7 +81,7 @@ fn read(path: &Path) -> Option<Found> {
     let mut trackers: Vec<String> = Vec::new();
     let mut add = |t: &[u8]| {
         let t = String::from_utf8_lossy(t).into_owned();
-        // Pas de tracker avec une clé personnelle dans l'adresse.
+        // No tracker with a personal key in the address.
         let public = (t.starts_with("udp://") || t.starts_with("http"))
             && !t.contains("passkey")
             && !t.contains("/announce/");
@@ -126,8 +126,8 @@ fn read(path: &Path) -> Option<Found> {
     })
 }
 
-/// Nombre de pairs annoncés sur le DHT pour ce torrent (0 : personne).
-// API bloquante de mainline, comme `node` et `wants` (dans un fil à part).
+/// Number of peers announced on the DHT for this torrent (0: nobody).
+// Blocking mainline API, like `node` and `wants` (in a separate thread).
 #[allow(deprecated)]
 pub async fn peers(dht: &SharedDht, hash: &str) -> anyhow::Result<usize> {
     let dht = wait_for(dht).await?;
@@ -158,15 +158,15 @@ pub fn parallel() -> usize {
     PARALLEL
 }
 
-/// Fiche locale d'un torrent vivant.
+/// Local listing of a live torrent.
 pub fn body(
     found: &Found,
     peers: usize,
-    // `None` : catégorie « Automatique », devinée torrent par torrent.
+    // `None`: "Automatic" category, guessed torrent by torrent.
     category: Option<Category>,
     source: &str,
     publisher: &str,
-) -> FicheBody {
+) -> ListingBody {
     let (title, year) = crate::tmdb::guess(&found.name);
     let mut details: BTreeMap<String, String> = crate::mediainfo::from_release(&found.release);
     for (k, v) in crate::mediainfo::from_release(&found.name) {
@@ -194,7 +194,7 @@ pub fn body(
             today()
         ),
     );
-    FicheBody {
+    ListingBody {
         version: FORMAT_VERSION,
         category: category.unwrap_or_else(|| super::classify::guess(&found.name, &found.contents)),
         title: clip(
@@ -206,7 +206,7 @@ pub fn body(
             200,
         ),
         year,
-        // Vide : le résumé de TMDB viendra s'y mettre (voir `enrich`).
+        // Empty: the TMDB summary will be put there (see `enrich`).
         description: String::new(),
         tags: vec!["dossier".into()],
         details,
@@ -221,14 +221,14 @@ pub fn body(
     }
 }
 
-/// Date du jour (JJ/MM/AAAA, UTC).
+/// Today's date (DD/MM/YYYY, UTC).
 fn today() -> String {
     date(now())
 }
 
 fn date(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
-    // Conversion jours → date civile (algorithme de Howard Hinnant).
+    // Conversion days → civil date (Howard Hinnant's algorithm).
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -241,7 +241,7 @@ fn date(secs: u64) -> String {
     format!("{d:02}/{m:02}/{y}")
 }
 
-/// Clé de source d'une fiche de ce dossier (pour la retirer si elle meurt).
+/// Source key of a listing of this folder (to remove it if it dies).
 pub fn source_key(publisher: &str, hash: &str) -> String {
     format!("{publisher}:dossier:{hash}")
 }
@@ -255,7 +255,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ignore_les_torrents_prives() {
+    fn ignores_private_torrents() {
         let root = std::env::temp_dir().join(format!("veldra-dossier-{}", std::process::id()));
         let data = root.join("Film.2002.MULTi.1080p.BluRay.x265");
         std::fs::create_dir_all(&data).unwrap();

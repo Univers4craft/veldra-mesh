@@ -1,13 +1,13 @@
 /**
- * Petits morceaux communs au mur et à la fiche du Suivi de séries : dates
- * de diffusion, état de la série, progression de la collection.
+ * Small pieces shared by the wall and the listing of Series tracking: air
+ * dates, series status, collection progress.
  */
 import { locale, t } from '../i18n.js';
 import { el } from '../ui.js';
 
 const DAY = 86_400_000;
 
-/** Jours entre aujourd'hui et une date « AAAA-MM-JJ » (négatif si passée). */
+/** Days between today and a "YYYY-MM-DD" date (negative if past). */
 export function daysUntil(date) {
     const [y, m, d] = String(date).split('-').map(Number);
     if (!y || !m || !d) return Number.NaN;
@@ -27,7 +27,7 @@ export function episodeCode(a) {
     return `S${String(a.season).padStart(2, '0')}E${String(a.episode).padStart(2, '0')}`;
 }
 
-/** « S04E01 · dans 3 jours » ou « S03E07 · ven. 5 oct. ». */
+/** "S04E01 · in 3 days" or "S03E07 · Fri. Oct. 5". */
 export function airLabel(a) {
     const days = daysUntil(a.date);
     let when = formatAirDate(a.date);
@@ -42,7 +42,7 @@ export function statusBadge(show) {
     return el('span', { class: `badge sw-status sw-status--${show.status}`, text: t(`series.status.${show.status}`) });
 }
 
-/** Épisodes possédés sur le total connu, d'après le rapport des saisons. */
+/** Episodes owned out of the known total, from the seasons report. */
 export function progressOf(report) {
     let have = 0; let total = 0;
     for (const s of report?.seasons ?? []) {

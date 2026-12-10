@@ -1,8 +1,8 @@
 /**
- * Réglages › Téléchargements : planning de vitesse. Une grille de 7 jours ×
- * 24 heures (lundi 0 h en premier) ; chaque case garde les limites
- * habituelles (« 0 ») ou prend celles du planning (« 1 »). Le service
- * applique la limite en vigueur chaque minute, à l'heure locale du PC.
+ * Settings › Downloads: speed schedule. A grid of 7 days ×
+ * 24 hours (Monday 0:00 first); each cell keeps the usual
+ * limits ("0") or takes those of the schedule ("1"). The service
+ * applies the limit in force every minute, at the PC's local time.
  */
 import { t } from './i18n.js';
 
@@ -10,12 +10,12 @@ const DAYS = 7;
 const HOURS = 24;
 const SLOTS = DAYS * HOURS;
 
-/** Jour de la semaine (0 = lundi) et heure locale. */
+/** Day of the week (0 = Monday) and local hour. */
 export function nowSlot(date = new Date()) {
     return { day: (date.getDay() + 6) % 7, hour: date.getHours() };
 }
 
-/** Limites en vigueur à ce moment, comme le calcule le service. */
+/** Limits in force at this moment, as the service computes them. */
 export function activeLimits(settings, date = new Date()) {
     const plan = settings.speed_schedule;
     const { day, hour } = nowSlot(date);
@@ -44,7 +44,7 @@ export function bindSpeedPlan(view, save) {
     });
     const commit = () => { if (settings) save({ speed_schedule: plan() }); };
 
-    // Grille : en-tête des heures, puis une ligne par jour.
+    // Grid: hours header, then one row per day.
     const days = t('set.planDays').split(',');
     const cells = [];
     const head = (text, label, onClick) => {
@@ -58,7 +58,7 @@ export function bindSpeedPlan(view, save) {
     };
     grid.append(document.createElement('span'));
     for (let h = 0; h < HOURS; h += 1) {
-        // Une heure sur trois écrite : la grille reste lisible même étroite.
+        // One hour in three written: the grid stays readable even when narrow.
         grid.append(head(h % 3 === 0 ? String(h) : '', t('set.planHour', { h }), () => toggleMany((d) => d * HOURS + h)));
     }
     for (let d = 0; d < DAYS; d += 1) {
@@ -84,7 +84,7 @@ export function bindSpeedPlan(view, save) {
         commit();
     }
 
-    // Clic ou glisser : la première case donne la valeur appliquée aux suivantes.
+    // Click or drag: the first cell gives the value applied to the following ones.
     let drag = null;
     const slotAt = (event) => document.elementFromPoint(event.clientX, event.clientY)?.closest?.('.speed-plan__cell');
     grid.addEventListener('pointerdown', (event) => {
@@ -110,7 +110,7 @@ export function bindSpeedPlan(view, save) {
     };
     document.addEventListener('pointerup', stop);
     document.addEventListener('pointercancel', stop);
-    // Clavier (Entrée, Espace) : le clic sans pointeur change une case.
+    // Keyboard (Enter, Space): the pointerless click changes a cell.
     grid.addEventListener('click', (event) => {
         const cell = event.target.closest('.speed-plan__cell');
         if (!cell || event.detail !== 0) return;
@@ -142,7 +142,7 @@ export function bindSpeedPlan(view, save) {
         now.classList.toggle('is-limited', active.scheduled);
     }
 
-    // L'heure avance : la case « maintenant » et la limite affichée suivent.
+    // The hour moves on: the "now" cell and the displayed limit follow.
     setInterval(() => { if (settings && !root.closest('[hidden]')) paint(); }, 60 * 1000);
 
     return {

@@ -1,20 +1,20 @@
 /**
- * Fiche d'une série suivie : grande image de fond, affiche, état, note,
- * chaîne, genres et résumé (TMDB, sinon la fiche du catalogue), dernier et
- * prochain épisode, réglages du suivi, puis les saisons avec chaque épisode
- * possédé, à télécharger d'un clic, ou introuvable.
+ * Listing of a followed series: large background image, poster, status, rating,
+ * network, genres and summary (TMDB, otherwise the catalogue listing), last and
+ * next episode, tracking settings, then the seasons with each episode
+ * owned, downloadable in one click, or not found.
  */
 import { api } from '../api.js';
 import { imageDataUrl } from '../catalogue-cards.js';
 import { t } from '../i18n.js';
 import { el, icon, toast } from '../ui.js';
-import { cover, downloadFiche, openFiche } from './covers.js';
+import { cover, downloadListing, openListing } from './covers.js';
 import { airLabel, episodeCode, progressOf, statusBadge } from './series-parts.js';
 
 const QUALITIES = ['', '720p', '1080p', '2160p'];
-/** Images de fond déjà chargées (une par série, gardées le temps de la session). */
+/** Background images already loaded (one per series, kept for the session). */
 const backdrops = new Map();
-/** Saison choisie dans chaque série. */
+/** Season chosen in each series. */
 const chosenSeason = new Map();
 
 export function buildDetail(s, report, { back, act }) {
@@ -36,8 +36,8 @@ export function buildDetail(s, report, { back, act }) {
     const genres = hero.querySelector('.sw-genres');
     fillGenres(genres, show.genres ?? []);
     if (!show.overview && s.cover) {
-        // Pas encore de fiche TMDB : le résumé et les genres de la fiche du catalogue.
-        api.catalogueFiche(s.cover).then((f) => {
+        // No TMDB listing yet: the summary and genres of the catalogue listing.
+        api.catalogueListing(s.cover).then((f) => {
             overview.textContent = f.description || '';
             if (!show.genres?.length && f.details?.genres) fillGenres(genres, f.details.genres.split(',').map((g) => g.trim()));
         }).catch(() => {});
@@ -100,7 +100,7 @@ function episodeCards(s, show) {
     if (show.last) cards.push(box('last', t('series.lastAir'), airLabel(show.last), show.last.name));
     cards.push(s.latest
         ? box('cat', t('series.inCatalogue'), s.latest.episode, t('series.torrentsCount', { n: s.torrents }),
-            el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('series.open'), onclick: () => openFiche(s.latest.fiche) }))
+            el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('series.open'), onclick: () => openListing(s.latest.fiche) }))
         : box('cat', t('series.inCatalogue'), t('series.noEpisodeShort'), null));
     return cards;
 }
@@ -143,7 +143,7 @@ function seasonsBlock(s, report, act) {
 
     const get = async (ids) => {
         let n = 0;
-        for (const id of ids) if (await downloadFiche(id, true)) n += 1;
+        for (const id of ids) if (await downloadListing(id, true)) n += 1;
         if (n) toast(t('seasons.started', { n }));
         await act(async () => {});
     };

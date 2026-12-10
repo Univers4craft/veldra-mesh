@@ -1,35 +1,35 @@
-//! Noms d'albums tels qu'on les trouve dans les torrents, remis en forme
-//! « Artiste - Album » avant le nettoyage commun : groupe de diffusion
-//! (« -G11DF3 »), pseudo de l'uploadeur (« By LamaPower »), genre en tête
-//! (« (R&B Soul) »), tirets collés (« Pink-Beautiful.Trauma »), année au
-//! milieu (« Scorpions - 1978 - Tokyo Tapes »).
+//! Album names as found in torrents, reshaped into
+//! "Artist - Album" before the common cleanup: release group
+//! ("-G11DF3"), uploader nickname ("By LamaPower"), leading genre
+//! ("(R&B Soul)"), stuck hyphens ("Pink-Beautiful.Trauma"), year in the
+//! middle ("Scorpions - 1978 - Tokyo Tapes").
 
-/// Mots de fin qui ne font pas partie de l'album.
+/// Trailing words that are not part of the album.
 const TAIL: &[&str] = &[
     "g11", "g11df3", "eichbaum", "axalar", "flac", "mp3", "web", "hi-res", "hires", "320kbps", "ep",
 ];
 
 pub fn tidy(raw: &str) -> String {
     let mut s = raw.replace("&amp;", "&").replace('_', " ");
-    // « [ Torrent911.io ] » : site de diffusion.
+    // "[ Torrent911.io ]": distribution site.
     if let Some(rest) = s.trim_start().strip_prefix('[') {
         if let Some((_, after)) = rest.split_once(']') {
             s = after.to_owned();
         }
     }
-    // « (R&B Soul) The Weeknd » : genre en tête.
+    // "(R&B Soul) The Weeknd": leading genre.
     let t = s.trim_start();
     if let Some(rest) = t.strip_prefix('(') {
         if let Some((_, after)) = rest.split_once(')') {
             s = after.to_owned();
         }
     }
-    // « By LamaPower » : uploadeur en fin de nom.
+    // "By LamaPower": uploader at the end of the name.
     if let Some(i) = s.rfind(" By ").or_else(|| s.rfind(" by ")) {
         s.truncate(i);
     }
     let mut s = without_parentheses(&s);
-    // Groupe collé en fin (« FLAC-G11DF3 », « -G11 »).
+    // Group stuck at the end ("FLAC-G11DF3", "-G11").
     loop {
         let trimmed = s.trim_end().trim_end_matches('-').trim_end();
         let (head, last) = match trimmed.rfind([' ', '-']) {
@@ -49,7 +49,7 @@ pub fn tidy(raw: &str) -> String {
         .filter(|p| !p.is_empty())
         .collect();
     match parts.as_slice() {
-        // « Scorpions - 1978 - Tokyo Tapes » : l'année du milieu part.
+        // "Scorpions - 1978 - Tokyo Tapes": the middle year goes away.
         [artist, middle @ .., album] if !middle.is_empty() => {
             let kept: Vec<&str> = middle.iter().copied().filter(|p| !is_year(p)).collect();
             let album = if kept.is_empty() {
@@ -62,13 +62,13 @@ pub fn tidy(raw: &str) -> String {
             format!("{artist} - {album}")
         }
         [_, _] => s,
-        // Pas de « - » espacé : tirets collés.
+        // No spaced " - ": stuck hyphens.
         _ => glued(&s),
     }
 }
 
-/// « Pink-Beautiful.Trauma.2017 » → « Pink - Beautiful.Trauma.2017 » ;
-/// « Aya-Nakamura-2017-Journal-intime » → « Aya Nakamura - Journal intime ».
+/// "Pink-Beautiful.Trauma.2017" → "Pink - Beautiful.Trauma.2017";
+/// "Aya-Nakamura-2017-Journal-intime" → "Aya Nakamura - Journal intime".
 fn glued(s: &str) -> String {
     let pieces: Vec<&str> = s.split('-').map(str::trim).collect();
     if pieces.len() < 2 {
@@ -116,7 +116,7 @@ mod tests {
     use crate::meta::clean;
 
     #[test]
-    fn noms_d_albums() {
+    fn album_names() {
         let cases = [
             (
                 "[ OxTorrent.com ] Bob Marley - The Very Best Of (2009) By LamaPower",

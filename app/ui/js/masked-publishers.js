@@ -1,7 +1,7 @@
 /**
- * Réglages › Catalogue : partageurs masqués (« Masquer tout de ce
- * partageur » sur une fiche). Ne plus masquer laisse leurs fiches revenir
- * aux relevés suivants.
+ * Settings › Catalogue: masked sharers ("Hide everything from this
+ * sharer" on a listing). Unhiding lets their listings come back
+ * at the next checks.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -13,7 +13,7 @@ export function bindMaskedPublishers(container) {
         try {
             list = await api.catalogueMasked();
         } catch {
-            return; // service indisponible : la liste reste telle quelle
+            return; // service unavailable: the list stays as it is
         }
         container.replaceChildren(list.length === 0
             ? el('p', { class: 'field__help', text: t('set.maskedNone') })

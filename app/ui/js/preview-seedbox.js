@@ -1,11 +1,11 @@
 /**
- * Faux service de l'aperçu : seedbox (réglage en mémoire, torrents inventés)
- * et Réglages › Torznab.
+ * Fake preview service: seedbox (in-memory setting, made-up torrents)
+ * and Settings › Torznab.
  */
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
 const params = new URLSearchParams(location.search);
-// `?seedbox=oui` : seedbox déjà configurée ; `?ou=client|seedbox|demander|systeme` : réglage « Où télécharger ».
+// `?seedbox=oui`: seedbox already configured; `?ou=client|seedbox|demander|systeme`: "Where to download" setting.
 let seedbox = params.get('seedbox') === 'oui'
     ? { configured: true, kind: 'qbittorrent', url: 'https://box.exemple.net/qbittorrent/', username: 'alice', has_password: true }
     : { configured: false };

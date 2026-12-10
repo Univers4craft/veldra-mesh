@@ -1,10 +1,10 @@
-//! Ajouter un partage en choisissant ses éléments : on analyse vite un
-//! dossier et ses sous-dossiers de rangement (« Films/ », « Séries/ »…)
-//! pour lister les œuvres qu'il contient, avec leur chemin et leur type
-//! (deviné comme pour les dossiers de .torrent). Le .torrent rangé à côté
-//! d'une œuvre est contrôlé (même nom, mêmes fichiers, mêmes tailles), et
-//! chaque .torrent ajouté à la main retrouve son œuvre de la même façon.
-//! La vérification des pièces se fait ensuite, au partage (`seed_existing`).
+//! Adding a share by choosing its items: a folder and its filing
+//! subfolders ("Films/", "Séries/"…) are quickly analyzed
+//! to list the works it contains, with their path and type
+//! (guessed as for .torrent folders). The .torrent stored next to
+//! a work is checked (same name, same files, same sizes), and
+//! each .torrent added by hand finds its work the same way.
+//! The verification of the pieces then happens at sharing (`seed_existing`).
 
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
@@ -16,21 +16,21 @@ use serde::Serialize;
 
 use crate::import::classify::{self, Contents};
 
-/// Fichiers lus au plus par élément : au-delà, le type se devine déjà (la
-/// taille affichée est alors un minimum).
+/// Files read at most per item: beyond this, the type can already be guessed (the
+/// displayed size is then a minimum).
 const MAX_FILES_PER_ITEM: usize = 300;
-/// Profondeur des dossiers de rangement explorés (« Médias/Films/… »).
+/// Depth of the filing folders explored ("Médias/Films/…").
 const MAX_DEPTH: usize = 4;
-/// .torrent lus au plus pour une analyse.
+/// .torrent files read at most for an analysis.
 const MAX_TORRENTS: usize = 1_000;
-/// Taille maximale d'un .torrent lu.
+/// Maximum size of a .torrent read.
 const MAX_TORRENT_BYTES: u64 = 10 * 1024 * 1024;
-/// Temps laissé au contrôle des .torrent voisins : au-delà, l'utilisateur
-/// choisit lui-même (utiliser ce .torrent, un autre, ou en générer un).
+/// Time allowed for checking the neighboring .torrent files: beyond this, the user
+/// chooses by themselves (use this .torrent, another, or generate one).
 const CHECK_BUDGET: Duration = Duration::from_secs(4);
 
-/// Sous-dossiers qui appartiennent à une œuvre : un dossier qui en est fait
-/// pour moitié n'est pas un simple dossier de rangement.
+/// Subfolders that belong to a work: a folder made up of them
+/// for half is not a simple filing folder.
 const PART_WORDS: [&str; 24] = [
     "saison",
     "season",
@@ -58,33 +58,33 @@ const PART_WORDS: [&str; 24] = [
     "covers",
 ];
 
-/// Une œuvre trouvée : un sous-dossier ou un fichier.
+/// A work found: a subfolder or a file.
 #[derive(Debug, Clone, Serialize)]
 pub struct Item {
-    /// Chemin dans le dossier analysé, avec des « / » (« Films/Dune »).
+    /// Path in the analyzed folder, with "/" ("Films/Dune").
     pub path: String,
     pub name: String,
     pub dir: bool,
     pub files: usize,
     pub videos: usize,
     pub bytes: u64,
-    /// Type deviné (« film », « serie », « jeu »…).
+    /// Guessed type ("film", "serie", "jeu"…).
     pub category: &'static str,
-    /// Trop de fichiers : tous n'ont pas été lus.
+    /// Too many files: not all of them were read.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub partial: bool,
-    /// Le .torrent rangé à côté (ou dedans), contrôlé.
+    /// The .torrent stored next to it (or inside), checked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub torrent: Option<Nearby>,
 }
 
-/// Le .torrent voisin d'une œuvre et ce qu'en dit le contrôle.
+/// The neighboring .torrent of a work and what the check says about it.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Nearby {
     pub file: PathBuf,
-    /// « ok » (tous ses fichiers sont là, bonnes tailles), « partiel »
-    /// (une partie), « different » (aucun : c'est un autre contenu),
-    /// « non-verifie » (contrôle trop long, l'utilisateur tranche).
+    /// "ok" (all its files are there, right sizes), "partiel"
+    /// (some), "different" (none: it is other content),
+    /// "non-verifie" (check too long, the user decides).
     pub state: &'static str,
     pub found: usize,
     pub total: usize,
@@ -94,33 +94,33 @@ pub struct Nearby {
 pub struct Analysis {
     pub items: Vec<Item>,
     pub ms: u64,
-    /// Éléments déjà lus (taille, type d'après les fichiers), sur `items`.
+    /// Items already read (size, type from the files), out of `items`.
     pub described: usize,
-    /// Tout est lu et les .torrent voisins sont contrôlés.
+    /// Everything is read and the neighboring .torrent files are checked.
     pub done: bool,
 }
 
-/// L'œuvre retrouvée pour un .torrent ajouté.
+/// The work found for an added .torrent.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Match {
     pub torrent: PathBuf,
-    /// Nom écrit dans le .torrent.
+    /// Name written in the .torrent.
     pub name: String,
-    /// Œuvre retrouvée (ou choisie), par son chemin dans le dossier.
+    /// Work found (or chosen), by its path in the folder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item: Option<String>,
-    /// Comment : « nom » (même nom et fichiers présents), « fichiers »
-    /// (autre nom, mêmes fichiers), « manuel » (choisi par l'utilisateur).
+    /// How: "nom" (same name and files present), "fichiers"
+    /// (other name, same files), "manuel" (chosen by the user).
     pub how: &'static str,
-    /// Fichiers du .torrent présents avec la bonne taille, sur `total`.
+    /// Files of the .torrent present with the right size, out of `total`.
     pub found: usize,
     pub total: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
 
-/// Analyse `dir` : ses œuvres, leur type et leur .torrent voisin. `None` si
-/// le dossier est illisible.
+/// Analyzes `dir`: its works, their type and their neighboring .torrent. `None` if
+/// the folder is unreadable.
 pub fn analyse(dir: &Path) -> Option<Analysis> {
     let start = Instant::now();
     let mut items = items(dir)?;
@@ -133,10 +133,10 @@ pub fn analyse(dir: &Path) -> Option<Analysis> {
     })
 }
 
-/// Analyses en cours ou finies depuis peu, par dossier.
+/// Analyses in progress or recently finished, per folder.
 static JOBS: std::sync::LazyLock<Mutex<HashMap<PathBuf, Arc<Mutex<Job>>>>> =
     std::sync::LazyLock::new(Default::default);
-/// Une analyse finie sert encore ce temps-là (rafraîchir, associer).
+/// A finished analysis is still served for this long (refresh, associate).
 const JOB_KEEP: Duration = Duration::from_secs(120);
 
 struct Job {
@@ -146,10 +146,10 @@ struct Job {
     failed: bool,
 }
 
-/// Analyse `dir` en tâche de fond et renvoie où elle en est : la liste
-/// des œuvres arrive vite (types devinés d'après leur nom), puis leurs
-/// tailles et leur type d'après les fichiers, puis les .torrent voisins.
-/// L'interface redemande tant que `done` est faux. `None` si illisible.
+/// Analyzes `dir` in the background and returns where it stands: the list
+/// of works arrives quickly (types guessed from their name), then their
+/// sizes and type from the files, then the neighboring .torrent files.
+/// The interface asks again as long as `done` is false. `None` if unreadable.
 pub fn analyse_live(dir: &Path, fresh: bool) -> Option<Analysis> {
     let job = {
         let mut jobs = JOBS.lock().unwrap_or_else(|e| e.into_inner());
@@ -188,7 +188,7 @@ pub fn analyse_live(dir: &Path, fresh: bool) -> Option<Analysis> {
             }
         }
     };
-    // Une petite attente : un dossier local répond en une fois.
+    // A short wait: a local folder answers at once.
     let until = Instant::now() + Duration::from_millis(1500);
     loop {
         {
@@ -206,7 +206,7 @@ pub fn analyse_live(dir: &Path, fresh: bool) -> Option<Analysis> {
     }
 }
 
-/// Les œuvres de `dir` : celles de l'analyse en cours, sinon lues.
+/// The works of `dir`: those of the analysis in progress, otherwise read.
 pub fn known_items(dir: &Path) -> Option<Vec<Item>> {
     let job = JOBS
         .lock()
@@ -245,13 +245,13 @@ fn run(dir: &Path, job: &Mutex<Job>) {
     j.finished = Some(Instant::now());
 }
 
-/// Une œuvre avant lecture de ses fichiers : son type d'après son nom.
+/// A work before reading its files: its type from its name.
 fn sketch(root: &Path, path: &Path) -> Item {
     let name = crate::shares::folder_name(path);
     Item {
         path: relative(root, path),
         category: classify::by_name(&name)
-            .unwrap_or(veldra_core::fiche::Category::Autre)
+            .unwrap_or(veldra_core::listing::Category::Other)
             .as_str(),
         dir: path.extension().is_none(),
         files: 0,
@@ -263,13 +263,13 @@ fn sketch(root: &Path, path: &Path) -> Item {
     }
 }
 
-/// Œuvres de `dir` et leur type. `None` si illisible.
+/// Works of `dir` and their type. `None` if unreadable.
 pub fn items(dir: &Path) -> Option<Vec<Item>> {
     let paths = discover(dir)?;
     Some(in_parallel(&paths, |p| describe(dir, p)))
 }
 
-/// Chemin d'une œuvre dans le dossier, avec des « / ».
+/// Path of a work in the folder, with "/".
 fn relative(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)
@@ -279,8 +279,8 @@ fn relative(root: &Path, path: &Path) -> String {
         .join("/")
 }
 
-/// Chemin d'une œuvre (« Films/Dune ») sous `root` ; `None` s'il sort du
-/// dossier ou n'est pas un chemin simple.
+/// Path of a work ("Films/Dune") under `root`; `None` if it leaves the
+/// folder or is not a simple path.
 pub fn resolve(root: &Path, rel: &str) -> Option<PathBuf> {
     let mut out = root.to_path_buf();
     for part in rel.split('/') {
@@ -293,12 +293,12 @@ pub fn resolve(root: &Path, rel: &str) -> Option<PathBuf> {
     Some(out)
 }
 
-/// Les œuvres : on descend dans les dossiers de rangement (qui ne
-/// contiennent que des sous-dossiers d'œuvres), pas dans les œuvres.
+/// The works: we descend into the filing folders (which
+/// contain only work subfolders), not into the works.
 fn discover(root: &Path) -> Option<Vec<PathBuf>> {
     let mut out = Vec::new();
     let mut level = crate::shares::library_items(root)?;
-    // Niveau par niveau, chaque dossier lu en parallèle.
+    // Level by level, each folder read in parallel.
     for depth in 1..=MAX_DEPTH {
         if level.is_empty() {
             break;
@@ -323,16 +323,16 @@ fn discover(root: &Path) -> Option<Vec<PathBuf>> {
     Some(out)
 }
 
-/// Les sous-dossiers de `dir` si c'est un dossier de rangement : pas de
-/// fichier à lui, et des sous-dossiers qui ne sont pas des parties d'une
-/// même œuvre (saisons, disques, données d'un jeu…).
+/// The subfolders of `dir` if it is a filing folder: no
+/// file of its own, and subfolders that are not parts of the same
+/// work (seasons, discs, game data…).
 fn sorting_folder(dir: &Path) -> Option<Vec<PathBuf>> {
     let children = crate::shares::library_items(dir)?;
     if children.is_empty() || children.iter().any(|c| !c.is_dir()) {
         return None;
     }
-    // Une partie d'œuvre parmi d'autres sous-dossiers (« Game of Thrones »
-    // dans Séries/) ne suffit pas : il en faut au moins la moitié.
+    // One work part among other subfolders ("Game of Thrones"
+    // in Séries/) is not enough: at least half are needed.
     let parts = children.iter().filter(|c| {
         let name = crate::shares::folder_name(c).to_lowercase();
         let first = name
@@ -345,8 +345,8 @@ fn sorting_folder(dir: &Path) -> Option<Vec<PathBuf>> {
         season || PART_WORDS.contains(&first)
     });
     let parts = parts.count();
-    // Épisodes rangés chacun dans son dossier (« Dragon Ball 018 »,
-    // « Dragon Ball 019 »…) : même nom aux numéros près.
+    // Episodes each stored in its own folder ("Dragon Ball 018",
+    // "Dragon Ball 019"…): same name apart from the numbers.
     let mut stems: HashMap<String, usize> = HashMap::new();
     for c in &children {
         *stems
@@ -357,8 +357,8 @@ fn sorting_folder(dir: &Path) -> Option<Vec<PathBuf>> {
     (parts * 2 < children.len() && !episodes).then_some(children)
 }
 
-/// Un nom sans ses numéros ni ses marques d'épisode (« Dragon Ball E018 »
-/// → « dragon ball »).
+/// A name without its numbers or episode marks ("Dragon Ball E018"
+/// → "dragon ball").
 fn stem(name: &str) -> String {
     name.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -373,8 +373,8 @@ fn stem(name: &str) -> String {
         .join(" ")
 }
 
-/// Lit les éléments sur plusieurs fils : un disque réseau (mergerfs, NAS)
-/// répond lentement à chaque fichier, mais en parallèle.
+/// Reads the items on several threads: a network disk (mergerfs, NAS)
+/// answers slowly to each file, but in parallel.
 fn in_parallel<T: Send + Sync, R: Send>(list: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     in_parallel_indexed(list, |_, t| f(t))
 }
@@ -455,7 +455,7 @@ fn is_torrent(path: &Path) -> bool {
         .is_some_and(|x| x.eq_ignore_ascii_case("torrent"))
 }
 
-/// .torrent d'un dossier (sans descendre).
+/// .torrent files of a folder (without descending).
 fn torrents_of(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
         .map(|rd| {
@@ -467,10 +467,10 @@ fn torrents_of(dir: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// Contrôle le .torrent rangé à côté de chaque œuvre (dans son dossier
-/// parent, ou dans le dossier de l'œuvre) : celui qui a ses fichiers.
+/// Checks the .torrent stored next to each work (in its parent
+/// folder, or in the work's folder): the one that has its files.
 fn check_nearby(root: &Path, items: &mut [Item], deadline: Instant) {
-    // Les dossiers où chercher, puis chaque .torrent lu une seule fois.
+    // The folders to search, then each .torrent read only once.
     let mut dirs: Vec<PathBuf> = Vec::new();
     for item in items.iter() {
         let Some(path) = resolve(root, &item.path) else {
@@ -508,8 +508,8 @@ fn check_nearby(root: &Path, items: &mut [Item], deadline: Instant) {
             .into_iter()
             .flatten()
             .chain(by_dir.get(&path).into_iter().flatten());
-        // Le .torrent du même nom (fichier ou nom écrit dedans) d'abord,
-        // puis ceux qui ont ses fichiers.
+        // The .torrent with the same name (file or name written inside) first,
+        // then those that have its files.
         let named = |file: &Path, t: &Described| {
             t.name == item.name
                 || file
@@ -570,12 +570,12 @@ fn check_nearby(root: &Path, items: &mut [Item], deadline: Instant) {
     }
 }
 
-/// Ce qu'un .torrent décrit.
+/// What a .torrent describes.
 struct Described {
     name: String,
-    /// Un seul fichier (`name`), ou des fichiers rangés dans un dossier.
+    /// A single file (`name`), or files stored in a folder.
     single: bool,
-    /// Chemin relatif et taille de chaque fichier, le plus gros d'abord.
+    /// Relative path and size of each file, the largest first.
     files: Vec<(PathBuf, u64)>,
     total: u64,
     private: bool,
@@ -609,7 +609,7 @@ fn read(file: &Path) -> Result<Described, String> {
             .collect(),
         None => vec![(PathBuf::from(&name), info.length.unwrap_or(0))],
     };
-    // Un chemin qui sort du dossier (« .. », absolu) n'est jamais suivi.
+    // A path that leaves the folder ("..", absolute) is never followed.
     if files
         .iter()
         .any(|(rel, _)| rel.components().any(|c| !matches!(c, Component::Normal(_))))
@@ -626,14 +626,14 @@ fn read(file: &Path) -> Result<Described, String> {
     })
 }
 
-/// Fichiers du .torrent présents dans l'œuvre `item` du dossier `root`,
-/// avec la bonne taille. Le plus gros manque : on s'arrête là.
+/// Files of the .torrent present in the work `item` of folder `root`,
+/// with the right size. The largest is missing: we stop there.
 fn present(root: &Path, item: &Item, t: &Described) -> usize {
     let Some(path) = resolve(root, &item.path) else {
         return 0;
     };
     if t.single {
-        // Fichier seul : le moteur le cherche sous son nom, à côté.
+        // Single file: the engine looks for it under its name, next to it.
         let same = !item.dir
             && item.name == t.name
             && std::fs::metadata(&path).is_ok_and(|m| m.len() == t.total);
@@ -654,8 +654,8 @@ fn present(root: &Path, item: &Item, t: &Described) -> usize {
     found
 }
 
-/// Retrouve l'œuvre de chaque .torrent (ou vérifie celle choisie à la
-/// main) : même nom d'abord, puis l'œuvre qui a ses fichiers.
+/// Finds the work of each .torrent (or verifies the one chosen by
+/// hand): same name first, then the work that has its files.
 pub fn associate(
     root: &Path,
     items: &[Item],
@@ -717,7 +717,7 @@ pub fn associate(
                 out.found = found;
                 return out;
             }
-            // Autre nom : l'œuvre assez grosse qui a le plus de ses fichiers.
+            // Other name: the large enough work that has the most of its files.
             let best = items
                 .iter()
                 .filter(|i| i.dir && !t.single && i.bytes >= t.total)
@@ -745,12 +745,12 @@ mod tests {
     }
 
     #[test]
-    fn analyse_les_dossiers_de_rangement_et_les_torrents_voisins() {
+    fn parses_filing_folders_and_neighboring_torrents() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("Téléchargements");
         let other = dir.path().join("ailleurs");
-        // Films/ et Séries/ sont des dossiers de rangement ; une série
-        // rangée en saisons reste une seule œuvre.
+        // Films/ and Séries/ are filing folders; a series
+        // stored in seasons stays a single work.
         write(&root.join("Films/Dune.2024.1080p/Dune.mkv"), 5000);
         write(&root.join("Films/Oppenheimer.2023/Opp.mkv"), 6000);
         for e in 1..=4 {
@@ -763,23 +763,23 @@ mod tests {
         write(&root.join("Séries/Arcane/Saison 2/e01.mkv"), 901);
         write(&root.join("Sardou - Best Of/01.flac"), 3000);
         write(&root.join("Le Comte.mkv"), 4000);
-        // .torrent rangé à côté du film : il correspond.
+        // .torrent stored next to the movie: it matches.
         let dune = create(&root.join("Films/Dune.2024.1080p"), &Progress::default()).unwrap();
         std::fs::write(root.join("Films/Dune.2024.1080p.torrent"), &dune.torrent).unwrap();
-        // .torrent du même nom que l'autre film, mais d'un autre contenu.
+        // .torrent with the same name as the other movie, but other content.
         write(&other.join("Oppenheimer.2023/Opp.mkv"), 6001);
-        let faux = create(&other.join("Oppenheimer.2023"), &Progress::default()).unwrap();
-        std::fs::write(root.join("Films/Oppenheimer.2023.torrent"), &faux.torrent).unwrap();
-        // Le torrent de la série, sous un autre nom, ajouté à la main.
+        let fake = create(&other.join("Oppenheimer.2023"), &Progress::default()).unwrap();
+        std::fs::write(root.join("Films/Oppenheimer.2023.torrent"), &fake.torrent).unwrap();
+        // The series' torrent, under another name, added by hand.
         for e in 1..=4 {
             write(
                 &other.join(format!("Fallout S02 [Team]/e0{e}.mkv")),
                 1000 + e,
             );
         }
-        let serie = create(&other.join("Fallout S02 [Team]"), &Progress::default()).unwrap();
-        let serie_file = other.join("serie.torrent");
-        std::fs::write(&serie_file, &serie.torrent).unwrap();
+        let series = create(&other.join("Fallout S02 [Team]"), &Progress::default()).unwrap();
+        let series_file = other.join("serie.torrent");
+        std::fs::write(&series_file, &series.torrent).unwrap();
 
         let a = analyse(&root).unwrap();
         let paths: Vec<&str> = a.items.iter().map(|i| i.path.as_str()).collect();
@@ -803,40 +803,40 @@ mod tests {
         assert_eq!(opp.state, "different");
         assert!(by("Le Comte.mkv").torrent.is_none());
 
-        let m = associate(&root, &a.items, &[(serie_file.clone(), None)]);
+        let m = associate(&root, &a.items, &[(series_file.clone(), None)]);
         assert_eq!(m[0].item.as_deref(), Some("Séries/Fallout.S02.1080p"));
         assert_eq!((m[0].how, m[0].found, m[0].total), ("fichiers", 4, 4));
-        // Associé à la main à la mauvaise œuvre : refusé, avec la raison.
+        // Associated by hand to the wrong work: refused, with the reason.
         let m = associate(
             &root,
             &a.items,
-            &[(serie_file, Some("Sardou - Best Of".into()))],
+            &[(series_file, Some("Sardou - Best Of".into()))],
         );
         assert_eq!(m[0].how, "manuel");
         assert!(m[0].error.is_some());
     }
 
-    /// Sur un vrai dossier : `VELDRA_PICK_DIR=… cargo test -p veldrad
-    /// analyse_un_vrai_dossier -- --ignored --nocapture`.
+    /// On a real folder: `VELDRA_PICK_DIR=… cargo test -p veldrad
+    /// parses_a_real_folder -- --ignored --nocapture`.
     #[test]
     #[ignore]
-    fn analyse_un_vrai_dossier() {
+    fn parses_a_real_folder() {
         let dir = PathBuf::from(std::env::var("VELDRA_PICK_DIR").unwrap());
         let t = Instant::now();
         let paths = discover(&dir).unwrap();
-        println!("découverte : {} en {:?}", paths.len(), t.elapsed());
+        println!("discovery: {} in {:?}", paths.len(), t.elapsed());
         let t = Instant::now();
         let mut items = in_parallel(&paths, |p| describe(&dir, p));
-        println!("description : {:?}", t.elapsed());
+        println!("description: {:?}", t.elapsed());
         let t = Instant::now();
         check_nearby(&dir, &mut items, Instant::now() + CHECK_BUDGET);
-        println!(".torrent voisins : {:?}", t.elapsed());
+        println!("neighboring .torrent files: {:?}", t.elapsed());
         let a = analyse(&dir).unwrap();
         let mut by_type: std::collections::BTreeMap<&str, usize> = Default::default();
         for i in &a.items {
             *by_type.entry(i.category).or_default() += 1;
         }
-        println!("{} éléments en {} ms : {by_type:?}", a.items.len(), a.ms);
+        println!("{} items in {} ms: {by_type:?}", a.items.len(), a.ms);
         let mut tops: std::collections::BTreeMap<(String, &str), (usize, usize)> =
             Default::default();
         for i in &a.items {
@@ -860,10 +860,10 @@ mod tests {
         }
     }
 
-    /// Comme l'interface : la liste d'abord, puis l'analyse en fond.
+    /// Like the interface: the list first, then the analysis in the background.
     #[test]
     #[ignore]
-    fn analyse_en_fond_un_vrai_dossier() {
+    fn parses_a_real_folder_in_background() {
         let dir = PathBuf::from(std::env::var("VELDRA_PICK_DIR").unwrap());
         let t = Instant::now();
         let mut a = analyse_live(&dir, true).unwrap();
@@ -882,14 +882,14 @@ mod tests {
             .iter()
             .filter_map(|i| i.torrent.as_ref().map(|n| (i.path.clone(), n.state)))
             .collect();
-        println!("fini en {:?} ; .torrent voisins : {near:?}", t.elapsed());
+        println!("done in {:?}; neighboring .torrent files: {near:?}", t.elapsed());
         let t = Instant::now();
         let again = analyse_live(&dir, false).unwrap();
-        println!("redemande : {:?}, done={}", t.elapsed(), again.done);
+        println!("asked again: {:?}, done={}", t.elapsed(), again.done);
     }
 
     #[test]
-    fn un_chemin_ne_sort_jamais_du_dossier() {
+    fn path_never_escapes_the_folder() {
         let root = Path::new("/d");
         assert_eq!(
             resolve(root, "Films/Dune"),

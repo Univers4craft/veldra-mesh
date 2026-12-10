@@ -1,8 +1,8 @@
 /**
- * Réglages › VPN : import du fichier WireGuard d'un fournisseur (tunnel
- * pour Veldra Mesh seul), ou choix de la carte d'un VPN déjà lancé. Sans
- * VPN, un avertissement rappelle que l'IP publique est visible ; avec un
- * VPN, le service coupe son trafic dès que le tunnel tombe.
+ * Settings › VPN: import of a provider's WireGuard file (tunnel
+ * for Veldra Mesh only), or choice of the card of an already running VPN. Without a
+ * VPN, a warning reminds that the public IP is visible; with a
+ * VPN, the service cuts its traffic as soon as the tunnel drops.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -28,7 +28,7 @@ export function initVpn() {
         for (const card of vpn.cards) {
             options.push(new Option(card.vpn ? `${card.name} · ${t('vpn.tag')}` : card.name, card.name));
         }
-        // Carte choisie mais absente (VPN coupé) : gardée dans la liste.
+        // Card chosen but absent (VPN cut): kept in the list.
         if (vpn.interface && !names.includes(vpn.interface)) {
             options.push(new Option(`${vpn.interface} · ${t('vpn.missing')}`, vpn.interface));
         }
@@ -48,8 +48,8 @@ export function initVpn() {
 
     function drawTunnels(vpn) {
         importButton.disabled = !vpn.wireguard;
-        // Windows : WireGuard pour Windows fait le tunnel ; absent, on
-        // renvoie vers sa page officielle (jamais installé par Veldra).
+        // Windows: WireGuard for Windows makes the tunnel; when absent, we
+        // point to its official page (never installed by Veldra).
         section.querySelector('[data-vpn-wg-missing]').hidden = !vpn.wireguard_missing;
         section.querySelector('[data-vpn-wg-windows]').hidden = !(vpn.wireguard && ON_WINDOWS);
         section.querySelector('[data-vpn-wg-unsupported]').hidden = vpn.wireguard || vpn.wireguard_missing;
@@ -62,7 +62,7 @@ export function initVpn() {
             const used = tunnel.interface === vpn.interface;
             const remove = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('vpn.wgRemove') });
             remove.addEventListener('click', async () => {
-                // Deux clics : le premier demande confirmation.
+                // Two clicks: the first asks for confirmation.
                 if (!remove.dataset.armed) {
                     remove.dataset.armed = '1';
                     remove.textContent = t('vpn.wgConfirm');
@@ -90,7 +90,7 @@ export function initVpn() {
     const portForm = section.querySelector('[data-vpn-port]');
     const portState = portForm.querySelector('[data-vpn-port-state]');
 
-    /** Port ouvert par le VPN (NAT-PMP) : réglage et état en direct. */
+    /** Port opened by the VPN (NAT-PMP): setting and live state. */
     function drawPort(vpn) {
         const pf = vpn.port_forward ?? {};
         portForm.querySelector('[data-vpn-port-toggle]').checked = vpn.port_forward_enabled !== false;
@@ -137,18 +137,18 @@ export function initVpn() {
         }
     });
 
-    // L'état du port bouge tout seul (renouvellement, reconnexion du VPN) :
-    // relu toutes les 15 s tant que la page VPN est affichée.
+    // The port state moves on its own (renewal, VPN reconnection):
+    // reread every 15 s while the VPN page is displayed.
     setInterval(async () => {
         if (section.offsetParent === null || document.hidden) return;
         try {
             drawPort(await api.vpnStatus());
         } catch {
-            // Service en redémarrage : on réessaiera au prochain tour.
+            // Service restarting: we will retry on the next tick.
         }
     }, 15000);
 
-    /** Enregistre la carte (ou le tunnel) choisie et relance le service. */
+    /** Saves the chosen card (or tunnel) and restarts the service. */
     async function choose(name) {
         const current = await api.settings();
         const saved = await api.saveSettings({ ...current, network: { ...current.network, vpn_interface: name } });

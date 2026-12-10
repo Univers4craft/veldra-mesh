@@ -1,6 +1,6 @@
-//! Tableau des analyses du catalogue (onglet « Scan ») : pour chaque
-//! source d'infos, si elle tourne, ce qu'elle a vu et complété pendant le
-//! passage en cours ou le dernier. Ces chiffres restent en mémoire.
+//! Catalogue scan board ("Scan" tab): for each info source, whether it
+//! is running, what it has seen and completed during the current or last
+//! pass. These figures stay in memory.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
@@ -11,19 +11,19 @@ use serde::Serialize;
 pub struct Scanner {
     pub id: &'static str,
     pub running: bool,
-    /// La source peut travailler (clé présente quand elle en demande une).
+    /// The source can work (key present when it requires one).
     pub available: bool,
     pub started_at: u64,
     pub finished_at: u64,
-    /// Fiches examinées pendant ce passage.
+    /// Listings examined during this pass.
     pub seen: u64,
-    /// Fiches complétées (affiche, résumé, infos) pendant ce passage.
+    /// Listings completed (poster, summary, info) during this pass.
     pub updated: u64,
-    /// Fiches examinées, par catégorie.
+    /// Listings examined, by category.
     pub per_category: BTreeMap<String, (u64, u64)>,
     pub current: String,
     pub error: String,
-    /// Totaux depuis le démarrage du service.
+    /// Totals since the service started.
     pub total_seen: u64,
     pub total_updated: u64,
 }
@@ -43,7 +43,7 @@ fn with(id: &'static str, f: impl FnOnce(&mut Scanner)) {
     }
 }
 
-/// Début d'un passage.
+/// Start of a pass.
 pub fn begin(id: &'static str, available: bool) {
     let now = crate::import::text::now();
     with(id, |s| {
@@ -58,7 +58,7 @@ pub fn begin(id: &'static str, available: bool) {
     });
 }
 
-/// Une fiche est examinée.
+/// A listing is examined.
 pub fn item(id: &'static str, category: &str, title: &str) {
     with(id, |s| {
         s.seen += 1;
@@ -68,7 +68,7 @@ pub fn item(id: &'static str, category: &str, title: &str) {
     });
 }
 
-/// La fiche examinée a été complétée.
+/// The examined listing has been completed.
 pub fn updated(id: &'static str, category: &str) {
     with(id, |s| {
         s.updated += 1;
@@ -87,8 +87,8 @@ pub fn end(id: &'static str, error: Option<String>) {
     });
 }
 
-/// État des sources, la présence des clés relue à chaque fois : une clé
-/// enregistrée (ou effacée) se voit tout de suite, sans attendre le passage.
+/// State of the sources, key presence re-read each time: a key
+/// saved (or erased) shows up immediately, without waiting for the pass.
 pub fn snapshot() -> Vec<Scanner> {
     let mut list: Vec<Scanner> = board()
         .lock()
@@ -100,7 +100,7 @@ pub fn snapshot() -> Vec<Scanner> {
     list
 }
 
-/// Vrai si la source a ses clés (ou n'en demande pas).
+/// True if the source has its keys (or does not require any).
 pub fn key_present(id: &str) -> bool {
     use veldra_core::keychain::Keychain;
     use veldra_core::secrets::ApiKey;
@@ -116,7 +116,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compte_un_passage() {
+    fn counts_one_pass() {
         begin("essai", true);
         item("essai", "film", "Nosferatu");
         updated("essai", "film");

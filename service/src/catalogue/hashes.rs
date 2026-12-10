@@ -1,19 +1,19 @@
-//! Empreinte du torrent de chaque fiche, dans une petite table à part :
-//! retrouver la fiche d'un téléchargement ou d'un partage ne relit plus le
-//! lien magnet de toutes les fiches.
+//! Fingerprint of each listing's torrent, in a small separate table:
+//! finding the listing of a download or a share no longer re-reads the
+//! magnet link of all the listings.
 
 use rusqlite::{Connection, OptionalExtension};
 
 use super::Catalogue;
 
-/// Empreinte (40 caractères hexadécimaux, minuscules) d'un lien magnet
-/// BitTorrent v1, qu'il l'écrive en hexadécimal ou en base 32.
+/// Fingerprint (40 lowercase hexadecimal characters) of a BitTorrent
+/// v1 magnet link, whether it writes it in hexadecimal or in base 32.
 pub fn btih(magnet: &str) -> Option<String> {
     let parsed = librqbit::Magnet::parse(magnet).ok()?;
     Some(parsed.as_id20()?.as_string().to_lowercase())
 }
 
-/// Fonction SQL `btih(magnet)`, nulle si le lien n'en a pas.
+/// SQL function `btih(magnet)`, null if the link has none.
 pub fn register(db: &Connection) -> rusqlite::Result<()> {
     use rusqlite::functions::FunctionFlags;
     db.create_scalar_function(
@@ -24,7 +24,7 @@ pub fn register(db: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-/// Range l'empreinte de la fiche `id` (rien si elle n'a pas de magnet).
+/// Stores the fingerprint of listing `id` (nothing if it has no magnet).
 pub fn set(db: &Connection, id: &str, magnet: Option<&str>) -> rusqlite::Result<()> {
     db.execute("DELETE FROM fiche_hashes WHERE id = ?1", [id])?;
     if let Some(hash) = magnet.and_then(btih) {
@@ -50,7 +50,7 @@ impl Catalogue {
         )
     }
 
-    /// Remplissage unique, à la mise à jour.
+    /// One-time backfill, at update.
     pub(super) fn index_all_hashes(&self) -> rusqlite::Result<()> {
         self.db.execute_batch(
             "INSERT OR IGNORE INTO fiche_hashes (hash, id)
@@ -59,9 +59,9 @@ impl Catalogue {
         )
     }
 
-    /// Salon de discussion de la fiche `id` : l'empreinte de son torrent,
-    /// ou à défaut son identifiant (même cible que les notes et avis).
-    /// `None` si la fiche n'existe pas.
+    /// Discussion room of listing `id`: the fingerprint of its torrent,
+    /// or failing that its identifier (same target as ratings and reviews).
+    /// `None` if the listing does not exist.
     pub fn discussion_room(&self, id: &str) -> rusqlite::Result<Option<String>> {
         let hash: Option<String> = self
             .db
@@ -82,8 +82,8 @@ impl Catalogue {
         Ok(exists.then(|| id.to_lowercase()))
     }
 
-    /// Fiche dont le lien magnet porte cette empreinte (40 caractères hexa).
-    /// Les fiches de l'utilisateur, puis celles reçues, passent avant les autres.
+    /// Listing whose magnet link carries this fingerprint (40 hex characters).
+    /// The user's listings, then those received, come before the others.
     pub fn by_hash(&self, hash: &str) -> rusqlite::Result<Option<String>> {
         self.db
             .query_row(
@@ -97,11 +97,11 @@ impl Catalogue {
             .optional()
     }
 
-    /// Catégorie d'un torrent pour la garde des exécutables. Plusieurs
-    /// fiches peuvent annoncer la même empreinte, et n'importe quel pair peut
-    /// en publier une : on garde la plus stricte. Dès qu'une fiche n'est ni
-    /// « Logiciel » ni « Jeu », c'est sa catégorie qui compte, pour qu'une
-    /// fausse fiche « Logiciel » ne fasse pas taire l'alerte.
+    /// Category of a torrent for the executables guard. Several
+    /// listings can announce the same fingerprint, and any peer can
+    /// publish one: we keep the strictest. As soon as a listing is neither
+    /// "Software" nor "Game", its category is what counts, so that a
+    /// fake "Software" listing does not silence the alert.
     pub fn category_of_hash(&self, hash: &str) -> rusqlite::Result<Option<String>> {
         self.db
             .query_row(
@@ -116,7 +116,7 @@ impl Catalogue {
             .optional()
     }
 
-    /// Lien magnet d'une fiche.
+    /// Magnet link of a listing.
     pub fn magnet_of(&self, id: &str) -> rusqlite::Result<Option<String>> {
         self.db
             .query_row(
@@ -134,7 +134,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn empreinte_hexa_ou_base32() {
+    fn hex_or_base32_fingerprint() {
         let hex = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
         assert_eq!(
             btih(&format!("magnet:?xt=urn:btih:{}", hex.to_uppercase())).as_deref(),

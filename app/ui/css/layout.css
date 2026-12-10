@@ -1,4 +1,4 @@
-/* Mise en page : menu à gauche, contenu au centre, réseau et activité à droite. */
+/* Layout: menu on the left, content in the center, network and activity on the right. */
 .shell {
     display: grid;
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--activity-width);
@@ -10,7 +10,7 @@
 .shell[data-activity="collapsed"] { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0; }
 .shell[data-sidebar="collapsed"][data-activity="collapsed"] { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr) 0; }
 
-/* Menu de gauche */
+/* Left menu */
 .sidebar {
     display: flex;
     flex-direction: column;
@@ -52,7 +52,7 @@
 .shell[data-sidebar="collapsed"] .sidebar__link { justify-content: center; padding: 0; }
 .shell[data-sidebar="collapsed"] .sidebar__collapse .icon { transform: rotate(180deg); }
 
-/* Zone centrale */
+/* Central area */
 .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .topbar { display: flex; align-items: center; gap: var(--space-4); height: var(--topbar-height); padding: 0 var(--space-6); border-bottom: 1px solid var(--color-border); }
 .search { display: flex; align-items: center; gap: var(--space-2); flex: 1; max-width: 520px; height: 38px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text-muted); background-color: var(--color-surface); transition: border-color var(--duration-base) var(--easing); }
@@ -87,13 +87,13 @@
 .kv dt { color: var(--color-text-muted); }
 .kv dd { margin: 0; }
 
-/* Panneau de droite : réseau et activité */
+/* Right panel: network and activity */
 .activity { display: flex; flex-direction: column; min-width: 0; border-inline-start: 1px solid var(--color-border); background-color: var(--color-surface); overflow: hidden; }
 .activity__head { display: flex; align-items: center; justify-content: space-between; height: var(--topbar-height); padding: 0 var(--space-3) 0 var(--space-5); border-bottom: 1px solid var(--color-border); }
 .activity__title { font-size: 0.95rem; white-space: nowrap; }
 .activity__collapse .icon { transform: rotate(180deg); transition: transform var(--duration-base) var(--easing); }
 .activity__body { display: grid; gap: var(--space-4); align-content: start; padding: var(--space-4); overflow-y: auto; }
-/* Réduit, le panneau disparaît ; un bouton de la barre du haut le rouvre. */
+/* When collapsed, the panel disappears; a button in the top bar reopens it. */
 .shell[data-activity="collapsed"] .activity { display: none; }
 .activity-open { display: none; }
 .shell[data-activity="collapsed"] .activity-open { display: inline-flex; }
@@ -118,21 +118,21 @@
 .stat dt { display: flex; align-items: center; gap: var(--space-1); font-size: 0.75rem; color: var(--color-text-muted); }
 .stat dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-@keyframes pulse { 50% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes pulse  50% { box-shadow: 0 0 0 7px transparent; } 
 
-/* Fenêtre étroite : le panneau s'ouvre par-dessus la page, à la demande. */
-@media (max-width: 1100px) {
+/* Narrow window: the panel opens over the page, on demand. */
+@media (max-width: 1100px) 
     .shell, .shell[data-activity] { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0; }
     .shell[data-sidebar="collapsed"] { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr) 0; }
     .shell .activity { display: none; }
     .shell .activity-open { display: inline-flex; }
     .shell[data-peek="open"] .activity { display: flex; position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 40; width: var(--activity-width); box-shadow: var(--shadow-md); }
-}
 
-/* Bandeau : le service a été mis à jour, la fenêtre doit redémarrer. */
+
+/* Banner: the service has been updated, the window must restart. */
 .update-banner { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-6); border-bottom: 1px solid var(--color-border); color: var(--color-text); background: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface)); }
 .update-banner span { flex: 1; }
 
-/* Chat coupé (js/chat.js) : entrée grisée, sans pastille */
+/* Chat turned off (js/chat.js): input greyed out, no badge */
 .sidebar__link[data-off] { opacity: 0.5; }
 .sidebar__link[data-off] .sidebar__badge { display: none; }

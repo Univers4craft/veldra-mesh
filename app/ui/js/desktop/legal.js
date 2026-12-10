@@ -1,7 +1,7 @@
 /**
- * Guide du partage légal : licences libres, où trouver des œuvres que l'on
- * peut partager, et rappel de la responsabilité de chacun. Texte fixe,
- * traduit dans les fichiers de langue.
+ * Legal sharing guide: free licenses, where to find works that can
+ * be shared, and a reminder of everyone's responsibility. Fixed text,
+ * translated in the language files.
  */
 import { t } from '../i18n.js';
 import { el } from '../ui.js';

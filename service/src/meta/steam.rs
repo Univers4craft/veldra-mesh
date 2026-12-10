@@ -1,7 +1,7 @@
-//! Jeux : la boutique Steam (sans clé), en français. Elle complète IGDB
-//! (ou le remplace pour qui n'a pas de clés Twitch) : jaquette, résumé,
-//! studio, genres et année. Steam limite à environ 200 requêtes par 5
-//! minutes, d'où l'écart de 1,6 s entre deux requêtes.
+//! Games: the Steam shop (no key), in French. It completes IGDB
+//! (or replaces it for those without Twitch keys): box art, summary,
+//! studio, genres and year. Steam limits to about 200 requests per 5
+//! minutes, hence the 1.6 s gap between two requests.
 
 use serde_json::Value;
 
@@ -13,7 +13,7 @@ const SEARCH: &str = "https://store.steampowered.com/api/storesearch/";
 const DETAILS: &str = "https://store.steampowered.com/api/appdetails";
 pub static PACE: Pace = Pace::new(1600);
 
-/// Genres Steam des logiciels (Steam vend aussi des outils).
+/// Steam genres of software (Steam also sells tools).
 const SOFTWARE_GENRES: &[&str] = &[
     "utilitaires",
     "utilities",
@@ -35,7 +35,7 @@ const SOFTWARE_GENRES: &[&str] = &[
     "accounting",
 ];
 
-/// Mots des contenus annexes vendus à côté d'un jeu.
+/// Words of extra content sold alongside a game.
 const EXTRAS: &[&str] = &[
     "ost",
     "soundtrack",
@@ -50,7 +50,7 @@ const EXTRAS: &[&str] = &[
     "pack",
 ];
 
-/// Jeu trouvé, avec la ressemblance de son nom (1.0 : identique).
+/// Game found, with the similarity of its name (1.0: identical).
 pub async fn lookup(client: &Client, raw: &str) -> anyhow::Result<Option<(Info, f64)>> {
     for title in candidates(raw).into_iter().take(2) {
         if !PACE.open() {
@@ -92,7 +92,7 @@ fn best(json: &Value, title: &str) -> Option<(String, f64)> {
         .filter(|i| i["type"].as_str().map_or(true, |t| t == "app"))
         .filter_map(|i| {
             let name = i["name"].as_str()?;
-            // Bande originale, artbook, contenu bonus : pas le jeu lui-même.
+            // Soundtrack, artbook, bonus content: not the game itself.
             let extra = normalized(name)
                 .split_whitespace()
                 .any(|w| EXTRAS.contains(&w) && !wanted.split_whitespace().any(|x| x == w));
@@ -118,7 +118,7 @@ fn describe(entry: &Value, id: &str) -> Option<Info> {
         .filter_map(|g| g["description"].as_str().map(str::to_owned))
         .collect();
     let lower: Vec<String> = genres.iter().map(|g| g.to_lowercase()).collect();
-    // Un outil vendu sur Steam n'est pas un jeu.
+    // A tool sold on Steam is not a game.
     if d["type"].as_str().is_some_and(|t| t != "game")
         || lower.iter().any(|g| SOFTWARE_GENRES.contains(&g.as_str()))
     {
@@ -140,7 +140,7 @@ fn describe(entry: &Value, id: &str) -> Option<Info> {
     })
 }
 
-/// « 25 janv. 2024 » → 2024.
+/// "25 janv. 2024" → 2024.
 fn year_in(date: &str) -> Option<u16> {
     date.split(|c: char| !c.is_ascii_digit())
         .find(|w| w.len() == 4)
@@ -152,7 +152,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_le_jeu() {
+    fn picks_the_game() {
         let search: Value = serde_json::from_str(
             r#"{"total":2,"items":[
                 {"type":"app","name":"Blasphemous 2","id":2},

@@ -1,7 +1,7 @@
-//! Logiciels absents de Wikidata (outils commerciaux surtout) : catalogues
-//! de paquets publics, sans clé.
-//! - Chocolatey (Windows) : nom officiel, résumé, éditeur, icône, site ;
-//! - Flathub (Linux) : nom, résumé, développeur, icône.
+//! Software absent from Wikidata (mostly commercial tools): public
+//! package catalogues, without a key.
+//! - Chocolatey (Windows): official name, summary, publisher, icon, site;
+//! - Flathub (Linux): name, summary, developer, icon.
 
 use serde_json::{json, Value};
 
@@ -13,8 +13,8 @@ const FLATHUB: &str = "https://flathub.org/api/v2/search";
 pub static CHOCO_PACE: Pace = Pace::new(1000);
 pub static FLATHUB_PACE: Pace = Pace::new(300);
 
-/// Ressemblance exigée : les noms de paquets sont courts et proches les
-/// uns des autres (« ccleaner », « ccleaner-browser »).
+/// Similarity required: package names are short and close to each
+/// other ("ccleaner", "ccleaner-browser").
 const CLOSE: f64 = 0.8;
 
 pub async fn chocolatey(client: &Client, names: &[String]) -> anyhow::Result<Option<Info>> {
@@ -53,10 +53,10 @@ fn best_package(xml: &str, name: &str) -> Option<Info> {
                     .map(str::trim)
                     .filter(|t| !t.is_empty())
             };
-            // Identifiant du paquet : <title> du flux (« revo-uninstaller »).
+            // Package identifier: <title> of the feed ("revo-uninstaller").
             let id = field("title").or_else(|| field("Id"))?;
             let title = field("Title").unwrap_or(id);
-            // Paquet abandonné (« [Deprecated] Minecraft Launcher »).
+            // Abandoned package ("[Deprecated] Minecraft Launcher").
             if title.starts_with('[') {
                 return None;
             }
@@ -71,8 +71,8 @@ fn best_package(xml: &str, name: &str) -> Option<Info> {
                 .and_then(|a| a.descendants().find(|n| n.tag_name().name() == "name"))
                 .and_then(|n| n.text())
                 .or_else(|| field("Authors"));
-            // Le résumé court : la description est souvent du Markdown
-            // de paquetage (liens choco://, notes).
+            // The short summary: the description is often packaging
+            // Markdown (choco:// links, notes).
             let overview = field("summary")
                 .or_else(|| field("Summary"))
                 .unwrap_or_default();
@@ -90,7 +90,7 @@ fn best_package(xml: &str, name: &str) -> Option<Info> {
         })
 }
 
-/// « Revo Uninstaller Free (Install) » → « Revo Uninstaller ».
+/// "Revo Uninstaller Free (Install)" → "Revo Uninstaller".
 fn package_title(title: &str) -> String {
     let head = title.split(" (").next().unwrap_or(title);
     head.split_whitespace()
@@ -159,7 +159,7 @@ mod tests {
 </feed>"#;
 
     #[test]
-    fn paquet_chocolatey() {
+    fn chocolatey_package() {
         let info = best_package(FEED, "CCleaner").unwrap();
         assert_eq!(info.id, ("chocolatey", "ccleaner".into()));
         assert_eq!(

@@ -1,15 +1,15 @@
-//! Plugins de la Boutique côté application : relais vers le service, et
-//! schéma d'adresse `plugin://localhost/<id>/<chemin>`
-//! (`http://plugin.localhost/<id>/<chemin>` sous Windows) qui sert à
-//! l'iframe d'un plugin les fichiers de son archive.
+//! Shop plugins on the application side: relay to the service, and
+//! address scheme `plugin://localhost/<id>/<path>`
+//! (`http://plugin.localhost/<id>/<path>` on Windows) that serves
+//! the files of its archive to a plugin's iframe.
 //!
-//! Isolation (voir docs/PLUGINS.md) : l'interface ouvre le plugin dans une
-//! iframe `sandbox="allow-scripts"` (origine opaque : ni stockage, ni
-//! cookies, ni accès à la page de Veldra). Chaque page HTML reçoit en plus
-//! une CSP stricte : scripts, styles et images de ce schéma seulement,
-//! aucune connexion (sauf `https:` avec la permission `internet`), aucun
-//! formulaire, aucun cadre. Les commandes Tauri ne sont permises qu'à la
-//! fenêtre principale (capabilities/default.json), jamais à ce schéma.
+//! Isolation (see docs/PLUGINS.md): the interface opens the plugin in an
+//! iframe `sandbox="allow-scripts"` (opaque origin: no storage, no
+//! cookies, no access to the Veldra page). Each HTML page also receives
+//! a strict CSP: scripts, styles and images from this scheme only,
+//! no connection (except `https:` with the `internet` permission), no
+//! form, no frame. Tauri commands are allowed only to the
+//! main window (capabilities/default.json), never to this scheme.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -17,19 +17,19 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::http::{Request, Response, StatusCode};
 use tauri_plugin_dialog::DialogExt;
-use veldra_core::boutique::is_hex;
-use veldra_core::boutique::plugin::FILE_TYPES;
-use veldra_core::boutique::zip::path_ok;
 use veldra_core::local_api;
+use veldra_core::shop::is_hex;
+use veldra_core::shop::plugin::FILE_TYPES;
+use veldra_core::shop::zip::path_ok;
 
 use crate::commands::{blocking, CommandResult};
 use crate::proxy::{service, service_timeout};
 
 const FILE_TIMEOUT: Duration = Duration::from_secs(30);
 const LOAD_TIMEOUT: Duration = Duration::from_secs(60);
-/// Liste des plugins gardée un moment pour bâtir la CSP de leurs pages.
+/// Plugin list kept for a while to build the CSP of their pages.
 const LIST_FOR: Duration = Duration::from_secs(5);
-/// Guide « Comment créer mon plugin » : texte seulement.
+/// "How to create my plugin" guide: text only.
 const MAX_TEXT: usize = 512 * 1024;
 
 #[tauri::command]
@@ -37,7 +37,7 @@ pub async fn plugins_list() -> CommandResult<Value> {
     service("GET", "/v1/boutique/plugins".into(), None).await
 }
 
-/// Charge une archive à l'essai, sans la publier.
+/// Loads an archive for trial, without publishing it.
 #[tauri::command]
 pub async fn plugin_test_load(package_b64: String) -> CommandResult<Value> {
     let body = json!({ "package_b64": package_b64 });
@@ -50,8 +50,8 @@ pub async fn plugin_test_remove() -> CommandResult<Value> {
     service("DELETE", "/v1/boutique/plugins/essai".into(), None).await
 }
 
-/// Enregistre un texte (le guide des plugins) là où l'utilisateur le
-/// choisit. Renvoie `false` s'il a annulé.
+/// Saves a text (the plugins guide) where the user
+/// chooses. Returns `false` if they cancelled.
 #[tauri::command]
 pub async fn save_text_file(
     app: tauri::AppHandle,
@@ -90,7 +90,7 @@ pub async fn save_text_file(
 
 static LIST: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
 
-/// Permissions d'un plugin installé (liste relue toutes les 5 s au plus).
+/// Permissions of an installed plugin (list re-read every 5 s at most).
 fn permissions(id: &str) -> Option<Vec<String>> {
     let cached = LIST.lock().ok().and_then(|c| {
         c.as_ref()
@@ -120,7 +120,7 @@ fn permissions(id: &str) -> Option<Vec<String>> {
     )
 }
 
-/// CSP d'une page de plugin.
+/// CSP of a plugin page.
 pub fn page_csp(internet: bool) -> String {
     let own = "plugin: http://plugin.localhost";
     let net = if internet { " https:" } else { "" };
@@ -133,7 +133,7 @@ pub fn page_csp(internet: bool) -> String {
     )
 }
 
-/// `/<id>/<chemin>` → identifiant et chemin dans l'archive.
+/// `/<id>/<path>` → identifier and path in the archive.
 fn split(path: &str) -> Option<(&str, &str)> {
     let (id, file) = path.trim_start_matches('/').split_once('/')?;
     (is_hex(id, 32) && path_ok(file)).then_some((id, file))
@@ -145,7 +145,7 @@ fn status(code: StatusCode) -> Response<Vec<u8>> {
     r
 }
 
-/// Répond à une demande du schéma `plugin`.
+/// Answers a request of the `plugin` scheme.
 pub fn respond(request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let Some((id, file)) = split(request.uri().path()) else {
         return status(StatusCode::NOT_FOUND);
@@ -163,7 +163,7 @@ pub fn respond(request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         .header("Content-Type", mime.as_str())
         .header("X-Content-Type-Options", "nosniff")
         .header("Cache-Control", "no-store")
-        // Modules JS : l'iframe a une origine opaque.
+        // JS modules: the iframe has an opaque origin.
         .header("Access-Control-Allow-Origin", "*");
     if mime.starts_with("text/html") || mime == "image/svg+xml" {
         let Some(perms) = permissions(id) else {
@@ -186,7 +186,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chemins_du_schema() {
+    fn schema_paths() {
         let id = "0123456789abcdef0123456789abcdef";
         assert_eq!(split(&format!("/{id}/js/app.js")), Some((id, "js/app.js")));
         assert!(split(&format!("/{id}/../x")).is_none());
@@ -195,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn csp_stricte() {
+    fn strict_csp() {
         let closed = page_csp(false);
         assert!(closed.contains("connect-src 'none'"));
         assert!(!closed.contains("https:"));

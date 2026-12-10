@@ -1,7 +1,7 @@
-//! Musique : Deezer (sans clé), très complet pour la musique française et
-//! les sorties récentes que MusicBrainz n'a pas. Deezer accepte 50
-//! requêtes par 5 secondes ; on en reste loin. Pour une discographie ou un
-//! nom d'artiste seul, c'est la fiche de l'artiste (photo) qui est prise.
+//! Music: Deezer (no key), very complete for French music and
+//! recent releases that MusicBrainz does not have. Deezer accepts 50
+//! requests per 5 seconds; we stay far below. For a discography or a
+//! lone artist name, the artist page (photo) is the one taken.
 
 use serde_json::Value;
 
@@ -11,7 +11,7 @@ use super::{similarity, Client, Info};
 const API: &str = "https://api.deezer.com";
 pub static PACE: Pace = Pace::new(200);
 
-/// Album d'un artiste, ou l'artiste seul quand `album` est vide.
+/// Album of an artist, or the artist alone when `album` is empty.
 pub async fn lookup(
     client: &Client,
     artist: Option<&str>,
@@ -23,8 +23,8 @@ pub async fn lookup(
             None => Ok(None),
         };
     }
-    // La recherche avancée (artist:"…" album:"…") ne trouve souvent rien :
-    // la recherche simple, vérifiée ensuite, est bien plus sûre.
+    // The advanced search (artist:"…" album:"…") often finds nothing:
+    // the simple search, verified afterwards, is much safer.
     let q = match artist {
         Some(a) => format!("{} {}", quote(a), quote(album)),
         None => quote(album),
@@ -38,7 +38,7 @@ pub async fn lookup(
     let Some(mut info) = best_album(&json, artist, album) else {
         return Ok(None);
     };
-    // Année et genres sont sur la page de l'album.
+    // Year and genres are on the album page.
     if let Ok(full) = get(client, &format!("/album/{}", info.id.1), &[]).await {
         info.year = full["release_date"]
             .as_str()
@@ -57,8 +57,8 @@ pub async fn lookup(
     Ok(Some(info))
 }
 
-/// « 1. Titre · 2. Titre… » : la liste des titres sert de résumé à un
-/// album (Deezer n'a pas de texte de présentation).
+/// "1. Title · 2. Title...": the track list serves as the summary of an
+/// album (Deezer has no description text).
 fn tracklist(album: &Value) -> String {
     album["tracks"]["data"]
         .as_array()
@@ -82,7 +82,7 @@ async fn get(client: &Client, path: &str, query: &[(&str, &str)]) -> anyhow::Res
         .json(client.http.get(format!("{API}{path}")).query(query))
         .await
         .and_then(|json| {
-            // Quota dépassé : Deezer répond 200 avec une erreur dans le corps.
+            // Quota exceeded: Deezer answers 200 with an error in the body.
             match json["error"]["code"].as_u64() {
                 Some(4) => anyhow::bail!("Deezer : trop de requêtes"),
                 Some(800) | None => Ok(json),
@@ -99,7 +99,7 @@ fn best_album(json: &Value, artist: Option<&str>, album: &str) -> Option<Info> {
         let bare = bare_album(title);
         let ok = match artist {
             Some(x) => artist_close(x, credit) && similarity(album, &bare) >= 0.7,
-            // Sans tiret, le nom peut être « Orelsan Civilisation ».
+            // Without a hyphen, the name may be "Orelsan Civilisation".
             None => {
                 similarity(album, &bare) >= 0.85
                     || similarity(album, &format!("{credit} {bare}")) >= 0.8
@@ -140,7 +140,7 @@ fn best_artist(json: &Value, artist: &str) -> Option<Info> {
     })
 }
 
-/// « Feat. », « & » et l'ordre des noms varient d'une base à l'autre.
+/// "Feat.", "&" and the order of names vary from one database to another.
 pub fn artist_close(wanted: &str, credit: &str) -> bool {
     let first = |s: &str| {
         let lower = s.to_lowercase();
@@ -154,7 +154,7 @@ pub fn artist_close(wanted: &str, credit: &str) -> bool {
     similarity(wanted, credit) >= 0.6 || similarity(&first(wanted), &first(credit)) >= 0.8
 }
 
-/// « Polaris (Deluxe Edition) » → « Polaris » pour comparer.
+/// "Polaris (Deluxe Edition)" → "Polaris" for comparison.
 pub fn bare_album(title: &str) -> String {
     let lower = title.to_lowercase();
     for mark in [" (", " [", " - "] {
@@ -192,7 +192,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_l_album_et_l_artiste() {
+    fn picks_the_album_and_the_artist() {
         let json: Value = serde_json::from_str(
             r#"{"data":[
                 {"id":1,"title":"Polaris Tour","artist":{"name":"Emilie Simon"}},

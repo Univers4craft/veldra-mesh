@@ -1,12 +1,12 @@
-//! Archive.org (Internet Archive) : films, séries, concerts, livres et livres
-//! audio du domaine public ou sous licence libre. Chaque œuvre y a un torrent
-//! officiel, seedé par Archive.org lui-même : les fiches créées ici se
-//! téléchargent donc pour de vrai.
+//! Archive.org (Internet Archive): movies, series, concerts, books and audio
+//! books in the public domain or under a free licence. Each work has an official
+//! torrent there, seeded by Archive.org itself: the listings created here
+//! therefore really download.
 
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION, MAX_DESCRIPTION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION, MAX_DESCRIPTION};
 
 use super::text::{clean_html, clip, encode, list, now, small_image, text};
 
@@ -30,7 +30,7 @@ const TRACKERS: [&str; 2] = [
     "http://bt2.archive.org:6969/announce",
 ];
 
-/// Une collection d'Archive.org à importer.
+/// An Archive.org collection to import.
 pub struct Collection {
     pub id: String,
     pub category: Category,
@@ -50,13 +50,13 @@ impl Collection {
         }
     }
 
-    /// Collection ajoutée par l'utilisateur dans les réglages.
+    /// Collection added by the user in the settings.
     pub fn custom(id: &str, category: Category) -> Self {
         Self::new(id, category, &[], 0, 200)
     }
 }
 
-/// Collections importées quand la source « Archive.org » est active.
+/// Collections imported when the "Archive.org" source is active.
 pub fn builtin() -> Vec<Collection> {
     vec![
         Collection::new("feature_films", Category::Film, &[], 100_000_000, 300),
@@ -69,7 +69,7 @@ pub fn builtin() -> Vec<Collection> {
         ),
         Collection::new(
             "classic_tv",
-            Category::Serie,
+            Category::Series,
             &["télévision"],
             50_000_000,
             100,
@@ -81,19 +81,19 @@ pub fn builtin() -> Vec<Collection> {
             20_000_000,
             80,
         ),
-        Collection::new("etree", Category::Musique, &["concert"], 20_000_000, 120),
+        Collection::new("etree", Category::Music, &["concert"], 20_000_000, 120),
         Collection::new(
             "librivoxaudio",
-            Category::Livre,
+            Category::Book,
             &["livre audio"],
             5_000_000,
             80,
         ),
-        Collection::new("gutenberg", Category::Livre, &[], 100_000, 150),
+        Collection::new("gutenberg", Category::Book, &[], 100_000, 150),
     ]
 }
 
-pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<FicheBody> {
+pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<ListingBody> {
     let id = text(&doc["identifier"])?;
     let btih = text(&doc["btih"]).filter(|h| super::is_btih(h))?;
     let title = clip(&text(&doc["title"])?, 200);
@@ -103,8 +103,8 @@ pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<Fi
 
     let mut details = BTreeMap::new();
     let who = match source.category {
-        Category::Musique => "artiste",
-        Category::Livre => "auteur",
+        Category::Music => "artiste",
+        Category::Book => "auteur",
         _ => "realisation",
     };
     if let Some(c) = &creator {
@@ -116,7 +116,7 @@ pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<Fi
     if let Some(l) = text(&doc["language"]) {
         details.insert("langues".to_owned(), clip(&l, 60));
     }
-    if !subjects.is_empty() && source.category != Category::Livre {
+    if !subjects.is_empty() && source.category != Category::Book {
         details.insert(
             "genres".to_owned(),
             clip(
@@ -138,7 +138,7 @@ pub fn body_from(doc: &Value, source: &Collection, publisher: &str) -> Option<Fi
         tags.push("adulte".into());
     }
 
-    Some(FicheBody {
+    Some(ListingBody {
         version: FORMAT_VERSION,
         category: source.category,
         title: title.clone(),
@@ -188,7 +188,7 @@ pub async fn search(client: &reqwest::Client, source: &Collection) -> anyhow::Re
         .unwrap_or_default())
 }
 
-/// Vignette d'Archive.org, gardée seulement si c'est une vraie image légère.
+/// Archive.org thumbnail, kept only if it is a real light image.
 pub async fn thumbnail(client: &reqwest::Client, id: &str) -> Option<String> {
     let url = format!("https://archive.org/services/img/{}", encode(id));
     let bytes = client
@@ -204,16 +204,16 @@ pub async fn thumbnail(client: &reqwest::Client, id: &str) -> Option<String> {
     small_image(&bytes)
 }
 
-/// Lien magnet avec les trackers d'Archive.org et, en `xs`, l'adresse du
-/// fichier .torrent officiel (qui contient aussi les sources web).
+/// Magnet link with Archive.org's trackers and, in `xs`, the address of the
+/// official .torrent file (which also contains the web sources).
 fn magnet(btih: &str, title: &str, id: &str) -> String {
     let torrent = format!("https://archive.org/download/{id}/{id}_archive.torrent");
     let trackers: Vec<String> = TRACKERS.iter().map(|t| (*t).to_owned()).collect();
     super::magnet(btih, title, &trackers, Some(&torrent))
 }
 
-/// Identifiant de collection : déjà limité à `[A-Za-z0-9_.-]` par les
-/// réglages ; on l'échappe quand même pour la syntaxe de recherche.
+/// Collection identifier: already limited to `[A-Za-z0-9_.-]` by the
+/// settings; we still escape it for the search syntax.
 fn encode_query(id: &str) -> String {
     id.chars()
         .filter(|c| c.is_ascii_alphanumeric() || "_-.".contains(*c))
@@ -267,12 +267,12 @@ pub(super) mod tests {
         })
     }
 
-    pub fn sample(publisher: &str) -> FicheBody {
+    pub fn sample(publisher: &str) -> ListingBody {
         body_from(&doc(), &builtin()[0], publisher).unwrap()
     }
 
     #[test]
-    fn fiche_depuis_une_reponse_archive() {
+    fn listing_from_an_archive_response() {
         let body = sample("00");
         assert_eq!(body.year, Some(1968));
         assert_eq!(body.description, "Zombies & horreur");
@@ -286,14 +286,14 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn ignore_les_reponses_incompletes() {
+    fn ignores_incomplete_responses() {
         let c = &builtin()[0];
         assert!(body_from(&json!({"identifier": "x", "title": "X"}), c, "00").is_none());
         assert!(body_from(&json!({"identifier": "x", "btih": "zz"}), c, "00").is_none());
     }
 
     #[test]
-    fn repere_les_titres_pour_adultes() {
+    fn spots_adult_titles() {
         assert!(looks_adult("Sex Madness", &[]));
         assert!(!looks_adult("His Girl Friday", &["comedy".into()]));
     }

@@ -1,8 +1,8 @@
 /**
- * Chaînes suivies : les partageurs que l'on suit (bouton « Suivre » de la
- * fiche). Une carte par chaîne (fiches, dernière publication, nouveautés,
- * prévenir ou non), puis leurs dernières publications. « Tout voir »
- * n'affiche que celles d'une chaîne. Tout reste sur ce PC.
+ * Followed channels: the sharers you follow ("Follow" button of the
+ * listing). One card per channel (listings, last publication, news,
+ * notify or not), then their latest publications. "See all"
+ * only shows those of one channel. Everything stays on this PC.
  */
 import { api } from './api.js';
 import { card, lazyImages } from './catalogue-cards.js';
@@ -11,7 +11,7 @@ import { el, errorMessage, icon, toast } from './ui.js';
 
 const LATEST = 24;
 
-/** « il y a 2 h », « hier », « il y a 3 j ». */
+/** "2 h ago", "yesterday", "3 d ago". */
 function ago(unix) {
     if (!unix) return t('channels.never');
     const secs = Math.max(0, Date.now() / 1000 - unix);
@@ -39,7 +39,7 @@ export function initChannels() {
         try {
             channels = (await api.channels()).items;
         } catch {
-            return; // service indisponible : la vue reste telle quelle
+            return; // service unavailable: the view stays as it is
         }
         empty.hidden = channels.length > 0;
         content.hidden = channels.length === 0;
@@ -78,7 +78,7 @@ export function initChannels() {
                     el('span', { class: 'muted', text: ` · ${c.fingerprint}` })),
                 c.fresh > 0 && el('span', { class: 'badge', text: t('channels.fresh', { n: c.fresh }) })),
             el('div', { class: 'channel__stats muted' },
-                el('span', { text: t(c.fiches === 1 ? 'channels.fiche' : 'channels.fiches', { n: c.fiches }) }),
+                el('span', { text: t(c.fiches === 1 ? 'channels.listing' : 'channels.listings', { n: c.fiches }) }),
                 el('span', { text: t('channels.last', { when: ago(c.last_added) }) })),
             el('div', { class: 'channel__actions' },
                 bell,
@@ -114,7 +114,7 @@ export function initChannels() {
             }, images)));
             if (!result.items.length) grid.replaceChildren(el('p', { class: 'muted', text: t('channels.nothingYet') }));
         } catch {
-            /* service indisponible : nouvel essai à la prochaine visite */
+            /* service unavailable: retry on the next visit */
         }
     }
 
@@ -129,7 +129,7 @@ export function initChannels() {
     return { refresh };
 }
 
-/** Bouton « Suivre » / « Ne plus suivre » du partageur, sur la fiche. */
+/** Sharer's "Follow" / "Unfollow" button, on the listing. */
 export function followButton(f) {
     if (f.origin !== 'pair' || !f.publisher) return null;
     const label = el('span');

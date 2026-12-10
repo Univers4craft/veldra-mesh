@@ -1,4 +1,4 @@
-/* Catalogue : filtres, grille d'affiches et fiche détaillée. */
+/* Catalogue: filters, poster grid and listing details. */
 .view-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-4); }
 .view-head__title { font-size: 1.5rem; }
 .view-head__sub { color: var(--color-text-muted); font-size: 0.9rem; }
@@ -7,7 +7,7 @@
 .filters .field { min-width: 110px; }
 .filters .input { min-height: 36px; }
 
-/* 9 affiches par rangée quand la place le permet, moins sur un écran étroit. */
+/* 9 posters per row when space allows, fewer on a narrow screen. */
 .posters { --poster-columns: 9; --poster-gap: var(--space-2); display: grid; grid-template-columns: repeat(auto-fill, minmax(max(120px, calc((100% - (var(--poster-columns) - 1) * var(--poster-gap)) / var(--poster-columns))), 1fr)); gap: var(--space-3) var(--poster-gap); }
 .poster-card {
     display: grid;
@@ -23,11 +23,11 @@
 }
 .poster-card:focus-visible { outline: none; }
 .poster-card:focus-visible .poster { outline: 2px solid var(--color-primary); outline-offset: 3px; }
-/* Survol seulement avec une vraie souris : pendant un défilement, la grille
+/* Hover only with a real mouse: during a scroll, the grid
    qui glisse sous le pointeur ne doit pas relancer d'animation. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) 
     .poster-card:hover .poster { transform: translateY(-3px); box-shadow: var(--shadow-md); }
-}
+
 .poster-card__title { font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .episode-badge { justify-self: start; width: fit-content; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px var(--space-2); border-radius: var(--radius-sm); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; }
 .episode-badge--complete { color: var(--color-on-solid); background: var(--color-success); }
@@ -48,7 +48,7 @@
         radial-gradient(circle at 20% 15%, color-mix(in srgb, var(--poster-color) 70%, transparent), transparent 60%),
         linear-gradient(160deg, color-mix(in srgb, var(--poster-color) 55%, var(--color-background)), var(--color-background));
     transition: transform var(--duration-base) var(--easing), box-shadow var(--duration-base) var(--easing);
-    /* Chaque affiche est redessinée seule, sans toucher au reste de la grille. */
+    /* Each poster is redrawn on its own, without touching the rest of the grid. */
     contain: layout paint;
 }
 .poster[data-category="film"] { --poster-color: var(--cat-film); }
@@ -66,12 +66,12 @@
 
 .load-more { justify-self: center; }
 
-/* Fiche détaillée : voir fiche.css */
-.fiche__title { font-size: 1.5rem; line-height: 1.2; }
-.fiche__desc { white-space: pre-line; color: var(--color-text-muted); }
-.fiche__tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+/* Listing details: see listing.css */
+.listing__title { font-size: 1.5rem; line-height: 1.2; }
+.listing__desc { white-space: pre-line; color: var(--color-text-muted); }
+.listing__tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
-/* Téléchargements */
+/* Downloads */
 .add-magnet { display: flex; gap: var(--space-3); }
 .add-magnet .input { flex: 1; }
 .downloads { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
@@ -89,36 +89,36 @@
 .download__detail { font-size: 0.78rem; opacity: 0.8; overflow-wrap: anywhere; }
 .download-health { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .download__health { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
-/* Recherche des premières sources : radar animé et barre qui balaie */
+/* Search for the first sources: animated radar and sweeping bar */
 .download-search { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-primary) 9%, transparent); border: 1px solid color-mix(in srgb, var(--color-primary) 22%, transparent); }
 .download-search__text { display: grid; gap: 2px; min-width: 0; }
 .download-search__text strong { font-size: 0.9rem; }
 .download-search__text p { margin: 0; font-size: 0.82rem; color: var(--color-text-muted); }
-.download-search__text .download-search__entraide { color: var(--color-text); }
+.download-search__text .download-search__mutual-aid { color: var(--color-text); }
 .download-search__radar { position: relative; flex: none; width: 40px; height: 40px; }
 .download-search__radar span { position: absolute; inset: 0; border-radius: var(--radius-full); border: 2px solid var(--color-primary); opacity: 0; animation: dl-search-wave 2.4s var(--easing) infinite; }
 .download-search__radar span:nth-child(2) { animation-delay: 0.8s; }
 .download-search__radar span:nth-child(3) { animation-delay: 1.6s; }
 .download-search__radar i { position: absolute; inset: 14px; border-radius: var(--radius-full); background: linear-gradient(135deg, var(--color-primary), var(--color-accent)); box-shadow: 0 0 10px color-mix(in srgb, var(--color-primary) 60%, transparent); }
-@keyframes dl-search-wave { from { transform: scale(0.35); opacity: 0.9; } to { transform: scale(1); opacity: 0; } }
+@keyframes dl-search-wave  from { transform: scale(0.35); opacity: 0.9; } to { transform: scale(1); opacity: 0; } 
 .progress--searching::-webkit-progress-bar { background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--color-primary) 55%, transparent) 50%, transparent 100%); background-size: 40% 100%; background-repeat: no-repeat; animation: dl-search-sweep 1.8s ease-in-out infinite; }
 .progress--searching { background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--color-primary) 55%, transparent) 50%, transparent 100%); background-size: 40% 100%; background-repeat: no-repeat; animation: dl-search-sweep 1.8s ease-in-out infinite; }
-@keyframes dl-search-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
-@media (prefers-reduced-motion: reduce) {
+@keyframes dl-search-sweep  from { background-position: -60% 0; } to { background-position: 160% 0; } 
+@media (prefers-reduced-motion: reduce) 
     .download-search__radar span { animation: none; opacity: 0.5; transform: scale(0.8); }
     .progress--searching, .progress--searching::-webkit-progress-bar { animation: none; background-position: 50% 0; }
-}
+
 .availability { font-weight: 500; }
 .availability--verifie, .availability--web { color: var(--color-success); }
 .availability--connectes, .availability--vus, .availability--aucun { color: var(--color-warning); }
 
-/* Mini-liste du panneau de droite */
+/* Mini-list of the right panel */
 .mini-downloads { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .mini-download { display: grid; gap: var(--space-1); font-size: 0.82rem; }
 .mini-download__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-download__meta { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
 
-/* Mes partages */
+/* My shares */
 .view-head__lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .share-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .share-list:empty { display: none; }
@@ -131,11 +131,11 @@
 .share__actions { grid-column: 3; grid-row: 1 / span 4; display: flex; gap: var(--space-2); }
 .textarea { min-height: 96px; padding-block: var(--space-2); resize: vertical; }
 
-/* Sous-catégories (genres) */
+/* Subcategories (genres) */
 .chips--sub { margin-top: calc(var(--space-2) * -1); padding-left: var(--space-3); border-left: 2px solid var(--color-border); }
 .chip--sm { min-height: 28px; padding-inline: var(--space-3); font-size: 0.82rem; }
 
-/* Filtres : un petit bouton qui ouvre un panneau posé au-dessus de la grille. */
+/* Filters: a small button that opens a panel placed above the grid. */
 .filter-pop { position: relative; }
 .filter-pop__count { min-width: 18px; padding-inline: var(--space-1); border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700; text-align: center; color: var(--color-on-solid); background: var(--color-primary); }
 .filter-pop__panel {
@@ -156,22 +156,22 @@
 .filter-pop__panel[hidden] { display: none; }
 .filter-pop__panel .field { min-width: 0; }
 
-/* Tous les torrents d'une série ou d'un film */
+/* All the torrents of a series or a movie */
 .cat-work { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-primary); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
 .cat-work[hidden] { display: none; }
 .cat-work__text { flex: 1; min-width: 0; font-weight: 600; }
-.fiche__work { font-size: 0.82rem; }
+.listing__work { font-size: 0.82rem; }
 
-/* Salon de discussion d'une fiche */
-.fiche-chat { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
-.fiche-chat__title { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
-.fiche-chat[open] .fiche-chat__title { margin-bottom: var(--space-2); }
-.fiche-chat .fiche-chat__list { max-height: 320px; padding: var(--space-2) 0; }
-.fiche-chat .fiche-chat__composer { padding: var(--space-2) 0 0; background: none; }
-.fiche-chat__hidden { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
-.fiche-chat__hidden-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.fiche-chat__hidden-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-/* Notes et avis de la fiche */
+/* Discussion room of a listing */
+.listing-chat { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+.listing-chat__title { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
+.listing-chat[open] .listing-chat__title { margin-bottom: var(--space-2); }
+.listing-chat .listing-chat__list { max-height: 320px; padding: var(--space-2) 0; }
+.listing-chat .listing-chat__composer { padding: var(--space-2) 0 0; background: none; }
+.listing-chat__hidden { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.listing-chat__hidden-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.listing-chat__hidden-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+/* Ratings and reviews of the listing */
 .rank-badge { padding: 1px var(--space-2); border-radius: var(--radius-sm); font-size: 0.68rem; font-weight: 700; line-height: 1.35; white-space: nowrap; }
 .rank-badge--douteux { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
 .rank-badge--pieges { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
@@ -199,30 +199,30 @@
 .reviews__mask { margin-inline-start: auto; }
 .reviews__text { white-space: pre-line; overflow-wrap: anywhere; }
 
-/* Recherche en cours (ce PC, puis les autres Veldra) : bandeau animé. */
+/* Search in progress (this PC, then the other Veldra): animated banner. */
 .cat-busy { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface-raised)); position: relative; overflow: hidden; animation: fade 160ms var(--easing); }
 .cat-busy[hidden] { display: none; }
-/* Service arrêté : catalogue lu sur le disque. */
+/* Service stopped: catalogue read from the disk. */
 .cat-offline { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--color-warning) 55%, var(--color-border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface-raised)); }
 .cat-offline[hidden] { display: none; }
 .cat-busy__spin { flex: none; width: 16px; height: 16px; border: 2px solid var(--color-border); border-top-color: var(--color-primary); border-radius: var(--radius-full); animation: spin 0.8s linear infinite; }
 .cat-busy__text { font-weight: 600; }
 .cat-busy__hint { color: var(--color-text-muted); font-size: 0.85rem; }
 .cat-busy__hint:empty { display: none; }
-/* Barre qui file en bas du bandeau. */
+/* Bar that slides along the bottom of the banner. */
 .cat-busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 30%; background: var(--color-primary); animation: cat-busy-run 1.4s ease-in-out infinite; }
-@keyframes cat-busy-run { from { translate: -100% 0; } to { translate: 340% 0; } }
+@keyframes cat-busy-run  from { translate: -100% 0; } to { translate: 340% 0; } 
 .posters.is-loading { opacity: 0.55; transition: opacity 160ms var(--easing); }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) 
     .cat-busy, .cat-busy__spin, .cat-busy::after { animation: none; }
-}
 
-/* « Charger plus » : panneau d'avancement et cartes vides (catalogue-more.js). */
+
+/* "Load more": progress panel and empty cards (catalogue-more.js). */
 .card-skeleton { display: grid; gap: var(--space-2); align-content: start; }
 .card-skeleton__poster { aspect-ratio: 2 / 3; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: linear-gradient(100deg, var(--color-surface-raised) 30%, color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised)) 50%, var(--color-surface-raised) 70%); background-size: 300% 100%; animation: skeleton-shine 1.6s ease-in-out infinite; animation-delay: var(--delay, 0ms); }
 .card-skeleton__line { height: 10px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface-raised); }
 .card-skeleton__line--short { width: 55%; }
-@keyframes skeleton-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes skeleton-shine  from { background-position: 100% 0; } to { background-position: 0 0; } 
 
 .more-load { justify-self: center; width: min(560px, 100%); display: grid; gap: var(--space-3); margin-top: var(--space-2); padding: var(--space-4) var(--space-5); border: 1px solid color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-raised)); box-shadow: var(--shadow-md); animation: fade 160ms var(--easing); }
 .more-load[hidden] { display: none; }
@@ -233,7 +233,7 @@
 .more-load__mesh circle { fill: var(--color-surface); stroke: var(--color-text-muted); stroke-width: 2; transition: fill 300ms var(--easing), stroke 300ms var(--easing); }
 .more-load__mesh circle.is-done { fill: var(--color-primary); stroke: var(--color-primary); }
 .more-load__mesh circle.is-now { fill: color-mix(in srgb, var(--color-accent) 60%, var(--color-surface)); stroke: var(--color-accent); transform-box: fill-box; transform-origin: center; animation: more-load-pulse 0.9s ease-in-out infinite alternate; }
-@keyframes more-load-pulse { from { transform: scale(0.8); } to { transform: scale(1.25); } }
+@keyframes more-load-pulse  from { transform: scale(0.8); } to { transform: scale(1.25); } 
 .more-load__title { font-weight: 700; font-size: 1.02rem; }
 .more-load__now { color: var(--color-text-muted); font-size: 0.9rem; }
 .more-load__now b { color: var(--color-text); font-weight: 600; }
@@ -254,6 +254,6 @@
 .more-load__steps li.is-now .more-load__ico { border: 2px solid var(--color-border); border-top-color: var(--color-primary); border-right-color: var(--color-primary); animation: spin 0.8s linear infinite; }
 .more-load__dur { margin-inline-start: auto; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .more-load__cancel { justify-self: center; }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) 
     .card-skeleton__poster, .more-load, .more-load__mesh circle.is-now, .more-load__steps li.is-now .more-load__ico { animation: none; }
-}
+

@@ -1,19 +1,17 @@
-//! Point d'entrée du client graphique.
+//! Entry point of the graphical client.
 
-// Pas de console noire derrière la fenêtre sous Windows en version publiée.
+// No black console behind the window on Windows in the published version.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod account;
-mod avis;
+mod app_log;
 mod backup;
-mod boutique;
 mod commands;
 mod creator;
 mod firewall;
 mod fullscreen;
 mod home;
 mod instance;
-mod journal;
 mod keycheck;
 mod keyhelper;
 mod media;
@@ -21,9 +19,11 @@ mod messaging;
 mod offline_catalogue;
 mod plugins;
 mod proxy;
+mod reviews;
 mod seedbox;
-mod serveur;
+mod server;
 mod service;
+mod shop;
 mod state;
 mod system;
 mod torrent_file;
@@ -37,9 +37,9 @@ mod tv;
 mod update_prompt;
 mod weather;
 
-/// Fenêtre principale, décrite dans `tauri.conf.json` (`create: false`) et
-/// ouverte ici : la version portable garde aussi les données de la page
-/// (préférences d'affichage, cache) dans son dossier `donnees`.
+/// Main window, described in `tauri.conf.json` (`create: false`) and
+/// opened here: the portable version also keeps the page data
+/// (display preferences, cache) in its `donnees` folder.
 fn open_main_window(app: &tauri::App) -> tauri::Result<()> {
     let Some(config) = app.config().app.windows.first().cloned() else {
         return Ok(());
@@ -53,7 +53,7 @@ fn open_main_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
-    journal::catch_panics();
+    app_log::catch_panics();
     #[cfg(target_os = "linux")]
     linux_rendering_workaround();
     if let Some(url) = trailer::requested() {
@@ -64,34 +64,34 @@ fn main() {
         tray::run();
         return;
     }
-    // Veldra déjà ouvert (double clic sur veldra.exe, raccourci…) : on ramène
-    // sa fenêtre devant au lieu d'en ouvrir une seconde sur l'écran de
-    // connexion.
+    // Veldra already open (double click on veldra.exe, shortcut...): we bring
+    // its window to the front instead of opening a second one on the
+    // login screen.
     tray_notify::remember_launch();
     if instance::already_open() {
-        journal::write("fenêtre déjà ouverte : ramenée devant");
+        app_log::write("window already open: brought to the front");
         return;
     }
-    journal::write(&format!(
-        "démarrage de la fenêtre, version {}",
+    app_log::write(&format!(
+        "window startup, version {}",
         veldra_core::release::VERSION
     ));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state::AppState::new())
-        // Fichiers des fonds de la Boutique, lus hors du fil de la fenêtre.
+        // Shop background files, read off the window thread.
         .register_asynchronous_uri_scheme_protocol("boutique", |_ctx, request, responder| {
-            std::thread::spawn(move || responder.respond(boutique::respond(&request)));
+            std::thread::spawn(move || responder.respond(shop::respond(&request)));
         })
-        // Fichiers des téléchargements : visionneuse close, lecture en cours de route.
+        // Download files: closed viewer, playback along the way.
         .register_asynchronous_uri_scheme_protocol("media", |_ctx, request, responder| {
             std::thread::spawn(move || responder.respond(media::respond(&request)));
         })
-        // Fichiers des plugins de la Boutique, pour leur iframe isolée.
+        // Shop plugin files, for their isolated iframe.
         .register_asynchronous_uri_scheme_protocol("plugin", |_ctx, request, responder| {
             std::thread::spawn(move || responder.respond(plugins::respond(&request)));
         })
-        // Fichiers des téléchargements : visionneuse close, lecture en cours de route.
+        // Download files: closed viewer, playback along the way.
         .register_asynchronous_uri_scheme_protocol("media", |_ctx, request, responder| {
             std::thread::spawn(move || responder.respond(media::respond(&request)));
         })
@@ -103,9 +103,9 @@ fn main() {
             instance::serve_focus(app.handle().clone());
             Ok(())
         })
-        // Fermeture avec une mise à jour en attente : le service passe sur la
-        // nouvelle version, qui s'ouvrira la prochaine fois. La fenêtre
-        // principale fermée, l'icône de la barre prend le relais.
+        // Closing with an update pending: the service moves to the
+        // new version, which will open next time. With the main window
+        // closed, the tray icon takes over.
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Resized(_) = event {
                 fullscreen::on_resized(window);
@@ -115,10 +115,10 @@ fn main() {
                     update_prompt::restart_service_if_old();
                 }
                 if window.label() == "main" {
-                    // La fenêtre disparaît tout de suite, mais le processus ne
-                    // s'arrête qu'une fois l'icône de la barre bien lancée :
-                    // sinon (icône impossible), il reste caché et un nouveau
-                    // lancement ramène la fenêtre (voir `instance`).
+                    // The window disappears right away, but the process only
+                    // stops once the tray icon is properly launched:
+                    // otherwise (icon impossible), it stays hidden and a new
+                    // launch brings the window back (see `instance`).
                     use tauri::Manager;
                     api.prevent_close();
                     let _ = window.hide();
@@ -145,13 +145,13 @@ fn main() {
             backup::backup_pick,
             backup::backup_restore,
             proxy::catalogue_search,
-            proxy::catalogue_etape,
+            proxy::catalogue_step,
             proxy::catalogue_remote_search,
             proxy::vpn_status,
             proxy::vpn_wireguard_import,
             proxy::vpn_wireguard_remove,
-            proxy::catalogue_fiche,
-            proxy::catalogue_fiche_recheck,
+            proxy::catalogue_listing,
+            proxy::catalogue_listing_recheck,
             proxy::trailer_open,
             proxy::catalogue_torrent,
             proxy::catalogue_image,
@@ -188,33 +188,33 @@ fn main() {
             torznab::torznab_get,
             torznab::torznab_renew_key,
             torznab::torznab_set_lan,
-            serveur::serveur_get,
-            serveur::serveur_save,
-            serveur::serveur_delete,
-            serveur::serveur_connect,
-            serveur::serveur_disconnect,
-            serveur::serveur_trust,
-            serveur::serveur_firewall,
-            serveur::serveur_install,
-            serveur::serveur_uninstall,
-            serveur::serveur_job,
-            serveur::serveur_state,
-            serveur::serveur_config,
-            serveur::serveur_journal,
-            serveur::serveur_action,
-            serveur::serveur_torznab,
-            serveur::serveur_prepared_token,
-            serveur::serveur_find,
-            serveur::serveur_adopt,
-            serveur::serveur_save_text,
-            serveur::serveur_web_account,
-            serveur::serveur_web_page,
-            serveur::serveur_web_open,
-            serveur::serveur_alerts,
-            serveur::serveur_alerts_save,
-            serveur::serveur_key_info,
-            serveur::serveur_key_save,
-            serveur::serveur_key_restore,
+            server::server_get,
+            server::server_save,
+            server::server_delete,
+            server::server_connect,
+            server::server_disconnect,
+            server::server_trust,
+            server::server_firewall,
+            server::server_install,
+            server::server_uninstall,
+            server::server_job,
+            server::server_state,
+            server::server_config,
+            server::server_log,
+            server::server_action,
+            server::server_torznab,
+            server::server_prepared_token,
+            server::server_find,
+            server::server_adopt,
+            server::server_save_text,
+            server::server_web_account,
+            server::server_web_page,
+            server::server_web_open,
+            server::server_alerts,
+            server::server_alerts_save,
+            server::server_key_info,
+            server::server_key_save,
+            server::server_key_restore,
             proxy::service_restart,
             firewall::firewall_state,
             firewall::firewall_allow,
@@ -266,14 +266,14 @@ fn main() {
             proxy::maker_status,
             proxy::maker_start,
             system::pick_file,
-            proxy::maj_status,
-            proxy::maj_check,
-            proxy::maj_set_source,
-            proxy::maj_set_auto,
-            proxy::maj_install,
-            proxy::maj_set_creator,
-            proxy::maj_forget_creator,
-            proxy::maj_countersign,
+            proxy::update_status,
+            proxy::update_check,
+            proxy::update_set_source,
+            proxy::update_set_auto,
+            proxy::update_install,
+            proxy::update_set_creator,
+            proxy::update_forget_creator,
+            proxy::update_countersign,
             proxy::app_restart,
             system::pick_folder,
             system::pick_torrent_file,
@@ -296,23 +296,23 @@ fn main() {
             messaging::direct_send,
             messaging::direct_forget,
             messaging::torrent_preview,
-            messaging::fiche_chat,
-            messaging::fiche_chat_send,
+            messaging::listing_chat,
+            messaging::listing_chat_send,
             messaging::chat_hidden,
             messaging::chat_hide,
             messaging::chat_unhide,
             creator::creator_write,
             creator::creator_inbox,
-            boutique::boutique_list,
-            boutique::boutique_preview,
-            boutique::boutique_install,
-            boutique::boutique_captures,
-            boutique::boutique_auto,
-            boutique::boutique_uninstall,
-            boutique::boutique_hide,
-            boutique::boutique_hide_author,
-            boutique::boutique_publish,
-            boutique::boutique_installed,
+            shop::shop_list,
+            shop::shop_preview,
+            shop::shop_install,
+            shop::shop_screenshots,
+            shop::shop_auto,
+            shop::shop_uninstall,
+            shop::shop_hide,
+            shop::shop_hide_author,
+            shop::shop_publish,
+            shop::shop_installed,
             home::notifications,
             home::notifications_read,
             home::notifications_remove,
@@ -333,34 +333,34 @@ fn main() {
             home::wishes_search,
             home::wish_add,
             home::wish_withdraw,
-            avis::fiche_reviews,
-            avis::fiche_review_write,
-            avis::fiche_review_withdraw,
+            reviews::listing_reviews,
+            reviews::listing_review_write,
+            reviews::listing_review_withdraw,
             plugins::plugins_list,
             plugins::plugin_test_load,
             plugins::plugin_test_remove,
             plugins::save_text_file,
         ])
         .run(context())
-        .expect("impossible de démarrer l'application");
+        .expect("failed to start the application");
 }
 
-/// Configuration de l'application, avec l'interface embarquée : générée à
-/// un seul endroit pour ne l'inclure qu'une fois dans l'exécutable.
+/// Application configuration, with the embedded interface: generated in
+/// a single place so as to include it only once in the executable.
 pub(crate) fn context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
 }
 
-/// WebKitGTK (2.42 et suivants) affiche la page par tampons DMABUF partagés
-/// avec le compositeur. Avec certains pilotes (Intel i915/Mesa, NVIDIA),
-/// sous X11 comme sous Wayland, la grille du catalogue clignote alors
-/// pendant le défilement. Le rendu classique ne présente pas ce défaut.
-/// Une valeur déjà définie par l'utilisateur est respectée.
+/// WebKitGTK (2.42 and later) displays the page through DMABUF buffers shared
+/// with the compositor. With some drivers (Intel i915/Mesa, NVIDIA),
+/// on X11 as on Wayland, the catalogue grid then flickers
+/// while scrolling. Classic rendering does not have this defect.
+/// A value already set by the user is respected.
 #[cfg(target_os = "linux")]
 fn linux_rendering_workaround() {
     const VAR: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
     if std::env::var_os(VAR).is_none() {
-        // Appelé au tout début de `main`, avant le moindre thread.
+        // Called at the very beginning of `main`, before any thread.
         std::env::set_var(VAR, "1");
     }
 }

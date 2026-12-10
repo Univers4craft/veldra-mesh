@@ -1,14 +1,14 @@
-//! Annuaire des pairs Iroh, partagé de proche en proche.
+//! Iroh peer directory, shared from peer to peer.
 //!
-//! Chaque Veldra donne sa « carte » (identifiant Iroh, relais d'attache,
-//! adresses directes), la liste des pairs qu'il a joints récemment et les
-//! relais qu'il connaît (route publique `GET /v1/iroh`). Ainsi un PC derrière
-//! un CGNAT, absent du rendez-vous DHT (personne ne peut l'appeler), est
-//! connu des autres dès qu'il a joint un seul Veldra.
+//! Each Veldra gives its "card" (Iroh identifier, home relay,
+//! direct addresses), the list of peers it joined recently and the
+//! relays it knows (public route `GET /v1/iroh`). Thus a PC behind
+//! a CGNAT, absent from the DHT rendezvous (nobody can call it), is
+//! known to others as soon as it has joined a single Veldra.
 //!
-//! Une carte reçue n'est qu'une piste : elle n'est redonnée aux autres
-//! qu'après une connexion réussie, dont la poignée de main QUIC prouve
-//! l'identifiant. Rien n'est écrit sur le disque.
+//! A received card is only a lead: it is passed on to others
+//! only after a successful connection, whose QUIC handshake proves
+//! the identifier. Nothing is written to disk.
 
 use std::collections::HashMap;
 use std::net::{SocketAddr, SocketAddrV4};
@@ -16,46 +16,49 @@ use std::net::{SocketAddr, SocketAddrV4};
 use iroh::{EndpointAddr, EndpointId, RelayUrl, TransportAddr};
 use serde::{Deserialize, Serialize};
 
-/// Un pair joint depuis ce délai est redonné aux autres.
+/// A peer joined within this delay is passed on to others.
 pub const FRESH: u64 = 30 * 60;
-/// Une piste jamais jointe est oubliée après ce délai.
+/// A lead never joined is forgotten after this delay.
 const FORGET: u64 = 2 * 60 * 60;
 const MAX_ENTRIES: usize = 2000;
 pub const MAX_LISTED: usize = 200;
 pub const MAX_RELAYS: usize = 32;
 pub const MAX_ADDRS: usize = 8;
-/// Premier délai avant de réessayer un pair injoignable (doublé à chaque échec).
+/// First delay before retrying an unreachable peer (doubled on each failure).
 const RETRY: u64 = 30;
 const MAX_RETRY: u64 = 30 * 60;
-/// Plafond pour un pair qu'on vient d'entendre (sa carte circule encore) :
-/// il est sans doute vivant, juste en train de démarrer ou de rejoindre
-/// son relais.
+/// Cap for a peer we have just heard from (its card is still circulating):
+/// it is probably alive, just starting up or rejoining
+/// its relay.
 const MAX_RETRY_HEARD: u64 = 2 * 60;
-/// Une carte reçue depuis moins de ce délai compte comme « entendue » (un
-/// pair HTTP qui parle Iroh redonne sa carte tous les quarts d'heure).
+/// A card received less than this delay ago counts as "heard" (an
+/// HTTP peer that speaks Iroh passes on its card every quarter of an hour).
 const HEARD: u64 = 20 * 60;
 
-/// Comment joindre un pair Iroh.
+/// How to reach an Iroh peer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Card {
-    /// Identifiant Iroh (clé publique Ed25519), en hexadécimal.
+    /// Iroh identifier (Ed25519 public key), in hexadecimal.
     pub id: String,
-    /// Relais où il est inscrit.
+    /// Relay where it is registered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relay: Option<String>,
-    /// Adresses UDP directes.
+    /// Direct UDP addresses.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub addrs: Vec<SocketAddr>,
 }
 
-/// Ce que donne `GET /v1/iroh`.
+/// What `GET /v1/iroh` returns.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Listing {
-    pub moi: Card,
+pub struct DirectoryPage {
+    #[serde(rename = "moi")]
+    pub me: Card,
     #[serde(default)]
-    pub pairs: Vec<Card>,
+    #[serde(rename = "pairs")]
+    pub peers: Vec<Card>,
     #[serde(default)]
-    pub relais: Vec<String>,
+    #[serde(rename = "relais")]
+    pub relays: Vec<String>,
 }
 
 impl Card {
@@ -86,8 +89,8 @@ impl Card {
         Some(EndpointAddr::from_parts(id, addrs))
     }
 
-    /// Garde ce qui est sûr à essayer. Les adresses privées ne sont admises
-    /// que sur la carte qu'un pair donne de lui-même (même réseau local).
+    /// Keeps what is safe to try. Private addresses are only allowed
+    /// on the card a peer gives of itself (same local network).
     pub fn sanitized(mut self, own_card: bool, allow_local: bool) -> Option<Self> {
         self.endpoint_id()?;
         self.id = self.id.to_ascii_lowercase();
@@ -115,30 +118,30 @@ impl Card {
 
 struct Entry {
     card: Card,
-    /// Dernière connexion réussie (0 : jamais).
+    /// Last successful connection (0: never).
     verified: u64,
     learned: u64,
     next_try: u64,
     fails: u32,
 }
 
-/// Premier nouvel essai d'un pair HTTP qui n'a pas donné sa carte Iroh.
+/// First retry of an HTTP peer that has not given its Iroh card.
 const ASK_RETRY: u64 = 60;
 
 #[derive(Default)]
 pub struct Directory {
     entries: HashMap<String, Entry>,
-    /// Relais connus (adresse → dernière fois vus).
+    /// Known relays (address → last time seen).
     relays: HashMap<String, u64>,
-    /// Pairs HTTP (ancienne voie) déjà interrogés : adresse → (date, échecs
-    /// de suite).
+    /// HTTP peers (old route) already queried: address → (date, consecutive
+    /// failures).
     asked: HashMap<SocketAddrV4, (u64, u32)>,
-    /// Adresse HTTP d'un pair → son identifiant Iroh.
+    /// HTTP address of a peer → its Iroh identifier.
     direct: HashMap<SocketAddrV4, String>,
 }
 
 impl Directory {
-    /// Retient une piste (sans écraser une carte déjà vérifiée plus riche).
+    /// Remembers a lead (without overwriting an already verified, richer card).
     pub fn learn(&mut self, card: Card, now: u64) {
         if self.entries.len() >= MAX_ENTRIES && !self.entries.contains_key(&card.id) {
             return;
@@ -165,7 +168,7 @@ impl Directory {
         }
     }
 
-    /// Connexion réussie avec ce pair (carte fraîche si on l'a).
+    /// Successful connection with this peer (fresh card if we have it).
     pub fn verified(&mut self, id: &str, card: Option<Card>, now: u64) {
         let entry = self.entries.entry(id.to_owned()).or_insert_with(|| Entry {
             card: Card {
@@ -186,7 +189,7 @@ impl Directory {
         entry.next_try = 0;
     }
 
-    /// Échec de connexion : on réessaiera plus tard, de plus en plus tard.
+    /// Connection failure: we will retry later, and later and later.
     pub fn failed(&mut self, id: &str, now: u64) {
         if let Some(e) = self.entries.get_mut(id) {
             e.fails = e.fails.saturating_add(1);
@@ -197,14 +200,14 @@ impl Directory {
         }
     }
 
-    /// Pistes à tenter maintenant (hors `skip`).
+    /// Leads to try now (excluding `skip`).
     pub fn due(&self, now: u64, skip: &dyn Fn(&str) -> bool, limit: usize) -> Vec<Card> {
         let mut list: Vec<&Entry> = self
             .entries
             .values()
             .filter(|e| e.next_try <= now && !skip(&e.card.id))
             .collect();
-        // Les pairs déjà joints d'abord, puis les pistes les plus récentes.
+        // Peers already joined first, then the most recent leads.
         list.sort_by_key(|e| (std::cmp::Reverse(e.verified), std::cmp::Reverse(e.learned)));
         list.into_iter()
             .take(limit)
@@ -222,26 +225,26 @@ impl Directory {
             .is_some_and(|e| e.verified > 0 && now.saturating_sub(e.verified) < FRESH)
     }
 
-    /// Ce qu'on donne aux autres : sa carte, les pairs joints récemment et
-    /// les relais connus.
-    pub fn listing(&self, me: Card, now: u64) -> Listing {
-        let mut pairs: Vec<&Entry> = self
+    /// What we give to others: its card, the recently joined peers and
+    /// the known relays.
+    pub fn listing(&self, me: Card, now: u64) -> DirectoryPage {
+        let mut peers: Vec<&Entry> = self
             .entries
             .values()
             .filter(|e| {
                 e.verified > 0 && now.saturating_sub(e.verified) < FRESH && e.card.id != me.id
             })
             .collect();
-        pairs.sort_by_key(|e| std::cmp::Reverse(e.verified));
-        Listing {
-            moi: me,
-            pairs: pairs
+        peers.sort_by_key(|e| std::cmp::Reverse(e.verified));
+        DirectoryPage {
+            me: me,
+            peers: peers
                 .into_iter()
                 .take(MAX_LISTED)
                 .map(|e| e.card.clone())
                 .filter(|c| c.relay.is_some() || !c.addrs.is_empty())
                 .collect(),
-            relais: self.relays(now),
+            relays: self.relays(now),
         }
     }
 
@@ -251,7 +254,7 @@ impl Directory {
         }
     }
 
-    /// Relais vus depuis moins d'une heure, les plus récents d'abord.
+    /// Relays seen less than an hour ago, most recent first.
     pub fn relays(&self, now: u64) -> Vec<String> {
         let mut list: Vec<(&String, &u64)> = self
             .relays
@@ -265,10 +268,10 @@ impl Directory {
             .collect()
     }
 
-    /// Vrai si ce pair HTTP doit être (re)interrogé : tous les `every` s'il
-    /// a répondu, bien plus tôt s'il n'a pas répondu (pas encore à jour,
-    /// en train de redémarrer, saturé) : 60 s, puis toutes les 2 min. Une
-    /// demande coûte une petite requête HTTP.
+    /// True if this HTTP peer must be (re)queried: every `every` s if
+    /// it answered, much sooner if it did not answer (not up to date yet,
+    /// restarting, overloaded): 60 s, then every 2 min. A
+    /// query costs one small HTTP request.
     pub fn should_ask(&self, peer: SocketAddrV4, now: u64, every: u64) -> bool {
         self.asked.get(&peer).is_none_or(|(at, misses)| {
             let wait = match misses {
@@ -300,7 +303,7 @@ impl Directory {
         }
     }
 
-    /// Adresses HTTP connues de ce pair Iroh.
+    /// Known HTTP addresses of this Iroh peer.
     pub fn direct_of(&self, id: &str) -> Vec<SocketAddrV4> {
         self.direct
             .iter()
@@ -309,7 +312,7 @@ impl Directory {
             .collect()
     }
 
-    /// Oublie les vieilles pistes.
+    /// Forgets old leads.
     pub fn prune(&mut self, now: u64) {
         self.entries.retain(|_, e| {
             let last = e.verified.max(e.learned);
@@ -329,7 +332,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn un_pair_http_muet_est_reinterroge_vite() {
+    fn silent_http_peer_is_requeried_quickly() {
         let mut d = Directory::default();
         let p: SocketAddrV4 = "8.8.8.8:47812".parse().unwrap();
         let every = 15 * 60;
@@ -343,7 +346,7 @@ mod tests {
         for i in 0..20 {
             d.asked(p, None, 1000 + i);
         }
-        // Jamais plus de 2 min d'attente tant qu'il ne répond pas.
+        // Never more than 2 min of waiting as long as it does not answer.
         assert!(d.should_ask(p, 1019 + 120, every));
         d.asked(p, Some("abc"), 5000);
         assert!(!d.should_ask(p, 5000 + every - 1, every));
@@ -360,20 +363,20 @@ mod tests {
     }
 
     #[test]
-    fn une_carte_n_est_redonnee_qu_une_fois_verifiee() {
+    fn map_is_only_given_back_once_verified() {
         let mut d = Directory::default();
         let me = card(1, Some("http://8.8.8.8:47812/"));
         let other = card(2, Some("http://8.8.4.4:47812/"));
         d.learn(other.clone(), 100);
-        assert!(d.listing(me.clone(), 100).pairs.is_empty());
+        assert!(d.listing(me.clone(), 100).peers.is_empty());
         d.verified(&other.id, None, 110);
-        assert_eq!(d.listing(me.clone(), 120).pairs, vec![other.clone()]);
-        // Trop vieux : plus redonné.
-        assert!(d.listing(me, 110 + FRESH).pairs.is_empty());
+        assert_eq!(d.listing(me.clone(), 120).peers, vec![other.clone()]);
+        // Too old: no longer passed on.
+        assert!(d.listing(me, 110 + FRESH).peers.is_empty());
     }
 
     #[test]
-    fn les_echecs_espacent_les_essais() {
+    fn failures_space_out_attempts() {
         let mut d = Directory::default();
         let other = card(3, Some("http://8.8.4.4:47812/"));
         d.learn(other.clone(), 0);
@@ -382,41 +385,41 @@ mod tests {
         d.failed(&other.id, 0);
         assert!(d.due(10, &none, 10).is_empty());
         assert_eq!(d.due(30, &none, 10).len(), 1);
-        // Carte entendue récemment : jamais plus de 2 min entre deux essais.
+        // Card heard recently: never more than 2 min between two tries.
         for _ in 0..10 {
             d.failed(&other.id, 100);
         }
         assert!(d.due(219, &none, 10).is_empty());
         assert_eq!(d.due(220, &none, 10).len(), 1);
-        // Plus de nouvelles depuis longtemps : on espace jusqu'à 30 min.
+        // No news for a long time: we space out up to 30 min.
         d.failed(&other.id, 5_000);
         assert!(d.due(5_000 + 29 * 60, &none, 10).is_empty());
         assert_eq!(d.due(5_000 + 30 * 60, &none, 10).len(), 1);
     }
 
     #[test]
-    fn cartes_nettoyees() {
+    fn cleaned_maps() {
         let mut c = card(4, Some("http://192.168.1.5:47812/"));
         c.addrs = vec![
             "192.168.1.5:47812".parse().unwrap(),
             "8.8.8.8:5000".parse().unwrap(),
         ];
-        // Relayée par un autre : ni relais ni adresse privés.
+        // Relayed by another: neither private relay nor address.
         let relayed = c.clone().sanitized(false, false).unwrap();
         assert_eq!(relayed.relay, None);
         assert_eq!(
             relayed.addrs,
             vec!["8.8.8.8:5000".parse::<SocketAddr>().unwrap()]
         );
-        // Donnée par le pair lui-même : l'adresse du réseau local passe.
+        // Given by the peer itself: the local network address passes.
         assert_eq!(c.clone().sanitized(true, false).unwrap().addrs.len(), 2);
-        // Identifiant invalide : refusée.
+        // Invalid identifier: refused.
         c.id = "zz".into();
         assert!(c.sanitized(true, false).is_none());
     }
 
     #[test]
-    fn carte_vers_adresse_iroh() {
+    fn map_to_iroh_address() {
         let c = card(5, Some("http://8.8.8.8:47812/"));
         let addr = c.to_addr().unwrap();
         assert_eq!(

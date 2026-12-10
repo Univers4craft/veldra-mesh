@@ -1,5 +1,5 @@
-//! Envoi sur la télé : relais vers le service (recherche des télés du
-//! réseau local, envoi d'une vidéo, commandes de lecture).
+//! Casting to the TV: relay to the service (search for TVs on the
+//! local network, sending a video, playback commands).
 
 use std::time::Duration;
 
@@ -8,9 +8,9 @@ use serde_json::{json, Value};
 use crate::commands::CommandResult;
 use crate::proxy::{service, service_timeout};
 
-/// La recherche écoute les réponses des télés pendant quelques secondes.
+/// The search listens for TV answers for a few seconds.
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(20);
-/// Allumer une télé en veille puis attendre son lecteur.
+/// Wake a TV from standby then wait for its player.
 const SEND_TIMEOUT: Duration = Duration::from_secs(90);
 
 fn check_hash(id: &str) -> CommandResult<()> {

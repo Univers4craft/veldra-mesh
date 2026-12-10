@@ -1,7 +1,7 @@
 /**
- * Les scènes des fonds animés (voir `live-wallpaper.js`). Chaque scène
- * reçoit la taille en pixels CSS et sa palette [fond haut, fond bas,
- * liens, envoi, réception], et rend `{ step(dt), draw(g) }`.
+ * The scenes of the animated backgrounds (see `live-wallpaper.js`). Each scene
+ * receives the size in CSS pixels and its palette [top background, bottom background,
+ * links, upload, download], and returns `{ step(dt), draw(g) }`.
  */
 
 const TAU = Math.PI * 2;
@@ -29,7 +29,7 @@ function dot(g, x, y, r, color, alpha) {
     g.fill();
 }
 
-/** L'essaim : des pairs qui dérivent et s'envoient des morceaux. */
+/** The swarm: peers that drift and send each other pieces. */
 function essaim(w, h, c) {
     const n = clamp(Math.round((w * h) / 24_000), 16, 70);
     const reach = clamp(Math.sqrt((w * h) / n) * 1.6, 110, 230);
@@ -103,7 +103,7 @@ function essaim(w, h, c) {
     };
 }
 
-/** Les pièces : la carte d'un torrent qui se remplit, morceau par morceau. */
+/** The pieces: the map of a torrent filling up, piece by piece. */
 function pieces(w, h, c) {
     const s = clamp(Math.min(w, h) / 20, 12, 30);
     const cols = Math.ceil(w / s);
@@ -207,7 +207,7 @@ function pieces(w, h, c) {
     };
 }
 
-/** Le DHT : l'anneau des nœuds, et des recherches qui s'approchent de leur cible. */
+/** The DHT: the ring of nodes, and searches that close in on their target. */
 function dht(w, h, c) {
     const cx = w / 2;
     const cy = h / 2;
@@ -305,7 +305,7 @@ function dht(w, h, c) {
     };
 }
 
-/** Les flux : des morceaux qui partent et qui arrivent, en traînées de lumière. */
+/** The flows: pieces that leave and arrive, as light trails. */
 function flux(w, h, c) {
     const lanes = Array.from({ length: 9 }, (_, i) => ({
         y0: h * ((i + 0.5) / 9) + rand(-h * 0.05, h * 0.05),

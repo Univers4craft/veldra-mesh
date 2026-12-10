@@ -1,5 +1,5 @@
-//! Ce qui touche au système : dossiers, démarrage automatique, langue de
-//! l'interface et clés d'API personnelles (dans le trousseau).
+//! What touches the system: folders, automatic startup, interface
+//! language and personal API keys (in the keychain).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -28,7 +28,7 @@ pub async fn pick_folder(app: tauri::AppHandle) -> CommandResult<Option<String>>
     .await
 }
 
-/// Choisit n'importe quel fichier (outil « Créer un torrent »).
+/// Picks any file ("Create a torrent" tool).
 #[tauri::command]
 pub async fn pick_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
     blocking(move || {
@@ -42,7 +42,7 @@ pub async fn pick_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
     .await
 }
 
-/// Choisit un fichier .torrent existant (partage d'un dossier déjà publié ailleurs).
+/// Picks an existing .torrent file (sharing a folder already published elsewhere).
 #[tauri::command]
 pub async fn pick_torrent_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
     blocking(move || {
@@ -57,7 +57,7 @@ pub async fn pick_torrent_file(app: tauri::AppHandle) -> CommandResult<Option<St
     .await
 }
 
-/// Choisit un ou plusieurs .torrent (associés ensuite à leur élément).
+/// Picks one or more .torrent files (then associated with their element).
 #[tauri::command]
 pub async fn pick_torrent_files(app: tauri::AppHandle) -> CommandResult<Vec<String>> {
     blocking(move || {
@@ -75,7 +75,7 @@ pub async fn pick_torrent_files(app: tauri::AppHandle) -> CommandResult<Vec<Stri
     .await
 }
 
-/// Ouvre un dossier existant dans le gestionnaire de fichiers.
+/// Opens an existing folder in the file manager.
 #[tauri::command]
 pub fn open_folder(path: String) -> CommandResult<()> {
     let dir = PathBuf::from(path)
@@ -95,14 +95,14 @@ pub fn open_folder(path: String) -> CommandResult<()> {
         .map_err(|_| "Impossible d'ouvrir le dossier.".to_owned())
 }
 
-/// Seules ces pages de YouTube sont ouvertes.
+/// Only these YouTube pages are opened.
 pub fn is_youtube(url: &str) -> bool {
     (url.starts_with("https://www.youtube.com/watch?v=")
         || url.starts_with("https://www.youtube.com/results?"))
         && url.bytes().all(|b| b.is_ascii_graphic())
 }
 
-/// Ouvre une page de YouTube dans le navigateur du système.
+/// Opens a YouTube page in the system browser.
 pub fn open_youtube(url: &str) -> CommandResult<()> {
     if !is_youtube(url) {
         return Err("Bande-annonce introuvable.".into());
@@ -110,18 +110,18 @@ pub fn open_youtube(url: &str) -> CommandResult<()> {
     open_in_browser(url)
 }
 
-/// Page officielle de téléchargement de WireGuard (VPN sous Windows).
+/// Official WireGuard download page (VPN on Windows).
 const WIREGUARD_DOWNLOAD: &str = "https://www.wireguard.com/install/";
 
-/// Ouvre la page officielle de WireGuard : adresse fixe, rien ne vient de
-/// l'interface. Veldra n'installe jamais WireGuard lui-même.
+/// Opens the official WireGuard page: fixed address, nothing comes from
+/// the interface. Veldra never installs WireGuard itself.
 #[tauri::command]
 pub fn open_wireguard_download() -> CommandResult<()> {
     open_in_browser(WIREGUARD_DOWNLOAD)
 }
 
-/// Lien magnet ouvrable par le système : `magnet:?…xt=urn:btih:…`, sans
-/// espace ni caractère de contrôle (rien qui puisse passer pour une option).
+/// Magnet link openable by the system: `magnet:?…xt=urn:btih:…`, without
+/// space or control character (nothing that could pass for an option).
 pub fn is_magnet(link: &str) -> bool {
     link.starts_with("magnet:?")
         && link.len() < 8192
@@ -129,8 +129,8 @@ pub fn is_magnet(link: &str) -> bool {
         && link.bytes().all(|b| b.is_ascii_graphic())
 }
 
-/// « Où télécharger › Lien magnet » : le logiciel que le système associe aux
-/// liens magnet (µTorrent, BitTorrent, qBittorrent…) reçoit le lien.
+/// "Where to download › Magnet link": the software the system associates with
+/// magnet links (µTorrent, BitTorrent, qBittorrent...) receives the link.
 #[tauri::command]
 pub fn open_magnet(magnet: String) -> CommandResult<()> {
     let magnet = magnet.trim();
@@ -146,7 +146,7 @@ pub fn open_magnet(magnet: String) -> CommandResult<()> {
 
 pub fn open_in_browser(url: &str) -> CommandResult<()> {
     let mut command = if cfg!(windows) {
-        // `start` lit `&` comme un séparateur : rundll32 ouvre l'adresse telle quelle.
+        // `start` reads `&` as a separator: rundll32 opens the address as is.
         let mut c = veldra_core::process::command("rundll32");
         c.arg("url.dll,FileProtocolHandler");
         c
@@ -160,7 +160,7 @@ pub fn open_in_browser(url: &str) -> CommandResult<()> {
         .map_err(|_| "Impossible d'ouvrir le navigateur.".to_owned())
 }
 
-/// Active ou retire le lancement du service au démarrage du PC.
+/// Enables or removes launching the service at PC startup.
 #[tauri::command]
 pub async fn set_autostart(enabled: bool) -> CommandResult<()> {
     blocking(move || {
@@ -194,7 +194,7 @@ pub fn interface_set(prefs: InterfacePrefs) -> CommandResult<InterfacePrefs> {
 #[derive(Serialize)]
 pub struct ApiKeyState {
     id: &'static str,
-    /// Quatre derniers caractères, pour reconnaître la clé sans l'afficher.
+    /// Last four characters, to recognize the key without displaying it.
     hint: Option<String>,
 }
 
@@ -238,7 +238,7 @@ pub async fn api_key_set(
     blocking(move || key.set(secrets.as_ref(), &value).map_err(|e| e.to_string())).await
 }
 
-/// Vérifie une clé auprès de son service (voir `keycheck`).
+/// Verifies a key with its service (see `keycheck`).
 #[tauri::command]
 pub async fn api_key_test(id: String, state: State<'_, AppState>) -> CommandResult<bool> {
     let key = ApiKey::parse(&id).ok_or("Clé inconnue.")?;
@@ -262,7 +262,7 @@ pub async fn api_key_test(id: String, state: State<'_, AppState>) -> CommandResu
             keycheck::opensubtitles(&client, &read(ApiKey::OpenSubtitles).await?).await
         }
         ApiKey::IgdbClientId | ApiKey::IgdbClientSecret => {
-            // Les deux sont nécessaires : on dit lequel manque.
+            // Both are required: we say which one is missing.
             let id = read(ApiKey::IgdbClientId)
                 .await
                 .map_err(|_| "Il manque l'identifiant client IGDB.".to_owned())?;
@@ -279,7 +279,7 @@ mod magnet_tests {
     use super::is_magnet;
 
     #[test]
-    fn seuls_les_vrais_liens_magnet_sont_ouverts() {
+    fn only_real_magnet_links_are_opened() {
         assert!(is_magnet(
             "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Film"
         ));

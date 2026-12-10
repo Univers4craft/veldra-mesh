@@ -1,57 +1,57 @@
-//! Publier au catalogue un torrent déjà présent sur la seedbox : la fiche est
-//! signée par la clé de partage de ce PC (comme Mes partages), transmise aux
-//! autres utilisateurs, et c'est la seedbox qui envoie les données. Rien
-//! n'est téléchargé sur ce PC : le nom, la taille, les fichiers et les
-//! trackers viennent de l'API de la seedbox.
+//! Publish to the catalogue a torrent already present on the seedbox: the listing is
+//! signed by this PC's share key (like My shares), passed on to the
+//! other users, and the seedbox is the one that sends the data. Nothing
+//! is downloaded on this PC: the name, size, files and
+//! trackers come from the seedbox API.
 //!
-//! Un torrent privé est refusé, comme partout dans Veldra Mesh. Le lien
-//! magnet ne garde que les trackers ouverts ; les autres trouvent la seedbox
-//! par ces trackers ou par le DHT.
+//! A private torrent is refused, as everywhere in Veldra Mesh. The magnet
+//! link only keeps open trackers; others find the seedbox
+//! through these trackers or through the DHT.
 //!
-//! La fiche se retire depuis l'onglet Seedbox, et d'elle-même quand le
-//! torrent quitte la seedbox ou que la seedbox est oubliée.
+//! The listing is removed from the Seedbox tab, and by itself when the
+//! torrent leaves the seedbox or the seedbox is forgotten.
 
 use std::collections::BTreeMap;
 
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
 
 use super::Details;
 use crate::import::classify::{self, Contents};
 use crate::import::text::{clip, encode, now};
 
-/// Nom de l'identifiant externe et de l'étiquette des fiches publiées d'ici.
+/// Name of the external identifier and of the tag of the listings published from here.
 pub const ID: &str = "seedbox";
-/// Trackers gardés au plus dans le lien magnet.
+/// Maximum trackers kept in the magnet link.
 const MAX_TRACKERS: usize = 8;
 
-/// Erreur affichée pour un torrent privé.
+/// Error shown for a private torrent.
 pub const PRIVATE: &str = "Torrent privé : Veldra Mesh ne publie pas les torrents \
                            des trackers privés (leurs règles l'interdisent).";
 
-/// Erreur affichée quand la seedbox ne dit pas si le torrent est privé et
-/// qu'un de ses trackers pourrait l'être.
+/// Error shown when the seedbox does not say whether the torrent is private and
+/// one of its trackers could be.
 pub const UNKNOWN: &str = "La seedbox ne dit pas si ce torrent est privé et un de \
                            ses trackers pourrait l'être : par prudence, Veldra Mesh \
                            ne le publie pas.";
 
-/// Source (au catalogue) de la fiche du torrent `hash`.
+/// Source (in the catalogue) of the listing of torrent `hash`.
 pub fn source_key(publisher: &str, hash: &str) -> String {
     format!("{publisher}:{ID}:{hash}")
 }
 
-/// Début des sources de toutes les fiches de seedbox de `publisher`.
+/// Start of the sources of all seedbox listings of `publisher`.
 pub fn source_prefix(publisher: &str) -> String {
     format!("{publisher}:{ID}:")
 }
 
-/// Fiche du torrent `d`. `category` : `None` pour la deviner d'après le nom
-/// et les fichiers (TMDB confirme ensuite films et séries).
+/// Listing of torrent `d`. `category`: `None` to guess it from the name
+/// and files (TMDB then confirms movies and series).
 pub fn body(
     d: &Details,
     category: Option<Category>,
     pseudo: &str,
     publisher: &str,
-) -> Result<FicheBody, String> {
+) -> Result<ListingBody, String> {
     if d.private == Some(true) {
         return Err(PRIVATE.into());
     }
@@ -75,14 +75,14 @@ pub fn body(
     for t in d.trackers.iter().take(MAX_TRACKERS) {
         magnet.push_str(&format!("&tr={}", encode(t.trim())));
     }
-    // Un tracker avec une clé personnelle trahit un tracker privé, même si
-    // le logiciel ne dit rien.
+    // A tracker with a personal key gives away a private tracker, even if
+    // the software says nothing.
     let (magnet, had_secret) = crate::import::public_magnet(&magnet);
     if had_secret {
         return Err(PRIVATE.into());
     }
-    // Logiciel muet sur le drapeau privé (ancien qBittorrent, réponse en
-    // échec) : refus par défaut dès qu'un tracker n'est pas sûrement ouvert.
+    // Software silent on the private flag (old qBittorrent, failed
+    // response): refused by default as soon as a tracker is not surely open.
     if d.private.is_none()
         && d.trackers
             .iter()
@@ -105,12 +105,12 @@ pub fn body(
     details.insert("fichiers".into(), format!("{files} fichier{plural}"));
     details.insert("torrent".into(), clip(name, 200));
     let pseudo = pseudo.trim();
-    Ok(FicheBody {
+    Ok(ListingBody {
         version: FORMAT_VERSION,
         category: category.unwrap_or_else(|| classify::guess(name, &contents)),
         title: clip(if title.is_empty() { name } else { &title }, 200),
         year,
-        // Vide : le résumé de TMDB viendra s'y mettre (voir `enrich`).
+        // Empty: the TMDB summary will fill it in (see `enrich`).
         description: String::new(),
         tags: vec![ID.into()],
         details,
@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn fiche_d_un_film() {
+    fn movie_listing() {
         let b = body(&film(), None, " Damien ", &"a".repeat(64)).unwrap();
         assert_eq!(b.category, Category::Film);
         assert_eq!(b.title, "Big Buck Bunny");
@@ -163,7 +163,7 @@ mod tests {
     }
 
     #[test]
-    fn torrents_prives_ou_incomplets_refuses() {
+    fn private_or_incomplete_torrents_refused() {
         let publisher = "a".repeat(64);
         let private = Details {
             private: Some(true),
@@ -180,14 +180,14 @@ mod tests {
             ..film()
         };
         assert!(body(&partial, None, "", &publisher).is_err());
-        // Drapeau privé inconnu et tracker HTTP qui n'est pas un simple
-        // « /announce » : refus par défaut.
+        // Unknown private flag and HTTP tracker that is not a plain
+        // "/announce": refused by default.
         let unknown = Details {
             trackers: vec!["https://tracker.example/a1b2/announce.php".into()],
             ..film()
         };
         assert_eq!(body(&unknown, None, "", &publisher).err().unwrap(), UNKNOWN);
-        // Le même tracker passe si la seedbox dit le torrent public.
+        // The same tracker passes if the seedbox says the torrent is public.
         let public = Details {
             private: Some(false),
             ..unknown
@@ -196,7 +196,7 @@ mod tests {
     }
 
     #[test]
-    fn categorie_choisie_et_pseudo_vide() {
+    fn chosen_category_and_empty_pseudo() {
         let b = body(&film(), Some(Category::Document), "", &"a".repeat(64)).unwrap();
         assert_eq!(b.category, Category::Document);
         assert_eq!(b.publisher_name, "Anonyme");

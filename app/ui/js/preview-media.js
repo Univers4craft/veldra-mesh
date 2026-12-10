@@ -1,7 +1,7 @@
 /**
- * Faux service de l'aperçu pour les fichiers des téléchargements : listes de
- * fichiers, santé détaillée, et fichiers fabriqués à la volée (vidéo
- * dessinée, PDF et texte) pour essayer la visionneuse close.
+ * Fake preview service for the downloads' files: file
+ * lists, detailed health, and files made on the fly (drawn
+ * video, PDF and text) to try the closed viewer.
  */
 const MB = 1024 * 1024;
 
@@ -19,9 +19,9 @@ const FILES = {
     ],
 };
 
-/** Fichier principal (le plus gros) et liste, pour chaque téléchargement. */
+/** Main file (the biggest) and list, for each download. */
 
-/** Trackers ajoutés à la main dans l'aperçu, par torrent. */
+/** Trackers added by hand in the preview, per torrent. */
 const personalTrackers = new Map();
 const BASE_TRACKERS = ['udp://tracker.opentrackr.org:1337/announce', 'udp://open.demonii.com:1337/announce'];
 function trackersOf(id) {
@@ -56,7 +56,7 @@ export function mediaCommands(torrents) {
         { id: 'uuid:salon', name: '[TV] Salon', model: 'Samsung UE55', ip: '192.168.1.30', online: true, mac: 'aa:bb:cc:dd:ee:01' },
         { id: 'uuid:chambre', name: 'LG OLED Chambre', model: 'OLED48C1', ip: '192.168.1.31', online: false, mac: 'aa:bb:cc:dd:ee:02' },
     ];
-    // FFmpeg absent au départ, puis installation et conversion simulées.
+    // FFmpeg missing at first, then simulated installation and conversion.
     const ff = { found: false, started: 0 };
     const jobs = {};
     return {
@@ -111,7 +111,7 @@ export function mediaCommands(torrents) {
             const t = find(id);
             const total = 1100;
             const map = Array.from({ length: 120 }, (_, i) => {
-                const edge = i < 3 || i > 116; // début et fin d'abord, comme le moteur
+                const edge = i < 3 || i > 116; // start and end first, like the engine
                 return t.progress >= 1 || edge || i / 120 < t.progress ? 100 : (i % 7 === 0 ? 40 : 0);
             });
             const live = t.state === 'actif';
@@ -131,9 +131,9 @@ export function mediaCommands(torrents) {
 
 const cache = new Map();
 
-/** Adresse d'un faux fichier, fabriqué la première fois. */
+/** Address of a fake file, made the first time. */
 export async function mediaUrl(torrents, id, index) {
-    const key = `${id}/${index}`; // la copie lisible de l'aperçu est la même vidéo
+    const key = `${id}/${index}`; // the preview's playable copy is the same video
     if (!cache.has(key)) {
         const file = filesOf(torrents.find((t) => t.id === id))[index];
         cache.set(key, URL.createObjectURL(await make(file)));
@@ -167,7 +167,7 @@ function draw(w, h, frame, canvas = document.createElement('canvas')) {
     return canvas;
 }
 
-/** Courte vidéo WebM dessinée et enregistrée dans le navigateur. */
+/** Short WebM video drawn and recorded in the browser. */
 async function video() {
     const canvas = draw(640, 360, 0);
     const rec = new MediaRecorder(canvas.captureStream(25), { mimeType: 'video/webm' });
@@ -184,7 +184,7 @@ async function video() {
     return new Blob(parts, { type: 'video/webm' });
 }
 
-/** PDF d'une page, écrit à la main (avec sa table des positions). */
+/** One-page PDF, written by hand (with its position table). */
 function pdf() {
     const text = 'BT /F1 22 Tf 60 760 Td (Sintel - dossier de presse) Tj 0 -40 Td /F1 13 Tf (Ouvert dans la visionneuse close de Veldra Mesh.) Tj ET';
     const objects = [

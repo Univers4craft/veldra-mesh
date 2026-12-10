@@ -1,11 +1,11 @@
-//! Sources proposées par les autres utilisateurs de Veldra Mesh.
+//! Sources proposed by the other Veldra Mesh users.
 //!
-//! Chaque service sert ses propres propositions (les sources cochées
-//! « Proposer aux autres ») sur son serveur public, route `/v1/sources`, et
-//! récupère celles des pairs avec leurs fiches. Toute proposition reçue est
-//! vérifiée (signature, adresse sans clé personnelle) puis gardée dans
-//! `proposals.json`. Elle s'affiche dans Réglages > Sources ; rien n'est
-//! ajouté sans un clic de l'utilisateur.
+//! Each service serves its own proposals (the sources ticked
+//! "Offer to others") on its public server, route `/v1/sources`, and
+//! fetches those of peers along with their listings. Every received proposal is
+//! verified (signature, address without a personal key) then kept in
+//! `proposals.json`. It is shown in Settings > Sources; nothing is
+//! added without a click from the user.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -19,10 +19,10 @@ use veldra_core::Identity;
 
 use crate::import::text::now;
 
-/// Propositions gardées par personne, et en tout.
+/// Proposals kept per person, and in total.
 const PER_PUBLISHER: usize = 20;
 const TOTAL: usize = 500;
-/// Une proposition qu'on ne revoit plus disparaît au bout de deux semaines.
+/// A proposal that is no longer seen disappears after two weeks.
 const FORGET_AFTER: u64 = 14 * 86_400;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -31,16 +31,16 @@ struct Received {
     seen_at: u64,
 }
 
-/// Une source proposée, telle qu'affichée : regroupée par adresse.
+/// A proposed source, as displayed: grouped by address.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Suggestion {
     pub kind: String,
     pub name: String,
     pub value: String,
     pub category: String,
-    /// Pseudos de ceux qui la proposent.
+    /// Nicknames of those who propose it.
     pub by: Vec<String>,
-    /// Source de contenu X (proposée seulement quand il est affiché).
+    /// Content source X (proposed only when it is displayed).
     pub adult: bool,
 }
 
@@ -61,13 +61,13 @@ impl Proposals {
         }
     }
 
-    /// Les sources que ce PC propose, signées.
+    /// The sources this PC proposes, signed.
     pub fn mine(&self, settings: &Settings) -> Vec<Proposal> {
         settings
             .sources
             .custom
             .iter()
-            // Une source X n'est plus proposée dès que le X est masqué.
+            // A source X is no longer proposed as soon as X is hidden.
             .filter(|s| s.shared && s.enabled && !(s.adult && settings.hide_adult))
             .filter_map(|s| {
                 ProposalBody {
@@ -90,7 +90,7 @@ impl Proposals {
             .collect()
     }
 
-    /// Range les propositions d'un pair : sa liste remplace la précédente.
+    /// Stores a peer's proposals: its list replaces the previous one.
     pub fn receive(&self, list: Vec<Proposal>) {
         let me = self.key.public_key_hex();
         let mut valid: Vec<Proposal> = list
@@ -100,7 +100,7 @@ impl Proposals {
         let Some(publisher) = valid.first().map(|p| p.body.publisher.clone()) else {
             return;
         };
-        // Un serveur ne sert que ses propres propositions.
+        // A server only serves its own proposals.
         valid.retain(|p| p.body.publisher == publisher);
         valid.truncate(PER_PUBLISHER);
         let mut received = self.received.lock().unwrap_or_else(|e| e.into_inner());
@@ -119,8 +119,8 @@ impl Proposals {
         }
     }
 
-    /// Propositions à afficher : sans celles déjà dans mes sources, les plus
-    /// proposées d'abord.
+    /// Proposals to display: without those already in my sources, the most
+    /// proposed first.
     pub fn suggestions(&self, settings: &Settings) -> Vec<Suggestion> {
         let received = self.received.lock().unwrap_or_else(|e| e.into_inner());
         let mut by_value: BTreeMap<(String, String), Suggestion> = BTreeMap::new();
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn une_source_proposee_arrive_chez_l_autre() {
+    fn proposed_source_arrives_at_the_other() {
         let alice = Proposals {
             key: Identity::generate(),
             received: Mutex::default(),
@@ -188,7 +188,7 @@ mod tests {
         let offered = alice.mine(&with_source(true, "silent_films"));
         assert_eq!(offered.len(), 1);
         bob.received.lock().unwrap().clear();
-        // Sans écrire le fichier : on teste le tri et le filtrage.
+        // Without writing the file: we test sorting and filtering.
         let mut forged = offered.clone();
         forged[0].body.name = "Autre nom".into();
         let list: Vec<Proposal> = forged.into_iter().chain(offered).collect();
@@ -201,7 +201,7 @@ mod tests {
         let s = bob.suggestions(&Settings::default());
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].by, ["alice"]);
-        // Déjà dans mes sources : plus proposée.
+        // Already in my sources: no longer proposed.
         assert!(bob
             .suggestions(&with_source(false, "silent_films"))
             .is_empty());

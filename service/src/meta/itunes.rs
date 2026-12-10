@@ -1,6 +1,6 @@
-//! Musique, en dernier recours : la recherche d'iTunes (sans clé). Apple
-//! demande de rester sous 20 requêtes par minute, d'où l'écart de 3,1 s :
-//! elle ne sert qu'aux albums que ni MusicBrainz ni Deezer n'ont trouvés.
+//! Music, as a last resort: the iTunes search (no key). Apple
+//! asks to stay under 20 requests per minute, hence the 3.1 s gap:
+//! it is only used for albums that neither MusicBrainz nor Deezer found.
 
 use serde_json::Value;
 
@@ -58,7 +58,7 @@ fn best(json: &Value, artist: Option<&str>, album: &str) -> Option<Info> {
                 .map(|g| vec![g.to_owned()])
                 .unwrap_or_default(),
             creator: (!credit.is_empty()).then(|| ("artiste", credit.to_owned())),
-            // La vignette de 100 px existe aussi en 600 px.
+            // The 100 px thumbnail also exists as 600 px.
             image_url: r["artworkUrl100"]
                 .as_str()
                 .map(|u| u.replace("100x100bb", "600x600bb")),
@@ -72,7 +72,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn choisit_l_album() {
+    fn picks_the_album() {
         let json: Value = serde_json::from_str(
             r#"{"results":[{"collectionId":5,"collectionName":"Civilisation (Édition Deluxe)",
                 "artistName":"Orelsan","releaseDate":"2021-11-19T08:00:00Z",

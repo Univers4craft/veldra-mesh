@@ -1,6 +1,6 @@
 /**
- * Démarrage : langue de l'interface, apparence, puis l'écran de connexion
- * ou l'application selon la session (« Se souvenir de moi » compris).
+ * Startup: interface language, appearance, then the login screen
+ * or the app depending on the session ("Remember me" included).
  */
 import { api, WEB } from './api.js';
 import { initAuth } from './auth.js';
@@ -62,8 +62,8 @@ const shell = initShell({
     },
 });
 
-// Sans attendre le service : s'il démarre encore, la fenêtre s'affiche
-// quand même (écran noir sinon), et les réglages arrivent dès qu'il répond.
+// Without waiting for the service: if it is still starting, the window is
+// shown anyway (black screen otherwise), and the settings arrive as soon as it responds.
 settings.load();
 initScan();
 initScanStrip();

@@ -1,11 +1,11 @@
-//! Demandes (Catalogue › Demandes) : les films et séries que les
-//! utilisateurs aimeraient trouver. Chaque demande est signée par son
-//! auteur et passe de Veldra en Veldra : chaque service sert les siennes et
-//! celles qu'il a reçues (`/v1/demandes` du serveur public), et relève
-//! celles des pairs avec leurs fiches.
+//! Requests (Catalogue › Requests): the movies and series that
+//! users would like to find. Each request is signed by its
+//! author and travels from Veldra to Veldra: each service serves its own and
+//! those it has received (`/v1/demandes` of the public server), and collects
+//! those of peers with their listings.
 //!
-//! Dès qu'une fiche de l'œuvre demandée arrive au catalogue, le demandeur
-//! est prévenu par son propre logiciel (voir `Wishes::fulfilled`).
+//! As soon as a listing of the requested work arrives in the catalogue, the requester
+//! is notified by their own software (see `Wishes::fulfilled`).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -18,18 +18,18 @@ use veldra_core::Identity;
 use crate::catalogue::Catalogue;
 use crate::import::text::now;
 
-/// Une demande s'éteint au bout de 60 jours.
+/// A request expires after 60 days.
 const LIFETIME: u64 = 60 * 86_400;
-/// Demandes reçues gardées, en tout et par personne.
+/// Received requests kept, in total and per person.
 const TOTAL: usize = 3000;
 const PER_REQUESTER: usize = 30;
-/// Demandes en cours par utilisateur de ce PC.
+/// Requests in progress per user of this PC.
 pub const MAX_MINE: usize = 30;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Mine {
     wish: Wish,
-    /// Vrai une fois l'utilisateur prévenu que l'œuvre est arrivée.
+    /// True once the user has been told that the work has arrived.
     #[serde(default)]
     notified: bool,
 }
@@ -42,7 +42,7 @@ struct State {
     received: Vec<Wish>,
 }
 
-/// Une ligne du tableau des demandes, regroupée par œuvre.
+/// A row of the requests table, grouped by work.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Entry {
     pub work: String,
@@ -51,11 +51,11 @@ pub struct Entry {
     pub title: String,
     pub year: Option<u16>,
     pub poster_hex: Option<String>,
-    /// Pseudos des demandeurs (le nombre fait le classement).
+    /// Nicknames of the requesters (the count sets the ranking).
     pub by: Vec<String>,
     pub mine: bool,
     pub requested_at: u64,
-    /// Fiche du catalogue de cette œuvre, si elle existe déjà.
+    /// Catalogue listing of this work, if it already exists.
     pub available: Option<String>,
 }
 
@@ -154,7 +154,7 @@ impl Wishes {
         self.save(&state);
     }
 
-    /// Ce que ce PC sert aux autres : ses demandes en attente et celles reçues.
+    /// What this PC serves to others: its pending requests and those received.
     pub fn public(&self) -> Vec<Wish> {
         let state = self.lock();
         state
@@ -168,7 +168,7 @@ impl Wishes {
             .collect()
     }
 
-    /// Demandes relevées chez un pair (vérifiées une à une).
+    /// Requests collected from a peer (checked one by one).
     pub fn receive(&self, list: Vec<Wish>) {
         let me = self.key.public_key_hex();
         let mut state = self.lock();
@@ -205,8 +205,8 @@ impl Wishes {
         }
     }
 
-    /// Le tableau : une ligne par œuvre, les plus demandées d'abord, les
-    /// œuvres déjà disponibles en dernier.
+    /// The table: one row per work, the most requested first, the
+    /// already available works last.
     pub fn board(&self, cat: &Catalogue) -> Vec<Entry> {
         let state = self.lock();
         let mut by_work: BTreeMap<String, Entry> = BTreeMap::new();
@@ -253,15 +253,15 @@ impl Wishes {
         list
     }
 
-    /// Mes demandes dont l'œuvre vient d'arriver au catalogue : (titre, fiche).
-    /// Chacune n'est signalée qu'une fois.
+    /// My requests whose work has just arrived in the catalogue: (title, listing).
+    /// Each is reported only once.
     pub fn fulfilled(&self, cat: &Catalogue) -> Vec<(String, String)> {
         let mut state = self.lock();
         let mut done = Vec::new();
         for m in state.mine.iter_mut().filter(|m| !m.notified) {
-            if let Ok(Some(fiche)) = cat.work_cover(&m.wish.body.work()) {
+            if let Ok(Some(listing)) = cat.work_cover(&m.wish.body.work()) {
                 m.notified = true;
-                done.push((m.wish.body.title.clone(), fiche));
+                done.push((m.wish.body.title.clone(), listing));
             }
         }
         if !done.is_empty() {
@@ -280,7 +280,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn demande_recue_regroupee_puis_disponible() {
+    fn request_received_grouped_then_available() {
         let alice = Wishes::in_memory(Identity::generate());
         let bob = Wishes::in_memory(Identity::generate());
         alice
@@ -288,7 +288,7 @@ mod tests {
             .unwrap();
         bob.add("movie", 603, "Matrix", Some(1999), None, "bob")
             .unwrap();
-        // Bob reçoit celle d'Alice, plus une demande trafiquée.
+        // Bob receives Alice's, plus a tampered request.
         let mut list = alice.public();
         let mut forged = list[0].clone();
         forged.body.title = "Autre".into();
@@ -301,7 +301,7 @@ mod tests {
         assert!(board[0].mine);
         assert!(board[0].available.is_none());
         assert!(bob.fulfilled(&cat).is_empty());
-        // Bob relaie la demande d'Alice à d'autres.
+        // Bob relays Alice's request to others.
         assert_eq!(bob.public().len(), 2);
         bob.withdraw("movie:603");
         assert_eq!(bob.public().len(), 1);

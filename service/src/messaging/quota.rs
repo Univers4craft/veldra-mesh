@@ -1,21 +1,21 @@
-//! Quotas du courrier privé reçu des autres services, sur une heure
-//! glissante (par tranches de cinq minutes) : par provenance (bloc /24 du
-//! service qui l'apporte) et par destinataire de ce PC. Un service qui
-//! inonde voit ses lettres refusées ; celles des autres passent toujours,
-//! sauf si c'est le destinataire lui-même qui est inondé.
+//! Quotas for private mail received from other services, over a sliding
+//! hour (in five-minute slices): by origin (/24 block of the
+//! service that brings it) and by recipient on this PC. A service that
+//! floods sees its letters refused; those of the others always go through,
+//! unless the recipient itself is the one being flooded.
 
 use std::collections::HashMap;
 use std::net::Ipv4Addr;
 
 const WINDOW: u64 = 3600;
 const SLOT: u64 = 300;
-/// Par provenance et par heure.
+/// Per origin and per hour.
 const PER_SOURCE_LETTERS: u32 = 300;
 const PER_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
-/// Par destinataire et par heure, toutes provenances confondues.
+/// Per recipient and per hour, all origins combined.
 const PER_RECIPIENT_LETTERS: u32 = 1_000;
 const PER_RECIPIENT_BYTES: u64 = 128 * 1024 * 1024;
-/// Compteurs gardés au plus (les plus vieux partent).
+/// Counters kept at most (the oldest go).
 const MAX_KEYS: usize = 10_000;
 
 #[derive(Default)]
@@ -49,16 +49,16 @@ impl Usage {
     }
 }
 
-/// Provenance d'une lettre : le bloc /24 d'une adresse IPv4 (une même
-/// machine ne contourne pas son quota en changeant d'adresse voisine). Un
-/// autre transport (identifiant de pair…) peut donner sa propre clé.
+/// Origin of a letter: the /24 block of an IPv4 address (a single
+/// machine does not get around its quota by changing to a neighboring address). Another
+/// transport (peer identifier...) can give its own key.
 pub fn source_of(ip: Ipv4Addr) -> String {
     let [a, b, c, _] = ip.octets();
     format!("{a}.{b}.{c}.0/24")
 }
 
-/// Plafonds à l'heure : par provenance, puis par destinataire (ou, pour
-/// les salons de fiche, par auteur).
+/// Hourly caps: by origin, then by recipient (or, for
+/// listing rooms, by author).
 #[derive(Clone, Copy)]
 pub struct Limits {
     pub per_source_letters: u32,
@@ -67,7 +67,7 @@ pub struct Limits {
     pub per_recipient_bytes: u64,
 }
 
-/// Courrier privé.
+/// Private mail.
 const DIRECT: Limits = Limits {
     per_source_letters: PER_SOURCE_LETTERS,
     per_source_bytes: PER_SOURCE_BYTES,
@@ -96,7 +96,7 @@ impl Quota {
         }
     }
 
-    /// Vrai si la lettre passe ; elle est alors comptée.
+    /// True if the letter goes through; it is then counted.
     pub fn allow(&mut self, from: &str, to: &str, bytes: usize, now: u64) -> bool {
         let bytes = bytes as u64;
         let l = self.limits;
@@ -134,7 +134,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn une_provenance_limitee_les_autres_passent() {
+    fn one_origin_limited_the_others_pass() {
         let mut q = Quota::default();
         let flood = Ipv4Addr::new(198, 51, 100, 9);
         let now = 1_000_000;
@@ -142,15 +142,15 @@ mod tests {
             assert!(q.allow(&source_of(flood), "alice", 10, now));
         }
         assert!(!q.allow(&source_of(flood), "bob", 10, now));
-        // Même bloc /24 : même provenance.
+        // Same /24 block: same origin.
         assert!(!q.allow(&source_of(Ipv4Addr::new(198, 51, 100, 10)), "bob", 10, now));
         assert!(q.allow(&source_of(Ipv4Addr::new(192, 0, 2, 1)), "bob", 10, now));
-        // Une heure plus tard, la provenance repart à zéro.
+        // An hour later, the origin starts again from zero.
         assert!(q.allow(&source_of(flood), "bob", 10, now + WINDOW + SLOT));
     }
 
     #[test]
-    fn un_destinataire_limite() {
+    fn one_recipient_limited() {
         let mut q = Quota::default();
         let now = 5_000_000;
         let mut sent = 0;

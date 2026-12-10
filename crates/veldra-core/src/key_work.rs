@@ -1,20 +1,20 @@
-//! Preuve de travail attachée à une clé de publication.
+//! Proof of work attached to a publishing key.
 //!
-//! Créer une clé Ed25519 ne coûte rien : sans autre frein, une seule
-//! personne pourrait inonder le catalogue de tout le monde en signant ses
-//! fiches avec des milliers de clés. Chaque clé peut donc présenter un
-//! « tampon » : un nombre `nonce` tel que SHA-256(domaine ‖ clé ‖ nonce)
-//! commence par au moins `bits` zéros. Le tampon se calcule une seule fois
-//! par clé, ne se signe pas (il ne prouve que du calcul) et voyage à côté
-//! des fiches. Chaque bit de plus double le calcul ; les pairs accordent à
-//! la clé un quota de fiches qui double avec lui (voir `veldrad::quotas`).
+//! Creating an Ed25519 key costs nothing: with no other brake, a single
+//! person could flood everyone's catalogue by signing their
+//! listings with thousands of keys. Each key can therefore present a
+//! "stamp": a number `nonce` such that SHA-256(domain ‖ key ‖ nonce)
+//! starts with at least `bits` zeros. The stamp is computed only once
+//! per key, is not signed (it only proves computation) and travels alongside
+//! the listings. Each extra bit doubles the computation; peers grant
+//! the key a listing quota that doubles with it (see `veldrad::quotas`).
 
 use sha2::{Digest, Sha256};
 
 const DOMAIN: &[u8] = b"veldra-cle-de-publication-v1";
 
-/// Nombre de zéros en tête obtenus par ce tampon pour cette clé (64 au plus).
-/// Une clé mal formée vaut 0.
+/// Number of leading zeros obtained by this stamp for this key (64 at most).
+/// A malformed key is worth 0.
 pub fn bits(publisher_hex: &str, nonce: u64) -> u32 {
     match key_bytes(publisher_hex) {
         Some(key) => leading_zeros(&digest(&key, nonce)),
@@ -22,8 +22,8 @@ pub fn bits(publisher_hex: &str, nonce: u64) -> u32 {
     }
 }
 
-/// Cherche, sur tous les cœurs, un tampon d'au moins `bits` zéros.
-/// Compter environ 2^bits essais : 1 million pour 20, 130 millions pour 27.
+/// Searches, across all cores, for a stamp of at least `bits` zeros.
+/// Expect about 2^bits attempts: 1 million for 20, 130 million for 27.
 pub fn mine(publisher_hex: &str, bits: u32) -> Option<u64> {
     let key = key_bytes(publisher_hex)?;
     let threads = std::thread::available_parallelism()
@@ -71,23 +71,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tampon_trouve_et_verifie() {
+    fn stamp_found_and_verified() {
         let key = crate::Identity::generate().public_key_hex();
         let nonce = mine(&key, 12).unwrap();
         assert!(bits(&key, nonce) >= 12);
     }
 
     #[test]
-    fn tampon_propre_a_une_cle() {
+    fn stamp_specific_to_a_key() {
         let a = crate::Identity::generate().public_key_hex();
         let b = crate::Identity::generate().public_key_hex();
         let nonce = mine(&a, 16).unwrap();
-        // Un tampon recopié sur une autre clé ne vaut (presque sûrement) rien.
+        // A stamp copied onto another key is worth (almost surely) nothing.
         assert!(bits(&b, nonce) < 16);
     }
 
     #[test]
-    fn cle_mal_formee() {
+    fn malformed_key() {
         assert_eq!(bits("zz", 0), 0);
         assert_eq!(mine("abcd", 4), None);
     }

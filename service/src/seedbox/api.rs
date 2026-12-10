@@ -1,20 +1,20 @@
-//! Routes `/v1/seedbox` de l'API locale.
+//! `/v1/seedbox` routes of the local API.
 //!
-//! - `GET /v1/seedbox` : réglage enregistré (sans mot de passe).
-//! - `PUT /v1/seedbox` : enregistre `{kind, url, username, password?}` puis teste.
-//! - `DELETE /v1/seedbox` : oublie la seedbox et son mot de passe.
-//! - `GET /v1/seedbox/etat` : torrents, débits, ratio, place libre.
-//! - `POST /v1/seedbox/envoyer` : `{magnet}` ajouté sur la seedbox.
-//! - `POST /v1/seedbox/publier` : `{hash, category?, pseudo?}` publié au
-//!   catalogue (voir `publish`) ; `category` absent ou « auto » : devinée.
-//! - `DELETE /v1/seedbox/publier/<hash>` : retire la fiche de ce torrent.
+//! - `GET /v1/seedbox`: saved setting (without the password).
+//! - `PUT /v1/seedbox`: saves `{kind, url, username, password?}` then tests.
+//! - `DELETE /v1/seedbox`: forgets the seedbox and its password.
+//! - `GET /v1/seedbox/etat`: torrents, speeds, ratio, free space.
+//! - `POST /v1/seedbox/envoyer`: `{magnet}` added to the seedbox.
+//! - `POST /v1/seedbox/publier`: `{hash, category?, pseudo?}` published to the
+//!   catalog (see `publish`); `category` absent or "auto": guessed.
+//! - `DELETE /v1/seedbox/publier/<hash>`: removes this torrent's listing.
 
 use std::collections::HashSet;
 
 use serde::Deserialize;
 use serde_json::json;
 use tiny_http::{Method, Request};
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 
 use super::{publish, Answer, Ask, Config, Kind};
 use crate::api::{body, Reply, Services};
@@ -25,7 +25,7 @@ struct Save {
     url: String,
     #[serde(default)]
     username: String,
-    /// Absent ou vide : on garde le mot de passe déjà enregistré.
+    /// Absent or empty: keep the password already saved.
     #[serde(default)]
     password: Option<String>,
 }
@@ -65,7 +65,7 @@ pub fn route(s: &Services, request: &mut Request, path: &[&str]) -> Reply {
         }
         (Method::Delete, [""]) => {
             super::forget().map_err(bad)?;
-            // Sans seedbox, plus personne ne partage ses fiches.
+            // Without a seedbox, nobody shares their listings anymore.
             withdraw_all(s);
             Ok(json!({ "configured": false }))
         }
@@ -91,10 +91,10 @@ pub fn route(s: &Services, request: &mut Request, path: &[&str]) -> Reply {
                 _ => return Err((502, "Réponse inattendue de la seedbox.".into())),
             };
             let publisher = s.importer.share_publisher();
-            let fiche =
+            let listing =
                 publish::body(&details, category, &ask.pseudo, &publisher).map_err(|e| (422, e))?;
-            let title = fiche.title.clone();
-            let id = s.importer.publish_own(fiche).map_err(|e| (500, e))?;
+            let title = listing.title.clone();
+            let id = s.importer.publish_own(listing).map_err(|e| (500, e))?;
             s.wake_meta.notify_one();
             Ok(json!({ "published": true, "id": id, "title": title }))
         }
@@ -119,9 +119,9 @@ pub fn route(s: &Services, request: &mut Request, path: &[&str]) -> Reply {
     }
 }
 
-/// Empreintes des torrents publiés depuis la seedbox. Une fiche dont le
-/// torrent n'est plus sur la seedbox est retirée : plus personne ne le
-/// partage.
+/// Hashes of the torrents published from the seedbox. A listing whose
+/// torrent is no longer on the seedbox is removed: nobody shares it
+/// anymore.
 fn sync_published(s: &Services, torrents: &[super::Torrent]) -> HashSet<String> {
     let prefix = publish::source_prefix(&s.importer.share_publisher());
     let Ok(cat) = s.catalogue.lock() else {

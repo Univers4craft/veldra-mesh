@@ -1,14 +1,14 @@
-//! Index plein texte des fiches (`fiches_fts`). Sa colonne `id` n'est pas
-//! indexée : retirer ou modifier une ligne « WHERE id = … » relisait tout
-//! l'index, à chaque fiche ajoutée (le gros de la charge pendant un import).
-//! Chaque ligne a donc pour numéro (`rowid`) une empreinte de l'identifiant
-//! de sa fiche, calculée par `fts_row`, qui la retrouve directement.
+//! Full-text index of listings (`fiches_fts`). Its `id` column is not
+//! indexed: removing or modifying a row "WHERE id = ..." re-read the whole
+//! index, for each listing added (the bulk of the load during an import).
+//! Each row therefore has as its number (`rowid`) a fingerprint of the identifier
+//! of its listing, computed by `fts_row`, which finds it directly.
 
 use rusqlite::functions::FunctionFlags;
 use rusqlite::Connection;
 
-/// Numéro de ligne de l'index pour une fiche : FNV-1a sur 63 bits, stable
-/// d'une version à l'autre.
+/// Row number of the index for a listing: 63-bit FNV-1a, stable
+/// from one version to the next.
 pub fn fts_row(id: &str) -> i64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for b in id.bytes() {
@@ -18,7 +18,7 @@ pub fn fts_row(id: &str) -> i64 {
     (hash & (i64::MAX as u64)) as i64
 }
 
-/// Fonction SQL `fts_row(id)`.
+/// SQL function `fts_row(id)`.
 pub fn register(db: &Connection) -> rusqlite::Result<()> {
     db.create_scalar_function(
         "fts_row",
@@ -28,7 +28,7 @@ pub fn register(db: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-/// Refait l'index avec ces numéros (une fois, à la mise à jour).
+/// Rebuilds the index with these numbers (once, at update).
 pub fn renumber(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "BEGIN;
@@ -51,7 +51,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numero_stable_et_positif() {
+    fn stable_and_positive_number() {
         assert_eq!(fts_row("abc"), fts_row("abc"));
         assert_ne!(fts_row("abc"), fts_row("abd"));
         assert!(fts_row("ffffffffffffffffffffffffffffffff") >= 0);
@@ -62,13 +62,13 @@ mod tests {
 mod migration_tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use crate::catalogue::{Catalogue, SearchQuery};
 
-    fn fiche(id: &Identity, title: &str) -> veldra_core::fiche::Fiche {
-        FicheBody {
+    fn listing(id: &Identity, title: &str) -> veldra_core::listing::Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category: Category::Film,
             title: title.into(),
@@ -99,22 +99,22 @@ mod migration_tests {
         .total
     }
 
-    /// Une fiche X reçue d'un autre Veldra (étiquette ou genre) reste
-    /// cachée tant que le X est masqué : recherche, fiche, image.
+    /// An X listing received from another Veldra (tag or genre) stays
+    /// hidden as long as X is hidden: search, listing, image.
     #[test]
-    fn fiche_x_d_un_autre_veldra_masquee() {
+    fn listing_x_from_another_veldra_hidden() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
-        let mut tagged = fiche(&id, "Alpha").body;
+        let mut tagged = listing(&id, "Alpha").body;
         tagged.tags = vec!["adulte".into()];
-        let mut genre = fiche(&id, "Beta").body;
+        let mut genre = listing(&id, "Beta").body;
         genre.external_ids = BTreeMap::from([("archive_org".to_owned(), "beta".to_owned())]);
         genre.details.insert("genres".into(), "XXX".into());
         let a = tagged.sign(&id).unwrap();
         let b = genre.sign(&id).unwrap();
         c.insert(&a, "pair").unwrap();
         c.insert(&b, "pair").unwrap();
-        c.insert(&fiche(&id, "Gamma"), "pair").unwrap();
+        c.insert(&listing(&id, "Gamma"), "pair").unwrap();
         assert!(c.is_adult(&a.id()).unwrap());
         assert!(c.is_adult(&b.id()).unwrap());
         let shown = |hide| {
@@ -131,15 +131,15 @@ mod migration_tests {
     }
 
     #[test]
-    fn ancien_index_renumerote() {
+    fn old_index_renumbered() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite3");
         let id = Identity::generate();
         {
             let c = Catalogue::open(&path).unwrap();
-            c.insert(&fiche(&id, "Gladiator"), "src").unwrap();
-            c.insert(&fiche(&id, "Dune"), "src").unwrap();
-            // Index d'une ancienne version : numéros quelconques.
+            c.insert(&listing(&id, "Gladiator"), "src").unwrap();
+            c.insert(&listing(&id, "Dune"), "src").unwrap();
+            // Index from an old version: arbitrary numbers.
             c.db.execute_batch(
                 "DELETE FROM fiches_fts;
                  INSERT INTO fiches_fts (id, title, body)
@@ -150,7 +150,7 @@ mod migration_tests {
         }
         let c = Catalogue::open(&path).unwrap();
         assert_eq!(found(&c, "gladiator"), 1);
-        let dune = fiche(&id, "Dune");
+        let dune = listing(&id, "Dune");
         c.remove_id(&dune.id()).unwrap();
         assert_eq!(found(&c, "dune"), 0);
         let rows: i64 =
@@ -161,13 +161,14 @@ mod migration_tests {
 
     #[test]
     #[ignore]
-    fn mesure_import() {
+    fn import_measurement() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
         let start = std::time::Instant::now();
         for i in 0..20_000 {
-            c.insert(&fiche(&id, &format!("Film {i}")), "src").unwrap();
+            c.insert(&listing(&id, &format!("Film {i}")), "src")
+                .unwrap();
         }
-        eprintln!("20 000 fiches : {:?}", start.elapsed());
+        eprintln!("20,000 listings: {:?}", start.elapsed());
     }
 }

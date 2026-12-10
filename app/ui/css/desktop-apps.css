@@ -1,6 +1,6 @@
-/* Applications du bureau : calculatrice, horloge, météo, démineur. */
+/* Desktop apps: calculator, clock, weather, minesweeper. */
 
-/* Calculatrice */
+/* Calculator */
 .calc { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--space-3); height: 100%; outline: none; }
 .calc__display { display: grid; justify-items: end; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-sm); background: var(--color-background); overflow: hidden; }
 .calc__expr { max-width: 100%; font-size: 0.85rem; color: var(--color-text-muted); overflow-wrap: anywhere; text-align: end; }
@@ -12,7 +12,7 @@
 .calc__key--eq { color: var(--color-on-solid); background: var(--color-primary); }
 .calc__history { margin: 0; padding: 0; list-style: none; font-size: 0.8rem; color: var(--color-text-muted); text-align: end; overflow: auto; }
 
-/* Horloge */
+/* Clock */
 .clock { display: grid; gap: var(--space-4); align-content: start; }
 .clock__tabs { justify-self: start; }
 .clock__world { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -25,7 +25,7 @@
 .clock__input { width: 72px; }
 .clock__laps { margin: 0; padding-inline-start: var(--space-6); max-height: 140px; overflow: auto; font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
 
-/* Météo */
+/* Weather */
 .weather { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
 .weather__now { display: flex; align-items: center; gap: var(--space-4); }
 .weather__big-symbol { font-size: 3rem; line-height: 1; }
@@ -36,7 +36,7 @@
 .weather__symbol { font-size: 1.4rem; }
 .weather__range { font-variant-numeric: tabular-nums; }
 
-/* Démineur */
+/* Minesweeper */
 .mines { display: grid; gap: var(--space-3); justify-items: center; }
 .mines__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); }
 .mines__level { width: auto; min-height: 32px; }

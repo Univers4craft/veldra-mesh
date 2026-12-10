@@ -1,7 +1,7 @@
-//! Fonctions de l'accueil et du catalogue qui tournent en arrière-plan :
-//! notifications, suivi de séries, saisons à compléter, objectifs de
-//! partage, doublons et demandes. Un seul fil fait le tour toutes les
-//! minutes ; les routes de l'API locale sont dans `api`.
+//! Home page and catalogue functions that run in the background:
+//! notifications, series tracking, seasons to complete, sharing
+//! goals, duplicates and requests. A single thread makes the round every
+//! minute; the local API routes are in `api`.
 
 pub mod alerts;
 pub mod api;
@@ -91,17 +91,17 @@ impl Home {
                 let mut finished: Option<HashSet<String>> = None;
                 loop {
                     looping.tick(&mut finished);
-                    crate::veille::pause_blocking(EVERY);
+                    crate::disk_sleep::pause_blocking(EVERY);
                 }
             });
         home
     }
 
-    /// Le tour de chaque minute.
+    /// The round of each minute.
     fn tick(&self, finished: &mut Option<HashSet<String>>) {
         let items = self.engine.list();
         self.stats.tick(&items, crate::import::text::now());
-        // Téléchargements finis depuis le dernier tour (pas au démarrage).
+        // Downloads finished since the last round (not at startup).
         let done: HashSet<String> = items
             .iter()
             .filter(|i| matches!(i.state, "termine" | "partage_fini"))
@@ -143,42 +143,42 @@ impl Home {
                 self.alerts.check(&cat, now),
             )
         };
-        for (words, n, fiche) in alerted {
+        for (words, n, listing) in alerted {
             let kind = if n == 1 { "alerte" } else { "alerte_n" };
             notify::push(
                 kind,
                 &[("words", &words), ("n", &n.to_string())],
-                Some(&format!("fiche:{fiche}")),
+                Some(&format!("fiche:{listing}")),
             );
         }
-        for (name, n, fiche) in published {
-            let link = fiche.map_or_else(|| "#chaines".to_owned(), |f| format!("fiche:{f}"));
+        for (name, n, listing) in published {
+            let link = listing.map_or_else(|| "#chaines".to_owned(), |f| format!("fiche:{f}"));
             let kind = if n == 1 { "chaine" } else { "chaine_n" };
             notify::push(kind, &[("name", &name), ("n", &n.to_string())], Some(&link));
         }
-        for (title, episode, fiche) in &found.notices {
+        for (title, episode, listing) in &found.notices {
             notify::push(
                 "episode",
                 &[("title", title), ("episode", episode)],
-                Some(&format!("fiche:{fiche}")),
+                Some(&format!("fiche:{listing}")),
             );
         }
-        for fiche in &found.downloads {
-            self.download(fiche);
+        for listing in &found.downloads {
+            self.download(listing);
         }
-        for (title, fiche) in fulfilled {
+        for (title, listing) in fulfilled {
             notify::push(
                 "demande_dispo",
                 &[("title", &title)],
-                Some(&format!("fiche:{fiche}")),
+                Some(&format!("fiche:{listing}")),
             );
         }
         self.refresh_seasons();
     }
 
-    /// Lance le téléchargement d'une fiche du catalogue.
-    pub fn download(&self, fiche: &str) -> bool {
-        let magnet = self.readers.get().magnet_of(fiche).ok().flatten();
+    /// Starts the download of a catalogue listing.
+    pub fn download(&self, listing: &str) -> bool {
+        let magnet = self.readers.get().magnet_of(listing).ok().flatten();
         let Some(magnet) = magnet else {
             return false;
         };
@@ -189,7 +189,7 @@ impl Home {
         self.engine.add_magnet(&magnet, &settings).is_ok()
     }
 
-    /// Torrents qui partagent en ce moment (ni en pause, ni en erreur).
+    /// Torrents that are sharing right now (neither paused nor in error).
     fn live(&self) -> HashSet<String> {
         self.engine
             .downloads()
@@ -199,7 +199,7 @@ impl Home {
             .collect()
     }
 
-    /// Fiche TMDB des séries suivies (si une clé est enregistrée).
+    /// TMDB listing of the followed series (if a key is saved).
     fn refresh_seasons(&self) {
         let works = self.follows.needing_show();
         if works.is_empty() {
@@ -214,9 +214,9 @@ impl Home {
         }
     }
 
-    /// Image de fond d'une série suivie, si on l'a.
-    /// Range un téléchargement fini (Réglages › Téléchargements), si le
-    /// rangement est activé et qu'il ne l'a pas déjà été.
+    /// Background image of a followed series, if we have it.
+    /// Organizes a finished download (Settings › Downloads), if
+    /// organization is enabled and it has not already been done.
     pub fn organize(&self, item: &TorrentInfo) -> Option<library::Outcome> {
         if !self.library.config().enabled || self.library.is_done(&item.id) {
             return None;
@@ -239,7 +239,7 @@ impl Home {
             crate::import::text::now(),
         );
         if !out.failed.is_empty() {
-            eprintln!("rangement incomplet de {} : {:?}", item.name, out.failed);
+            eprintln!("incomplete organization of {}: {:?}", item.name, out.failed);
             notify::push(
                 "rangement_echec",
                 &[("name", &item.name)],
@@ -249,8 +249,8 @@ impl Home {
         Some(out)
     }
 
-    /// Titre, année, saison… d'un téléchargement : sa fiche au catalogue,
-    /// sinon son nom de torrent.
+    /// Title, year, season… of a download: its catalogue listing,
+    /// otherwise its torrent name.
     pub fn library_meta(&self, hash: &str, name: &str) -> library::Meta {
         let from_name = library::Meta::from_name(name);
         let cat = self.readers.get();
@@ -259,7 +259,7 @@ impl Home {
             .ok()
             .flatten()
             .and_then(|id| cat.get(&id).ok().flatten())
-            .map(|d| d.fiche.body)
+            .map(|d| d.listing.body)
         else {
             return from_name;
         };
@@ -277,13 +277,13 @@ impl Home {
         }
     }
 
-    /// Prévient Jellyfin ou Plex, si c'est demandé (sans attendre).
+    /// Notifies Jellyfin or Plex, if requested (without waiting).
     pub fn refresh_media_server(&self) {
         if !self.library.config().server.enabled {
             return;
         }
         if let Err(e) = self.rt.block_on(self.library.refresh_server()) {
-            eprintln!("serveur multimédia non prévenu : {e}");
+            eprintln!("media server not notified: {e}");
         }
     }
 
@@ -291,8 +291,8 @@ impl Home {
         std::fs::read(show::backdrop_file(&self.dir, work)?).ok()
     }
 
-    /// Ce que l'utilisateur possède : téléchargements et partages, avec
-    /// l'œuvre TMDB de leur fiche quand on la connaît.
+    /// What the user owns: downloads and shares, with
+    /// the TMDB work of their listing when it is known.
     pub fn owned(&self) -> Vec<Owned> {
         let mut list: Vec<Owned> = self
             .engine
@@ -328,12 +328,12 @@ impl Home {
                 .by_hash(&item.id)
                 .ok()
                 .flatten()
-                .and_then(|fiche| cat.work_of(&fiche).ok().flatten());
+                .and_then(|listing| cat.work_of(&listing).ok().flatten());
         }
         list
     }
 
-    /// Épisodes possédés de chaque série (« S01E02 », « S02 »).
+    /// Episodes owned for each series ("S01E02", "S02").
     pub fn owned_episodes(owned: &[Owned]) -> BTreeMap<String, BTreeSet<String>> {
         let mut map: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for item in owned {
@@ -345,8 +345,8 @@ impl Home {
     }
 }
 
-/// Écrit un fichier d'état en passant par un fichier temporaire : un arrêt
-/// brutal ne laisse jamais un fichier à moitié écrit.
+/// Writes a state file through a temporary file: an abrupt
+/// stop never leaves a half-written file.
 pub(crate) fn write_file(path: &Path, bytes: &[u8]) {
     let tmp = path.with_extension("tmp");
     if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, path).is_err() {

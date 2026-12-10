@@ -1,13 +1,13 @@
-//! Complète automatiquement les films et séries sans affiche ni résumé,
-//! grâce à TMDB (si l'utilisateur a enregistré sa clé). Les partages de
-//! l'utilisateur passent en premier, puis les fiches sans aucune info.
+//! Automatically completes movies and series without poster or summary,
+//! thanks to TMDB (if the user has saved their key). The user's shares
+//! come first, then listings without any info.
 //!
-//! Le passage se fait peu après le démarrage, après chaque import ou
-//! nouveau partage, quand la clé est enregistrée, puis toutes les heures.
-//! Une fiche non trouvée est retentée après 30 jours, ou dès que la
-//! version de la recherche change. Les fiches de ce PC reçoivent les infos
-//! dans leur fiche signée ; celles des autres éditeurs, un complément signé
-//! (voir `veldra_core::complement`) transmis aux pairs.
+//! The pass runs shortly after startup, after each import or
+//! new share, when the key is saved, then every hour.
+//! A listing that was not found is retried after 30 days, or as soon as the
+//! search version changes. Listings of this PC get the info
+//! in their signed listing; those of other publishers, a signed complement
+//! (see `veldra_core::complement`) passed on to peers.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -15,7 +15,7 @@ use std::time::Duration;
 use futures::StreamExt;
 use tokio::sync::Notify;
 use veldra_core::complement::{Complement, ComplementBody, COMPLEMENT_VERSION};
-use veldra_core::fiche::{FicheBody, MAX_DESCRIPTION, MAX_TAG, MAX_TAGS, MAX_TITLE};
+use veldra_core::listing::{ListingBody, MAX_DESCRIPTION, MAX_TAG, MAX_TAGS, MAX_TITLE};
 use veldra_core::Identity;
 
 use crate::catalogue::{source_key, Catalogue, Todo};
@@ -24,24 +24,24 @@ use crate::shares::Shares;
 use crate::tmdb::{Found, Tmdb};
 
 const FIRST_PASS_AFTER: Duration = Duration::from_secs(20);
-/// Sans nouvelle fiche, un passage de sécurité (les fiches qui arrivent
-/// relancent la recherche d'elles-mêmes, voir `arrivals`).
+/// Without a new listing, a safety pass (arriving listings
+/// restart the search by themselves, see `arrivals`).
 const PASS_EVERY: Duration = Duration::from_secs(20 * 60);
 const BATCH: u32 = 50;
-/// Recherches TMDB menées en même temps.
+/// TMDB searches run at the same time.
 const PARALLEL: usize = 6;
-/// Après un passage raté (TMDB injoignable), nouvel essai sans attendre l'heure.
+/// After a failed pass (TMDB unreachable), retry without waiting for the hour.
 const RETRY_SOON: Duration = Duration::from_secs(120);
-/// Version de la recherche : quand elle change, toutes les fiches sans
-/// infos sont cherchées à nouveau.
-/// 5 : homonymes départagés (saisons, date), noms mieux lus.
+/// Search version: when it changes, all listings without
+/// info are searched again.
+/// 5: namesakes told apart (seasons, date), names better parsed.
 const ALGO_VERSION: u32 = 5;
-/// Version à partir de laquelle une fiche de dossier déjà complétée n'est
-/// plus revérifiée : la 5 ne change pas les résultats uniques déjà trouvés.
+/// Version from which an already completed folder listing is
+/// no longer rechecked: 5 does not change the unique results already found.
 const RECHECK_VERSION: u32 = 4;
-/// Nom de cette source dans l'onglet Scan.
+/// Name of this source in the Scan tab.
 pub const SCAN_ID: &str = "tmdb";
-/// Une fiche non trouvée est retentée après ce délai.
+/// A listing that was not found is retried after this delay.
 const RETRY_AFTER: Duration = Duration::from_secs(30 * 24 * 3600);
 
 pub fn start(
@@ -55,12 +55,12 @@ pub fn start(
     rt.spawn(async move {
         tokio::time::sleep(FIRST_PASS_AFTER).await;
         loop {
-            crate::veille::wait_session().await;
-            let busy = crate::veille::busy();
+            crate::disk_sleep::wait_session().await;
+            let busy = crate::disk_sleep::busy();
             let began = now();
             let result = pass(&catalogue, &shares, &share_key).await;
             if let Err(e) = &result {
-                eprintln!("TMDB : {e:#}");
+                eprintln!("TMDB: {e:#}");
             }
             crate::rescan::pass_done(&catalogue, crate::rescan::Pass::Tmdb, began, result.is_ok());
             let next = if result.is_err() {
@@ -91,26 +91,26 @@ async fn pass(
         } else {
             share.title.clone()
         };
-        let category = veldra_core::fiche::Category::parse(&share.category)
-            .unwrap_or(veldra_core::fiche::Category::Autre);
-        // Œuvre choisie à la main (réponse à une demande) : pas de recherche.
+        let category = veldra_core::listing::Category::parse(&share.category)
+            .unwrap_or(veldra_core::listing::Category::Other);
+        // Work chosen by hand (answer to a request): no search.
         let found = match veldra_core::sources::parse_tmdb_work(&share.tmdb) {
             Some((kind, id)) => tmdb.details(kind, id).await.map(Some),
             None => tmdb.lookup(category, &title, None).await,
         };
-        // TMDB injoignable : ce partage sera repris au prochain passage.
+        // TMDB unreachable: this share will be picked up again on the next pass.
         if let Ok(found) = found {
             shares.set_info(&state.path, found);
         }
     }
     let before = lock(catalogue)?.count_missing_info()?;
     for todo in [Todo::Folders, Todo::Imports, Todo::Peers] {
-        enrich_fiches(catalogue, &tmdb, share_key, todo).await?;
+        enrich_listings(catalogue, &tmdb, share_key, todo).await?;
     }
     recheck_folders(catalogue, &tmdb, share_key).await?;
     let after = lock(catalogue)?.count_missing_info()?;
     if before != after {
-        eprintln!("TMDB : films et séries sans infos {before} → {after}");
+        eprintln!("TMDB: movies and series without info {before} → {after}");
     }
     Ok(())
 }
@@ -121,7 +121,7 @@ fn lock(catalogue: &Mutex<Catalogue>) -> anyhow::Result<std::sync::MutexGuard<'_
         .map_err(|_| anyhow::anyhow!("catalogue verrouillé"))
 }
 
-async fn enrich_fiches(
+async fn enrich_listings(
     catalogue: &Arc<Mutex<Catalogue>>,
     tmdb: &Tmdb,
     key: &Identity,
@@ -134,18 +134,18 @@ async fn enrich_fiches(
         if list.is_empty() {
             return Ok(());
         }
-        // Plusieurs recherches à la fois (le débit reste réglé par `Tmdb`) ;
-        // les écritures, elles, se font une par une.
-        let lookups = futures::stream::iter(list.into_iter().filter_map(|(fiche, origin)| {
-            let source = source_key(&fiche)?;
+        // Several searches at a time (the rate is still set by `Tmdb`);
+        // writes, on the other hand, happen one by one.
+        let lookups = futures::stream::iter(list.into_iter().filter_map(|(listing, origin)| {
+            let source = source_key(&listing)?;
             Some(async move {
-                let b = &fiche.body;
-                // Le nom du .torrent garde les marques de saison, l'année et
-                // le type de fichier, que le titre nettoyé a perdus.
+                let b = &listing.body;
+                // The .torrent name keeps the season marks, the year and
+                // the file type, which the cleaned title lost.
                 let raw = b.details.get("torrent").unwrap_or(&b.title);
                 crate::scan::item(SCAN_ID, b.category.as_str(), &b.title);
                 let found = tmdb.lookup(b.category, raw, b.year).await;
-                (fiche, origin, source, found)
+                (listing, origin, source, found)
             })
         }))
         .buffer_unordered(PARALLEL)
@@ -153,42 +153,42 @@ async fn enrich_fiches(
         .await;
         let mut failed = 0;
         let total = lookups.len();
-        for (fiche, origin, source, found) in lookups {
-            // TMDB injoignable pour cette fiche : elle sera reprise au
-            // prochain passage, les autres continuent.
+        for (listing, origin, source, found) in lookups {
+            // TMDB unreachable for this listing: it will be picked up again on the
+            // next pass, the others continue.
             let Ok(found) = found else {
                 failed += 1;
                 continue;
             };
-            let b = &fiche.body;
+            let b = &listing.body;
             let cat = lock(catalogue)?;
             if let Some(found) = found {
                 crate::scan::updated(SCAN_ID, b.category.as_str());
                 if b.publisher == mine {
-                    // Publication de ce PC : les infos entrent dans la fiche
-                    // signée, transmise telle quelle aux pairs.
-                    let mut body = fiche.body.clone();
+                    // Publication from this PC: the info goes into the signed
+                    // listing, passed on as is to peers.
+                    let mut body = listing.body.clone();
                     apply(&mut body, &found);
                     if let Ok(signed) = body.sign(key) {
                         let _ = cat.insert(&signed, &origin);
                     }
-                } else if let Some(c) = complement(&fiche.id(), &found, &mine, key) {
-                    // Fiche d'un autre : complément signé à part.
+                } else if let Some(c) = complement(&listing.id(), &found, &mine, key) {
+                    // Listing from someone else: separate signed complement.
                     let _ = cat.insert_complement(&c);
                 }
             }
             cat.mark_tried(&source, now(), ALGO_VERSION)?;
         }
-        // Tout le lot a échoué : TMDB ne répond plus, on reprendra bientôt.
+        // The whole batch failed: TMDB no longer responds, we will retry soon.
         if total > 0 && failed == total {
             anyhow::bail!("TMDB ne répond pas");
         }
     }
 }
 
-/// Revérifie les fiches de dossier complétées par une ancienne version de la
-/// recherche : si l'œuvre trouvée aujourd'hui diffère (ou n'est plus
-/// trouvée), les infos TMDB posées à tort sont retirées et remplacées.
+/// Rechecks folder listings completed by an old version of the
+/// search: if the work found today differs (or is no longer
+/// found), the TMDB info wrongly set is removed and replaced.
 async fn recheck_folders(
     catalogue: &Arc<Mutex<Catalogue>>,
     tmdb: &Tmdb,
@@ -196,15 +196,15 @@ async fn recheck_folders(
 ) -> anyhow::Result<()> {
     let mine = key.public_key_hex();
     loop {
-        let list = lock(catalogue)?.enriched_folder_fiches(&mine, BATCH, RECHECK_VERSION)?;
+        let list = lock(catalogue)?.enriched_folder_listings(&mine, BATCH, RECHECK_VERSION)?;
         if list.is_empty() {
             return Ok(());
         }
-        for (fiche, origin) in list {
-            let Some(source) = source_key(&fiche) else {
+        for (listing, origin) in list {
+            let Some(source) = source_key(&listing) else {
                 continue;
             };
-            let b = &fiche.body;
+            let b = &listing.body;
             let raw = b.details.get("torrent").unwrap_or(&b.title).clone();
             let old: u64 = b
                 .external_ids
@@ -216,7 +216,7 @@ async fn recheck_folders(
             };
             let cat = lock(catalogue)?;
             if found.as_ref().map_or(true, |f| f.id != old) {
-                let mut body = strip_tmdb(fiche.body.clone(), &raw);
+                let mut body = strip_tmdb(listing.body.clone(), &raw);
                 if let Some(found) = &found {
                     apply(&mut body, found);
                 }
@@ -229,9 +229,9 @@ async fn recheck_folders(
     }
 }
 
-/// Retire d'une fiche de dossier de .torrent tout ce que TMDB y a ajouté
-/// (ces fiches n'ont au départ ni résumé ni affiche).
-fn strip_tmdb(mut body: FicheBody, raw: &str) -> FicheBody {
+/// Removes from a .torrent folder listing everything TMDB added to it
+/// (these listings have neither summary nor poster to begin with).
+fn strip_tmdb(mut body: ListingBody, raw: &str) -> ListingBody {
     body.description.clear();
     body.image_hex = None;
     body.year = crate::release_name::parse(raw).year;
@@ -242,16 +242,16 @@ fn strip_tmdb(mut body: FicheBody, raw: &str) -> FicheBody {
     body
 }
 
-/// Complément publiable pour la fiche `fiche_id` d'un autre éditeur.
+/// Publishable complement for the listing `fiche_id` of another publisher.
 fn complement(
-    fiche_id: &str,
+    listing_id: &str,
     found: &Found,
     publisher: &str,
     key: &Identity,
 ) -> Option<Complement> {
     ComplementBody {
         version: COMPLEMENT_VERSION,
-        fiche: fiche_id.to_owned(),
+        listing: listing_id.to_owned(),
         tmdb: found.id,
         kind: found.kind.to_owned(),
         original_title: clip(&found.original_title, MAX_TITLE),
@@ -273,8 +273,8 @@ fn complement(
     .ok()
 }
 
-/// Ajoute à une fiche, pour l'affichage, ce qu'un complément apporte.
-pub fn apply_complement(body: &mut FicheBody, c: &ComplementBody) {
+/// Adds to a listing, for display, what a complement provides.
+pub fn apply_complement(body: &mut ListingBody, c: &ComplementBody) {
     let found = Found {
         id: c.tmdb,
         kind: if c.kind == "tv" { "tv" } else { "movie" },
@@ -289,8 +289,8 @@ pub fn apply_complement(body: &mut FicheBody, c: &ComplementBody) {
     apply(body, &found);
 }
 
-/// Ajoute à une fiche ce qui lui manque, sans rien écraser.
-pub fn apply(body: &mut FicheBody, found: &Found) {
+/// Adds to a listing what it is missing, without overwriting anything.
+pub fn apply(body: &mut ListingBody, found: &Found) {
     if body.description.trim().is_empty() && !found.overview.is_empty() {
         body.description = clip(&found.overview, MAX_DESCRIPTION);
     }
@@ -334,10 +334,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn complete_sans_ecraser() {
-        let mut body = FicheBody {
-            version: veldra_core::fiche::FORMAT_VERSION,
-            category: veldra_core::fiche::Category::Film,
+    fn fills_in_without_overwriting() {
+        let mut body = ListingBody {
+            version: veldra_core::listing::FORMAT_VERSION,
+            category: veldra_core::listing::Category::Film,
             title: "Film".into(),
             year: None,
             description: "Déjà là.".into(),
@@ -366,15 +366,15 @@ mod tests {
         assert_eq!(body.description, "Déjà là.");
         assert_eq!(body.image_hex.as_deref(), Some("ffd8ff"));
         assert_eq!(body.external_ids["tmdb"], "42");
-        // La clé de source (premier identifiant) ne change pas.
+        // The source key (first identifier) does not change.
         assert_eq!(body.external_ids.keys().next().cloned(), first_id);
     }
 
     #[test]
-    fn infos_tmdb_retirees_d_une_fiche_de_dossier() {
-        let mut body = FicheBody {
-            version: veldra_core::fiche::FORMAT_VERSION,
-            category: veldra_core::fiche::Category::Film,
+    fn tmdb_info_removed_from_folder_listing() {
+        let mut body = ListingBody {
+            version: veldra_core::listing::FORMAT_VERSION,
+            category: veldra_core::listing::Category::Film,
             title: "Mercy".into(),
             year: Some(1995),
             description: "Mauvais résumé.".into(),

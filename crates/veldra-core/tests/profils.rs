@@ -12,7 +12,7 @@ fn store(dir: &tempfile::TempDir) -> ProfileStore {
 }
 
 #[test]
-fn inscription_puis_connexion() {
+fn signup_then_login() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let created = store
@@ -28,7 +28,7 @@ fn inscription_puis_connexion() {
 }
 
 #[test]
-fn refuse_un_pseudo_sosie_deja_pris() {
+fn refuses_lookalike_pseudo_already_taken() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     store
@@ -44,7 +44,7 @@ fn refuse_un_pseudo_sosie_deja_pris() {
 }
 
 #[test]
-fn meme_message_pour_pseudo_inconnu_et_mauvais_mot_de_passe() {
+fn same_message_for_unknown_pseudo_and_wrong_password() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     store
@@ -64,7 +64,7 @@ fn meme_message_pour_pseudo_inconnu_et_mauvais_mot_de_passe() {
 }
 
 #[test]
-fn refuse_un_mot_de_passe_trop_court() {
+fn refuses_a_too_short_password() {
     let dir = tempfile::tempdir().unwrap();
     let err = store(&dir)
         .register("alice", "court", &OfflineRegistry)
@@ -74,7 +74,7 @@ fn refuse_un_mot_de_passe_trop_court() {
 }
 
 #[test]
-fn le_fichier_ne_contient_ni_mot_de_passe_ni_cle_privee() {
+fn file_contains_neither_password_nor_private_key() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     store
@@ -92,7 +92,7 @@ fn le_fichier_ne_contient_ni_mot_de_passe_ni_cle_privee() {
 }
 
 #[test]
-fn un_pseudo_modifie_dans_le_fichier_rend_le_profil_inutilisable() {
+fn pseudo_modified_in_file_makes_profile_unusable() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     store
@@ -112,7 +112,7 @@ fn un_pseudo_modifie_dans_le_fichier_rend_le_profil_inutilisable() {
 }
 
 #[test]
-fn changement_de_pseudo() {
+fn pseudo_change() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let alice = store
@@ -128,7 +128,7 @@ fn changement_de_pseudo() {
     let wrong = store.rename(&key, "alicia", "mauvais-mot-de-passe", &OfflineRegistry);
     assert!(matches!(wrong, Err(ProfileError::WrongPassword)));
 
-    // Changer seulement la casse de son propre pseudo est permis.
+    // Changing only the case of one's own username is allowed.
     let renamed = store
         .rename(&key, "Alice", "motdepasse-solide", &OfflineRegistry)
         .unwrap();
@@ -145,7 +145,7 @@ fn changement_de_pseudo() {
 }
 
 #[test]
-fn changement_de_mot_de_passe_et_suppression() {
+fn password_change_and_deletion() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let s = store
@@ -173,7 +173,7 @@ fn changement_de_mot_de_passe_et_suppression() {
 }
 
 #[test]
-fn se_souvenir_de_moi() {
+fn remember_me() {
     use veldra_core::secrets::{MemorySecrets, Remembered, SecretStore};
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
@@ -187,7 +187,7 @@ fn se_souvenir_de_moi() {
     remembered.remember(&s, &secrets).unwrap();
     let back = remembered.restore(&store, &secrets).unwrap();
     assert_eq!(back.identity.public_key_hex(), s.identity.public_key_hex());
-    // Le fichier ne contient que la clé publique, jamais la clé privée.
+    // The file contains only the public key, never the private key.
     let raw = std::fs::read_to_string(dir.path().join("remembered")).unwrap();
     assert_eq!(raw, s.identity.public_key_hex());
 

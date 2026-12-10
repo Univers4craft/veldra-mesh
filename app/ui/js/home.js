@@ -1,13 +1,13 @@
 /**
- * Accueil façon système d'exploitation : un fond d'écran, des icônes que
- * l'on place où l'on veut, des fenêtres (déplacer, redimensionner, réduire,
- * agrandir), une barre des tâches avec menu Démarrer, zone réseau et heure.
- * L'apparence se règle dans Personnaliser, le fonctionnement dans Réglages.
- * Tout l'agencement reste sur ce PC (préférences locales, desktop/state.js).
+ * Operating-system-style Home: a wallpaper, icons you
+ * place wherever you want, windows (move, resize, minimize,
+ * maximize), a taskbar with a Start menu, network area and time.
+ * The appearance is set in Customize, the behavior in Settings.
+ * The whole layout stays on this PC (local preferences, desktop/state.js).
  *
- * Applications facultatives : la Boutique émet `desktop:install-app` ou
- * `desktop:remove-app` sur `document` (detail : l'identifiant) ; le bureau
- * répond par `desktop:apps-changed` (detail : la liste installée).
+ * Optional apps: the Shop emits `desktop:install-app` or
+ * `desktop:remove-app` on `document` (detail: the identifier); the desktop
+ * answers with `desktop:apps-changed` (detail: the installed list).
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
@@ -17,7 +17,7 @@ import { buildCustomize } from './desktop/customize.js';
 import { createIcons } from './desktop/icons.js';
 import { createNotifications, follow } from './desktop/notifications.js';
 import { createLiveWallpaper } from './desktop/live-wallpaper.js';
-import { createBoutiqueWallpaper, isBoutique, PREFIX } from './desktop/boutique-wallpaper.js';
+import { createShopWallpaper, isShop, PREFIX } from './desktop/shop-wallpaper.js';
 import { buildSettings } from './desktop/settings-app.js';
 import { defaultState, isAvailable, loadState, saveState } from './desktop/state.js';
 import { IMAGE_KEY, WALLPAPERS } from './desktop/wallpapers.js';
@@ -42,7 +42,7 @@ export function initHome() {
     let timers = [];
 
     const live = createLiveWallpaper(q('live'), () => !view.hidden && !document.hidden);
-    const shop = createBoutiqueWallpaper(root, q('live'), () => !view.hidden && !document.hidden);
+    const shop = createShopWallpaper(root, q('live'), () => !view.hidden && !document.hidden);
     const notices = createNotifications(q('bell'), q('bell-count'), q('notifs'),
         document.querySelector('[data-home-badge]'));
     const wm = createWindowManager(q('windows'), { onChange: save, onFocus: renderTasks });
@@ -52,7 +52,7 @@ export function initHome() {
         apps: () => available().filter((a) => a.onDesktop !== false && !state.hiddenIcons.includes(a.id)),
     });
 
-    /** Ce que Personnaliser et Réglages reçoivent pour lire et changer l'état. */
+    /** What Customize and Settings receive to read and change the state. */
     const desk = {
         state,
         change,
@@ -71,9 +71,9 @@ export function initHome() {
     }
 
     /**
-     * Applique et enregistre `patch` (`null` : bureau par défaut, en gardant
-     * les fenêtres et les applications installées). Les fenêtres de réglages
-     * ouvertes se redessinent, sauf `source`, qui vient de faire le changement.
+     * Applies and saves `patch` (`null`: default desktop, keeping
+     * the windows and installed apps). The open settings windows
+     * redraw, except `source`, which just made the change.
      */
     function change(patch, source) {
         if (patch === null) Object.assign(state, defaultState(), { windows: wm.snapshot(), installedApps: state.installedApps });
@@ -87,7 +87,7 @@ export function initHome() {
         });
     }
 
-    // --- Fenêtres --------------------------------------------------------
+    // --- Windows ------------------------------------------------------
 
     function launch(id, saved) {
         hideMenus();
@@ -97,7 +97,7 @@ export function initHome() {
             location.hash = def.view;
             return;
         }
-        // Une fenêtre gardée plus petite que le minimum de l'application est agrandie.
+        // A window kept smaller than the app's minimum is enlarged.
         const min = def.minSize ?? [0, 0];
         const placed = saved ? { ...saved, w: Math.max(saved.w, min[0]), h: Math.max(saved.h, min[1]) } : saved;
         wm.open(id, {
@@ -110,7 +110,7 @@ export function initHome() {
                 const refresh = buildApp(id, body, ctx);
                 if (refresh) {
                     refreshers.set(id, refresh);
-                    refresh().catch(() => { /* réessayé au prochain tour */ });
+                    refresh().catch(() => { /* retried on the next tick */ });
                 }
             },
         });
@@ -129,7 +129,7 @@ export function initHome() {
             class: `os-task${wm.isActive(id) ? ' os-task--active' : ''}`, type: 'button',
             title: title(id), 'aria-label': title(id), onclick: () => wm.toggle(id),
         }, icon(app(id).icon, 'icon--sm'), el('span', { class: 'os-task__label', text: title(id) }))));
-        // Une fenêtre fermée ne se rafraîchit plus.
+        // A closed window is no longer refreshed.
         [...refreshers.keys()].forEach((id) => { if (!wm.ids().includes(id)) refreshers.delete(id); });
     }
 
@@ -137,13 +137,13 @@ export function initHome() {
         return app(id)?.title ?? t(`home.w.${id}`);
     }
 
-    // --- Applications facultatives (Boutique) ----------------------------
+    // --- Optional apps (Shop) ----------------------------
 
     function setInstalled(id, on) {
         if (!OPTIONAL_APPS.includes(id) || state.installedApps.includes(id) === on) return;
         state.installedApps = on ? [...state.installedApps, id] : state.installedApps.filter((a) => a !== id);
         if (!on) {
-            // Les données de l'application (notes, événements…) restent en place.
+            // The app's data (notes, events…) stays in place.
             wm.close(id);
             delete state.icons[id];
             state.startupApps = state.startupApps.filter((a) => a !== id);
@@ -157,7 +157,7 @@ export function initHome() {
     document.addEventListener('boutique:apply', (e) => change({ wallpaper: `${PREFIX}${e.detail}` }));
     document.addEventListener('desktop:open', (e) => launch(e.detail));
     document.addEventListener('desktop:remove-app', (e) => setInstalled(e.detail, false));
-    // Plugins de la Boutique : leurs applis arrivent ou s'en vont.
+    // Shop plugins: their apps arrive or go away.
     document.addEventListener('plugins:changed', () => {
         wm.ids().filter((id) => id.startsWith('plugin-') && !app(id)).forEach((id) => wm.close(id));
         icons.render();
@@ -210,15 +210,15 @@ export function initHome() {
         if (!q('notifs').hidden) notices.close();
     }
 
-    // --- Apparence, horloge, zone de notification ------------------------
+    // --- Appearance, clock, notification area ------------------------
 
     /**
-     * Affiche le fond `name`. Seul endroit où un fond est appliqué : une autre
-     * source de fonds (Boutique, « boutique:<id> ») s'ajoute ici.
+     * Displays background `name`. The only place where a background is applied: another
+     * background source (Shop, "boutique:<id>") is added here.
      */
     function applyWallpaper(name) {
-        if (isBoutique(name)) {
-            // Fond de la Boutique : image en fond CSS, vidéo ou scène devant.
+        if (isShop(name)) {
+            // Shop background: image as CSS background, video or scene in front.
             root.dataset.wallpaper = 'image';
             live.set(null);
             shop.set(name).then((ok) => { if (!ok && state.wallpaper === name) root.dataset.wallpaper = defaultState().wallpaper; });
@@ -234,7 +234,7 @@ export function initHome() {
 
     function applyLook() {
         applyWallpaper(state.wallpaper);
-        // Sans attribut, le bureau suit la couleur d'accent du logiciel.
+        // Without an attribute, the desktop follows the software's accent color.
         if (state.accent === 'auto') delete root.dataset.accent;
         else root.dataset.accent = state.accent;
         root.dataset.iconShape = state.iconShape;
@@ -259,7 +259,7 @@ export function initHome() {
     }
 
     async function tickTray() {
-        // Toujours : la pastille d'« Accueil » se voit depuis les autres pages.
+        // Always: the "Home" badge is visible from the other pages.
         if (view.hidden) return notices.refresh();
         const [net, torrents] = await Promise.all([api.networkStatus(), api.torrents()]);
         const online = net.state === 'connecte';
@@ -271,7 +271,7 @@ export function initHome() {
         await notices.refresh();
     }
 
-    // --- Événements --------------------------------------------------------
+    // --- Events --------------------------------------------------------
 
     q('start-button').addEventListener('click', toggleStart);
     q('start-search').addEventListener('input', (e) => renderStart(e.target.value));
@@ -289,7 +289,7 @@ export function initHome() {
     view.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenus(); });
     new ResizeObserver(() => { wm.relayout(); icons.render(); }).observe(desktop);
 
-    /** Dernière session, ou la liste choisie dans Réglages › Démarrage. */
+    /** Last session, or the list chosen in Settings › Startup. */
     function openAtStartup() {
         if (state.startup === 'list') {
             APPS.filter((a) => state.startupApps.includes(a.id))
@@ -302,8 +302,8 @@ export function initHome() {
     }
 
     /**
-     * Fenêtre ouverte par un clic sur une notification du système : va où
-     * elle mène, ou ouvre le panneau des notifications si elle ne mène nulle part.
+     * Window opened by a click on a system notification: goes where
+     * it leads, or opens the notifications panel if it leads nowhere.
      */
     function openFromSystemNotice() {
         api.notifLinkTake().then((link) => {
@@ -314,7 +314,7 @@ export function initHome() {
                 location.hash = 'accueil';
                 notices.refresh().catch(() => {}).then(() => notices.open());
             }
-        }).catch(() => { /* ancienne version du client : rien */ });
+        }).catch(() => { /* old client version: nothing */ });
     }
 
     let started = false;
@@ -338,7 +338,7 @@ export function initHome() {
             timers.forEach(clearInterval);
             timers = [];
         },
-        /** La vue redevient visible : tout est rafraîchi tout de suite. */
+        /** The view becomes visible again: everything is refreshed right away. */
         shown() {
             tickClock();
             wm.relayout();

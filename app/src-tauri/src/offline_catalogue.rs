@@ -1,17 +1,17 @@
-//! Catalogue lu directement, quand le service ne répond pas.
+//! Catalogue read directly, when the service does not answer.
 //!
-//! Le catalogue est une base SQLite sur ce PC : en attendant que le service
-//! revienne, la fenêtre l'ouvre en lecture seule pour que la grille, les
-//! catégories, les genres, la recherche et les affiches restent là. Les
-//! filtres avancés et le détail des fiches attendent le service.
+//! The catalogue is a SQLite database on this PC: while waiting for the service
+//! to come back, the window opens it read-only so that the grid,
+//! categories, genres, search and posters stay there. Advanced
+//! filters and listing details wait for the service.
 
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{params_from_iter, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 use veldra_core::catalogue_sql;
-use veldra_core::fiche::{Category, Fiche};
 use veldra_core::genres;
 use veldra_core::identity::fingerprint_of;
+use veldra_core::listing::{Category, Listing};
 use veldra_core::settings::Settings;
 
 const PAGE_MAX: u32 = 96;
@@ -25,7 +25,7 @@ fn open() -> Result<Connection, String> {
     .map_err(|_| "Catalogue illisible.".to_owned())
 }
 
-/// Même réponse que `/v1/catalogue/search`, sans les filtres avancés.
+/// Same answer as `/v1/catalogue/search`, without the advanced filters.
 pub fn search(q: &Value) -> Result<Value, String> {
     let db = open()?;
     let text = |k: &str| q[k].as_str().unwrap_or_default().to_owned();
@@ -51,10 +51,10 @@ pub fn search(q: &Value) -> Result<Value, String> {
     if settings.hide_adult {
         filters.push("f.adult = 0".into());
     }
-    // Mêmes fiches que le service : torrents morts cachés, une seule carte
-    // par fichier publié plusieurs fois, partageurs mal notés cachés (voir
-    // `veldra_core::catalogue_sql`). Plus lent, mais les nombres sont les
-    // mêmes qu'avec le service.
+    // Same listings as the service: dead torrents hidden, a single card
+    // for a file published several times, badly rated sharers hidden (see
+    // `veldra_core::catalogue_sql`). Slower, but the numbers are the
+    // same as with the service.
     filters.push(catalogue_sql::HIDE_DEAD.into());
     filters.push(catalogue_sql::hide_lesser());
     args.push(catalogue_sql::DOUBTFUL.into());
@@ -110,7 +110,7 @@ pub fn search(q: &Value) -> Result<Value, String> {
         "taille" => "f.size_bytes DESC",
         "taille_asc" => "f.size_bytes ASC",
         "ancien" => "f.published_at ASC, f.title COLLATE NOCASE",
-        // Comme le service : date d'arrivée sur ce PC, puis ordre d'arrivée.
+        // Like the service: date of arrival on this PC, then order of arrival.
         _ => "f.added_at DESC, f.rowid DESC",
     };
     let limit = q["limit"]
@@ -150,10 +150,10 @@ pub fn search(q: &Value) -> Result<Value, String> {
     )
 }
 
-/// Affiche d'une fiche (sans les compléments, qui attendent le service).
+/// Poster of a listing (without complements, which wait for the service).
 pub fn image(id: &str) -> Result<Value, String> {
     let db = open()?;
-    // Contenu X masqué : pas d'image non plus.
+    // Adult content hidden: no image either.
     let hide = i64::from(Settings::load().hide_adult);
     let json: Option<String> = db
         .query_row(
@@ -164,7 +164,7 @@ pub fn image(id: &str) -> Result<Value, String> {
         .optional()
         .map_err(|e| e.to_string())?;
     let hex = json
-        .and_then(|j| serde_json::from_str::<Fiche>(&j).ok())
+        .and_then(|j| serde_json::from_str::<Listing>(&j).ok())
         .and_then(|f| f.body.image_hex);
     Ok(json!({ "image_hex": hex }))
 }

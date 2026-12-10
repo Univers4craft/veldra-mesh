@@ -1,59 +1,59 @@
-//! Disponibilité et problèmes d'un téléchargement, en codes stables que
-//! l'interface traduit en messages clairs, chacun avec une action possible.
+//! Availability and problems of a download, as stable codes that
+//! the interface translates into clear messages, each with a possible action.
 //!
-//! Le DHT et les trackers peuvent annoncer des pairs qui n'enverront jamais
-//! rien (partis, derrière un NAT, ou sans les morceaux voulus). On distingue
-//! donc les pairs *vus*, les pairs *connectés* et les données *reçues et
-//! vérifiées* (morceaux dont l'empreinte SHA-1 a été contrôlée).
+//! The DHT and trackers can announce peers that will never send
+//! anything (gone, behind a NAT, or without the wanted pieces). We therefore
+//! distinguish peers *seen*, peers *connected* and data *received and
+//! verified* (pieces whose SHA-1 fingerprint was checked).
 
 use std::time::Duration;
 
 use super::watch::Hold;
 
-/// Délai avant de conclure qu'il n'y a personne : la recherche DHT et les
-/// premières connexions prennent souvent une à deux minutes.
+/// Delay before concluding that nobody is there: the DHT search and the
+/// first connections often take a minute or two.
 pub const GRACE: Duration = Duration::from_secs(5 * 60);
-/// Sans aucune donnée vérifiée depuis ce délai, des pairs connectés ne
-/// suffisent plus à dire que le téléchargement avance.
+/// Without any verified data since this delay, connected peers are no longer
+/// enough to say that the download is progressing.
 pub const STALL: Duration = Duration::from_secs(15 * 60);
-/// Recherche des métadonnées d'un lien magnet jugée longue.
+/// Metadata search of a magnet link considered long.
 pub const METADATA: Duration = Duration::from_secs(10 * 60);
-/// Des données vérifiées récentes : le téléchargement est réellement vivant.
+/// Recent verified data: the download is really alive.
 pub const FRESH: Duration = Duration::from_secs(10 * 60);
 
-/// Ce que l'on sait d'un téléchargement à un instant donné.
+/// What is known about a download at a given moment.
 #[derive(Debug, Default, Clone)]
 pub struct Facts<'a> {
     pub error: Option<&'a str>,
     pub hold: Option<Hold>,
-    /// Lien magnet dont on attend encore les métadonnées, depuis…
+    /// Magnet link whose metadata we are still waiting for, since...
     pub pending_for: Option<Duration>,
-    /// Torrent actif depuis… (`None` : en pause ou en vérification).
+    /// Torrent active since... (`None`: paused or being checked).
     pub live_for: Option<Duration>,
     pub seen: u32,
     pub connected: u32,
-    /// Temps écoulé depuis les dernières données vérifiées (ou depuis le
-    /// début si rien n'est encore arrivé).
+    /// Time elapsed since the last verified data (or since the
+    /// start if nothing has arrived yet).
     pub unverified_for: Option<Duration>,
-    /// Temps écoulé depuis les dernières données reçues et vérifiées ;
-    /// `None` tant que rien n'est arrivé.
+    /// Time elapsed since the last data received and verified;
+    /// `None` as long as nothing has arrived.
     pub received_for: Option<Duration>,
     pub private: bool,
     pub finished: bool,
-    /// Le moteur écoute les connexions entrantes.
+    /// The engine listens for incoming connections.
     pub listening: bool,
-    /// Morceaux introuvables chez les sources web (fichiers modifiés sur le
-    /// site depuis la création du torrent).
+    /// Pieces not found at the web sources (files modified on the
+    /// site since the torrent was created).
     pub web_stale: u32,
 }
 
-/// Disponibilité affichée : du plus sûr au moins sûr.
+/// Availability shown: from most certain to least certain.
 pub fn availability(f: &Facts) -> &'static str {
     if f.finished {
         "complet"
     } else if f.connected > 0 && f.received_for.is_some_and(|d| d < FRESH) {
-        // Seulement si des morceaux sont réellement arrivés : au démarrage,
-        // `unverified_for` est court sans que rien n'ait été reçu.
+        // Only if pieces really arrived: at startup,
+        // `unverified_for` is short without anything having been received.
         "verifie"
     } else if f.connected > 0 {
         "connectes"
@@ -64,13 +64,13 @@ pub fn availability(f: &Facts) -> &'static str {
     }
 }
 
-/// Le problème le plus utile à montrer, s'il y en a un.
+/// The most useful problem to show, if there is one.
 pub fn problem(f: &Facts) -> Option<&'static str> {
     if let Some(e) = f.error {
         return Some(classify_error(e));
     }
     match f.hold {
-        Some(Hold::Disque) => return Some("espace_disque"),
+        Some(Hold::Disk) => return Some("espace_disque"),
         Some(Hold::File) | Some(Hold::Web) => return None,
         None => {}
     }
@@ -104,8 +104,8 @@ pub fn problem(f: &Facts) -> Option<&'static str> {
     None
 }
 
-/// Range un message d'erreur du moteur ou du système dans une famille.
-/// Les numéros d'erreur couvrent Linux (28, 13, 30) et Windows (112, 39, 5).
+/// Sorts an engine or system error message into a family.
+/// The error numbers cover Linux (28, 13, 30) and Windows (112, 39, 5).
 pub fn classify_error(error: &str) -> &'static str {
     let e = error.to_ascii_lowercase();
     let any = |needles: &[&str]| needles.iter().any(|n| e.contains(n));
@@ -144,8 +144,8 @@ pub fn classify_error(error: &str) -> &'static str {
     }
 }
 
-/// Peut-on retenter tout seul ? Le disque plein est géré à part (reprise
-/// quand la place revient) ; un fichier .torrent absent ne reviendra pas.
+/// Can we retry by ourselves? A full disk is handled separately (resumed
+/// when space comes back); a missing .torrent file will not come back.
 pub fn retryable(code: &str) -> bool {
     !matches!(code, "espace_disque" | "fichier_torrent_introuvable")
 }
@@ -166,7 +166,7 @@ mod tests {
     }
 
     #[test]
-    fn erreurs_systeme_reconnues() {
+    fn system_errors_recognized() {
         assert_eq!(
             classify_error("error writing: No space left on device (os error 28)"),
             "espace_disque"
@@ -188,18 +188,18 @@ mod tests {
             "fichier_torrent_introuvable"
         );
         assert_eq!(classify_error("bug: weird"), "erreur");
-        // « os error 5 » ne doit pas attraper « os error 52 ».
+        // "os error 5" must not catch "os error 52".
         assert_eq!(classify_error("x (os error 52)"), "erreur");
     }
 
     #[test]
-    fn rien_avant_le_delai_de_grace() {
+    fn nothing_before_the_grace_period() {
         assert_eq!(problem(&live(2)), None);
         assert_eq!(problem(&live(6)), Some("aucun_pair"));
     }
 
     #[test]
-    fn pairs_vus_mais_injoignables() {
+    fn peers_seen_but_unreachable() {
         let mut f = live(6);
         f.seen = 4;
         assert_eq!(problem(&f), Some("pairs_injoignables"));
@@ -210,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn pairs_connectes_sans_donnees_verifiees() {
+    fn connected_peers_without_verified_data() {
         let mut f = live(20);
         f.seen = 3;
         f.connected = 2;
@@ -222,10 +222,10 @@ mod tests {
         assert_eq!(problem(&f), None);
     }
 
-    /// Au démarrage, rien n'est encore reçu : ni « données vérifiées » avec
-    /// zéro pair, ni avec des pairs connectés qui n'ont rien envoyé.
+    /// At startup, nothing has been received yet: neither "verified data" with
+    /// zero peers, nor with connected peers that have sent nothing.
     #[test]
-    fn rien_recu_au_demarrage_n_est_pas_verifie() {
+    fn nothing_received_at_startup_is_not_verified() {
         let f = live(1);
         assert_eq!(availability(&f), "aucun");
         let mut f = live(1);
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(availability(&f), "vus");
         f.connected = 2;
         assert_eq!(availability(&f), "connectes");
-        // Données reçues il y a peu, mais plus aucun pair connecté.
+        // Data received a short while ago, but no connected peer anymore.
         let mut f = live(30);
         f.seen = 1;
         f.received_for = Some(MIN);
@@ -241,9 +241,9 @@ mod tests {
     }
 
     #[test]
-    fn attente_et_metadonnees() {
+    fn waiting_and_metadata() {
         let f = Facts {
-            hold: Some(Hold::Disque),
+            hold: Some(Hold::Disk),
             ..Facts::default()
         };
         assert_eq!(problem(&f), Some("espace_disque"));
@@ -257,14 +257,14 @@ mod tests {
             hold: Some(Hold::Web),
             ..Facts::default()
         };
-        assert_eq!(problem(&f), None, "en cours depuis les sources web");
+        assert_eq!(problem(&f), None, "in progress from the web sources");
         let mut f = live(1);
         f.web_stale = 2;
         assert_eq!(problem(&f), Some("source_web_perimee"));
     }
 
     #[test]
-    fn termine_sans_probleme() {
+    fn finishes_without_problem() {
         let mut f = live(60);
         f.finished = true;
         assert_eq!(problem(&f), None);

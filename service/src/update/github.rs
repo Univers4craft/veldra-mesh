@@ -1,15 +1,15 @@
-//! Mises à jour par GitHub : la dernière Release publique du dépôt
+//! Updates through GitHub: the latest public Release of the repository
 //! `veldra-opensource/veldra-mesh`.
 //!
-//! Chaque Release contient la fiche de version signée `maj-signee.json`
-//! (même format et même vérification que de pair à pair : signature d'une
-//! clé de publication, empreinte SHA-256 et taille de chaque binaire) et
-//! les binaires eux-mêmes (`maj-<plateforme>-<nom>`), ajoutés par le
-//! workflow « Paquets » après validation du créateur. HTTPS et le compte
-//! GitHub ne suffisent pas : une Release sans signature valide est ignorée.
+//! Each Release contains the signed version listing `maj-signee.json`
+//! (same format and same verification as peer to peer: signature of a
+//! publication key, SHA-256 fingerprint and size of each binary) and
+//! the binaries themselves (`maj-<platform>-<name>`), added by the
+//! "Paquets" workflow after the creator's approval. HTTPS and the GitHub
+//! account are not enough: a Release without a valid signature is ignored.
 //!
-//! Les anciens manifestes non signés (`maj-<plateforme>.json`) restent dans
-//! les Releases pour les versions d'avant, mais ne sont plus lus.
+//! The old unsigned manifests (`maj-<plateforme>.json`) remain in
+//! the Releases for earlier versions, but are no longer read.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -17,27 +17,27 @@ use std::time::Duration;
 use serde::Deserialize;
 use veldra_core::release::{Package, Release};
 
-/// Dépôt public d'où viennent les versions.
+/// Public repository the versions come from.
 pub const REPO: &str = "veldra-opensource/veldra-mesh";
-/// Fiche de version signée jointe à chaque Release.
+/// Signed version listing attached to each Release.
 pub const SIGNED: &str = "maj-signee.json";
-/// Fiche signée des versions du serveur seul (étiquettes `serveur-vX.Y.Z`,
-/// workflow « Serveur »). Ces Releases ne sont jamais « la dernière » du
-/// dépôt : l'application ne les voit pas.
+/// Signed listing of the server-only versions (tags `serveur-vX.Y.Z`,
+/// "Serveur" workflow). These Releases are never the repository's "latest":
+/// the application does not see them.
 pub const SIGNED_SERVER: &str = "maj-serveur-signee.json";
-/// Préfixe des étiquettes des versions du serveur.
+/// Prefix of the tags of server versions.
 pub const SERVER_TAG: &str = "serveur-v";
 const MAX_RELEASE_BYTES: u64 = 256 * 1024;
 const MAX_API_BYTES: u64 = 2 * 1024 * 1024;
-/// Seuls ces fichiers peuvent être remplacés par une mise à jour.
+/// Only these files can be replaced by an update.
 pub const ALLOWED: [&str; 4] = ["veldra", "veldrad", "veldra.exe", "veldrad.exe"];
 
-/// Nom du fichier joint à la Release pour un binaire d'une plateforme.
+/// Name of the file attached to the Release for a platform's binary.
 pub fn asset_name(platform: &str, name: &str) -> String {
     format!("maj-{platform}-{name}")
 }
 
-/// Refuse un paquet qui remplacerait autre chose que les deux programmes.
+/// Refuses a package that would replace anything other than the two programs.
 pub fn check_package(package: &Package) -> Result<(), String> {
     match package
         .files
@@ -49,22 +49,22 @@ pub fn check_package(package: &Package) -> Result<(), String> {
     }
 }
 
-/// Dernière Release trouvée pour ce système.
+/// Latest Release found for this system.
 pub struct Found {
-    /// Fiche de version, signature vérifiée.
+    /// Version listing, signature verified.
     pub release: Release,
-    /// Nom du fichier joint → adresse de téléchargement.
+    /// File name attached → download address.
     pub assets: HashMap<String, String>,
 }
 
-/// Pourquoi GitHub n'a pas répondu.
+/// Why GitHub did not answer.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Failure {
-    /// Le dépôt n'existe plus ou n'est plus public : inutile d'insister.
+    /// The repository no longer exists or is no longer public: no point insisting.
     RepoGone,
-    /// GitHub ne répond pas (réseau, panne) : peut-être passager.
+    /// GitHub does not answer (network, outage): maybe temporary.
     Unreachable(String),
-    /// Autre souci (limite de requêtes, Release incomplète…) : on réessaiera.
+    /// Other trouble (rate limit, incomplete Release…): we will try again.
     Other(String),
 }
 
@@ -106,8 +106,8 @@ pub fn client() -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Lit la dernière Release du dépôt. `Ok(None)` : le dépôt répond mais n'a
-/// pas encore de version signée pour ce système.
+/// Reads the latest Release of the repository. `Ok(None)`: the repository answers but
+/// has no signed version yet for this system.
 pub async fn latest(client: &reqwest::Client, platform: &str) -> Result<Option<Found>, Failure> {
     let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
     let resp = client
@@ -118,7 +118,7 @@ pub async fn latest(client: &reqwest::Client, platform: &str) -> Result<Option<F
         .map_err(|e| Failure::Unreachable(e.to_string()))?;
     match resp.status().as_u16() {
         200 => {}
-        // Pas de Release, ou plus de dépôt : on regarde lequel des deux.
+        // No Release, or no more repository: we check which of the two.
         404 => return repo_exists(client).await.map(|()| None),
         451 => return Err(Failure::RepoGone),
         403 | 429 => {
@@ -137,9 +137,9 @@ pub async fn latest(client: &reqwest::Client, platform: &str) -> Result<Option<F
     signed_release(client, api, SIGNED, platform).await
 }
 
-/// Dernière version du serveur seul (relais Docker, NAS ou Linux), parmi
-/// les Releases récentes dont l'étiquette commence par `serveur-v`.
-/// `Ok(None)` : aucune pour ce système.
+/// Latest server-only version (Docker, NAS or Linux relay), among
+/// the recent Releases whose tag starts with `serveur-v`.
+/// `Ok(None)`: none for this system.
 pub async fn latest_server(
     client: &reqwest::Client,
     platform: &str,
@@ -167,7 +167,7 @@ pub async fn latest_server(
         .map_err(Failure::Unreachable)?;
     let list: Vec<ApiRelease> = serde_json::from_slice(&raw)
         .map_err(|e| Failure::Other(format!("réponse GitHub illisible : {e}")))?;
-    // GitHub les donne de la plus récente à la plus ancienne.
+    // GitHub gives them from the most recent to the oldest.
     let Some(api) = list
         .into_iter()
         .find(|r| !r.draft && server_version_of(&r.tag_name).is_some())
@@ -180,19 +180,19 @@ pub async fn latest_server(
         .map(|found| (version, found)))
 }
 
-/// Une version du serveur publiée, pour l'historique affiché dans
-/// l'application (nom et date de la Release GitHub, non signés : rien
-/// n'en dépend).
+/// A published server version, for the history shown in
+/// the application (name and date of the GitHub Release, unsigned: nothing
+/// depends on it).
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct ServerEntry {
     pub version: String,
-    /// « 2026-12-06 ».
+    /// "2026-12-06".
     pub date: String,
-    /// Ce que la version apporte (nom de la Release sans « Serveur X.Y.Z »).
+    /// What the version brings (Release name without "Serveur X.Y.Z").
     pub notes: String,
 }
 
-/// Les dernières versions du serveur (au plus 5).
+/// The latest server versions (at most 5).
 pub async fn server_history(client: &reqwest::Client) -> Result<Vec<ServerEntry>, Failure> {
     let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=15");
     let resp = client
@@ -244,7 +244,7 @@ fn history_of(list: Vec<ApiRelease>) -> Vec<ServerEntry> {
         .collect()
 }
 
-/// « serveur-v1.4.0 » → « 1.4.0 ».
+/// "serveur-v1.4.0" → "1.4.0".
 pub fn server_version_of(tag: &str) -> Option<String> {
     let v = tag.strip_prefix(SERVER_TAG)?;
     let parts: Vec<&str> = v.split('.').collect();
@@ -255,8 +255,8 @@ pub fn server_version_of(tag: &str) -> Option<String> {
     .then(|| v.to_owned())
 }
 
-/// Lit et vérifie la fiche signée `signed` d'une Release, et s'assure que
-/// les binaires de ce système y sont joints.
+/// Reads and verifies the signed listing `signed` of a Release, and makes sure
+/// the binaries of this system are attached.
 async fn signed_release(
     client: &reqwest::Client,
     api: ApiRelease,
@@ -298,8 +298,8 @@ async fn signed_release(
     Ok(Some(Found { release, assets }))
 }
 
-/// GitHub renvoie le nom du compte avec sa casse d'origine
-/// (« Veldra-opensource ») : la comparaison ignore donc la casse.
+/// GitHub returns the account name with its original case
+/// ("Veldra-opensource"): the comparison therefore ignores case.
 fn starts_with_ignore_case(text: &str, prefix: &str) -> bool {
     text.get(..prefix.len())
         .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
@@ -319,7 +319,7 @@ async fn repo_exists(client: &reqwest::Client) -> Result<(), Failure> {
     }
 }
 
-/// Télécharge un fichier joint (au plus `max` octets).
+/// Downloads an attached file (at most `max` bytes).
 pub async fn download(client: &reqwest::Client, url: &str, max: u64) -> Result<Vec<u8>, String> {
     let resp = client
         .get(url)
@@ -349,7 +349,7 @@ mod tests {
     use veldra_core::release::ReleaseFile;
 
     #[test]
-    fn seuls_les_deux_programmes() {
+    fn only_the_two_programs() {
         let file = |name: &str| ReleaseFile {
             name: name.into(),
             sha256: "a".repeat(64),
@@ -369,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn historique_des_versions_du_serveur() {
+    fn server_version_history() {
         let raw = r#"[
             {"tag_name":"serveur-v1.4.0","name":"Serveur 1.4.0 — Mode petit NAS","published_at":"2026-12-06T04:00:00Z","draft":false,"assets":[]},
             {"tag_name":"v0.4.0","name":"Veldra Mesh v0.4.0","published_at":"2026-12-05T10:00:00Z","assets":[]},
@@ -386,7 +386,7 @@ mod tests {
     }
 
     #[test]
-    fn etiquettes_du_serveur() {
+    fn server_tags() {
         assert_eq!(
             server_version_of("serveur-v1.4.0").as_deref(),
             Some("1.4.0")
@@ -397,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn liens_de_telechargement_sans_tenir_compte_de_la_casse() {
+    fn download_links_case_insensitive() {
         let prefix = format!("https://github.com/{REPO}/releases/download/");
         let url = "https://github.com/Veldra-opensource/veldra-mesh/releases/download/v0.3.0/maj-signee.json";
         assert!(starts_with_ignore_case(url, &prefix));

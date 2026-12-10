@@ -1,6 +1,6 @@
 /**
- * Fonds d'écran du bureau : thèmes dessinés en CSS, fonds animés (canvas) et
- * image de l'utilisateur (valeur « image », gardée sous IMAGE_KEY).
+ * Desktop wallpapers: themes drawn in CSS, animated backgrounds (canvas) and
+ * user image ("image" value, kept under IMAGE_KEY).
  */
 import { LIVE_WALLPAPERS } from './live-wallpaper.js';
 
@@ -9,8 +9,8 @@ export const WALLPAPERS = [...STILL_WALLPAPERS, ...LIVE_WALLPAPERS];
 export const IMAGE_KEY = 'home.wallpaper';
 
 /**
- * Valeur de fond acceptée à la lecture de l'état. Une nouvelle source de
- * fonds (Boutique : « boutique:<id> ») se déclare ici et dans
+ * Background value accepted when reading the state. A new source of
+ * backgrounds (Shop: "boutique:<id>") is declared here and in
  * `applyWallpaper` (home.js).
  */
 export function isWallpaper(name) {

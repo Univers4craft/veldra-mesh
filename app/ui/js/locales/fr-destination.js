@@ -1,4 +1,4 @@
-/** Textes français : Réglages › Téléchargements › Où télécharger, et menu du bouton Télécharger. */
+/** French texts: Settings › Downloads › Where to download, and Download button menu. */
 export const frDestination = {
     'dest.title': "Où télécharger",
     'dest.help': "Ce que fait le bouton Télécharger d'une fiche. La petite flèche à côté permet toujours de choisir un autre endroit pour un torrent.",

@@ -1,19 +1,19 @@
-//! Démarrage automatique du service, sans droits administrateur.
+//! Automatic startup of the service, without administrator rights.
 //!
-//! - Linux : service systemd de l'utilisateur, relancé s'il s'arrête, et
-//!   démarré avec le PC grâce au « lingering » (sinon à l'ouverture de session).
-//!   Sans systemd : fichier de démarrage automatique du bureau (XDG).
-//! - Windows : entrée « Run » du registre de l'utilisateur, lancée à chaque
-//!   ouverture de session ; le client relance le service s'il ne répond plus.
-//! - macOS : agent launchd de l'utilisateur (~/Library/LaunchAgents), lancé à
-//!   l'ouverture de session et relancé s'il s'arrête.
+//! - Linux: user systemd service, restarted if it stops, and
+//!   started with the PC thanks to "lingering" (otherwise at session start).
+//!   Without systemd: desktop autostart file (XDG).
+//! - Windows: "Run" entry of the user's registry, launched at each
+//!   session start; the client restarts the service if it no longer answers.
+//! - macOS: user launchd agent (~/Library/LaunchAgents), launched at
+//!   session start and restarted if it stops.
 //!
-//! L'icône de la barre (`veldra --barre`) est inscrite et retirée avec lui.
+//! The tray icon (`veldra --barre`) is registered and removed with it.
 
 use std::io;
 use std::path::Path;
 
-mod barre;
+mod tray;
 
 #[cfg(target_os = "linux")]
 mod imp {
@@ -54,13 +54,13 @@ mod imp {
             exe.display()
         );
         let path = unit_path()?;
-        fs::create_dir_all(path.parent().expect("chemin avec parent"))?;
+        fs::create_dir_all(path.parent().expect("path with parent"))?;
         fs::write(&path, unit)?;
         systemctl(&["daemon-reload"])?;
         systemctl(&["enable", "--now", UNIT])?;
         systemctl(&["restart", UNIT])?;
-        // Démarrage avec le PC, avant toute ouverture de session. Refusé sur
-        // certains systèmes : le service démarrera alors à la connexion.
+        // Startup with the PC, before any session start. Refused on
+        // some systems: the service will then start at login.
         if let Ok(user) = std::env::var("USER") {
             let _ = veldra_core::process::command("loginctl")
                 .args(["enable-linger", &user])
@@ -75,14 +75,14 @@ mod imp {
         Ok(dir.join("autostart/veldrad.desktop"))
     }
 
-    /// Repli sans systemd : lancement à l'ouverture de session par le bureau.
+    /// Fallback without systemd: launch at session start by the desktop.
     fn install_desktop(exe: &Path) -> io::Result<()> {
         let entry = format!(
             "[Desktop Entry]\nType=Application\nName=Veldra (service)\nExec=\"{}\" run\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n",
             exe.display()
         );
         let path = desktop_path()?;
-        fs::create_dir_all(path.parent().expect("chemin avec parent"))?;
+        fs::create_dir_all(path.parent().expect("path with parent"))?;
         fs::write(path, entry)?;
         veldra_core::process::command(exe)
             .arg("run")
@@ -97,7 +97,7 @@ mod imp {
         install_systemd(exe).or_else(|_| install_desktop(exe))
     }
 
-    /// Retire le démarrage automatique sans arrêter le service en cours.
+    /// Removes the automatic startup without stopping the running service.
     pub fn disable() -> io::Result<()> {
         let _ = systemctl(&["disable", UNIT]);
         let desktop = desktop_path()?;
@@ -107,9 +107,9 @@ mod imp {
         Ok(())
     }
 
-    /// Démarre le service. Inscrit dans systemd, c'est systemd qui le lance :
-    /// une instance lancée à côté prendrait ses ports, et le service de
-    /// systemd échouerait en boucle (« Address already in use »).
+    /// Starts the service. Registered in systemd, systemd launches it:
+    /// an instance launched alongside would take its ports, and the
+    /// systemd service would fail in a loop ("Address already in use").
     pub fn start(exe: &Path) -> io::Result<()> {
         if unit_path().is_ok_and(|p| p.exists()) {
             let _ = systemctl(&["reset-failed", UNIT]);
@@ -126,7 +126,7 @@ mod imp {
             .map(|_| ())
     }
 
-    /// Le service suivi par systemd y est arrêté, sinon systemd le relance.
+    /// The service tracked by systemd is stopped there, otherwise systemd restarts it.
     pub fn stop() {
         let _ = systemctl(&["stop", UNIT]);
     }
@@ -206,7 +206,7 @@ mod imp {
 
     pub(super) const LABEL: &str = "org.veldra.veldrad";
 
-    /// ~/Library/LaunchAgents/<étiquette>.plist
+    /// ~/Library/LaunchAgents/<label>.plist
     pub(super) fn agent_path(label: &str) -> io::Result<PathBuf> {
         let home =
             dirs::home_dir().ok_or_else(|| io::Error::other("dossier personnel introuvable"))?;
@@ -215,9 +215,9 @@ mod imp {
             .join(format!("{label}.plist")))
     }
 
-    /// Domaine launchd de la session de l'utilisateur (« gui/501 »).
+    /// launchd domain of the user's session ("gui/501").
     pub(super) fn domain() -> String {
-        // SAFETY : getuid ne peut pas échouer.
+        // SAFETY: getuid cannot fail.
         format!("gui/{}", unsafe { libc::getuid() })
     }
 
@@ -238,7 +238,7 @@ mod imp {
         }
     }
 
-    /// Texte XML échappé pour un plist.
+    /// XML text escaped for a plist.
     pub(super) fn xml(text: &str) -> String {
         text.replace('&', "&amp;")
             .replace('<', "&lt;")
@@ -246,17 +246,17 @@ mod imp {
             .replace('"', "&quot;")
     }
 
-    /// Une application ouverte sans avoir été glissée dans Applications
-    /// tourne depuis une copie temporaire (« App Translocation ») qui
-    /// disparaît au redémarrage : on n'y inscrit rien.
+    /// An application opened without having been dragged into Applications
+    /// runs from a temporary copy ("App Translocation") that
+    /// disappears at restart: nothing is registered there.
     pub(super) fn translocated(exe: &Path) -> bool {
         exe.to_string_lossy().contains("/AppTranslocation/")
     }
 
     pub(super) fn plist(label: &str, exe: &Path, arg: &str, keep_alive: bool) -> String {
         let keep = if keep_alive {
-            // Pas de ProcessType « Background » : macOS bride alors le
-            // processeur et le disque, trop pour un moteur torrent.
+            // No "Background" ProcessType: macOS then throttles the
+            // CPU and the disk, too much for a torrent engine.
             "\t<key>KeepAlive</key>\n\t<true/>\n\t<key>ThrottleInterval</key>\n\t<integer>5</integer>\n"
         } else {
             "\t<key>ProcessType</key>\n\t<string>Interactive</string>\n"
@@ -274,9 +274,9 @@ mod imp {
         )
     }
 
-    /// Recharge l'agent : launchd ne relit pas un plist déjà chargé.
-    /// `bootout` rend la main avant que l'ancien agent soit parti : le
-    /// `bootstrap` qui suit est réessayé quelques secondes.
+    /// Reloads the agent: launchd does not re-read an already loaded plist.
+    /// `bootout` returns before the old agent is gone: the
+    /// `bootstrap` that follows is retried for a few seconds.
     pub(super) fn load(label: &str, path: &Path) -> io::Result<()> {
         let _ = launchctl(&["bootout", &format!("{}/{label}", domain())]);
         let mut last = Ok(());
@@ -297,15 +297,15 @@ mod imp {
             ));
         }
         let path = agent_path(LABEL)?;
-        fs::create_dir_all(path.parent().expect("chemin avec parent"))?;
+        fs::create_dir_all(path.parent().expect("path with parent"))?;
         fs::write(&path, plist(LABEL, exe, "run", true))?;
-        // launchd lance le service tout de suite (RunAtLoad).
+        // launchd starts the service right away (RunAtLoad).
         load(LABEL, &path)
     }
 
-    /// Retire le démarrage automatique sans arrêter le service en cours :
-    /// le plist disparaît, l'agent déjà chargé continue jusqu'à la
-    /// fermeture de session.
+    /// Removes the automatic startup without stopping the running service:
+    /// the plist disappears, the already loaded agent continues until
+    /// session close.
     pub fn disable() -> io::Result<()> {
         let path = agent_path(LABEL)?;
         if path.exists() {
@@ -314,13 +314,13 @@ mod imp {
         Ok(())
     }
 
-    /// Démarre le service. Inscrit dans launchd, c'est launchd qui le lance :
-    /// une instance lancée à côté prendrait ses ports.
+    /// Starts the service. Registered in launchd, launchd launches it:
+    /// an instance launched alongside would take its ports.
     pub fn start(exe: &Path) -> io::Result<()> {
         if let Ok(path) = agent_path(LABEL) {
             if path.exists() {
                 let target = format!("{}/{LABEL}", domain());
-                // Agent arrêté par `stop` (bootout) : on le recharge.
+                // Agent stopped by `stop` (bootout): we reload it.
                 let _ = launchctl(&["bootstrap", &domain(), &path.to_string_lossy()]);
                 if launchctl(&["kickstart", &target]).is_ok() {
                     return Ok(());
@@ -336,7 +336,7 @@ mod imp {
             .map(|_| ())
     }
 
-    /// L'agent suivi par launchd est déchargé, sinon launchd le relance.
+    /// The agent tracked by launchd is unloaded, otherwise launchd restarts it.
     pub fn stop() {
         let _ = launchctl(&["bootout", &format!("{}/{LABEL}", domain())]);
     }
@@ -351,7 +351,7 @@ mod imp {
         use super::*;
 
         #[test]
-        fn plist_echappe_le_chemin() {
+        fn plist_escapes_the_path() {
             let p = plist(
                 LABEL,
                 Path::new("/Applications/A & B.app/Contents/MacOS/veldrad"),
@@ -399,30 +399,30 @@ mod imp {
     }
 }
 
-/// Inscrit le service au démarrage et le lance tout de suite. L'icône de la
-/// barre est un plus : son échec ne fait pas échouer l'inscription.
+/// Registers the service at startup and starts it right away. The tray
+/// icon is a plus: its failure does not make the registration fail.
 pub fn install(exe: &Path) -> io::Result<()> {
     imp::install(exe)?;
-    let _ = barre::install(exe);
+    let _ = tray::install(exe);
     Ok(())
 }
 
 pub fn uninstall() -> io::Result<()> {
-    let _ = barre::remove();
+    let _ = tray::remove();
     imp::uninstall()
 }
 
 pub fn disable() -> io::Result<()> {
-    let _ = barre::remove();
+    let _ = tray::remove();
     imp::disable()
 }
 
-/// Avant l'arrêt du service : le superviseur ne doit pas le relancer.
+/// Before the service stops: the supervisor must not restart it.
 pub fn stop() {
     imp::stop()
 }
 
-/// Lance le service maintenant, sans toucher au démarrage automatique.
+/// Starts the service now, without touching the automatic startup.
 pub fn start(exe: &Path) -> io::Result<()> {
     imp::start(exe)
 }

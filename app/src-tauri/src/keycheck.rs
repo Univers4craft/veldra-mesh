@@ -1,5 +1,5 @@
-//! Vérification des clés d'API auprès de leur service. Seule la clé part,
-//! vers ce service et lui seul.
+//! Verification of API keys with their service. Only the key leaves,
+//! to that service and to it alone.
 
 use crate::commands::CommandResult;
 
@@ -17,11 +17,11 @@ pub fn http_client() -> CommandResult<reqwest::Client> {
         .map_err(|e| e.to_string())
 }
 
-/// Vrai si TMDB accepte cette clé.
+/// True if TMDB accepts this key.
 pub async fn tmdb(client: &reqwest::Client, value: &str) -> CommandResult<bool> {
     let url = "https://api.themoviedb.org/3/authentication";
-    // Jeton de lecture (v4, format JWT) dans un en-tête ; la clé v3
-    // n'est acceptée par TMDB qu'en paramètre, encodé par reqwest.
+    // Read token (v4, JWT format) in a header; the v3 key
+    // is accepted by TMDB only as a parameter, encoded by reqwest.
     let request = if value.starts_with("eyJ") {
         client.get(url).bearer_auth(value)
     } else {
@@ -31,7 +31,7 @@ pub async fn tmdb(client: &reqwest::Client, value: &str) -> CommandResult<bool> 
     Ok(response.status().is_success())
 }
 
-/// Vrai si Google Books accepte cette clé (une clé refusée donne 400).
+/// True if Google Books accepts this key (a rejected key gives 400).
 pub async fn google_books(client: &reqwest::Client, value: &str) -> CommandResult<bool> {
     let status = client
         .get("https://www.googleapis.com/books/v1/volumes")
@@ -50,8 +50,8 @@ pub async fn google_books(client: &reqwest::Client, value: &str) -> CommandResul
     Ok(status.is_success())
 }
 
-/// Vrai si OpenSubtitles.com accepte cette clé (une clé refusée donne 401
-/// ou 403). La clé part dans l'en-tête prévu, jamais dans l'adresse.
+/// True if OpenSubtitles.com accepts this key (a rejected key gives 401
+/// or 403). The key goes in the intended header, never in the address.
 pub async fn opensubtitles(client: &reqwest::Client, value: &str) -> CommandResult<bool> {
     let status = client
         .get("https://api.opensubtitles.com/api/v1/infos/formats")
@@ -66,9 +66,9 @@ pub async fn opensubtitles(client: &reqwest::Client, value: &str) -> CommandResu
     Ok(status.is_success())
 }
 
-/// Vrai si AcoustID accepte cette clé d'application.
+/// True if AcoustID accepts this application key.
 pub async fn acoustid(client: &reqwest::Client, value: &str) -> CommandResult<bool> {
-    // Clé dans le corps d'un POST, jamais dans l'adresse.
+    // Key in the body of a POST, never in the address.
     let body = client
         .post("https://api.acoustid.org/v2/lookup")
         .form(&[
@@ -82,13 +82,13 @@ pub async fn acoustid(client: &reqwest::Client, value: &str) -> CommandResult<bo
         .bytes()
         .await
         .map_err(offline)?;
-    // Code 4 : « invalid API key ». Toute autre réponse prouve que la clé a
-    // été acceptée (l'empreinte de test, elle, est factice).
+    // Code 4: "invalid API key". Any other answer proves the key was
+    // accepted (the test fingerprint is fake).
     let json: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
     Ok(json["error"]["code"] != 4)
 }
 
-/// Vrai si Twitch (IGDB) accepte ce couple identifiant / secret.
+/// True if Twitch (IGDB) accepts this identifier / secret pair.
 pub async fn twitch(client: &reqwest::Client, id: &str, secret: &str) -> CommandResult<bool> {
     let status = client
         .post("https://id.twitch.tv/oauth2/token")

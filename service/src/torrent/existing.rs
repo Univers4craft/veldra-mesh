@@ -1,12 +1,12 @@
-//! Partager un dossier avec un .torrent qui existe déjà (créé ailleurs, ou
-//! reçu d'un site) : au lieu de tout recalculer, le moteur vérifie les
-//! morceaux du dossier avec les empreintes de ce .torrent.
+//! Share a folder with an existing .torrent (created elsewhere, or
+//! received from a site): instead of recomputing everything, the engine verifies the
+//! folder's pieces against the hashes of this .torrent.
 //!
-//! Le partage est toujours public : le moteur travaille sur une copie sans
-//! tracker (l'original n'est pas modifié), avec la même empreinte. Un
-//! torrent marqué privé est refusé (voir `PrivateTorrent`) : lui retirer ce
-//! drapeau enfreindrait les règles de son tracker et exposerait l'adresse IP
-//! de l'utilisateur sur le DHT.
+//! The share is always public: the engine works on a copy without
+//! tracker (the original is not modified), with the same fingerprint. A
+//! torrent marked private is refused (see `PrivateTorrent`): removing this
+//! flag would break the rules of its tracker and expose the user's IP address
+//! on the DHT.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -19,11 +19,11 @@ use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, Magnet, Torren
 use super::{Engine, Seeded};
 use crate::maketorrent::Progress;
 
-/// Taille maximale d'un .torrent lu sur le disque.
+/// Maximum size of a .torrent read from disk.
 const MAX_TORRENT_BYTES: u64 = 10 * 1024 * 1024;
 
-/// Le .torrent choisi est marqué privé : il n'est pas partagé. L'interface
-/// traduit ce refus grâce au code « prive » (voir `ShareState::error_code`).
+/// The chosen .torrent is marked private: it is not shared. The interface
+/// translates this refusal thanks to the "prive" code (see `ShareState::error_code`).
 #[derive(Debug)]
 pub struct PrivateTorrent;
 
@@ -35,7 +35,7 @@ impl std::fmt::Display for PrivateTorrent {
 
 impl std::error::Error for PrivateTorrent {}
 
-/// Vrai si ce fichier est un .torrent marqué privé.
+/// True if this file is a .torrent marked private.
 pub fn file_is_private(file: &Path) -> bool {
     read_torrent(file)
         .ok()
@@ -44,9 +44,9 @@ pub fn file_is_private(file: &Path) -> bool {
 }
 
 impl Engine {
-    /// Vérifie `path` avec le .torrent `torrent_file` puis le partage.
-    /// Échoue si le .torrent ne décrit pas ce dossier ou si des morceaux
-    /// manquent.
+    /// Verifies `path` with the .torrent `torrent_file` then shares it.
+    /// Fails if the .torrent does not describe this folder or if pieces are
+    /// missing.
     pub async fn seed_existing(
         &self,
         path: &Path,
@@ -73,9 +73,9 @@ impl Engine {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        // Fichier seul : le moteur le cherche sous le nom du .torrent. Un
-        // dossier peut porter un autre nom (le .torrent a été associé à cet
-        // élément d'après ses fichiers) : la vérification des pièces tranche.
+        // Single file: the engine looks for it under the .torrent's name. A
+        // folder may have another name (the .torrent was matched to this
+        // item from its files): the piece verification decides.
         anyhow::ensure!(
             name == folder || info.files.is_some(),
             "ce .torrent décrit « {name} », pas « {folder} »"
@@ -86,8 +86,8 @@ impl Engine {
         progress.total.store(total_bytes, Ordering::Relaxed);
         self.protect(&info_hash);
 
-        // Torrent à plusieurs fichiers : le dossier de sortie est le dossier
-        // lui-même (le moteur n'y ajoute pas le nom). Fichier seul : son parent.
+        // Multi-file torrent: the output folder is the folder
+        // itself (the engine does not add the name). Single file: its parent.
         let output = super::readonly::output_folder(path, info.files.is_some())
             .ok_or_else(|| anyhow::anyhow!("dossier sans parent"))?;
         self.read_only(id, output.clone());
@@ -107,7 +107,7 @@ impl Engine {
                 AddTorrentResponse::ListOnly(_) => anyhow::bail!("torrent non ajouté"),
             },
         };
-        // Vérification des morceaux par le moteur : on suit son avancement.
+        // Piece verification by the engine: we follow its progress.
         loop {
             let s = handle.stats();
             if let Some(e) = &s.error {
@@ -126,7 +126,7 @@ impl Engine {
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
-        // Pas de tracker : le DHT suffit.
+        // No tracker: the DHT is enough.
         let magnet = Magnet::from_id20(id, Vec::new(), None).to_string();
         Ok(Seeded {
             info_hash,
@@ -142,8 +142,8 @@ fn read_torrent(file: &Path) -> anyhow::Result<Vec<u8>> {
     Ok(std::fs::read(file)?)
 }
 
-/// Cherche des .torrent qui décrivent ce dossier (même nom) : dans le
-/// dossier lui-même, à côté, et dans Téléchargements / Bureau.
+/// Looks for .torrent files that describe this folder (same name): in the
+/// folder itself, next to it, and in Downloads / Desktop.
 pub fn guess(path: &Path) -> Vec<PathBuf> {
     let Some(folder) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
         return Vec::new();
@@ -174,7 +174,7 @@ pub fn guess(path: &Path) -> Vec<PathBuf> {
                 return found;
             }
             let Ok(bytes) = read_torrent(p) else { continue };
-            // Un torrent privé n'est jamais proposé : il serait refusé.
+            // A private torrent is never offered: it would be refused.
             let same = librqbit::torrent_from_bytes(&bytes).is_ok_and(|m| {
                 m.info.data.name.as_ref().map(|n| n.as_ref()) == Some(folder.as_bytes())
                     && !m.info.data.private
@@ -192,7 +192,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trouve_le_torrent_du_dossier() {
+    fn finds_the_folder_torrent() {
         let root = std::env::temp_dir().join(format!("veldra-guess-{}", std::process::id()));
         let dir = root.join("Mon film");
         std::fs::create_dir_all(&dir).unwrap();
@@ -218,15 +218,15 @@ mod tests {
 }
 
 #[cfg(test)]
-mod moteur {
+mod engine_tests {
     use super::*;
     use crate::bencode::{decode, encode, Value};
 
-    /// Un torrent public d'un dossier existant : vérifié sans rien
-    /// télécharger, partagé sans son tracker avec la même empreinte. Le même
-    /// torrent marqué privé est refusé.
+    /// A public torrent of an existing folder: verified without
+    /// downloading anything, shared without its tracker with the same fingerprint. The same
+    /// torrent marked private is refused.
     #[test]
-    fn partage_un_torrent_public_et_refuse_un_prive() {
+    fn shares_public_torrent_and_refuses_private() {
         let root = std::env::temp_dir().join(format!("veldra-seed-{}", std::process::id()));
         let dir = root.join("Mon film (2002)");
         std::fs::create_dir_all(dir.join("Sub")).unwrap();
@@ -253,9 +253,9 @@ mod moteur {
             ..Default::default()
         };
         settings.network.torrent_port = 0;
-        // État du moteur dans le dossier du test : changer XDG_DATA_HOME
-        // déplaçait le dossier de données de tout le processus, et l'essai
-        // FFmpeg (compat::essai), lancé en même temps, perdait sa copie.
+        // Engine state in the test folder: changing XDG_DATA_HOME
+        // used to move the data folder of the whole process, and the FFmpeg
+        // trial (compat::trial), run at the same time, lost its copy.
         let engine = Engine::start_in(
             rt.handle().clone(),
             &settings,
@@ -266,7 +266,7 @@ mod moteur {
         let refused = rt
             .block_on(engine.seed_existing(&dir, &private, Arc::new(Progress::default())))
             .err()
-            .expect("torrent privé refusé");
+            .expect("private torrent refused");
         assert!(refused.downcast_ref::<PrivateTorrent>().is_some());
         let seeded = rt
             .block_on(engine.seed_existing(&dir, &file, Arc::new(Progress::default())))
@@ -274,7 +274,7 @@ mod moteur {
         assert_eq!(seeded.info_hash, hex::encode(created.info_hash));
         assert!(!seeded.magnet.contains("tr="));
 
-        // Lecture seule : un fichier manquant fait échouer sans être recréé.
+        // Read-only: a missing file fails without being recreated.
         rt.block_on(engine.unseed(&seeded.info_hash));
         std::fs::remove_file(dir.join("Sub/a.srt")).unwrap();
         let missing = rt.block_on(engine.seed_existing(&dir, &file, Arc::new(Progress::default())));

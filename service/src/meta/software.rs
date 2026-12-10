@@ -1,16 +1,16 @@
-//! Logiciels : Wikidata (sans clé) pour le logo, l'éditeur et l'année, et
-//! le résumé de Wikipédia (en français, sinon en anglais) ; Chocolatey et
-//! Flathub pour ce que Wikidata n'a pas (logiciels commerciaux surtout).
+//! Software: Wikidata (no key) for the logo, publisher and year, and
+//! the Wikipedia summary (in French, otherwise in English); Chocolatey and
+//! Flathub for what Wikidata does not have (mostly commercial software).
 //!
-//! Le nom du torrent est d'abord nettoyé de sa version, de l'architecture
-//! et des mentions comme « Portable » ou « Multilingual » : « VLC media
-//! player 3.0.20 Win64 » devient « VLC media player ».
+//! The torrent name is first cleaned of its version, architecture
+//! and mentions such as "Portable" or "Multilingual": "VLC media
+//! player 3.0.20 Win64" becomes "VLC media player".
 
 use super::chain::Chain;
 use super::wikidata::{self, Kind};
 use super::{stores, Client, Info};
 
-/// Mots qui terminent le nom d'un logiciel dans un nom de torrent.
+/// Words that end a software name in a torrent name.
 const NOISE: &[&str] = &[
     "x64",
     "x86",
@@ -88,17 +88,17 @@ const NOISE: &[&str] = &[
     "dll",
 ];
 
-/// Noms dont le numéro qui suit fait partie du nom.
+/// Names whose following number is part of the name.
 const NUMBERED: &[&str] = &["windows", "office", "msoffice"];
 
-/// Noms abrégés dans les torrents.
+/// Abbreviated names in torrents.
 const ALIASES: &[(&str, &str)] = &[
     ("msoffice", "Microsoft Office"),
     ("ms office", "Microsoft Office"),
     ("kms tools", "KMSAuto"),
 ];
 
-/// Éditions, retirées pour comparer les noms (« Nitro PDF Pro » → « Nitro PDF »).
+/// Editions, removed to compare names ("Nitro PDF Pro" → "Nitro PDF").
 const EDITIONS: &[&str] = &[
     "pro",
     "plus",
@@ -114,7 +114,7 @@ const EDITIONS: &[&str] = &[
     "business",
 ];
 
-/// Mots qui, dans la description Wikidata, disent qu'il s'agit d'un logiciel.
+/// Words that, in the Wikidata description, say it is software.
 const SOFTWARE: &[&str] = &[
     "logiciel",
     "software",
@@ -152,23 +152,23 @@ const SOFTWARE: &[&str] = &[
 
 const KIND: Kind = Kind {
     source: "wikidata",
-    // Logiciel, logiciel libre, application, système d'exploitation,
-    // logiciel propriétaire, logiciel libre et open source, appli mobile,
-    // navigateur web.
+    // Software, free software, application, operating system,
+    // proprietary software, free and open source software, mobile app,
+    // web browser.
     classes: &[
         "Q7397", "Q341", "Q166142", "Q9135", "Q218616", "Q506883", "Q620615", "Q6368",
     ],
-    // Jeu vidéo.
+    // Video game.
     reject: &["Q7889"],
-    // Numéro de version d'un logiciel.
+    // Software version number.
     props: &["P348"],
     words: SOFTWARE,
     creator: ("P178", "editeur"),
     min_similarity: 0.75,
 };
 
-/// Sources dans l'ordre : Wikidata (résumé en français, logo libre),
-/// Chocolatey (icônes des logiciels Windows), puis Flathub (Linux).
+/// Sources in order: Wikidata (summary in French, free logo),
+/// Chocolatey (Windows software icons), then Flathub (Linux).
 pub async fn lookup(client: &Client, raw: &str) -> anyhow::Result<Vec<Info>> {
     let name = clean_name(raw);
     if name.chars().filter(|c| c.is_alphanumeric()).count() < 2 {
@@ -186,9 +186,9 @@ pub async fn lookup(client: &Client, raw: &str) -> anyhow::Result<Vec<Info>> {
     chain.finish()
 }
 
-/// Wikidata seul, pour trier la catégorie « Autre » : les catalogues de
-/// paquets, aux noms courts, prendraient trop de noms quelconques pour des
-/// logiciels.
+/// Wikidata alone, to sort the "Other" category: package
+/// catalogues, with short names, would take too many ordinary names for
+/// software.
 pub async fn wikidata_only(client: &Client, raw: &str) -> anyhow::Result<Option<Info>> {
     let name = clean_name(raw);
     if name.chars().filter(|c| c.is_alphanumeric()).count() < 2 {
@@ -197,8 +197,8 @@ pub async fn wikidata_only(client: &Client, raw: &str) -> anyhow::Result<Option<
     wikidata::find(client, &candidates(&name), &KIND).await
 }
 
-/// Le nom ne porte aucune marque de logiciel (version, architecture,
-/// « Crack »…) : il peut aussi bien être celui d'un jeu.
+/// The name carries no software mark (version, architecture,
+/// "Crack"...): it may as well be that of a game.
 pub fn plain(raw: &str) -> bool {
     let raw = raw.replace("&amp;", "&");
     let raw = match raw.trim_start().strip_prefix('[') {
@@ -211,10 +211,10 @@ pub fn plain(raw: &str) -> bool {
         .all(|w| !NOISE.contains(&w) && !w.chars().next().is_some_and(|c| c.is_ascii_digit()))
 }
 
-/// Nom du logiciel : tout ce qui précède le premier numéro de version ou
-/// la première mention technique.
+/// Software name: everything before the first version number or
+/// the first technical mention.
 pub fn clean_name(raw: &str) -> String {
-    // Site en tête : « [ Torrent911.sk ] Adobe… ».
+    // Site at the start: "[ Torrent911.sk ] Adobe...".
     let raw = raw.replace("&amp;", "&");
     let raw = match raw.trim_start().strip_prefix('[') {
         Some(rest) => rest.split_once(']').map_or(rest, |(_, after)| after),
@@ -237,8 +237,8 @@ pub fn clean_name(raw: &str) -> String {
         let is_version = !version.is_empty()
             && version.chars().next().is_some_and(|c| c.is_ascii_digit())
             && !kept.is_empty();
-        // Une mention technique en tête (« Windows XP ») fait partie du nom.
-        // « Windows 10 », « Office 2021 » : le numéro fait partie du nom.
+        // A technical mention at the start ("Windows XP") is part of the name.
+        // "Windows 10", "Office 2021": the number is part of the name.
         let numbered = kept.len() == 1
             && NUMBERED.contains(&kept[0].to_lowercase().as_str())
             && word.len() <= 4;
@@ -254,9 +254,9 @@ pub fn clean_name(raw: &str) -> String {
     kept.join(" ")
 }
 
-/// Le nom tel quel, puis sans ses mots d'édition, puis sans l'éditeur en
-/// tête (« IObit Advanced SystemCare » → « Advanced SystemCare ») et sans
-/// sigle en double (« IDM Internet Download Manager »).
+/// The name as is, then without its edition words, then without the publisher at the
+/// start ("IObit Advanced SystemCare" → "Advanced SystemCare") and without
+/// duplicate acronym ("IDM Internet Download Manager").
 fn candidates(name: &str) -> Vec<String> {
     let words: Vec<&str> = name.split_whitespace().collect();
     let bare: Vec<&str> = words
@@ -271,7 +271,7 @@ fn candidates(name: &str) -> Vec<String> {
             out.insert(0, format!("{long}{rest}"));
         }
     }
-    // Sigle tout en majuscules à côté du nom complet qu'il abrège.
+    // All-caps acronym next to the full name it abbreviates.
     let no_acronym: Vec<&str> = bare
         .iter()
         .copied()
@@ -298,14 +298,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nom_sans_marque_de_logiciel() {
+    fn name_without_software_mark() {
         assert!(plain("[ Torrent911.cc ] Blasphemous"));
         assert!(!plain("Topaz Video AI v7.0.0 x64"));
         assert!(!plain("Revo Uninstaller Pro 4.1.5"));
     }
 
     #[test]
-    fn nettoie_le_nom() {
+    fn cleans_the_name() {
         assert_eq!(
             clean_name("VLC media player 3.0.20 Win64"),
             "VLC media player"

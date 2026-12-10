@@ -1,9 +1,9 @@
-//! Profils locaux : inscription et connexion sans serveur.
+//! Local profiles: sign-up and login without a server.
 //!
-//! « S'inscrire » crée une identité Ed25519 et l'enregistre, chiffrée par le
-//! mot de passe, dans un fichier du dossier des profils. « Se connecter »
-//! déchiffre ce fichier. Rien n'est envoyé nulle part, hormis la réservation
-//! du pseudo confiée au `PseudoRegistry`.
+//! "Sign up" creates an Ed25519 identity and stores it, encrypted by the
+//! password, in a file in the profiles folder. "Log in"
+//! decrypts that file. Nothing is sent anywhere, except the reservation
+//! of the username entrusted to the `PseudoRegistry`.
 
 use std::fs;
 use std::path::PathBuf;
@@ -44,7 +44,7 @@ pub enum ProfileError {
     Corrupted,
 }
 
-/// Ce qu'on peut afficher d'un profil sans le déverrouiller.
+/// What can be displayed of a profile without unlocking it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProfileSummary {
     pub pseudo: String,
@@ -71,7 +71,7 @@ impl ProfileFile {
     }
 }
 
-/// Profil déverrouillé, gardé en mémoire le temps de la session.
+/// Unlocked profile, kept in memory for the duration of the session.
 pub struct Session {
     pub pseudo: String,
     pub identity: Identity,
@@ -90,7 +90,7 @@ impl ProfileStore {
         }
     }
 
-    /// Réglage du coût d'Argon2id (réduit dans les tests).
+    /// Argon2id cost setting (reduced in tests).
     pub fn with_kdf(mut self, kdf: KdfParams) -> Self {
         self.kdf = kdf;
         self
@@ -106,7 +106,7 @@ impl ProfileStore {
         Ok(out)
     }
 
-    /// Vérifie qu'un pseudo est valide et libre, sans rien créer.
+    /// Checks that a username is valid and free, without creating anything.
     pub fn check_pseudo(
         &self,
         pseudo: &str,
@@ -115,7 +115,7 @@ impl ProfileStore {
         self.check_pseudo_for(pseudo, None, registry)
     }
 
-    /// Comme `check_pseudo`, en ignorant le profil `owner` (changement de pseudo).
+    /// Like `check_pseudo`, ignoring profile `owner` (username change).
     pub(crate) fn check_pseudo_for(
         &self,
         pseudo: &str,

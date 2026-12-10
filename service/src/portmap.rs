@@ -1,6 +1,6 @@
-//! Ouverture automatique des ports par la box (UPnP), si l'utilisateur l'a
-//! choisie dans Réglages > Réseau. Les ouvertures durent une heure et sont
-//! renouvelées toutes les 20 minutes ; couper l'option les retire.
+//! Automatic port opening by the router (UPnP), if the user
+//! chose it in Settings > Network. Openings last an hour and are
+//! renewed every 20 minutes; turning the option off removes them.
 
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::{Arc, RwLock};
@@ -18,23 +18,24 @@ const RENEW_EVERY: Duration = Duration::from_secs(20 * 60);
 const LEASE_SECS: u32 = 3_600;
 const DESCRIPTION: &str = "Veldra Mesh";
 
-/// Les ports à ouvrir : protocole, numéro.
+/// The ports to open: protocol, number.
 fn ports(n: &NetworkSettings) -> [(PortMappingProtocol, u16); 3] {
     [
         (PortMappingProtocol::TCP, n.torrent_port),
-        (PortMappingProtocol::TCP, n.fiche_port),
+        (PortMappingProtocol::TCP, n.listing_port),
         (PortMappingProtocol::UDP, n.dht_port),
     ]
 }
 
-/// Ports d'Iroh (voir `quic`) : le point QUIC et la découverte d'adresse
-/// du relais. Ouverts si la box veut bien, sans faire échouer le reste.
+/// Iroh ports (see `quic`): the QUIC endpoint and the relay's address
+/// discovery. Opened if the router agrees, without making the rest fail.
 fn extra_ports(n: &NetworkSettings) -> [(PortMappingProtocol, u16); 2] {
     [
-        (PortMappingProtocol::UDP, n.fiche_port),
+        (PortMappingProtocol::UDP, n.listing_port),
         (
             PortMappingProtocol::UDP,
-            n.fiche_port.saturating_add(crate::quic::relay::QAD_OFFSET),
+            n.listing_port
+                .saturating_add(crate::quic::relay::QAD_OFFSET),
         ),
     ]
 }
@@ -46,7 +47,7 @@ pub fn start(settings: Arc<RwLock<Settings>>, status: SharedStatus) {
 }
 
 fn run(settings: Arc<RwLock<Settings>>, status: SharedStatus) {
-    // Ports réellement utilisés : ceux lus au démarrage du service.
+    // Ports actually used: those read at service startup.
     let network = settings
         .read()
         .map(|s| s.network.clone())
@@ -65,8 +66,8 @@ fn run(settings: Arc<RwLock<Settings>>, status: SharedStatus) {
             last = Instant::now() - RENEW_EVERY;
         } else if mapped.is_none() || last.elapsed() >= RENEW_EVERY {
             if mapped.is_none() && direct() {
-                // Adresse publique sur la carte réseau (VPS, serveur) : aucune
-                // box à qui demander, les ports sont déjà joignables.
+                // Public address on the network card (VPS, server): no
+                // router to ask, the ports are already reachable.
                 set(&status, "direct");
                 last = Instant::now();
                 thread::sleep(CHECK_EVERY);
@@ -120,10 +121,10 @@ fn open(network: &NetworkSettings) -> Result<Gateway, String> {
     Ok(gw)
 }
 
-/// Cherche la box : d'abord la recherche UPnP habituelle (multicast), puis
-/// une demande adressée directement à la box. La réponse au multicast vient
-/// d'une autre adresse que celle interrogée : un pare-feu local (ufw) la
-/// prend pour une connexion entrante et la bloque, pas la réponse directe.
+/// Looks for the router: first the usual UPnP search (multicast), then
+/// a request addressed directly to the router. The multicast response comes
+/// from another address than the one queried: a local firewall (ufw)
+/// takes it for an incoming connection and blocks it, unlike the direct response.
 fn find_gateway() -> Result<Gateway, String> {
     let search = |target: SocketAddr| {
         igd_next::search_gateway(SearchOptions {
@@ -149,7 +150,7 @@ fn find_gateway() -> Result<Gateway, String> {
     }
 }
 
-/// Vrai si la machine porte elle-même une adresse publique (pas de NAT).
+/// True if the machine itself carries a public address (no NAT).
 fn direct() -> bool {
     let probe = default_gateway()
         .map(IpAddr::V4)
@@ -157,7 +158,7 @@ fn direct() -> bool {
     local_ip(SocketAddr::new(probe, 1900)).is_some_and(veldra_core::network::is_public_ip)
 }
 
-/// Adresse de ce PC vue depuis la box (aucun paquet n'est envoyé).
+/// Address of this PC as seen from the router (no packet is sent).
 fn local_ip(gateway: SocketAddr) -> Option<IpAddr> {
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect(gateway).ok()?;

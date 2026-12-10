@@ -1,11 +1,11 @@
-//! Détails techniques d'un partage pour sa fiche : qualité vidéo, audio,
-//! langues, source…
+//! Technical details of a share for its listing: video quality, audio,
+//! languages, source…
 //!
-//! Deux sources, la première qui sait l'emporte :
-//! 1. `ffprobe` (FFmpeg), s'il est installé : il ne lit que l'en-tête du
-//!    fichier vidéo principal, donc c'est rapide même sur un disque réseau ;
-//! 2. le nom de la release (nom du .torrent ou du dossier) :
-//!    « Film.2002.MULTi.1080p.BluRay.x265 » → Multi, 1080p, Blu-ray, H.265.
+//! Two sources, the first that knows wins:
+//! 1. `ffprobe` (FFmpeg), if installed: it only reads the header of the
+//!    main video file, so it is fast even on a network disk;
+//! 2. the release name (name of the .torrent or the folder):
+//!    "Film.2002.MULTi.1080p.BluRay.x265" → Multi, 1080p, Blu-ray, H.265.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -18,8 +18,8 @@ const FFPROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub type Details = BTreeMap<String, String>;
 
-/// Détails d'un dossier (ou fichier) partagé. `release` : nom de release
-/// connu (nom du .torrent), sinon le nom du dossier sert.
+/// Details of a shared folder (or file). `release`: known release
+/// name (name of the .torrent), otherwise the folder name is used.
 pub async fn describe(path: &Path, release: Option<&str>) -> Details {
     let owned = path.to_owned();
     let (files, main) = tokio::task::spawn_blocking(move || scan(&owned))
@@ -52,7 +52,7 @@ pub async fn describe(path: &Path, release: Option<&str>) -> Details {
     details
 }
 
-/// Nombre de fichiers et plus gros fichier vidéo.
+/// Number of files and largest video file.
 fn scan(path: &Path) -> (usize, Option<PathBuf>) {
     let mut count = 0;
     let mut main: Option<(u64, PathBuf)> = None;
@@ -181,7 +181,7 @@ fn from_probe(probe: &Value) -> Details {
 }
 
 fn resolution(w: u64, h: u64) -> String {
-    // On se fie à la largeur : un film en 2.39:1 fait 1920×800.
+    // We rely on the width: a 2.39:1 film is 1920×800.
     match w {
         3800.. => "2160p (4K)".into(),
         2500.. => "1440p".into(),
@@ -230,7 +230,7 @@ fn audio_format(a: &Value) -> String {
     format!("{codec}{channels}")
 }
 
-/// Langue d'une piste, en français, avec VFF/VFQ si le titre le précise.
+/// Language of a track, in French, with VFF/VFQ if the title says so.
 fn language(stream: &Value) -> Option<String> {
     let tags = &stream["tags"];
     let code = tags["language"].as_str().unwrap_or("").to_lowercase();
@@ -272,7 +272,7 @@ fn dedup(items: impl Iterator<Item = String>) -> Vec<String> {
     out
 }
 
-/// Ce que dit le nom de la release, par mots-clés usuels.
+/// What the release name says, by usual keywords.
 pub fn from_release(name: &str) -> Details {
     let words: Vec<String> = name
         .split(|c: char| !c.is_alphanumeric() && c != '+' && c != '-')
@@ -351,7 +351,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn lit_un_nom_de_release() {
+    fn reads_a_release_name() {
         let d = from_release("28.Days.Later.2002.MULTi.1080p.BluRay.x265");
         assert_eq!(d["resolution"], "1080p");
         assert_eq!(d["source"], "Blu-ray");

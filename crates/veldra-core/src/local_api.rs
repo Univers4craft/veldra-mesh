@@ -1,15 +1,15 @@
-//! API locale entre le client graphique et le service d'arrière-plan.
+//! Local API between the graphical client and the background service.
 //!
-//! Le service exige un jeton aléatoire, rangé dans un fichier lisible par le
-//! seul utilisateur. Un autre compte du PC, ou une page web, ne peut donc pas
-//! interroger le service. Il écoute sur toutes les cartes réseau
-//! (`listen_address`) pour que Prowlarr (dans Docker, sur un NAS) joigne
-//! l'API Torznab, mais toute demande qui ne vient pas de 127.0.0.1 est
-//! refusée, sauf la recherche Torznab (clé à part, réseau local seulement).
+//! The service requires a random token, stored in a file readable only by the
+//! user. Another account on the PC, or a web page, therefore cannot
+//! query the service. It listens on all network cards
+//! (`listen_address`) so that Prowlarr (in Docker, on a NAS) can reach
+//! the Torznab API, but any request not coming from 127.0.0.1 is
+//! refused, except the Torznab search (separate key, local network only).
 //!
-//! Avant d'envoyer le jeton, le client vérifie que c'est bien le service qui
-//! écoute (voir `CHALLENGE_PATH`) : un autre programme qui aurait pris le
-//! port pendant que le service était arrêté ne reçoit donc jamais le jeton.
+//! Before sending the token, the client checks that it really is the service
+//! listening (see `CHALLENGE_PATH`): another program that took the
+//! port while the service was stopped therefore never receives the token.
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddrV4, TcpStream};
@@ -22,78 +22,78 @@ use sha2::Sha256;
 
 use crate::{fsutil, paths};
 
-/// Port fixe : il garantit aussi qu'un seul service tourne à la fois.
+/// Fixed port: it also guarantees that only one service runs at a time.
 pub const PORT: u16 = 47_811;
 pub const STATUS_PATH: &str = "/v1/status";
-/// Défi que le service relève sans jeton : `?n=<32 hexadécimaux>`, réponse
-/// `{"preuve": …}` (voir `challenge_answer`).
+/// Challenge that the service answers without a token: `?n=<32 hexadecimals>`, answer
+/// `{"preuve": …}` (see `challenge_answer`).
 pub const CHALLENGE_PATH: &str = "/v1/defi";
-/// Réponse de l'API pendant le démarrage du service (avant qu'il soit prêt).
+/// Answer of the API while the service is starting (before it is ready).
 pub const STARTING: &str = "Le service démarre…";
 
-/// Adresse où le client joint le service (toujours sur ce PC).
+/// Address where the client reaches the service (always on this PC).
 pub fn address() -> SocketAddrV4 {
     SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT)
 }
 
-/// Adresse d'écoute du service : toutes les cartes, pour l'API Torznab
-/// depuis le réseau local. Le reste de l'API ne répond qu'à 127.0.0.1.
+/// Listening address of the service: all cards, for the Torznab API
+/// from the local network. The rest of the API only answers to 127.0.0.1.
 pub fn listen_address() -> SocketAddrV4 {
     SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PORT)
 }
 
-/// État du réseau tel que l'affiche le panneau « Réseau et activité ».
+/// Network state as displayed by the "Network and activity" panel.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct NetStatus {
-    /// « connexion », « connecte » ou « hors_ligne ».
+    /// "connexion", "connecte" or "hors_ligne".
     pub state: String,
-    /// Nœuds DHT connus dans la table de routage.
+    /// DHT nodes known in the routing table.
     pub dht_nodes: u32,
-    /// Estimation de la taille du réseau DHT mondial.
+    /// Estimate of the size of the worldwide DHT network.
     pub dht_size: u64,
-    /// Adresses annoncées au point de rendez-vous du jour (DHT). Certaines
-    /// sont d'anciennes annonces ou des PC injoignables : ce n'est pas le
-    /// nombre de personnes en ligne (voir `online`).
+    /// Addresses announced at the day's rendezvous point (DHT). Some
+    /// are old announcements or unreachable PCs: this is not the
+    /// number of people online (see `online`).
     pub peers: u32,
-    /// Utilisateurs d'autres PC en ligne en ce moment (présence récente),
-    /// comme sur la page « Maillage ». Rempli par l'API locale.
+    /// Users of other PCs online right now (recent presence),
+    /// as on the "Mesh" page. Filled in by the local API.
     #[serde(default)]
     pub online: u32,
-    /// Vrai si les autres nœuds ne peuvent pas nous joindre (box, pare-feu).
+    /// True if other nodes cannot reach us (router, firewall).
     pub firewalled: bool,
     pub download_bps: u64,
     pub upload_bps: u64,
     pub uptime_secs: u64,
     pub version: String,
-    /// Numéro de compilation du service (voir `release::current_build`).
+    /// Build number of the service (see `release::current_build`).
     #[serde(default)]
     pub build: u64,
-    /// Ouverture des ports par la box : « desactive », « recherche »,
-    /// « ouvert » ou « echec ».
+    /// Port opening by the router: "desactive", "recherche",
+    /// "ouvert" or "echec".
     #[serde(default)]
     pub upnp: String,
-    /// Raison d'un échec de l'ouverture automatique, à afficher tel quel.
+    /// Reason for a failure of automatic opening, to display as is.
     #[serde(default)]
     pub upnp_detail: String,
-    /// Nombre de vos partages qu'un autre utilisateur attend.
+    /// Number of your shares that another user is waiting for.
     #[serde(default)]
     pub wanted_shares: u32,
-    /// Pairs joints par Iroh en ce moment.
+    /// Peers reached through Iroh right now.
     #[serde(default)]
     pub iroh_peers: u32,
-    /// Dont ceux qui ne passent que par un relais (box fermée, CGNAT).
+    /// Of which those that only go through a relay (closed router, CGNAT).
     #[serde(default)]
     pub iroh_relayed: u32,
-    /// Ce PC sert de relais Iroh aux autres.
+    /// This PC serves as an Iroh relay for others.
     #[serde(default)]
     pub iroh_relay: bool,
-    /// Mémoire utilisée par le service, en octets (Linux ; 0 = inconnue).
+    /// Memory used by the service, in bytes (Linux; 0 = unknown).
     #[serde(default)]
     pub memory_bytes: u64,
 }
 
-/// Réponse au défi `nonce` : seul qui connaît le jeton peut la calculer, et
-/// elle ne révèle rien du jeton.
+/// Answer to challenge `nonce`: only someone who knows the token can compute it, and
+/// it reveals nothing about the token.
 pub fn challenge_answer(token: &str, nonce: &str) -> String {
     let mut out = [0u8; 32];
     Hkdf::<Sha256>::new(Some(b"veldra-mesh api locale v1"), token.as_bytes())
@@ -102,17 +102,18 @@ pub fn challenge_answer(token: &str, nonce: &str) -> String {
     hex::encode(out)
 }
 
-/// Défi valide : 32 caractères hexadécimaux.
+/// Valid challenge: 32 hexadecimal characters.
 pub fn is_nonce(nonce: &str) -> bool {
     nonce.len() == 32 && nonce.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct ChallengeReply {
-    pub preuve: String,
+    #[serde(rename = "preuve")]
+    pub proof: String,
 }
 
-/// Lit le jeton, ou le crée au premier lancement du service.
+/// Reads the token, or creates it at the first launch of the service.
 pub fn load_or_create_token() -> std::io::Result<String> {
     if let Ok(token) = read_token() {
         return Ok(token);
@@ -131,14 +132,14 @@ pub fn read_token() -> std::io::Result<String> {
 
 #[derive(Debug)]
 pub enum ClientError {
-    /// Le service ne répond pas : arrêté ou pas encore installé.
+    /// The service does not answer: stopped or not yet installed.
     Unreachable,
-    /// Le service est joignable mais n'a pas répondu à temps : il travaille
-    /// (gros import). Ce n'est pas un arrêt : ne jamais le relancer pour ça.
+    /// The service is reachable but did not answer in time: it is working
+    /// (big import). This is not a stop: never restart it for that.
     Busy,
-    /// Réponse inattendue.
+    /// Unexpected answer.
     Protocol,
-    /// Le service a refusé la demande, avec un message pour l'utilisateur.
+    /// The service refused the request, with a message for the user.
     Refused(String),
 }
 
@@ -154,25 +155,25 @@ impl std::fmt::Display for ClientError {
     }
 }
 
-/// Service joignable mais trop occupé pour répondre à temps.
+/// Service reachable but too busy to answer in time.
 pub const BUSY: &str = "Le service est très occupé (import en cours)…";
 
-/// Demande l'état du réseau au service.
+/// Asks the service for the network state.
 pub fn fetch_status() -> Result<NetStatus, ClientError> {
     let body = request("GET", STATUS_PATH, None)?;
     serde_json::from_slice(&body).map_err(|_| ClientError::Protocol)
 }
 
-/// Délai de réponse habituel du service.
+/// Usual response delay of the service.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Appel générique : renvoie le corps JSON de la réponse.
+/// Generic call: returns the JSON body of the response.
 pub fn request(method: &str, path: &str, body: Option<&[u8]>) -> Result<Vec<u8>, ClientError> {
     request_with_timeout(method, path, body, DEFAULT_TIMEOUT).map(|(_, payload)| payload)
 }
 
-/// Comme `request`, avec un autre délai, et le type (`Content-Type`) de la
-/// réponse en plus de son corps : pour les fichiers de la Boutique.
+/// Like `request`, with another delay, and the type (`Content-Type`) of the
+/// response in addition to its body: for Shop files.
 pub fn request_with_timeout(
     method: &str,
     path: &str,
@@ -191,8 +192,8 @@ pub fn request_with_timeout(
     Ok((header(&head, "content-type"), payload))
 }
 
-/// Morceau d'un fichier téléchargé (lecture pendant le téléchargement) :
-/// type, plage servie (`Content-Range`) et octets.
+/// Chunk of a downloaded file (read during the download):
+/// type, served range (`Content-Range`) and bytes.
 pub fn request_range(
     path: &str,
     timeout: Duration,
@@ -207,7 +208,7 @@ pub fn request_range(
     ))
 }
 
-/// Valeur d'un en-tête de la réponse (vide s'il manque).
+/// Value of a response header (empty if missing).
 fn header(head: &str, name: &str) -> String {
     head.lines()
         .filter_map(|l| l.split_once(':'))
@@ -216,12 +217,12 @@ fn header(head: &str, name: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Délai de réponse au défi : le service y répond sans attendre ses autres
-/// demandes.
+/// Challenge response delay: the service answers it without waiting for its other
+/// requests.
 const CHALLENGE_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// Vérifie que le programme qui écoute sur le port connaît le jeton, sans
-/// le lui donner. Sinon le jeton n'est pas envoyé.
+/// Checks that the program listening on the port knows the token, without
+/// giving it the token. Otherwise the token is not sent.
 fn check_server(token: &str) -> Result<(), ClientError> {
     let mut nonce = [0u8; 16];
     OsRng.fill_bytes(&mut nonce);
@@ -234,7 +235,7 @@ fn check_server(token: &str) -> Result<(), ClientError> {
     })?;
     let reply: ChallengeReply =
         serde_json::from_slice(&payload).map_err(|_| ClientError::Protocol)?;
-    if constant_time_eq(&reply.preuve, &challenge_answer(token, &nonce)) {
+    if constant_time_eq(&reply.proof, &challenge_answer(token, &nonce)) {
         Ok(())
     } else {
         Err(ClientError::Protocol)
@@ -249,8 +250,8 @@ pub fn constant_time_eq(a: &str, b: &str) -> bool {
             == 0
 }
 
-/// Requête HTTP/1.0 minimale : le service est local, inutile d'embarquer un
-/// client HTTP complet. Sans `token`, la requête part sans jeton (défi).
+/// Minimal HTTP/1.0 request: the service is local, no need to bring in a
+/// full HTTP client. Without `token`, the request goes without a token (challenge).
 fn send(
     method: &str,
     path: &str,
@@ -258,7 +259,7 @@ fn send(
     body: &[u8],
     timeout: Duration,
 ) -> Result<(String, Vec<u8>), ClientError> {
-    // Renvoie les en-têtes bruts et le corps.
+    // Returns the raw headers and the body.
     let mut stream = TcpStream::connect_timeout(&address().into(), Duration::from_millis(800))
         .map_err(|_| ClientError::Unreachable)?;
     stream.set_read_timeout(Some(timeout)).ok();
@@ -303,7 +304,7 @@ fn send(
     }
 }
 
-/// Corps d'une réponse d'erreur du service.
+/// Body of an error response from the service.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct ApiError {
     pub error: String,
@@ -314,7 +315,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_reponse_au_defi_depend_du_jeton_et_du_defi() {
+    fn challenge_response_depends_on_token_and_challenge() {
         let nonce = "0123456789abcdef0123456789abcdef";
         let answer = challenge_answer("jeton", nonce);
         assert_eq!(answer, challenge_answer("jeton", nonce));

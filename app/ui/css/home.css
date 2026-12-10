@@ -1,4 +1,4 @@
-/* Contenu des applications du bureau (fenêtres de l'accueil). */
+/* Content of the desktop apps (Home windows). */
 .widget__body { display: grid; gap: var(--space-3); min-width: 0; }
 .widget__hint { color: var(--color-text-muted); font-size: 0.88rem; }
 .widget__meta { color: var(--color-text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
@@ -31,7 +31,7 @@
     content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--color-success);
     animation: widget-pulse 2s var(--easing) infinite;
 }
-@keyframes widget-pulse { from { transform: scale(1); opacity: 0.6; } to { transform: scale(3); opacity: 0; } }
+@keyframes widget-pulse  from { transform: scale(1); opacity: 0.6; } to { transform: scale(3); opacity: 0; } 
 
 .widget-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 96px; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-1); scroll-snap-type: x mandatory; }
 .widget-poster { padding: 0; border: 0; background: none; cursor: pointer; scroll-snap-align: start; border-radius: var(--radius-md); transition: transform var(--duration-base) var(--easing); }

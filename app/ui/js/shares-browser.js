@@ -1,7 +1,7 @@
 /**
- * Mes partages : recherche, filtres (catégorie, état), tris et affichage
- * en liste, en affiches ou en vitrine façon catalogue. Les affiches viennent
- * des infos trouvées pour chaque partage (TMDB…), déjà dans l'état du service.
+ * My shares: search, filters (category, state), sorts and display
+ * as list, posters or catalogue-style showcase. The posters come
+ * from the info found for each share (TMDB…), already in the service state.
  */
 import { CATEGORIES, poster, setImage } from './catalogue-cards.js';
 import { renderShowcase } from './catalogue-showcase.js';
@@ -14,8 +14,8 @@ const SORTS = ['recent', 'name', 'size', 'year', 'status'];
 const PREFS_KEY = 'veldra.shares.view';
 
 /**
- * Relie la barre d'outils. `onChange` est appelé quand l'utilisateur change
- * un filtre, un tri ou l'affichage.
+ * Wires up the toolbar. `onChange` is called when the user changes
+ * a filter, a sort or the display.
  */
 export function sharesBrowser(view, { onChange, open }) {
     const tools = view.querySelector('[data-shares-tools]');
@@ -60,7 +60,7 @@ export function sharesBrowser(view, { onChange, open }) {
         changed();
     });
 
-    /** Seules les catégories présentes sont proposées. */
+    /** Only the categories present are offered. */
     function fillCategories(items) {
         const present = CATEGORIES.filter((c) => items.some((i) => i.category === c));
         if (state.category && !present.includes(state.category)) state.category = '';
@@ -87,8 +87,8 @@ export function sharesBrowser(view, { onChange, open }) {
     }
 
     /**
-     * Affiche `items` (voir `shareItem`) ; `row(item)` rend une ligne de la
-     * liste. Les affiches ne sont refaites que si quelque chose a changé.
+     * Displays `items` (see `shareItem`); `row(item)` renders a row of the
+     * list. The posters are only redone if something changed.
      */
     function render(items, row) {
         tools.hidden = items.length === 0;
@@ -113,21 +113,21 @@ export function sharesBrowser(view, { onChange, open }) {
             return;
         }
         const hexes = new Map(shown.map((i) => [i.id, i.hex]));
-        const images = { observe: (node) => { const hex = hexes.get(node.dataset.ficheId); if (hex) setImage(node, hex); } };
+        const images = { observe: (node) => { const hex = hexes.get(node.dataset.listingId); if (hex) setImage(node, hex); } };
         renderShowcase(showcase, shown, { byGenre: false, makeCard, open, images });
     }
 
     return { render };
 }
 
-/** Un partage tel que l'affichent la liste et la vitrine. */
+/** A share as the list and the showcase display it. */
 export function shareItem(share, state, order) {
     const name = share.title || share.path.split(/[\\/]/).filter(Boolean).pop() || share.path;
     const status = state?.status ?? 'preparation';
     const total = state?.total_bytes || 0;
     const items = state?.items;
     let pct = status === 'preparation' && total > 0 ? Math.floor(((state.done_bytes || 0) / total) * 100) : null;
-    // Bibliothèque : avancement en nombre d'éléments prêts.
+    // Library: progress as a number of ready items.
     if (items) pct = status === 'preparation' && items.total > 0 ? Math.floor(((items.shared + items.errors) / items.total) * 100) : null;
     const info = state?.info ?? null;
     return {
@@ -161,7 +161,7 @@ function statusText(item) {
 function card(item, open) {
     const meta = [item.year, t(`category.${item.category}`), item.size ? formatBytes(item.size) : null].filter(Boolean).join(' · ');
     return el('button', {
-        class: 'poster-card share-card', type: 'button', dataset: { ficheId: item.id, status: item.status }, onclick: () => open(item),
+        class: 'poster-card share-card', type: 'button', dataset: { listingId: item.id, status: item.status }, onclick: () => open(item),
     },
     poster(item.category, item.title, item.hex),
     el('span', { class: 'poster-card__info' },

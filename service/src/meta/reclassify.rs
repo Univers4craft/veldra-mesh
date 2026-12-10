@@ -1,12 +1,12 @@
-//! Tri de la catégorie « Autre » : pour les fiches publiées par ce PC, le
-//! nom du torrent est relu, puis, s'il ne suffit pas, les sources d'infos
-//! sont interrogées (Wikidata pour un logiciel, IGDB pour un jeu, TMDB pour
-//! un film ou une série). Une fiche reconnue change de catégorie, et reçoit
-//! au passage l'image et le résumé trouvés.
+//! Sorting of the "Other" category: for the listings published by this PC, the
+//! torrent name is re-read, then, if that is not enough, the info sources
+//! are queried (Wikidata for software, IGDB for a game, TMDB for
+//! a movie or a series). A recognized listing changes category, and receives
+//! the image and summary found along the way.
 
 use std::sync::{Arc, Mutex};
 
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 use veldra_core::Identity;
 
 use super::{apply, games::Igdb, lock, software, Client, Info};
@@ -14,16 +14,16 @@ use crate::catalogue::{source_key, Catalogue};
 use crate::import::classify;
 use crate::import::text::now;
 
-/// Préfixe des essais de tri dans `enrich_tried`.
+/// Prefix of the sorting attempts in `enrich_tried`.
 pub const TRIED_PREFIX: &str = "classe:";
-/// Version 2 : noms de jeux mieux nettoyés, « REPACK » plus pris pour un jeu.
+/// Version 2: game names better cleaned, "REPACK" no longer taken for a game.
 const VERSION: u32 = 2;
-/// Jeux qui sont en fait des films ou des séries (« Deadpool REPACK 1080p »).
+/// Games that are actually movies or series ("Deadpool REPACK 1080p").
 const GAMES_PREFIX: &str = "classe-jeu:";
 const GAMES_VERSION: u32 = 1;
 const BATCH: u32 = 40;
 
-/// Range les fiches « Autre » de ce PC ; rend le nombre de fiches rangées.
+/// Sorts the "Other" listings of this PC; returns the number of listings sorted.
 pub async fn pass(
     catalogue: &Arc<Mutex<Catalogue>>,
     key: &Identity,
@@ -39,17 +39,17 @@ pub async fn pass(
             break;
         }
         let (total, mut failed) = (list.len(), 0);
-        for (fiche, origin) in list {
-            let Some(source) = source_key(&fiche) else {
+        for (listing, origin) in list {
+            let Some(source) = source_key(&listing) else {
                 continue;
             };
-            let raw = fiche
+            let raw = listing
                 .body
                 .details
                 .get("torrent")
-                .unwrap_or(&fiche.body.title)
+                .unwrap_or(&listing.body.title)
                 .clone();
-            // Source injoignable : on réessaiera au prochain passage.
+            // Source unreachable: we will retry on the next pass.
             let Ok(found) = sort(&raw, client, igdb, tmdb.as_ref()).await else {
                 failed += 1;
                 continue;
@@ -58,12 +58,12 @@ pub async fn pass(
                 .as_ref()
                 .and_then(|(_, i)| i.as_ref()?.image_url.clone())
             {
-                Some(url) if fiche.body.image_hex.is_none() => client.image(&url).await,
+                Some(url) if listing.body.image_hex.is_none() => client.image(&url).await,
                 _ => None,
             };
             let cat = lock(catalogue)?;
             if let Some((category, info)) = found {
-                let mut body = fiche.body.clone();
+                let mut body = listing.body.clone();
                 body.category = category;
                 if let Some(info) = &info {
                     apply(&mut body, info, image);
@@ -74,7 +74,7 @@ pub async fn pass(
             }
             cat.mark_tried(&format!("{TRIED_PREFIX}{source}"), now(), VERSION)?;
         }
-        // Rien n'a répondu : on ne reboucle pas sur les mêmes fiches.
+        // Nothing answered: we do not loop again on the same listings.
         if failed == total {
             break;
         }
@@ -82,8 +82,8 @@ pub async fn pass(
     Ok(moved)
 }
 
-/// Rend à « Film » ou « Série » les fiches « Jeu » de ce PC dont le nom est
-/// celui d'une vidéo ; TMDB les complète ensuite.
+/// Gives back to "Movie" or "Series" the "Game" listings of this PC whose name is
+/// that of a video; TMDB then completes them.
 fn videos_out_of_games(
     catalogue: &Arc<Mutex<Catalogue>>,
     key: &Identity,
@@ -96,19 +96,19 @@ fn videos_out_of_games(
         if list.is_empty() {
             return Ok(moved);
         }
-        for (fiche, origin) in list {
-            let Some(source) = source_key(&fiche) else {
+        for (listing, origin) in list {
+            let Some(source) = source_key(&listing) else {
                 continue;
             };
-            let raw = fiche
+            let raw = listing
                 .body
                 .details
                 .get("torrent")
-                .unwrap_or(&fiche.body.title);
-            if let Some(category @ (Category::Film | Category::Serie)) =
+                .unwrap_or(&listing.body.title);
+            if let Some(category @ (Category::Film | Category::Series)) =
                 classify::by_name(&uncamel(raw))
             {
-                let mut body = fiche.body.clone();
+                let mut body = listing.body.clone();
                 body.category = category;
                 if let Ok(signed) = body.sign(key) {
                     moved += usize::from(cat.insert(&signed, &origin).is_ok());
@@ -119,7 +119,7 @@ fn videos_out_of_games(
     }
 }
 
-/// La bonne catégorie d'un nom, et ce qu'une source en a dit.
+/// The right category of a name, and what a source said about it.
 async fn sort(
     raw: &str,
     client: &Client,
@@ -130,20 +130,20 @@ async fn sort(
     let raw = spaced.as_str();
     let named = classify::by_name(raw);
     if let Some(category) = named {
-        if !matches!(category, Category::Logiciel | Category::Jeu) {
+        if !matches!(category, Category::Software | Category::Game) {
             return Ok(Some((category, None)));
         }
     }
-    // Le nom désigne un logiciel ou un jeu, ou ne dit rien : les sources.
-    if named != Some(Category::Jeu) {
+    // The name designates software or a game, or says nothing: the sources.
+    if named != Some(Category::Game) {
         if let Some(info) = software::wikidata_only(client, raw).await? {
-            return Ok(Some((Category::Logiciel, Some(info))));
+            return Ok(Some((Category::Software, Some(info))));
         }
     }
-    if named != Some(Category::Logiciel) {
+    if named != Some(Category::Software) {
         if let Some(igdb) = igdb {
             if let Some(info) = igdb.lookup(client, raw).await? {
-                return Ok(Some((Category::Jeu, Some(info))));
+                return Ok(Some((Category::Game, Some(info))));
             }
         }
     }
@@ -153,18 +153,18 @@ async fn sort(
     if let Some(tmdb) = tmdb {
         if let Some(found) = tmdb.lookup(Category::Film, raw, None).await? {
             let category = if found.kind == "tv" {
-                Category::Serie
+                Category::Series
             } else {
                 Category::Film
             };
-            // TMDB complète ensuite la fiche par son propre passage.
+            // TMDB then completes the listing by its own pass.
             return Ok(Some((category, None)));
         }
     }
     Ok(None)
 }
 
-/// Noms collés d'Archive.org : « LeGorille1939 » → « Le Gorille 1939 ».
+/// Stuck names from Archive.org: "LeGorille1939" → "Le Gorille 1939".
 fn uncamel(raw: &str) -> String {
     if raw.contains([' ', '.', '_', '-']) {
         return raw.to_owned();
@@ -191,7 +191,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn noms_colles() {
+    fn glued_names() {
         assert_eq!(uncamel("LeGorille1939"), "Le Gorille 1939");
         assert_eq!(
             uncamel("DombeyAndSonEpisode10"),
@@ -201,14 +201,14 @@ mod tests {
     }
 
     #[test]
-    fn noms_de_jeux_et_logiciels() {
+    fn game_and_software_names() {
         assert_eq!(
             classify::by_name("[ Torrent911.io ] Days.Gone.v1.07.FRENCH-Mephisto"),
-            Some(Category::Jeu)
+            Some(Category::Game)
         );
         assert_eq!(
             classify::by_name("msoffice-2021x-64-pre-activated"),
-            Some(Category::Logiciel)
+            Some(Category::Software)
         );
     }
 }

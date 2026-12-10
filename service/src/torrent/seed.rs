@@ -1,4 +1,4 @@
-//! Torrents de Mes partages : création, protection et lecture seule.
+//! My shares torrents: creation, protection and read-only access.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -10,8 +10,8 @@ use librqbit::{AddTorrent, AddTorrentOptions, Magnet};
 use super::{parse_hash, Engine, Seeded};
 
 impl Engine {
-    /// Crée le torrent d'un dossier (ou d'un fichier) et le partage. Le
-    /// calcul des empreintes lit tout le contenu : à lancer hors du fil de l'API.
+    /// Creates the torrent of a folder (or a file) and shares it. The
+    /// fingerprint computation reads all the content: to be run off the API thread.
     pub async fn seed(
         &self,
         path: &Path,
@@ -53,7 +53,7 @@ impl Engine {
         })
     }
 
-    /// Marque un torrent comme partage (voir `shared`).
+    /// Marks a torrent as a share (see `shared`).
     pub fn protect(&self, hash: &str) {
         self.shared
             .lock()
@@ -72,9 +72,9 @@ impl Engine {
         parse_hash(hash).is_ok_and(|h| self.session.get(TorrentIdOrHash::Hash(h)).is_some())
     }
 
-    /// Arrête de partager un torrent sans toucher aux fichiers.
-    /// Le moteur lira les fichiers de ce torrent dans `folder`, sans jamais
-    /// y écrire.
+    /// Stops sharing a torrent without touching the files.
+    /// The engine will read the files of this torrent in `folder`, without ever
+    /// writing to it.
     pub fn read_only(&self, id: Id20, folder: std::path::PathBuf) {
         self.folders
             .write()

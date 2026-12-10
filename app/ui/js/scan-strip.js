@@ -1,10 +1,10 @@
 /**
- * Bandeau du catalogue : chaque source d'infos (import, TMDB, TVmaze,
- * MusicBrainz, Open Library, IGDB) en direct, avec ce qu'elle a examiné et
- * complété. Seules les sources au travail sont montrées ; quand tout est
- * fini, le bandeau disparaît. Un clic ouvre le détail dans Réglages › Scan.
- * La croix le masque pour la durée choisie (1 h, 3 h…), gardée sur ce PC :
- * il ne revient pas avant.
+ * Catalogue banner: each info source (import, TMDB, TVmaze,
+ * MusicBrainz, Open Library, IGDB) live, with what it examined and
+ * completed. Only the sources at work are shown; when everything is
+ * done, the banner disappears. A click opens the detail in Settings › Scan.
+ * The cross hides it for the chosen duration (1 h, 3 h…), kept on this PC:
+ * it does not come back before.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
@@ -58,13 +58,13 @@ export function initScanStrip() {
         try {
             render(await api.scanStatus());
         } catch {
-            /* service indisponible : nouvel essai au prochain tour */
+            /* service unavailable: retry on the next tick */
         }
     }
 
     function render(data) {
         const at = data.sync?.next ?? 0;
-        // Un relevé vient de se terminer : la liste se recharge seule.
+        // A check just finished: the list reloads on its own.
         if (next.at && at > next.at && next.peers) document.dispatchEvent(new CustomEvent('catalogue:synced'));
         next = { at, peers: data.sync?.peers ?? 0 };
         const byId = Object.fromEntries((data.scanners ?? []).map((s) => [s.id, s]));
@@ -77,7 +77,7 @@ export function initScanStrip() {
                 return pill(def.id, 'running', t(`scan.src.${def.id}`), `${t('scan.state.running')} · ${figures}`, s.current);
             }),
         ].filter(Boolean);
-        // Masqué par la croix : rien ne s'affiche avant la fin du délai choisi.
+        // Hidden by the cross: nothing is displayed before the chosen delay ends.
         wrap.hidden = pills.length === 0 || snoozed();
         if (wrap.hidden) {
             showMenu(false);

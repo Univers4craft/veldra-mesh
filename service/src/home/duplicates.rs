@@ -1,7 +1,7 @@
-//! Doublons (appli de l'accueil) : ce que l'utilisateur a plusieurs fois,
-//! entre ses téléchargements et ses partages. Deux éléments sont la même
-//! chose s'ils ont la même œuvre TMDB (et le même épisode pour une série),
-//! ou à défaut le même titre, la même année et le même épisode.
+//! Duplicates (home app): what the user has several times,
+//! between their downloads and their shares. Two items are the same
+//! thing if they have the same TMDB work (and the same episode for a series),
+//! or failing that the same title, the same year and the same episode.
 
 use std::collections::BTreeMap;
 
@@ -10,18 +10,18 @@ use serde::Serialize;
 use super::episodes;
 use crate::release_name;
 
-/// Un élément que l'utilisateur possède.
+/// An item the user owns.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Owned {
-    /// « telechargement » ou « partage ».
+    /// "telechargement" or "partage".
     pub kind: &'static str,
-    /// Empreinte du torrent.
+    /// Torrent fingerprint.
     pub id: String,
     pub name: String,
     pub size_bytes: u64,
-    /// Dossier où il se trouve.
+    /// Folder where it is located.
     pub folder: String,
-    /// Œuvre TMDB de sa fiche, si on la connaît.
+    /// TMDB work of its listing, if known.
     #[serde(skip)]
     pub work: Option<String>,
 }
@@ -30,11 +30,11 @@ pub struct Owned {
 pub struct Group {
     pub title: String,
     pub items: Vec<Owned>,
-    /// Place gagnée en ne gardant que le plus gros.
+    /// Space gained by keeping only the largest.
     pub reclaimable_bytes: u64,
 }
 
-/// Clé de rapprochement d'un élément (`None` : trop vague pour comparer).
+/// Matching key of an item (`None`: too vague to compare).
 pub fn key(name: &str, work: Option<&str>) -> Option<String> {
     let episode = episodes::key_of(name).unwrap_or_default();
     if let Some(work) = work {
@@ -88,12 +88,12 @@ pub fn groups(items: Vec<Owned>) -> Vec<Group> {
     list
 }
 
-/// Un même torrent ne peut pas être deux fois au moteur : jamais un doublon.
+/// The same torrent cannot be twice in the engine: never a duplicate.
 fn all_same_torrent(items: &[Owned]) -> bool {
     items.iter().all(|i| i.id == items[0].id)
 }
 
-/// Ce que l'utilisateur a déjà d'une fiche (avant de la télécharger).
+/// What the user already has of a listing (before downloading it).
 pub fn already(items: &[Owned], name: &str, work: Option<&str>) -> Vec<Owned> {
     let Some(k) = key(name, work) else {
         return Vec::new();
@@ -121,7 +121,7 @@ mod tests {
     }
 
     #[test]
-    fn meme_film_en_deux_versions() {
+    fn same_movie_in_two_versions() {
         let items = vec![
             own("telechargement", "a", "Matrix.1999.1080p.BluRay", 8, None),
             own("partage", "b", "Matrix 1999 720p", 4, None),

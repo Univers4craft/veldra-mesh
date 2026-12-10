@@ -1,13 +1,13 @@
-//! Notes et avis sur les fiches (voir `veldra_core::review`) : rangés à
-//! part, transmis aux pairs comme les compléments, et regroupés à
-//! l'affichage pour chaque fiche.
+//! Ratings and reviews on listings (see `veldra_core::review`): stored
+//! separately, passed on to peers like the complements, and grouped at
+//! display time for each listing.
 //!
-//! Garde-fous, sans serveur pour modérer :
-//! - chaque avis est signé ; un seul avis par auteur et par torrent ;
-//! - pas d'avis sur ses propres partages ;
-//! - un nombre limité de nouveaux avis par auteur et par jour, et d'auteurs
-//!   par torrent ;
-//! - un partageur masqué (Réglages › Catalogue) l'est aussi pour ses avis.
+//! Safeguards, with no server to moderate:
+//! - each review is signed; only one review per author and per torrent;
+//! - no reviews on one's own shares;
+//! - a limited number of new reviews per author per day, and of authors
+//!   per torrent;
+//! - a masked sharer (Settings › Catalogue) is also masked for their reviews.
 
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
@@ -15,25 +15,25 @@ use veldra_core::review::Review;
 
 use super::{fingerprint_hex, Catalogue};
 
-/// Avance d'horloge tolérée sur la date d'un avis.
+/// Clock advance tolerated on the date of a review.
 const MAX_CLOCK_SKEW: u64 = 24 * 3600;
-/// Avis d'autres PC reçus par auteur en une journée, et gardés au total.
+/// Reviews from other PCs received per author in a day, and kept in total.
 const PER_AUTHOR_DAY: i64 = 50;
 const PER_AUTHOR: i64 = 3000;
-/// Auteurs différents gardés par torrent.
+/// Different authors kept per torrent.
 const PER_TARGET: i64 = 300;
 const DAY: i64 = 24 * 3600;
-/// Avis montrés sur une fiche (les plus récents).
+/// Reviews shown on a listing (the most recent).
 const SHOWN: usize = 100;
 
-/// Moyenne des notes d'une fiche, pour la liste du catalogue.
+/// Average of a listing's ratings, for the catalogue list.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq)]
 pub struct Rating {
     pub average: f32,
     pub count: u32,
 }
 
-/// Un avis tel qu'affiché sur la fiche.
+/// A review as displayed on the listing.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct ReviewView {
     pub author: String,
@@ -45,15 +45,15 @@ pub struct ReviewView {
     pub mine: bool,
 }
 
-/// Les avis d'une fiche.
+/// The reviews of a listing.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct ReviewBoard {
-    /// Ce que vise un nouvel avis ; `None` si la fiche est introuvable.
+    /// What a new review targets; `None` if the listing is not found.
     pub target: Option<String>,
-    /// Faux pour ses propres partages.
+    /// False for one's own shares.
     pub can_review: bool,
     pub rating: Option<Rating>,
-    /// Nombre d'avis par note, de 1 à 5 étoiles.
+    /// Number of reviews per rating, from 1 to 5 stars.
     pub stars: [u32; 5],
     pub mine: Option<ReviewView>,
     pub items: Vec<ReviewView>,
@@ -76,7 +76,7 @@ impl Catalogue {
         )
     }
 
-    /// Ce que vise un avis sur la fiche `id` : son torrent, sinon la fiche.
+    /// What a review on listing `id` targets: its torrent, otherwise the listing.
     pub fn review_target(&self, id: &str) -> rusqlite::Result<Option<String>> {
         let hash: Option<String> = self
             .db
@@ -97,14 +97,14 @@ impl Catalogue {
         Ok(exists.then(|| id.to_owned()))
     }
 
-    /// Le torrent ou la fiche `target` est-il au catalogue, et est-ce un
-    /// partage de ce PC (fichiers de l'utilisateur) ?
+    /// Is the torrent or listing `target` in the catalogue, and is it a
+    /// share of this PC (the user's files)?
     ///
-    /// Seuls les partages comptent : les fiches importées (archive.org,
-    /// sources) sont aussi signées par la clé de partage, chez chacun, et
-    /// l'utilisateur doit pouvoir les noter. Pour les avis reçus, rien ne
-    /// distingue un partage d'un import chez l'auteur : la règle ne vaut
-    /// donc que sur ce PC (une seconde clé la contournerait de toute façon).
+    /// Only shares count: imported listings (archive.org,
+    /// sources) are also signed by the share key, on everyone's PC, and
+    /// the user must be able to rate them. For received reviews, nothing
+    /// distinguishes a share from an import at the author's: the rule therefore
+    /// only applies on this PC (a second key would get around it anyway).
     fn target_state(&self, target: &str) -> rusqlite::Result<(bool, bool)> {
         self.db.query_row(
             "SELECT COUNT(*) > 0, COALESCE(MAX(f.origin = ?2), 0) FROM fiches f
@@ -114,8 +114,8 @@ impl Catalogue {
         )
     }
 
-    /// Range un avis vérifié. `mine` : écrit sur ce PC (gardé même si la
-    /// fiche quitte le catalogue, et hors des limites par auteur).
+    /// Stores a verified review. `mine`: written on this PC (kept even if the
+    /// listing leaves the catalogue, and outside the per-author limits).
     pub fn insert_review(&self, review: &Review, now: u64, mine: bool) -> Result<bool, String> {
         review.verify().map_err(|e| e.to_string())?;
         let b = &review.body;
@@ -170,7 +170,7 @@ impl Catalogue {
             }
         }
         let json = serde_json::to_string(review).map_err(|e| e.to_string())?;
-        // REPLACE donne une nouvelle ligne : le curseur des pairs la revoit.
+        // REPLACE gives a new row: the peers' cursor sees it again.
         self.db
             .execute(
                 "INSERT OR REPLACE INTO reviews
@@ -190,7 +190,7 @@ impl Catalogue {
         Ok(true)
     }
 
-    /// Date du dernier avis de `author` sur `target`.
+    /// Date of the latest review by `author` on `target`.
     pub fn review_written_at(&self, target: &str, author: &str) -> rusqlite::Result<Option<u64>> {
         self.db
             .query_row(
@@ -202,8 +202,8 @@ impl Catalogue {
             .map(|at| at.map(|at| at.max(0) as u64))
     }
 
-    /// Avis transmissibles après le curseur `after` (numéro de ligne),
-    /// retraits compris.
+    /// Transmissible reviews after the cursor `after` (row number),
+    /// revocations included.
     pub fn reviews_since(&self, after: i64, limit: u32) -> rusqlite::Result<Vec<(i64, Review)>> {
         let mut stmt = self.db.prepare(
             "SELECT rowid, json FROM reviews WHERE rowid > ?1 ORDER BY rowid ASC LIMIT ?2",
@@ -217,7 +217,7 @@ impl Catalogue {
             .collect())
     }
 
-    /// Les avis de la fiche `id`, vus par l'auteur `me`.
+    /// The reviews of listing `id`, seen by the author `me`.
     pub fn reviews_of(&self, id: &str, me: &str) -> rusqlite::Result<ReviewBoard> {
         let target = self.review_target(id)?;
         let can_review = match &target {
@@ -238,8 +238,8 @@ impl Catalogue {
                 r.get::<_, String>(3)?,
             ))
         })?;
-        // Un auteur peut avoir noté deux torrents de la même fiche (fiche
-        // refaite) : seul son avis le plus récent compte.
+        // An author may have rated two torrents of the same listing (listing
+        // redone): only their most recent review counts.
         let mut seen = std::collections::HashSet::new();
         let mut stars = [0u32; 5];
         let mut items = Vec::new();
@@ -286,7 +286,7 @@ impl Catalogue {
         })
     }
 
-    /// Retire les avis reçus dont le torrent et la fiche ont disparu.
+    /// Removes received reviews whose torrent and listing have disappeared.
     pub(super) fn drop_orphan_reviews(&self) -> rusqlite::Result<usize> {
         self.db.execute(
             "DELETE FROM reviews WHERE mine = 0
@@ -296,21 +296,21 @@ impl Catalogue {
         )
     }
 
-    /// Retire les avis d'un partageur masqué.
+    /// Removes the reviews of a masked sharer.
     pub(super) fn drop_reviews_of(&self, author: &str) -> rusqlite::Result<usize> {
         self.db
             .execute("DELETE FROM reviews WHERE author = ?1", [author])
     }
 }
 
-/// Expression SQL de la moyenne et du nombre de notes de la fiche `f`, pour
-/// la liste du catalogue : « moyenne|nombre », ou NULL sans avis.
+/// SQL expression of the average and count of ratings of listing `f`, for
+/// the catalogue list: "average|count", or NULL without reviews.
 pub(super) const RATING_SQL: &str = "(SELECT printf('%.2f|%d', AVG(rating), COUNT(*))
      FROM reviews v WHERE v.rating > 0 AND (v.target = f.id
          OR v.target IN (SELECT hash FROM fiche_hashes h WHERE h.id = f.id))
      HAVING COUNT(*) > 0)";
 
-/// Lit la valeur de `RATING_SQL`.
+/// Reads the value of `RATING_SQL`.
 pub(super) fn parse_rating(value: Option<String>) -> Option<Rating> {
     let (average, count) = value?
         .split_once('|')
@@ -348,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn avis_ranges_regroupes_et_bornes() {
+    fn reviews_sorted_grouped_and_bounded() {
         let c = Catalogue::in_memory().unwrap();
         testdata::seed(&c).unwrap();
         c.db.execute_batch("UPDATE fiches SET origin = 'archive'")
@@ -359,13 +359,13 @@ mod tests {
         let target = c.review_target(&id).unwrap().unwrap();
         let now = 1_000_000;
         let (alice, bob) = (Identity::generate(), Identity::generate());
-        // Fiche inconnue : ignoré s'il vient d'un pair.
+        // Unknown listing: ignored if it comes from a peer.
         let unknown = review(&"0".repeat(32), &alice, 4, 1);
         assert_eq!(c.insert_review(&unknown, now, false), Ok(false));
-        // Date dans le futur : refusé.
+        // Date in the future: refused.
         let future = review(&target, &alice, 4, now + 10 * DAY as u64);
         assert_eq!(c.insert_review(&future, now, false), Ok(false));
-        // Rangé, puis remplacé par plus récent seulement.
+        // Stored, then replaced by a more recent one only.
         assert_eq!(
             c.insert_review(&review(&target, &alice, 4, 2), now, false),
             Ok(true)
@@ -389,11 +389,11 @@ mod tests {
         assert_eq!(board.stars, [0, 0, 0, 1, 1]);
         assert!(board.mine.is_some() && board.items.len() == 1);
         assert!(board.can_review);
-        // La liste du catalogue voit la même moyenne.
+        // The catalogue list sees the same average.
         let sql = format!("SELECT {RATING_SQL} FROM fiches f WHERE f.id = ?1");
         let value: Option<String> = c.db.query_row(&sql, [&id], |r| r.get(0)).unwrap();
         assert_eq!(parse_rating(value), board.rating);
-        // Retrait : l'avis disparaît, le retrait reste transmissible.
+        // Revocation: the review disappears, the revocation stays transmissible.
         assert_eq!(
             c.insert_review(&review(&target, &bob, 0, 4), now, false),
             Ok(true)
@@ -401,11 +401,11 @@ mod tests {
         let board = c.reviews_of(&id, &bob.public_key_hex()).unwrap();
         assert_eq!(board.rating.unwrap().count, 1);
         assert_eq!(c.reviews_since(0, 10).unwrap().len(), 2);
-        // Falsifié : refusé.
+        // Forged: refused.
         let mut bad = review(&target, &alice, 5, 9);
         bad.body.rating = 1;
         assert!(c.insert_review(&bad, now, false).is_err());
-        // Pas d'avis sur ses propres partages (les imports se notent).
+        // No reviews on one's own shares (imports can be rated).
         c.db.execute("UPDATE fiches SET origin = 'moi' WHERE id = ?1", [&id])
             .unwrap();
         assert!(!c.reviews_of(&id, "").unwrap().can_review);
@@ -414,7 +414,7 @@ mod tests {
             .is_err());
         c.db.execute("UPDATE fiches SET origin = 'archive' WHERE id = ?1", [&id])
             .unwrap();
-        // Limite par auteur et par jour.
+        // Limit per author and per day.
         let carol = Identity::generate();
         let ids: Vec<String> = {
             let mut stmt = c.db.prepare("SELECT id FROM fiches").unwrap();
@@ -429,10 +429,10 @@ mod tests {
             }
         }
         assert_eq!(kept, ids.len().min(PER_AUTHOR_DAY as usize));
-        // Partageur masqué : ses avis partent et ne reviennent plus.
+        // Masked sharer: their reviews go away and do not come back.
         c.mask_publisher(&alice.public_key_hex(), "alice", now)
             .unwrap();
-        // (reste l'avis de Carol)
+        // (Carol's review remains)
         let left = c.reviews_of(&id, "").unwrap().rating;
         assert_eq!(
             left,
@@ -445,7 +445,7 @@ mod tests {
             c.insert_review(&review(&target, &alice, 4, 20), now, false),
             Ok(false)
         );
-        // La fiche disparaît : les avis reçus aussi, les miens restent.
+        // The listing disappears: received reviews too, mine stay.
         let mine = review(&target, &bob, 3, 30);
         assert_eq!(c.insert_review(&mine, now, true), Ok(true));
         c.remove_id(&id).unwrap();

@@ -1,9 +1,9 @@
 /**
- * Seedbox (onglet de Mes partages) : réglage, état des torrents, débits,
- * ratio, place libre, envoi d'un magnet ou d'une fiche du catalogue, et
- * publication au catalogue d'un torrent déjà sur la seedbox (elle le partage).
- * Le mot de passe n'est jamais relu par l'interface : le service le garde
- * dans le trousseau du système.
+ * Seedbox (My shares tab): setting, torrent state, speeds,
+ * ratio, free space, sending a magnet or a catalogue listing, and
+ * publishing to the catalogue a torrent already on the seedbox (it shares it).
+ * The password is never reread by the interface: the service keeps it
+ * in the system keyring.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
@@ -12,21 +12,21 @@ import { bindDialog, el, errorMessage, formatBytes, formatSpeed, icon, setLoadin
 const REFRESH_MS = 5000;
 const ratioText = (r) => r.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const KIND_LABEL = { qbittorrent: 'qBittorrent', transmission: 'Transmission', deluge: 'Deluge', rtorrent: 'rTorrent' };
-/** Torrents en cours de publication ou de retrait (la liste est redessinée toutes les 5 s). */
+/** Torrents being published or removed (the list is redrawn every 5 s). */
 const busy = new Set();
 const publishable = (x) => !x.published && x.progress >= 1 && x.state !== 'erreur';
 
-/** Réglage connu, pour le bouton « Envoyer à la seedbox » des fiches. */
+/** Known setting, for the "Send to the seedbox" button of the listings. */
 let config = { configured: false };
 const reload = () => api.seedbox().then((c) => { config = c; changed(); }).catch(() => {});
 const changed = () => document.dispatchEvent(new CustomEvent('seedbox:changed'));
 reload();
 let dialogOpener = null;
 
-/** Réglage connu de la seedbox (sans mot de passe). */
+/** Known seedbox setting (without the password). */
 export const seedboxConfig = () => config;
 
-/** Ouvre la fenêtre de réglage de la seedbox (depuis Réglages › Où télécharger). */
+/** Opens the seedbox setting window (from Settings › Where to download). */
 export function openSeedboxDialog() {
     dialogOpener?.();
 }
@@ -139,7 +139,7 @@ export function initSeedbox(view) {
         dialog.showModal();
     }
 
-    /** Deluge n'a pas d'identifiant ; avertit d'une adresse en clair. */
+    /** Deluge has no username; warns about a cleartext address. */
     function updateForm() {
         const f = form.elements;
         dialog.querySelector('[data-seedbox-user]').hidden = f.kind.value === 'deluge';
@@ -236,7 +236,7 @@ export function initSeedbox(view) {
     };
 }
 
-/** Pseudo de la session, affiché comme éditeur de la fiche. */
+/** Session username, displayed as the listing's publisher. */
 async function myPseudo() {
     const auth = await api.authState().catch(() => ({}));
     return auth.session?.pseudo ?? '';
@@ -259,7 +259,7 @@ function row(x, actions) {
         el('progress', { class: 'progress', max: '100', value: String(pct), 'aria-label': x.name }));
 }
 
-/** « Publier dans le catalogue », ou « Publié » avec de quoi retirer la fiche. */
+/** "Publish to the catalogue", or "Published" with a way to remove the listing. */
 function publishControl(x, { publish, unpublish }) {
     const wrap = el('span', { class: 'seedbox__item-publish' });
     if (x.published) {
@@ -286,7 +286,7 @@ function isLocal(url) {
     return host === 'localhost' || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host.endsWith('.local');
 }
 
-/** Envoie un magnet à la seedbox ; `title` sert au message de réussite. */
+/** Sends a magnet to the seedbox; `title` is used for the success message. */
 export async function sendMagnet(magnet, title) {
     if (!magnet) {
         toast(t('seedbox.magnetFirst'), 'error');

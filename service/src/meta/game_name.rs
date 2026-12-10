@@ -1,9 +1,9 @@
-//! Noms de jeux tels qu'on les trouve dans les torrents
-//! (« Star.Trek.Bridge.Crew-CODEX », « Naruto Shippuden Ultimate Ninja
-//! Storm 4 (v1.07 + 5 DLCs, MULTi10) [FitGirl Repack] ») ramenés au titre
-//! du jeu, et comparaison de titres qui tolère « II » / « 2 ».
+//! Game names as found in torrents
+//! ("Star.Trek.Bridge.Crew-CODEX", "Naruto Shippuden Ultimate Ninja
+//! Storm 4 (v1.07 + 5 DLCs, MULTi10) [FitGirl Repack]") reduced to the title
+//! of the game, and comparison of titles that tolerates "II" / "2".
 
-/// Groupes et équipes de repack, reconnus en fin de nom ou seuls.
+/// Repack groups and teams, recognized at the end of a name or alone.
 const GROUPS: &[&str] = &[
     "codex",
     "plaza",
@@ -63,7 +63,7 @@ const GROUPS: &[&str] = &[
     "bobdule",
 ];
 
-/// Mots après lesquels on ne lit plus le titre (version, langues, plateforme…).
+/// Words after which the title is no longer read (version, languages, platform...).
 const STOP: &[&str] = &[
     "update",
     "nsp",
@@ -124,7 +124,7 @@ const STOP: &[&str] = &[
     "torrent",
 ];
 
-/// Mots d'édition retirés pour un second essai (« Deluxe Edition »…).
+/// Edition words removed for a second attempt ("Deluxe Edition"...).
 const EDITION: &[&str] = &[
     "deluxe",
     "gold",
@@ -153,15 +153,15 @@ const EDITION: &[&str] = &[
     "cut",
 ];
 
-/// Marques de jeux qu'on ne trouve pas dans un nom de logiciel : consoles,
-/// formats de cartouche, équipes de crack et de repack de jeux.
+/// Game marks not found in a software name: consoles,
+/// cartridge formats, game crack and repack teams.
 const GAME_MARKS: &[&str] = &[
     "ps3", "ps4", "ps5", "psn", "xenia", "nsp", "xci", "nsw", "xbox", "xatab", "fitgirl",
     "elamigos", "dodi", "codex", "mephisto", "duplex", "puls3", "plaza", "skidrow", "tenoke",
     "empress", "chovka", "razor", "goldberg", "steamrip", "superxci", "supernsp",
 ];
 
-/// Le nom est celui d'un jeu, même publié comme logiciel.
+/// The name is that of a game, even if published as software.
 pub fn looks_like_game(raw: &str) -> bool {
     raw.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -172,11 +172,11 @@ pub fn looks_like_game(raw: &str) -> bool {
         })
 }
 
-/// Titres à chercher, du plus précis au plus large, sans doublon.
+/// Titles to search for, from most precise to broadest, without duplicates.
 pub fn candidates(raw: &str) -> Vec<String> {
     let title = title(raw);
     let mut out = vec![title.clone()];
-    // Sans les mots d'édition en fin de titre.
+    // Without the edition words at the end of the title.
     let words: Vec<&str> = title.split_whitespace().collect();
     let keep = words.len()
         - words
@@ -187,7 +187,7 @@ pub fn candidates(raw: &str) -> Vec<String> {
     if keep >= 1 {
         out.push(words[..keep].join(" "));
     }
-    // Sans le sous-titre après « - » quand il reste un vrai titre.
+    // Without the subtitle after " - " when a real title remains.
     if let Some((head, _)) = title.split_once(" - ") {
         if head.split_whitespace().count() >= 3 {
             out.push(head.trim().to_owned());
@@ -198,11 +198,11 @@ pub fn candidates(raw: &str) -> Vec<String> {
     out
 }
 
-/// Titre du jeu lu dans un nom de torrent.
+/// Game title read from a torrent name.
 pub fn title(raw: &str) -> String {
     let mut text = without_brackets(raw).replace('_', " ");
-    // « TEKKEN.8-Mephisto.iso » : points en guise d'espaces (une fois le
-    // « [ Torrent911.cx ] » de tête retiré).
+    // "TEKKEN.8-Mephisto.iso": dots in place of spaces (once the leading
+    // "[ Torrent911.cx ]" is removed).
     let text_trimmed = text.trim();
     if !text_trimmed.contains(' ')
         || text_trimmed.matches('.').count() > text_trimmed.matches(' ').count()
@@ -211,7 +211,7 @@ pub fn title(raw: &str) -> String {
     }
     let text = letter_dots(&text);
     let mut words: Vec<&str> = text.split_whitespace().collect();
-    // « rune-silent hill f », « PC GTA… » : groupe ou plateforme en tête.
+    // "rune-silent hill f", "PC GTA...": group or platform at the start.
     if let Some(first) = words.first().copied() {
         if let Some((_, rest)) = first.split_once('-').filter(|(g, _)| is_group(g)) {
             words[0] = rest;
@@ -229,18 +229,18 @@ pub fn title(raw: &str) -> String {
         if whole.is_empty() {
             continue;
         }
-        // « Crew-CODEX » : groupe collé au mot ; la suite n'est plus le titre.
+        // "Crew-CODEX": group stuck to the word; the rest is no longer the title.
         let glued = whole
             .rsplit_once('-')
             .filter(|(_, group)| is_group(group))
             .map(|(head, _)| head);
         let word = glued.unwrap_or(whole);
-        // « FRENCH-Mephisto », « v1.30-Mephisto » : le mot collé finit aussi le titre.
+        // "FRENCH-Mephisto", "v1.30-Mephisto": the stuck word also ends the title.
         if !kept.is_empty() && (ends(word) || word.starts_with("-.")) {
             break;
         }
-        // « Build » finit le titre seulement devant un numéro (« Build 1547 »),
-        // pas dans « SteamWorld Build ».
+        // "Build" ends the title only before a number ("Build 1547"),
+        // not in "SteamWorld Build".
         if !kept.is_empty() && fold(word) == "build" {
             let next = words.get(i + 1).map(|w| fold(w)).unwrap_or_default();
             if next.chars().next().is_some_and(|c| c.is_ascii_digit()) {
@@ -262,7 +262,7 @@ pub fn title(raw: &str) -> String {
         .to_owned()
 }
 
-/// Mots comparables : minuscules, chiffres romains II à X en chiffres.
+/// Comparable words: lowercase, Roman numerals II to X as digits.
 pub fn normalized(title: &str) -> String {
     title
         .split(|c: char| !c.is_alphanumeric() && c != '\'')
@@ -283,8 +283,8 @@ pub fn normalized(title: &str) -> String {
         .join(" ")
 }
 
-/// « Tomodachi.Life.Living.The.Dream » : un point entre deux lettres sépare
-/// des mots (les numéros de version, eux, gardent leurs points).
+/// "Tomodachi.Life.Living.The.Dream": a dot between two letters separates
+/// words (version numbers, on the other hand, keep their dots).
 fn letter_dots(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     chars
@@ -329,7 +329,7 @@ fn is_group(word: &str) -> bool {
     GROUPS.contains(&fold(word).as_str())
 }
 
-/// « v1.07 », « v1 », « 1.0.3 », « b12345 ».
+/// "v1.07", "v1", "1.0.3", "b12345".
 fn is_version(word: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit() || c == '.');
     word.strip_prefix('v').is_some_and(digits)
@@ -339,7 +339,7 @@ fn is_version(word: &str) -> bool {
             .is_some_and(|s| s.len() >= 4 && digits(s))
 }
 
-/// « multi10 », « multi5 ».
+/// "multi10", "multi5".
 fn is_multi(word: &str) -> bool {
     word.strip_prefix("multi")
         .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
@@ -357,7 +357,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnait_un_jeu_publie_comme_logiciel() {
+    fn recognizes_a_game_published_as_software() {
         assert!(looks_like_game(
             "[ Torrent911.me ] Hogwarts Legacy CUSA12771 v1.03 (Fix 5.05 &amp; 6.72+) + DLC Pack"
         ));
@@ -377,7 +377,7 @@ mod tests {
     }
 
     #[test]
-    fn noms_de_torrents() {
+    fn torrent_names() {
         let cases = [
             ("Star.Trek.Bridge.Crew-CODEX", "Star Trek Bridge Crew"),
             ("Star Trek Online [FitGirl Repack]", "Star Trek Online"),
@@ -425,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn essais_successifs() {
+    fn successive_attempts() {
         assert_eq!(
             candidates("Cyberpunk 2077 Ultimate Edition [FitGirl Repack]"),
             ["Cyberpunk 2077 Ultimate Edition", "Cyberpunk 2077"]
@@ -440,7 +440,7 @@ mod tests {
     }
 
     #[test]
-    fn edition_et_groupe_colles() {
+    fn edition_and_group_glued() {
         assert_eq!(
             candidates("Sekiro.Shadows.Die.Twice.GOTY.Edition-Mephisto"),
             [
@@ -451,7 +451,7 @@ mod tests {
     }
 
     #[test]
-    fn chiffres_romains() {
+    fn roman_numerals() {
         assert_eq!(
             normalized("Star Trek: Armada II"),
             normalized("Star Trek Armada 2")

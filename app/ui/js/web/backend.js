@@ -1,13 +1,13 @@
 /**
- * Page web d'un serveur Docker ou NAS : la même interface que
- * l'application, mais chaque commande passe par le serveur web du relais
- * (même adresse, port 47821), qui la relaie à son service.
+ * Web page of a Docker or NAS server: the same interface as
+ * the app, but each command goes through the relay's web server
+ * (same address, port 47821), which relays it to its service.
  *
- * Connexion : le compte de l'application (pseudo et mot de passe), repris
- * tout seul par le serveur. Le mot de passe ne quitte pas ce navigateur :
- * il sert à calculer une preuve pour le défi tiré par le serveur.
- * Les commandes propres au PC (dossiers, fenêtres, messagerie, compte…)
- * répondent « pas disponible sur la page web ».
+ * Sign-in: the app's account (username and password), picked up
+ * automatically by the server. The password does not leave this browser:
+ * it is used to compute a proof for the challenge drawn by the server.
+ * Commands specific to the PC (folders, windows, messaging, account…)
+ * answer "not available on the web page".
  */
 import { fromHex, hex, hmac, pbkdf2, utf8 } from './pbkdf2.js';
 
@@ -30,7 +30,7 @@ async function http(method, path, body) {
     } catch {
         value = text;
     }
-    // Session expirée en cours d'usage (pas les appels faits avant la connexion).
+    // Session expired during use (not the calls made before sign-in).
     if (resp.status === 401 && path.startsWith('/v1/') && server.connecte) {
         server.connecte = false;
         window.dispatchEvent(new CustomEvent('veldra:web-expired'));
@@ -63,7 +63,7 @@ async function login({ pseudo, password, remember }) {
     return reply;
 }
 
-/** Commande → appel au service du serveur. */
+/** Command → call to the server's service. */
 const commands = {
     auth_state: async () => {
         await refresh();
@@ -81,15 +81,15 @@ const commands = {
         try {
             const saved = JSON.parse(localStorage.getItem(PREFS_KEY));
             if (saved) return saved;
-        } catch { /* rien d'enregistré */ }
-        // Première visite : langue du navigateur, sans passer par le choix de région.
+        } catch { /* nothing saved */ }
+        // First visit: browser language, without going through the region choice.
         const lang = (navigator.language || 'fr').slice(0, 2);
         return { continent: 'europe', locale: ['fr', 'en', 'es', 'de', 'it', 'pt'].includes(lang) ? lang : 'en' };
     },
     interface_set: ({ prefs }) => {
         try {
             localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-        } catch { /* stockage indisponible */ }
+        } catch { /* storage unavailable */ }
         return prefs;
     },
     network_status: () => get('/v1/status'),
@@ -97,11 +97,11 @@ const commands = {
     update_pending: () => ({ pending: false }),
 
     catalogue_search: ({ query }) => post('/v1/catalogue/search', query),
-    catalogue_etape: ({ id }) => get(`/v1/catalogue/etape/${enc(id)}`),
+    catalogue_step: ({ id }) => get(`/v1/catalogue/etape/${enc(id)}`),
     catalogue_remote_search: ({ query }) => post('/v1/catalogue/recherche-distante', query),
-    catalogue_fiche: ({ id }) => get(`/v1/catalogue/fiche/${enc(id)}`),
+    catalogue_listing: ({ id }) => get(`/v1/catalogue/fiche/${enc(id)}`),
     catalogue_copies: ({ id }) => get(`/v1/catalogue/fiche/${enc(id)}/copies`),
-    catalogue_fiche_recheck: ({ id, auto }) => post(`/v1/catalogue/fiche/${enc(id)}/sante`, { auto: !!auto }),
+    catalogue_listing_recheck: ({ id, auto }) => post(`/v1/catalogue/fiche/${enc(id)}/sante`, { auto: !!auto }),
     catalogue_torrent: ({ hash }) => get(`/v1/catalogue/torrent/${enc(hash)}`),
     catalogue_image: ({ id }) => (/^[0-9a-f]{32}$/i.test(id) ? get(`/v1/catalogue/image/${id}`) : { image_hex: null }),
     catalogue_sources: () => get('/v1/catalogue/sources'),
@@ -145,11 +145,11 @@ const commands = {
     settings_put: ({ settings }) => put('/v1/settings', settings),
     vpn_status: () => get('/v1/vpn'),
     service_restart: () => post('/v1/restart'),
-    maj_status: () => get('/v1/maj'),
-    maj_check: () => post('/v1/maj/verifier'),
-    maj_install: () => post('/v1/maj/installer'),
-    maj_set_source: ({ source }) => put('/v1/maj/source', { source }),
-    maj_set_auto: ({ auto }) => put('/v1/maj/source', { auto }),
+    update_status: () => get('/v1/maj'),
+    update_check: () => post('/v1/maj/verifier'),
+    update_install: () => post('/v1/maj/installer'),
+    update_set_source: ({ source }) => put('/v1/maj/source', { source }),
+    update_set_auto: ({ auto }) => put('/v1/maj/source', { auto }),
     scan_status: () => get('/v1/scan'),
     rescan_status: () => get('/v1/catalogue/rescan'),
     rescan_start: () => post('/v1/catalogue/rescan', {}),
@@ -166,10 +166,10 @@ const commands = {
     goals_set: ({ rules }) => put('/v1/objectifs', rules),
     duplicates: () => get('/v1/doublons'),
     wishes_list: () => get('/v1/demandes'),
-    // Ce que la page web ne fait pas, sans message d'erreur.
+    // What the web page does not do, without an error message.
     messaging_heartbeat: () => null,
-    // Annuaire et relais vus par le serveur (lecture seule : la page web
-    // n'annonce personne, faute de la clé de l'application).
+    // Directory and relays seen by the server (read-only: the web page
+    // announces nobody, for lack of the app's key).
     messaging_people: () => get('/v1/messagerie/annuaire'),
     mesh_relays: () => get('/v1/maillage/relais'),
     chat_messages: () => [],
@@ -177,8 +177,8 @@ const commands = {
     plugins_list: () => [],
     firewall_state: () => ({ supported: false, kind: 'aucun' }),
     torznab_get: () => get('/v1/torznab'),
-    serveur_get: () => ({ connections: [], active: null, web: true }),
-    serveur_job: () => ({ job: null }),
+    server_get: () => ({ connections: [], active: null, web: true }),
+    server_job: () => ({ job: null }),
 };
 
 export const webBackend = {
@@ -189,7 +189,7 @@ export const webBackend = {
     },
 };
 
-/** Nom du serveur et pseudo, pour le bandeau de la page. */
+/** Server name and username, for the page banner. */
 export function webServer() {
     return server;
 }

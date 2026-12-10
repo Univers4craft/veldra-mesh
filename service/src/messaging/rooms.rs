@@ -1,5 +1,5 @@
-//! Salons du chat, en mémoire seulement : rien n'est écrit sur le disque, et
-//! un message disparaît après 24 heures ou quand le salon en a 300 plus récents.
+//! Chat rooms, in memory only: nothing is written to disk, and
+//! a message disappears after 24 hours or when the room has 300 newer ones.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -7,12 +7,12 @@ use veldra_core::messaging::ChatMessage;
 
 const KEEP: usize = 300;
 const MAX_AGE: u64 = 24 * 3600;
-/// Pas plus de salons gardés que ça (protection contre l'inondation).
+/// No more rooms are kept than this (flood protection).
 const MAX_ROOMS: usize = 64;
-/// Octets de pièces jointes gardés par salon ; au-delà, les plus anciennes
-/// perdent leurs octets (la signature reste valable, voir `attachment`).
+/// Bytes of attachments kept per room; beyond that, the oldest ones
+/// lose their bytes (the signature stays valid, see `attachment`).
 const MAX_ATTACHMENT_BYTES: usize = 16 * 1024 * 1024;
-/// Pièces jointes envoyées avec l'historique d'un salon à un autre service.
+/// Attachments sent with a room's history to another service.
 const BACKLOG_ATTACHMENT_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Default)]
@@ -21,8 +21,8 @@ pub struct Rooms {
 }
 
 impl Rooms {
-    /// Ajoute un message vérifié ; renvoie faux s'il est invalide, trop vieux
-    /// ou déjà connu.
+    /// Adds a verified message; returns false if it is invalid, too old
+    /// or already known.
     pub fn add(&mut self, message: ChatMessage, now: u64) -> bool {
         if now.saturating_sub(message.sent_at) > MAX_AGE || !message.is_valid(now) {
             return false;
@@ -34,7 +34,7 @@ impl Rooms {
         if room.iter().any(|m| m.id == message.id) {
             return false;
         }
-        // Rangé par date : un message relevé en retard prend sa place.
+        // Sorted by date: a message picked up late takes its place.
         let at = room.partition_point(|m| m.sent_at <= message.sent_at);
         room.insert(at, message);
         while room.len() > KEEP {
@@ -57,8 +57,8 @@ impl Rooms {
         true
     }
 
-    /// Historique à envoyer à un autre service : seules les pièces jointes
-    /// les plus récentes gardent leurs octets.
+    /// History to send to another service: only the most recent
+    /// attachments keep their bytes.
     pub fn backlog(&self, room: &str, now: u64) -> Vec<ChatMessage> {
         let mut list = self.recent(room, now);
         let mut budget = BACKLOG_ATTACHMENT_BYTES;
@@ -95,7 +95,7 @@ mod tests {
     const NOW: u64 = 1_800_000_000;
 
     #[test]
-    fn ordre_doublons_et_age() {
+    fn order_duplicates_and_age() {
         let alice = Identity::generate();
         let msg = |t: &str, at: u64| ChatMessage::new(&alice, "alice", "fr", t, None, at).unwrap();
         let mut rooms = Rooms::default();

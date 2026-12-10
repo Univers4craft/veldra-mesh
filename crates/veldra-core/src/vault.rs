@@ -1,9 +1,9 @@
-//! Chiffrement de la clé privée par le mot de passe de l'utilisateur.
+//! Encryption of the private key by the user's password.
 //!
-//! Le mot de passe passe par Argon2id pour obtenir une clé de 32 octets, qui
-//! chiffre la clé privée avec XChaCha20-Poly1305. Les données associées lient
-//! le chiffré au pseudo et à la clé publique : modifier l'un des deux dans le
-//! fichier rend le déchiffrement impossible.
+//! The password goes through Argon2id to obtain a 32-byte key, which
+//! encrypts the private key with XChaCha20-Poly1305. The associated data binds
+//! the ciphertext to the username and the public key: changing either in the
+//! file makes decryption impossible.
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
@@ -12,9 +12,9 @@ use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-/// Coût d'Argon2id. Les valeurs par défaut prennent environ une demi-seconde
-/// sur un PC récent : indolore à la connexion, coûteux pour qui tente des
-/// millions de mots de passe sur un fichier volé.
+/// Argon2id cost. The default values take about half a second
+/// on a recent PC: painless at login, costly for someone trying
+/// millions of passwords on a stolen file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KdfParams {
     pub memory_kib: u32,
@@ -22,8 +22,8 @@ pub struct KdfParams {
     pub parallelism: u32,
 }
 
-/// Plafonds vérifiés avant tout calcul : un fichier de profil modifié ne doit
-/// pas pouvoir demander des gigaoctets de mémoire ou des minutes de calcul.
+/// Limits checked before any computation: a modified profile file must not
+/// be able to request gigabytes of memory or minutes of computation.
 pub const MAX_MEMORY_KIB: u32 = 256 * 1024;
 pub const MAX_ITERATIONS: u32 = 10;
 pub const MAX_PARALLELISM: u32 = 8;
@@ -157,7 +157,7 @@ mod tests {
     };
 
     #[test]
-    fn parametres_demesures_refuses_avant_calcul() {
+    fn oversized_parameters_refused_before_computation() {
         let huge = KdfParams {
             memory_kib: 4 * 1024 * 1024,
             iterations: 1,
@@ -177,14 +177,14 @@ mod tests {
     }
 
     #[test]
-    fn chiffre_puis_dechiffre() {
+    fn encrypted_then_decrypted() {
         let secret = [7u8; 32];
         let sealed = seal(&secret, "un mot de passe", b"aad", FAST).unwrap();
         assert_eq!(*open(&sealed, "un mot de passe", b"aad").unwrap(), secret);
     }
 
     #[test]
-    fn refuse_un_mauvais_mot_de_passe_ou_des_donnees_modifiees() {
+    fn refuses_wrong_password_or_modified_data() {
         let sealed = seal(&[1u8; 32], "bon", b"aad", FAST).unwrap();
         assert!(matches!(
             open(&sealed, "mauvais", b"aad"),
@@ -197,7 +197,7 @@ mod tests {
     }
 
     #[test]
-    fn le_secret_n_apparait_pas_en_clair() {
+    fn secret_does_not_appear_in_clear() {
         let secret = [0xAB; 32];
         let sealed = seal(&secret, "x", b"", FAST).unwrap();
         assert!(!sealed.ciphertext.contains(&hex::encode(secret)));

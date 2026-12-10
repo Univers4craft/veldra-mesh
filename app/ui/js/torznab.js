@@ -1,7 +1,7 @@
 /**
- * Réglages › Torznab : adresse et clé à donner à Prowlarr (ou Sonarr,
- * Radarr…) pour qu'il cherche dans le catalogue, et ouverture facultative
- * au réseau local (Prowlarr sur un NAS, par exemple).
+ * Settings › Torznab: address and key to give to Prowlarr (or Sonarr,
+ * Radarr…) so that it searches the catalogue, and optional opening
+ * to the local network (Prowlarr on a NAS, for example).
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -33,12 +33,12 @@ export function initTorznab() {
     const renew = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('tz.renew') });
     const lan = el('input', { class: 'setting__control', type: 'checkbox' });
     const lanError = el('p', { class: 'field__error', hidden: true });
-    // Réseau local fermé : 127.0.0.1 ne marche pas pour un Prowlarr dans
-    // Docker ou sur un autre appareil (c'est le conteneur lui-même).
+    // Local network closed: 127.0.0.1 does not work for a Prowlarr in
+    // Docker or on another device (it is the container itself).
     const lanClosed = el('p', { class: 'alert alert--info', hidden: true });
-    // Pare-feu actif sur ce PC (ufw, firewalld, Windows) : il jette les
-    // connexions vers 47811 tant qu'on ne l'autorise pas, et Prowlarr
-    // attend alors sans fin. Même bouton que Réglages › Réseau.
+    // Active firewall on this PC (ufw, firewalld, Windows): it drops the
+    // connections to 47811 until it is allowed, and Prowlarr
+    // then waits endlessly. Same button as Settings › Network.
     let firewallKind = null;
     const firewallText = el('span');
     const firewallAllow = el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: t('set.firewallAllow') });
@@ -78,8 +78,8 @@ export function initTorznab() {
         key.textContent = state.key;
         lan.checked = state.lan;
         const urls = state.lan_urls ?? [];
-        // Autres adresses : les autres cartes (Tailscale, Docker) et 127.0.0.1
-        // pour un Prowlarr installé directement sur ce PC.
+        // Other addresses: the other cards (Tailscale, Docker) and 127.0.0.1
+        // for a Prowlarr installed directly on this PC.
         const others = state.lan_open ? [...urls.slice(1), state.local_url].filter(Boolean) : [];
         lanUrls.replaceChildren(...others.flatMap((u, i) => [i ? el('br') : '', el('code', { class: 'code', text: u })]));
         lanRow.forEach((n) => { n.hidden = !others.length; });

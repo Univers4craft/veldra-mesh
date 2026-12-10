@@ -1,9 +1,9 @@
 /**
- * Réglages › Téléchargements › « Ranger les téléchargements terminés » :
- * chaque téléchargement fini reçoit une place lisible par Plex, Jellyfin,
- * Kodi ou Emby, par des liens physiques (aucune copie, le partage continue).
- * Le service fait le rangement ; ici, le modèle, le dossier racine, un
- * exemple et le serveur multimédia à prévenir.
+ * Settings › Downloads › "Organize finished downloads":
+ * each finished download gets a place readable by Plex, Jellyfin,
+ * Kodi or Emby, through hard links (no copy, sharing continues).
+ * The service does the organizing; here, the template, the root folder, an
+ * example and the media server to notify.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -22,7 +22,7 @@ export function initLibrary() {
     const save = debounce(async () => {
         try {
             const saved = await api.librarySet(state.config);
-            // Saisie en cours : on garde le champ (et le curseur) en place.
+            // Input in progress: the field (and the cursor) stays in place.
             const typing = root.contains(document.activeElement) && document.activeElement.matches('input:not([type="checkbox"])');
             state = { ...saved, config: typing ? state.config : saved.config };
             if (typing) drawExample();
@@ -36,7 +36,7 @@ export function initLibrary() {
             const view = await api.libraryPreview(state.config);
             state.examples = view.examples;
             drawExample();
-        } catch { /* modèle en cours de saisie */ }
+        } catch { /* template being typed */ }
     }, 250);
 
     function change(mutate, { now = false } = {}) {
@@ -73,7 +73,7 @@ export function initLibrary() {
                 : el('button', {
                     class: 'btn btn--ghost btn--sm', type: 'button', text: t('library.edit'),
                     onclick: () => change((c) => {
-                        // Le modèle personnalisé part des chemins affichés.
+                        // The custom template starts from the displayed paths.
                         for (const e of state.examples) c.templates[e.group] = c.templates[e.group] || e.template;
                         c.model = 'perso';
                         shown = ex.group;

@@ -1,5 +1,5 @@
-//! Fichiers des mises à jour sur ce PC : la dernière fiche de version connue
-//! (`version.json`) et les fichiers, rangés par empreinte SHA-256.
+//! Update files on this PC: the latest known version listing
+//! (`version.json`) and the files, stored by SHA-256 fingerprint.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -38,8 +38,8 @@ impl Store {
         path.is_file().then_some(path)
     }
 
-    /// Écrit un fichier reçu d'un pair, seulement s'il a l'empreinte et la
-    /// taille attendues.
+    /// Writes a file received from a peer, only if it has the expected
+    /// fingerprint and size.
     pub fn receive(&self, sha256: &str, size: u64, mut source: impl Read) -> std::io::Result<()> {
         if !is_sha256(sha256) || size > MAX_FILE_BYTES {
             return Err(std::io::Error::other("fichier refusé"));
@@ -70,8 +70,8 @@ impl Store {
         fs::rename(tmp, self.dir.join("fichiers").join(sha256))
     }
 
-    /// Garde seulement les fichiers de la version connue (et les
-    /// téléchargements en cours, `.part`).
+    /// Keeps only the files of the known version (and the
+    /// downloads in progress, `.part`).
     pub fn prune(&self, keep: &[String]) {
         let Ok(entries) = fs::read_dir(self.dir.join("fichiers")) else {
             return;
@@ -90,7 +90,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn refuse_un_contenu_different() {
+    fn refuses_different_content() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::new(dir.path().to_path_buf());
         let good = veldra_core::release::sha256_hex(b"bonjour");

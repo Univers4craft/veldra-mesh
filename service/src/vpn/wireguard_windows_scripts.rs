@@ -1,33 +1,33 @@
-//! Textes préparés pour WireGuard pour Windows : la copie assainie du
-//! fichier `.conf` et les scripts PowerShell lancés avec les droits
-//! administrateur (voir `wireguard_windows`).
+//! Texts prepared for WireGuard for Windows: the sanitized copy of the
+//! `.conf` file and the PowerShell scripts launched with administrator
+//! rights (see `wireguard_windows`).
 //!
-//! Rien ici ne touche au système : ce sont de simples fonctions de texte,
-//! vérifiées par les tests sur tous les systèmes.
+//! Nothing here touches the system: these are simple text functions,
+//! verified by the tests on all systems.
 //!
-//! Aucune valeur venue de l'extérieur n'est collée telle quelle dans un
-//! script : les chemins (qui peuvent contenir une apostrophe, « O'Brien »)
-//! y sont écrits en base64 et décodés par PowerShell, et le nom du tunnel
-//! n'a que des lettres minuscules, des chiffres et des tirets (vérifié
-//! avant).
+//! No value coming from outside is pasted as is into a
+//! script: paths (which may contain an apostrophe, "O'Brien")
+//! are written there in base64 and decoded by PowerShell, and the tunnel name
+//! has only lowercase letters, digits and hyphens (checked
+//! beforehand).
 
 use base64::Engine;
 
-/// Métrique de la route par défaut ajoutée sur la carte du tunnel : bien
-/// plus haute que celle de la vraie connexion (25 à 50 en général), elle
-/// n'est jamais choisie pour le trafic ordinaire du PC.
+/// Metric of the default route added on the tunnel's card: much
+/// higher than that of the real connection (25 to 50 usually), it
+/// is never chosen for the PC's ordinary traffic.
 pub const ROUTE_METRIC: u32 = 9000;
 
-/// Copie du `.conf` pour WireGuard pour Windows, réglée pour Veldra seul :
-/// - `Table = off` : WireGuard n'ajoute aucune route, pas même celle par
-///   défaut ;
-/// - pas de `DNS` : le DNS du PC ne change pas ;
-/// - seules les clés utiles sont gardées (ni `PostUp` ni script d'aucune
-///   sorte) ;
-/// - `AllowedIPs = 0.0.0.0/0` devient `0.0.0.0/1, 128.0.0.0/1` (même chose
-///   pour `::/0`) : les mêmes adresses passent par le tunnel, mais
-///   WireGuard pour Windows n'active pas son « kill switch », un pare-feu
-///   qui bloquerait tout le trafic du PC hors du tunnel.
+/// Copy of the `.conf` for WireGuard for Windows, set up for Veldra only:
+/// - `Table = off`: WireGuard adds no route, not even the default
+///   one;
+/// - no `DNS`: the PC's DNS does not change;
+/// - only the useful keys are kept (neither `PostUp` nor a script of any
+///   kind);
+/// - `AllowedIPs = 0.0.0.0/0` becomes `0.0.0.0/1, 128.0.0.0/1` (same thing
+///   for `::/0`): the same addresses go through the tunnel, but
+///   WireGuard for Windows does not enable its "kill switch", a firewall
+///   that would block all the PC's traffic outside the tunnel.
 pub fn sanitize(text: &str) -> String {
     let mut out = String::new();
     let mut section = "";
@@ -84,8 +84,8 @@ fn split_default(allowed: &str) -> String {
         .join(", ")
 }
 
-/// Nom accepté dans les scripts et comme nom de tunnel Windows (32
-/// caractères au plus) : « vwg- » puis lettres minuscules, chiffres, tirets.
+/// Name accepted in the scripts and as a Windows tunnel name (32
+/// characters at most): "vwg-" then lowercase letters, digits, hyphens.
 pub fn valid_name(name: &str) -> bool {
     name.starts_with(super::wireguard::PREFIX)
         && name.len() <= 32
@@ -94,8 +94,8 @@ pub fn valid_name(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// Attend l'adresse IPv4 de la carte du tunnel, puis y ajoute la route par
-/// défaut à haute métrique si elle manque (`throw 'carte'` sans carte).
+/// Waits for the IPv4 address of the tunnel's card, then adds the default route
+/// there with a high metric if it is missing (`throw 'carte'` without a card).
 const ROUTE: &str = r#"
 $ip = $null
 for ($i = 0; $i -lt 120 -and -not $ip; $i++) {
@@ -156,9 +156,9 @@ if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
 exit 0
 "#;
 
-/// Installe le service du tunnel, ajoute la route (active et permanente)
-/// et la tâche de démarrage qui la remet en place. Codes de sortie : 0 bon,
-/// 10 refus de WireGuard, 11 carte jamais apparue, 12 route refusée.
+/// Installs the tunnel service, adds the route (active and permanent)
+/// and the startup task that puts it back. Exit codes: 0 good,
+/// 10 WireGuard refused, 11 card never appeared, 12 route refused.
 pub fn install_script(exe: &str, conf: &str, name: &str) -> Option<String> {
     if !valid_name(name) {
         return None;
@@ -174,9 +174,9 @@ pub fn install_script(exe: &str, conf: &str, name: &str) -> Option<String> {
     )
 }
 
-/// Retire la route, la tâche de démarrage et le service du tunnel.
-/// `exe` vide : WireGuard a été désinstallé, le service est supprimé à la
-/// main s'il reste.
+/// Removes the route, the startup task and the tunnel service.
+/// `exe` empty: WireGuard was uninstalled, the service is deleted by
+/// hand if it remains.
 pub fn remove_script(exe: &str, name: &str) -> Option<String> {
     valid_name(name).then(|| {
         REMOVE
@@ -193,8 +193,8 @@ fn b64(text: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(text.as_bytes())
 }
 
-/// Script pour `powershell -EncodedCommand` : UTF-16 LE en base64, donc
-/// ni guillemet ni espace à protéger sur la ligne de commande.
+/// Script for `powershell -EncodedCommand`: UTF-16 LE in base64, so
+/// no quote or space to protect on the command line.
 pub fn encoded_command(script: &str) -> String {
     let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     base64::engine::general_purpose::STANDARD.encode(bytes)
@@ -207,7 +207,7 @@ mod tests {
     const CONF: &str = "[Interface]\nPrivateKey = aGVsbG8=\nAddress = 10.2.0.2/32\nDNS = 10.2.0.1\nPostUp = calc.exe\nTable = auto\n\n[Peer]\nPublicKey = d29ybGQ=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 185.159.157.1:51820\n";
 
     #[test]
-    fn assainit_le_fichier() {
+    fn sanitizes_the_file() {
         let clean = sanitize(CONF);
         assert!(clean.contains("Table = off\n"));
         assert!(!clean.contains("Table = auto"));

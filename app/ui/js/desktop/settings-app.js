@@ -1,9 +1,9 @@
 /**
- * Application « Réglages » du bureau : son fonctionnement (grille et
- * rangement des icônes, ouverture au clic simple ou double, barre des
- * tâches, applications ouvertes au démarrage, icônes affichées, mises à
- * jour des fonds de la Boutique, remise à zéro). L'apparence est dans
- * Personnaliser (customize.js).
+ * Desktop "Settings" app: how it works (grid and
+ * icon arrangement, opening on single or double click, taskbar,
+ * apps opened at startup, displayed icons, Shop
+ * background updates, reset). The appearance is in
+ * Customize (customize.js).
  */
 import { t } from '../i18n.js';
 import { el, toast } from '../ui.js';
@@ -12,8 +12,8 @@ import { card, checks, createPanes, group, hint, row, rowText, segment, switchRo
 import { isAvailable } from './state.js';
 
 /**
- * Remplit `body`. `desk` : { state, change(patch, source), watch(body, redraw),
- * arrange() } (voir home.js).
+ * Fills `body`. `desk`: { state, change(patch, source), watch(body, redraw),
+ * arrange() } (see home.js).
  */
 export function buildSettings(body, desk) {
     const { state } = desk;
@@ -28,7 +28,7 @@ export function buildSettings(body, desk) {
         { id: 'taskbar', icon: 'view-list', label: t('home.s.taskbar'), build: taskbarPane },
         { id: 'startup', icon: 'play', label: t('home.s.startup'), build: startupPane },
         { id: 'icons', icon: 'view-wall', label: t('home.s.icons'), build: iconsPane },
-        { id: 'boutique', icon: 'package', label: t('home.s.boutique'), build: boutiquePane },
+        { id: 'boutique', icon: 'package', label: t('home.s.shop'), build: shopPane },
         { id: 'reset', icon: 'refresh', label: t('home.s.reset'), build: resetPane },
     ], t('home.w.settings'));
     desk.watch(body, redraw);
@@ -91,8 +91,8 @@ export function buildSettings(body, desk) {
         ];
     }
 
-    function boutiquePane() {
-        return [card(switchRow(t('home.s.boutiqueAuto'), state.boutiqueAuto, (on) => quiet({ boutiqueAuto: on }), t('home.s.boutiqueAutoHint')))];
+    function shopPane() {
+        return [card(switchRow(t('home.s.shopAuto'), state.shopAuto, (on) => quiet({ shopAuto: on }), t('home.s.shopAutoHint')))];
     }
 
     function resetPane() {

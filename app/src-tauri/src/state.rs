@@ -1,5 +1,5 @@
-//! État partagé entre les commandes : profils, session, trousseau et lien
-//! avec le service.
+//! State shared between commands: profiles, session, keychain and link
+//! with the service.
 
 use std::sync::{Arc, Mutex};
 
@@ -22,7 +22,7 @@ impl AppState {
     pub fn new() -> Self {
         Self {
             store: Arc::new(ProfileStore::new(paths::profiles_dir())),
-            // Réservation des pseudos sur le réseau, via le service.
+            // Reservation of usernames on the network, via the service.
             registry: Arc::new(NetworkRegistry),
             secrets: Arc::new(Keychain),
             remembered: Arc::new(Remembered::new(paths::remembered_file())),

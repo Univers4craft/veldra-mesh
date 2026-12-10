@@ -1,36 +1,36 @@
-//! Tunnels WireGuard sous Windows, confiés au client officiel « WireGuard
-//! pour Windows » (`wireguard.exe`), réglés pour ne servir **qu'à Veldra
-//! Mesh**. Veldra ne télécharge ni n'installe jamais WireGuard lui-même.
+//! WireGuard tunnels on Windows, entrusted to the official "WireGuard
+//! for Windows" client (`wireguard.exe`), set up to serve **only Veldra
+//! Mesh**. Veldra never downloads or installs WireGuard itself.
 //!
-//! Import :
-//! - une copie assainie du `.conf` (`Table = off`, sans `DNS`, voir
-//!   `wireguard_windows_scripts::sanitize`) est écrite dans
-//!   `<données de Veldra>\wireguard\vwg-….conf`, dans le profil de
-//!   l'utilisateur. Elle doit rester là : le service du tunnel la relit à
-//!   chaque démarrage ;
-//! - une seule demande d'autorisation administrateur (UAC) lance un
-//!   PowerShell élevé qui installe le service du tunnel
-//!   (`wireguard.exe /installtunnelservice`), lequel démarre ensuite avec
-//!   Windows, puis ajoute la route décrite ci-dessous.
+//! Import:
+//! - a sanitized copy of the `.conf` (`Table = off`, without `DNS`, see
+//!   `wireguard_windows_scripts::sanitize`) is written to
+//!   `<Veldra data>\wireguard\vwg-….conf`, in the user's
+//!   profile. It must stay there: the tunnel service re-reads it at
+//!   each startup;
+//! - a single administrator authorization request (UAC) launches an
+//!   elevated PowerShell that installs the tunnel service
+//!   (`wireguard.exe /installtunnelservice`), which then starts with
+//!   Windows, then adds the route described below.
 //!
-//! Routage, sans toucher au reste du PC :
-//! - avec `Table = off`, WireGuard n'ajoute aucune route : rien ne passe par
-//!   le tunnel ;
-//! - Windows suit le « modèle d'hôte fort » : un paquet qui part d'une
-//!   adresse sort par la carte qui porte cette adresse, et seulement si une
-//!   route passe par elle. Sans route, les sockets de Veldra liées à
-//!   l'adresse du tunnel (voir `vpn::bind_ip`) échouent : rien ne fuit ;
-//! - on ajoute donc une route par défaut sur la carte du tunnel, de
-//!   métrique 9000. Le trafic ordinaire garde la vraie route par défaut,
-//!   de métrique bien plus basse ; les sockets liées à l'adresse du tunnel,
-//!   elles, ne peuvent prendre que la route de leur carte : le tunnel ;
-//! - la route est ajoutée tout de suite et en mémoire permanente
-//!   (`PersistentStore`). Comme WireGuard peut vider les routes de sa carte
-//!   en la remontant, une tâche planifiée (SYSTEM, au démarrage) la remet
-//!   au besoin. Pas de `PostUp` : WireGuard ne l'exécute que si une clé de
-//!   registre dangereuse est posée.
+//! Routing, without touching the rest of the PC:
+//! - with `Table = off`, WireGuard adds no route: nothing goes through
+//!   the tunnel;
+//! - Windows follows the "strong host model": a packet leaving from an
+//!   address goes out through the card that carries this address, and only if a
+//!   route goes through it. Without a route, Veldra's sockets bound to
+//!   the tunnel address (see `vpn::bind_ip`) fail: nothing leaks;
+//! - we therefore add a default route on the tunnel's card, with
+//!   metric 9000. Ordinary traffic keeps the real default route,
+//!   with a much lower metric; the sockets bound to the tunnel address,
+//!   on the other hand, can only take their card's route: the tunnel;
+//! - the route is added right away and in permanent memory
+//!   (`PersistentStore`). As WireGuard may flush its card's routes
+//!   when bringing it back up, a scheduled task (SYSTEM, at startup) puts it
+//!   back if needed. No `PostUp`: WireGuard only runs it if a dangerous
+//!   registry key is set.
 //!
-//! Ni adresse IP ni clé n'est jamais écrite dans les journaux.
+//! No IP address or key is ever written to the logs.
 
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
@@ -42,11 +42,11 @@ use super::wireguard_windows_scripts::{
     encoded_command, install_script, remove_script, sanitize, valid_name,
 };
 
-/// Page officielle de téléchargement de WireGuard.
+/// Official WireGuard download page.
 pub const DOWNLOAD: &str = "https://www.wireguard.com/install/";
-/// Le temps d'accepter la demande d'autorisation et de monter le tunnel.
+/// The time to accept the authorization request and bring the tunnel up.
 const ELEVATED_WAIT_MS: u32 = 4 * 60 * 1000;
-/// `sc start` : le service tourne déjà.
+/// `sc start`: the service is already running.
 const ALREADY_RUNNING: i32 = 1056;
 
 fn exe() -> Option<PathBuf> {
@@ -57,7 +57,7 @@ fn exe() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-/// WireGuard pour Windows est installé sur ce PC.
+/// WireGuard for Windows is installed on this PC.
 pub fn installed() -> bool {
     exe().is_some()
 }
@@ -70,8 +70,8 @@ fn conf_path(name: &str) -> PathBuf {
     conf_dir().join(format!("{name}.conf"))
 }
 
-/// Tunnels importés : les copies de `.conf` gardées par Veldra. Un tunnel
-/// est actif quand sa carte existe et a reçu son adresse.
+/// Imported tunnels: the `.conf` copies kept by Veldra. A tunnel
+/// is active when its card exists and has received its address.
 pub fn list() -> Vec<Tunnel> {
     let Ok(entries) = std::fs::read_dir(conf_dir()) else {
         return Vec::new();
@@ -106,7 +106,7 @@ fn missing() -> String {
     )
 }
 
-/// Écrit la copie assainie et installe le tunnel (une demande UAC).
+/// Writes the sanitized copy and installs the tunnel (one UAC request).
 pub fn install(name: &str, text: &str, _parsed: &Parsed) -> Result<(), String> {
     let exe = exe().ok_or_else(missing)?;
     if !valid_name(name) {
@@ -134,8 +134,8 @@ pub fn install(name: &str, text: &str, _parsed: &Parsed) -> Result<(), String> {
     result
 }
 
-/// Le service du tunnel démarre avec Windows. S'il est arrêté, on tente de
-/// le relancer ; sans droits administrateur, Windows peut refuser.
+/// The tunnel service starts with Windows. If it is stopped, we try to
+/// restart it; without administrator rights, Windows may refuse.
 pub fn up(name: &str) -> Result<(), String> {
     if !valid_name(name) {
         return Err("Ce tunnel n'est pas géré par Veldra.".into());
@@ -156,8 +156,8 @@ pub fn up(name: &str) -> Result<(), String> {
     }
 }
 
-/// Supprime un tunnel de Veldra : service, route, tâche (une demande UAC),
-/// puis la copie du fichier.
+/// Removes a Veldra tunnel: service, route, task (one UAC request),
+/// then the copy of the file.
 pub fn remove(name: &str) -> Result<(), String> {
     if !valid_name(name) || !list().iter().any(|t| t.interface == name) {
         return Err("Tunnel introuvable.".into());
@@ -173,9 +173,9 @@ pub fn remove(name: &str) -> Result<(), String> {
     }
 }
 
-/// Lance `script` dans un PowerShell élevé : Windows affiche une seule
-/// demande d'autorisation (verbe `runas` de ShellExecuteEx). Renvoie le
-/// code de sortie du script.
+/// Launches `script` in an elevated PowerShell: Windows shows a single
+/// authorization request (`runas` verb of ShellExecuteEx). Returns the
+/// exit code of the script.
 fn run_elevated(script: &str) -> Result<u32, String> {
     use windows_sys::Win32::Foundation::{
         CloseHandle, GetLastError, ERROR_CANCELLED, WAIT_OBJECT_0,
@@ -206,11 +206,11 @@ fn run_elevated(script: &str) -> Result<u32, String> {
         nShow: SW_HIDE,
         ..Default::default()
     };
-    // SAFETY : les chaînes vivent jusqu'à la fin de la fonction, `info` est
-    // initialisée, et le processus obtenu est fermé ci-dessous.
+    // SAFETY: the strings live until the end of the function, `info` is
+    // initialized, and the resulting process is closed below.
     unsafe {
-        // Rattachée à la fenêtre au premier plan (celle de Veldra), la
-        // demande d'autorisation s'affiche devant au lieu de clignoter.
+        // Attached to the foreground window (Veldra's), the
+        // authorization request shows in front instead of blinking.
         info.hwnd = GetForegroundWindow();
         if ShellExecuteExW(&mut info) == 0 {
             return Err(if GetLastError() == ERROR_CANCELLED {

@@ -1,6 +1,6 @@
-//! Saisons à compléter (appli de l'accueil) : pour chaque série suivie, les
-//! épisodes que l'utilisateur a (téléchargements et partages), ceux qu'on
-//! trouve au catalogue, et ceux qui manquent encore partout.
+//! Seasons to complete (home app): for each followed series, the
+//! episodes the user has (downloads and shares), those found
+//! in the catalogue, and those still missing everywhere.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -8,25 +8,26 @@ use serde::Serialize;
 
 use super::episodes;
 use super::follows::Follow;
-use crate::catalogue::WorkFiche;
+use crate::catalogue::WorkListing;
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Available {
     pub episode: u16,
-    pub fiche: String,
+    #[serde(rename = "fiche")]
+    pub listing: String,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Season {
     pub season: u16,
-    /// Épisodes de la saison (TMDB, sinon le plus grand numéro vu).
+    /// Episodes of the season (TMDB, otherwise the highest number seen).
     pub total: u16,
     pub have: Vec<u16>,
-    /// À télécharger : la meilleure fiche de chaque épisode manquant.
+    /// To download: the best listing of each missing episode.
     pub available: Vec<Available>,
-    /// Saison entière au catalogue, si on n'a pas tout.
+    /// Whole season in the catalogue, if we do not have everything.
     pub pack: Option<String>,
-    /// Introuvables pour l'instant.
+    /// Not found for now.
     pub missing: Vec<u16>,
 }
 
@@ -40,27 +41,31 @@ pub struct Series {
     pub available: u32,
 }
 
-/// `have` : épisodes et saisons entières possédés (« S01E02 », « S02 »).
-pub fn report(f: &Follow, fiches: &[WorkFiche], have: &BTreeSet<String>) -> Series {
-    // Épisodes au catalogue, par saison : meilleure fiche de chaque.
-    let mut offered: BTreeMap<u16, BTreeMap<u16, &WorkFiche>> = BTreeMap::new();
-    let mut packs: BTreeMap<u16, &WorkFiche> = BTreeMap::new();
-    for fiche in fiches {
-        let Some((season, episode)) = episodes::parse(&fiche.name) else {
+/// `have`: episodes and whole seasons owned ("S01E02", "S02").
+pub fn report(f: &Follow, listings: &[WorkListing], have: &BTreeSet<String>) -> Series {
+    // Episodes in the catalogue, by season: best listing of each.
+    let mut offered: BTreeMap<u16, BTreeMap<u16, &WorkListing>> = BTreeMap::new();
+    let mut packs: BTreeMap<u16, &WorkListing> = BTreeMap::new();
+    for listing in listings {
+        let Some((season, episode)) = episodes::parse(&listing.name) else {
             continue;
         };
-        let good = episodes::matches_quality(&fiche.name, &f.quality);
+        let good = episodes::matches_quality(&listing.name, &f.quality);
         match episode {
             Some(e) => {
-                let slot = offered.entry(season).or_default().entry(e).or_insert(fiche);
+                let slot = offered
+                    .entry(season)
+                    .or_default()
+                    .entry(e)
+                    .or_insert(listing);
                 if good && !episodes::matches_quality(&slot.name, &f.quality) {
-                    *slot = fiche;
+                    *slot = listing;
                 }
             }
             None => {
-                let slot = packs.entry(season).or_insert(fiche);
+                let slot = packs.entry(season).or_insert(listing);
                 if good && !episodes::matches_quality(&slot.name, &f.quality) {
-                    *slot = fiche;
+                    *slot = listing;
                 }
             }
         }
@@ -105,10 +110,10 @@ pub fn report(f: &Follow, fiches: &[WorkFiche], have: &BTreeSet<String>) -> Seri
             for e in 1..=total {
                 if episodes::owned(have, season, e) {
                     s.have.push(e);
-                } else if let Some(fiche) = offered.get(&season).and_then(|m| m.get(&e)) {
+                } else if let Some(listing) = offered.get(&season).and_then(|m| m.get(&e)) {
                     s.available.push(Available {
                         episode: e,
-                        fiche: fiche.id.clone(),
+                        listing: listing.id.clone(),
                     });
                 } else {
                     s.missing.push(e);
@@ -134,8 +139,8 @@ pub fn report(f: &Follow, fiches: &[WorkFiche], have: &BTreeSet<String>) -> Seri
 mod tests {
     use super::*;
 
-    fn fiche(id: &str, name: &str) -> WorkFiche {
-        WorkFiche {
+    fn listing(id: &str, name: &str) -> WorkListing {
+        WorkListing {
             id: id.into(),
             title: "Lupin".into(),
             name: name.into(),
@@ -146,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn episodes_possedes_trouvables_et_manquants() {
+    fn owned_episodes_findable_and_missing() {
         let f = Follow {
             work: "tv:1".into(),
             title: "Lupin".into(),
@@ -154,26 +159,26 @@ mod tests {
             seasons: [(1, 5), (2, 3)].into_iter().collect(),
             ..Default::default()
         };
-        let fiches = [
-            fiche("a", "lupin.s01e03.720p"),
-            fiche("b", "lupin.s01e03.1080p"),
-            fiche("c", "lupin.s01e04.720p"),
-            fiche("p", "lupin.s02.1080p"),
+        let listings = [
+            listing("a", "lupin.s01e03.720p"),
+            listing("b", "lupin.s01e03.1080p"),
+            listing("c", "lupin.s01e04.720p"),
+            listing("p", "lupin.s02.1080p"),
         ];
         let have = ["S01E01".to_owned(), "S01E02".to_owned()]
             .into_iter()
             .collect();
-        let r = report(&f, &fiches, &have);
+        let r = report(&f, &listings, &have);
         let s1 = &r.seasons[0];
         assert_eq!(s1.have, [1, 2]);
         assert_eq!(
             s1.available[0],
             Available {
                 episode: 3,
-                fiche: "b".into()
+                listing: "b".into()
             }
         );
-        assert_eq!(s1.available[1].fiche, "c");
+        assert_eq!(s1.available[1].listing, "c");
         assert_eq!(s1.missing, [5]);
         let s2 = &r.seasons[1];
         assert_eq!(s2.missing, [1, 2, 3]);

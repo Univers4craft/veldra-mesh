@@ -1,6 +1,6 @@
 /**
- * Messagerie : signe de vie envoyé au service chaque minute (« en ligne »),
- * puis le chat et les messages privés.
+ * Messaging: sign of life sent to the service every minute ("online"),
+ * then the chat and private messages.
  */
 import { api } from './api.js';
 import { initChat } from './chat.js';
@@ -25,7 +25,7 @@ export function initMessaging() {
             try {
                 identity = await beat();
             } catch {
-                // Service pas encore prêt : on réessaie dans une minute.
+                // Service not ready yet: we retry in a minute.
             }
             timer = setInterval(async () => {
                 try {
@@ -35,7 +35,7 @@ export function initMessaging() {
                         chat.start(identity);
                         direct.start(identity);
                     }
-                } catch { /* idem */ }
+                } catch { /* same */ }
             }, HEARTBEAT_MS);
             if (identity) {
                 chat.start(identity);

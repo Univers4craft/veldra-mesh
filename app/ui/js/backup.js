@@ -1,14 +1,14 @@
 /**
- * Réglages > Compte > Sauvegarde du profil : export chiffré et restauration
- * (aussi depuis l'écran de connexion, « Vous changez de PC ? »). Le
- * chiffrement et toutes les vérifications sont faits côté Rust.
+ * Settings > Account > Profile backup: encrypted export and restore
+ * (also from the login screen, "Switching PCs?"). The
+ * encryption and all the checks are done on the Rust side.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { bindDialog, errorMessage, prefs, setLoading, toast } from './ui.js';
 
 const MIN_PASSWORD = 10;
-/** Mêmes préfixes que `veldra_core::backup` : préférences de l'interface. */
+/** Same prefixes as `veldra_core::backup`: interface preferences. */
 const DISPLAY_PREFIXES = ['veldra.', 'home.', 'boutique.'];
 
 export function initBackup() {
@@ -18,7 +18,7 @@ export function initBackup() {
     document.querySelectorAll('[data-backup-open]').forEach((b) => b.addEventListener('click', open));
 }
 
-/** Préférences d'affichage gardées par le navigateur intégré. */
+/** Display preferences kept by the embedded browser. */
 function displayPrefs() {
     const out = {};
     try {
@@ -26,7 +26,7 @@ function displayPrefs() {
             const key = localStorage.key(i);
             if (DISPLAY_PREFIXES.some((p) => key.startsWith(p))) out[key] = localStorage.getItem(key);
         }
-    } catch { /* stockage indisponible : on exporte le reste */ }
+    } catch { /* storage unavailable: export the rest */ }
     return out;
 }
 
@@ -115,7 +115,7 @@ function bindRestore(dialog) {
             Object.entries(done.display ?? {}).forEach(([key, value]) => prefs.set(key, value));
             dialog.close();
             toast(done.pseudo ? t('backup.restoredAccount', { pseudo: done.pseudo }) : t('backup.restored'));
-            // Tout est relu au rechargement : compte, réglages, affichage.
+            // Everything is reread on reload: account, settings, display.
             setTimeout(() => window.location.reload(), 1500);
         } catch (err) {
             showError(errorMessage(err));

@@ -1,8 +1,8 @@
-//! Création du torrent d'un dossier partagé, en suivant l'avancement.
+//! Creation of the torrent of a shared folder, tracking progress.
 //!
-//! Le calcul des empreintes lit tout le contenu, ce qui prend plusieurs
-//! minutes pour un gros dossier : le nombre d'octets déjà lus est publié au
-//! fur et à mesure pour la barre de progression de Mes partages.
+//! Computing the hashes reads the whole content, which takes several
+//! minutes for a big folder: the number of bytes already read is published
+//! as it goes for the progress bar of My shares.
 
 use std::fs::File;
 use std::io::Read;
@@ -11,15 +11,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::Context;
 
-/// Taille des morceaux : celle que choisit librqbit, pour garder les mêmes
-/// empreintes qu'avant, jusqu'à `MAX_PIECES` morceaux.
+/// Piece size: the one librqbit chooses, to keep the same
+/// hashes as before, up to `MAX_PIECES` pieces.
 const PIECE_LENGTH: usize = 2 * 1024 * 1024;
-/// Au-delà (16 Go en morceaux de 2 Mo), les morceaux grossissent : un
-/// dossier de plusieurs To donnerait sinon un .torrent de dizaines de Mo.
+/// Beyond that (16 GB in 2 MB pieces), pieces grow: a
+/// folder of several TB would otherwise give a .torrent of tens of MB.
 const MAX_PIECES: u64 = 8_192;
 const MAX_PIECE_LENGTH: usize = 16 * 1024 * 1024;
 
-/// Taille des morceaux d'un contenu de `total` octets.
+/// Piece size for a content of `total` bytes.
 fn piece_length(total: u64) -> usize {
     let mut len = PIECE_LENGTH;
     while len < MAX_PIECE_LENGTH && total.div_ceil(len as u64) > MAX_PIECES {
@@ -28,7 +28,7 @@ fn piece_length(total: u64) -> usize {
     len
 }
 
-/// Avancement d'une préparation, lu par l'API pendant le calcul.
+/// Progress of a preparation, read by the API during the computation.
 #[derive(Debug, Default)]
 pub struct Progress {
     pub done: AtomicU64,
@@ -49,11 +49,11 @@ pub struct Created {
     pub torrent: Vec<u8>,
     pub info_hash: [u8; 20],
     pub total_bytes: u64,
-    /// Dossier où se trouvent les fichiers pour le moteur.
+    /// Folder where the files are for the engine.
     pub output_folder: PathBuf,
 }
 
-/// Lit `path` (dossier ou fichier) et construit son torrent. Bloquant.
+/// Reads `path` (folder or file) and builds its torrent. Blocking.
 pub fn create(path: &Path, progress: &Progress) -> anyhow::Result<Created> {
     let name = path
         .file_name()
@@ -143,7 +143,7 @@ pub fn create(path: &Path, progress: &Progress) -> anyhow::Result<Created> {
     })
 }
 
-/// Dictionnaire `info` en bencode, clés dans l'ordre exigé.
+/// `info` dictionary in bencode, keys in the required order.
 fn info_dict(
     name: &str,
     single_length: Option<u64>,
@@ -198,9 +198,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn morceaux_plus_gros_pour_un_tres_gros_contenu() {
+    fn bigger_pieces_for_very_large_content() {
         const GO: u64 = 1024 * 1024 * 1024;
-        // Jusqu'à 16 Go : mêmes empreintes qu'avant.
+        // Up to 16 GB: same hashes as before.
         assert_eq!(piece_length(7 * GO), PIECE_LENGTH);
         assert_eq!(piece_length(16 * GO), PIECE_LENGTH);
         assert_eq!(piece_length(20 * GO), 4 * 1024 * 1024);

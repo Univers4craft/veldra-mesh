@@ -1,7 +1,7 @@
 /**
- * Mode « Vitrine » du catalogue, façon plateforme de streaming : une grande
- * affiche à la une, puis des rangées qui défilent de côté, une par genre
- * (ou par catégorie quand on regarde tout le catalogue).
+ * Catalogue "Showcase" mode, streaming-platform style: a large
+ * featured poster, then rows that scroll sideways, one per genre
+ * (or per category when looking at the whole catalogue).
  */
 import { t } from './i18n.js';
 import { el, icon } from './ui.js';
@@ -12,8 +12,8 @@ const MIN_ROW = 3;
 const MAX_ROWS = 10;
 
 /**
- * Remplit `root` avec les fiches déjà chargées. `makeCard(item)` rend une
- * carte, `open(item)` ouvre sa fiche, `images` charge les affiches.
+ * Fills `root` with the listings already loaded. `makeCard(item)` renders a
+ * card, `open(item)` opens its listing, `images` loads the posters.
  */
 export function renderShowcase(root, items, { byGenre, makeCard, open, images }) {
     if (!items.length) {
@@ -44,7 +44,7 @@ function heroBlock(item, open, images) {
     const art = poster(item.category, item.title, null);
     art.classList.add('showcase__art');
     if (item.has_image) {
-        art.dataset.ficheId = item.id;
+        art.dataset.listingId = item.id;
         images.observe(art);
     }
     const meta = [item.year, item.subtitle, item.variant].filter(Boolean).join(' · ');

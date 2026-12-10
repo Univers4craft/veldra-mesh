@@ -1,6 +1,6 @@
 /**
- * Application une fois connecté : menu de gauche, vues, compte, et panneau
- * « Réseau et activité » rafraîchi toutes les deux secondes.
+ * App once signed in: left menu, views, account, and
+ * "Network and activity" panel refreshed every two seconds.
  */
 import { api } from './api.js';
 import { locale, t } from './i18n.js';
@@ -14,8 +14,8 @@ export function initShell({ onLogout, onViewChange }) {
 
     restoreToggle(shell, 'sidebar');
     restoreToggle(shell, 'activity');
-    // Fenêtre étroite : le panneau d'activité s'ouvre par-dessus la page, sans
-    // changer la préférence gardée pour les grandes fenêtres.
+    // Narrow window: the activity panel opens over the page, without
+    // changing the preference kept for large windows.
     const narrow = window.matchMedia('(max-width: 1100px)');
     const activity = (open) => {
         if (narrow.matches) shell.dataset.peek = open ? 'open' : 'closed';
@@ -46,9 +46,9 @@ export function initShell({ onLogout, onViewChange }) {
         onLogout();
     });
 
-    // Un service qui redémarre (mise à jour) ne répond pas quelques
-    // secondes : « Redémarrage » d'abord, « Service arrêté » s'il dure.
-    // Un service débordé (gros import) est « occupé » : il n'est pas arrêté.
+    // A restarting service (update) does not answer for a few
+    // seconds: "Restarting" first, "Service stopped" if it lasts.
+    // An overloaded service (big import) is "busy": it is not stopped.
     let misses = 0;
     const MISSES_BEFORE_STOPPED = 4;
     async function refreshNetwork() {
@@ -67,9 +67,9 @@ export function initShell({ onLogout, onViewChange }) {
             noteEl.hidden = !noteEl.textContent;
             const n = (v) => v.toLocaleString(locale());
             setText('[data-net="dht_nodes"]', n(net.dht_nodes), shell);
-            // Les personnes en ligne (comme la page « Maillage »), plus soi-même une fois connecté.
+            // People online (like the "Mesh" page), plus yourself once connected.
             setText('[data-net="peers"]', n((net.online ?? 0) + (net.state === 'connecte' ? 1 : 0)), shell);
-            // Adresses annoncées au rendez-vous DHT : anciennes annonces et PC injoignables compris.
+            // Addresses announced at the DHT rendezvous: old announcements and unreachable PCs included.
             setText('[data-net="rendezvous"]', net.state === 'connecte' ? n(net.peers) : '—', shell);
             setText('[data-net="dht_size"]', net.dht_size ? `≈ ${formatCount(net.dht_size)}` : '—', shell);
             setText('[data-net="reachable"]', net.state === 'connecte' ? t(net.firewalled ? 'common.no' : 'common.yes') : '—', shell);
@@ -79,13 +79,13 @@ export function initShell({ onLogout, onViewChange }) {
             setText('[data-version]', net.version, shell);
             const upnp = net.upnp ? t(`net.upnp.${net.upnp}`) : '—';
             setText('[data-net="upnp"]', net.upnp_detail ? `${upnp} (${net.upnp_detail})` : upnp, shell);
-            // Iroh : chat, présences, fiches et mises à jour (chiffré, passe les box fermées).
+            // Iroh: chat, presence, listings and updates (encrypted, gets through closed boxes).
             const iroh = net.state === 'connecte'
                 ? t('net.irohPeers', { n: n(net.iroh_peers ?? 0), relayed: n(net.iroh_relayed ?? 0) })
                     + (net.iroh_relay ? ` · ${t('net.irohRelay')}` : '')
                 : '—';
             setText('[data-net="iroh"]', iroh, shell);
-            // Comment ce PC parle aux autres Veldra : en direct, par un relais, ou les deux.
+            // How this PC talks to the other Veldra: directly, through a relay, or both.
             const peers = net.iroh_peers ?? 0;
             const relayed = net.iroh_relayed ?? 0;
             const link = net.state !== 'connecte' ? '—'
@@ -103,8 +103,8 @@ export function initShell({ onLogout, onViewChange }) {
         }
     }
 
-    // Quelqu'un attend un de nos partages : pastille sur « Mes partages » et
-    // un message la première fois.
+    // Someone is waiting for one of our shares: badge on "My shares" and
+    // a message the first time.
     let wanted = 0;
     function showWanted(count) {
         const badge = shell.querySelector('[data-shares-badge]');
@@ -136,7 +136,7 @@ export function initShell({ onLogout, onViewChange }) {
     }
 }
 
-/** Affiche la vue demandée et renvoie son nom. */
+/** Displays the requested view and returns its name. */
 function showView(name) {
     const views = [...document.querySelectorAll('[data-view]')];
     const target = views.find((v) => v.dataset.view === name) ?? views[0];

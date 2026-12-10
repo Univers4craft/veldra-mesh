@@ -1,13 +1,13 @@
 /**
- * Accès au service Rust. Dans l'application, passe par Tauri. Servie par un
- * serveur Docker ou NAS (page web, `data-web`), passe par ce serveur. Ouverte
- * dans un simple navigateur (aperçu de l'interface), la page utilise un faux
- * service en mémoire, chargé seulement dans ce cas.
+ * Access to the Rust service. In the app, goes through Tauri. Served by a
+ * Docker or NAS server (web page, `data-web`), goes through that server. Opened
+ * in a plain browser (interface preview), the page uses a fake in-memory
+ * service, loaded only in that case.
  */
 const tauri = window.__TAURI__?.core;
 
 let backend = tauri ? { call: (cmd, args) => tauri.invoke(cmd, args) } : null;
-/** Page web d'un serveur Docker ou NAS (marquée par le serveur). */
+/** Web page of a Docker or NAS server (marked by the server). */
 export const WEB = !tauri && document.documentElement.dataset.web === '1';
 
 async function getBackend() {
@@ -22,17 +22,17 @@ async function getBackend() {
     return backend;
 }
 
-/** Réponse du client quand le service ne répond pas (il est alors relancé). */
+/** Client response when the service does not answer (it is then restarted). */
 export const SERVICE_DOWN = 'Le service Veldra redémarre…';
-/** Recherche du catalogue trop longue (voir `proxy::catalogue_search`). */
+/** Catalogue search too long (see `proxy::catalogue_search`). */
 export const SERVICE_BUSY = 'Le catalogue est très occupé…';
 const RETRY_MS = 2500;
 const RETRIES = 12;
 
 /**
- * Appel au service. S'il est arrêté, le client le relance aussitôt : on
- * attend alors qu'il revienne (30 s au plus) au lieu d'afficher une erreur,
- * pour que le catalogue et le reste continuent de répondre.
+ * Call to the service. If it is stopped, the client restarts it right away: we
+ * then wait for it to come back (30 s at most) instead of showing an error,
+ * so that the catalogue and the rest keep responding.
  */
 async function call(command, args = {}) {
     const b = await getBackend();
@@ -46,7 +46,7 @@ async function call(command, args = {}) {
     }
 }
 
-/** Un seul essai : l'appelant gère lui-même l'attente (grille du catalogue). */
+/** A single attempt: the caller handles the waiting itself (catalogue grid). */
 async function callOnce(command, args = {}) {
     const b = await getBackend();
     return b.call(command, args);
@@ -70,28 +70,28 @@ export const api = {
     backupRestore: (path, password, parts) => call('backup_restore', { path, password, parts }),
 
     catalogueSearch: (query) => call('catalogue_search', { query }),
-    catalogueStep: (id) => call('catalogue_etape', { id }),
-    /** Grille du catalogue : `attendre` (service débordé → erreur, pas de bascule) ou `secours` (lecture du disque). */
+    catalogueStep: (id) => call('catalogue_step', { id }),
+    /** Catalogue grid: `wait` (service overloaded → error, no fallback) or `fallback` (read from disk). */
     catalogueSearchOnce: (query) => callOnce('catalogue_search', { query }),
-    catalogueStepOnce: (id) => callOnce('catalogue_etape', { id }),
+    catalogueStepOnce: (id) => callOnce('catalogue_step', { id }),
     catalogueRemoteSearch: (query) => call('catalogue_remote_search', { query }),
-    catalogueFiche: (id) => call('catalogue_fiche', { id }),
+    catalogueListing: (id) => call('catalogue_listing', { id }),
     catalogueCopies: (id) => call('catalogue_copies', { id }),
-    catalogueFicheRecheck: (id, auto = false) => call('catalogue_fiche_recheck', { id, auto }),
+    catalogueListingRecheck: (id, auto = false) => call('catalogue_listing_recheck', { id, auto }),
     catalogueTorrent: (hash) => call('catalogue_torrent', { hash }),
     catalogueImage: (id) => call('catalogue_image', { id }),
     trailerOpen: (id, lang) => call('trailer_open', { id, lang }),
 
-    boutiqueList: (form, q) => call('boutique_list', { form: form ?? null, q: q ?? null }),
-    boutiquePreview: (id) => call('boutique_preview', { id }),
-    boutiqueInstall: (id) => call('boutique_install', { id }),
-    boutiqueAuto: (id, auto) => call('boutique_auto', { id, auto }),
-    boutiqueUninstall: (id) => call('boutique_uninstall', { id }),
-    boutiqueHide: (id, hidden) => call('boutique_hide', { id, hidden }),
-    boutiqueHideAuthor: (key, hidden) => call('boutique_hide_author', { key, hidden }),
-    boutiqueCaptures: (id) => call('boutique_captures', { id }),
-    boutiquePublish: (payload) => call('boutique_publish', { payload }),
-    boutiqueInstalled: () => call('boutique_installed'),
+    shopList: (form, q) => call('shop_list', { form: form ?? null, q: q ?? null }),
+    shopPreview: (id) => call('shop_preview', { id }),
+    shopInstall: (id) => call('shop_install', { id }),
+    shopAuto: (id, auto) => call('shop_auto', { id, auto }),
+    shopUninstall: (id) => call('shop_uninstall', { id }),
+    shopHide: (id, hidden) => call('shop_hide', { id, hidden }),
+    shopHideAuthor: (key, hidden) => call('shop_hide_author', { key, hidden }),
+    shopScreenshots: (id) => call('shop_screenshots', { id }),
+    shopPublish: (payload) => call('shop_publish', { payload }),
+    shopInstalled: () => call('shop_installed'),
     pluginsList: () => call('plugins_list'),
     pluginTestLoad: (packageB64) => call('plugin_test_load', { packageB64 }),
     pluginTestRemove: () => call('plugin_test_remove'),
@@ -159,8 +159,8 @@ export const api = {
     compatStatus: (id, index, lang, start = false) => call('compat_status', { id, index, lang, start }),
     ffmpegStatus: (install = false) => call('ffmpeg_status', { install }),
     tvControl: (tv, action) => call('tv_control', { tv, action }),
-    /** Adresse d'un fichier téléchargé pour la visionneuse close. */
-    /** `compat` : langue du son de la copie lisible préparée par FFmpeg. */
+    /** Address of a downloaded file for the closed viewer. */
+    /** `compat`: sound language of the playable copy prepared by FFmpeg. */
     mediaUrl: async (id, index, compat = null) => {
         const tail = compat ? `/compat/${compat}` : '';
         if (tauri) return `${navigator.userAgent.includes('Windows') ? 'http://media.localhost/' : 'media://localhost/'}${id}/${index}${tail}`;
@@ -172,33 +172,33 @@ export const api = {
     torznab: () => call('torznab_get'),
     torznabRenewKey: () => call('torznab_renew_key'),
     torznabSetLan: (lan) => call('torznab_set_lan', { lan }),
-    serveurConnections: () => call('serveur_get'),
-    serveurSave: (config) => call('serveur_save', { config }),
-    serveurDelete: (id) => call('serveur_delete', { id }),
-    serveurConnect: (id) => call('serveur_connect', { id }),
-    serveurDisconnect: () => call('serveur_disconnect'),
-    serveurTrust: () => call('serveur_trust'),
-    serveurFirewall: (ports) => call('serveur_firewall', { ports }),
-    serveurInstall: () => call('serveur_install'),
-    serveurUninstall: (withData) => call('serveur_uninstall', { withData }),
-    serveurJob: () => call('serveur_job'),
-    serveurState: () => call('serveur_state'),
-    serveurConfig: (config) => call('serveur_config', { config }),
-    serveurJournal: () => call('serveur_journal'),
-    serveurAction: (action) => call('serveur_action', { action }),
-    serveurTorznab: (action) => call('serveur_torznab', { action }),
-    serveurPreparedToken: () => call('serveur_prepared_token'),
-    serveurFind: () => call('serveur_find'),
-    serveurAdopt: (host) => call('serveur_adopt', { host }),
-    serveurSaveText: (name, content) => call('serveur_save_text', { name, content }),
-    serveurWebAccount: (password) => call('serveur_web_account', { password }),
-    serveurWebPage: (active, acces) => call('serveur_web_page', { active, acces }),
-    serveurWebOpen: () => call('serveur_web_open'),
-    serveurAlerts: () => call('serveur_alerts'),
-    serveurAlertsSave: (prefs) => call('serveur_alerts_save', { prefs }),
-    serveurKeyInfo: () => call('serveur_key_info'),
-    serveurKeySave: (password) => call('serveur_key_save', { password }),
-    serveurKeyRestore: (password, copy) => call('serveur_key_restore', { password, copy }),
+    serverConnections: () => call('server_get'),
+    serverSave: (config) => call('server_save', { config }),
+    serverDelete: (id) => call('server_delete', { id }),
+    serverConnect: (id) => call('server_connect', { id }),
+    serverDisconnect: () => call('server_disconnect'),
+    serverTrust: () => call('server_trust'),
+    serverFirewall: (ports) => call('server_firewall', { ports }),
+    serverInstall: () => call('server_install'),
+    serverUninstall: (withData) => call('server_uninstall', { withData }),
+    serverJob: () => call('server_job'),
+    serverState: () => call('server_state'),
+    serverConfig: (config) => call('server_config', { config }),
+    serverLog: () => call('server_log'),
+    serverAction: (action) => call('server_action', { action }),
+    serverTorznab: (action) => call('server_torznab', { action }),
+    serverPreparedToken: () => call('server_prepared_token'),
+    serverFind: () => call('server_find'),
+    serverAdopt: (host) => call('server_adopt', { host }),
+    serverSaveText: (name, content) => call('server_save_text', { name, content }),
+    serverWebAccount: (password) => call('server_web_account', { password }),
+    serverWebPage: (active, access) => call('server_web_page', { active, access }),
+    serverWebOpen: () => call('server_web_open'),
+    serverAlerts: () => call('server_alerts'),
+    serverAlertsSave: (prefs) => call('server_alerts_save', { prefs }),
+    serverKeyInfo: () => call('server_key_info'),
+    serverKeySave: (password) => call('server_key_save', { password }),
+    serverKeyRestore: (password, copy) => call('server_key_restore', { password, copy }),
     vpnStatus: () => call('vpn_status'),
     vpnWireguardImport: (path) => call('vpn_wireguard_import', { path }),
     vpnWireguardRemove: (name) => call('vpn_wireguard_remove', { name }),
@@ -229,8 +229,8 @@ export const api = {
     creatorInbox: () => call('creator_inbox'),
     directSend: (to, text, replyTo, attachment) => call('direct_send', { to, text, replyTo, attachment }),
     torrentPreview: (data) => call('torrent_preview', { data }),
-    ficheChat: (id) => call('fiche_chat', { id }),
-    ficheChatSend: (id, text, replyTo) => call('fiche_chat_send', { id, text, replyTo }),
+    listingChat: (id) => call('listing_chat', { id }),
+    listingChatSend: (id, text, replyTo) => call('listing_chat_send', { id, text, replyTo }),
     chatHidden: () => call('chat_hidden'),
     chatHide: (user, pseudo) => call('chat_hide', { user, pseudo }),
     chatUnhide: (user) => call('chat_unhide', { user }),
@@ -250,20 +250,20 @@ export const api = {
     calendarMonth: (month, sources, country, language) => call('calendar_month', { month, sources: sources.join(','), country, language }),
     calendarSave: (event) => call('calendar_save', { event }),
     calendarDelete: (id) => call('calendar_delete', { id }),
-    updateStatus: () => call('maj_status'),
-    updateCheck: () => call('maj_check'),
-    updateSetSource: (source) => call('maj_set_source', { source }),
-    updateSetCreator: (key) => call('maj_set_creator', { key }),
-    updateForgetCreator: () => call('maj_forget_creator'),
-    updateSetAuto: (auto) => call('maj_set_auto', { auto }),
-    updateInstall: () => call('maj_install'),
-    updateCountersign: () => call('maj_countersign'),
+    updateStatus: () => call('update_status'),
+    updateCheck: () => call('update_check'),
+    updateSetSource: (source) => call('update_set_source', { source }),
+    updateSetCreator: (key) => call('update_set_creator', { key }),
+    updateForgetCreator: () => call('update_forget_creator'),
+    updateSetAuto: (auto) => call('update_set_auto', { auto }),
+    updateInstall: () => call('update_install'),
+    updateCountersign: () => call('update_countersign'),
     appRestart: () => call('app_restart'),
 
     notifications: () => call('notifications'),
     notificationsRead: () => call('notifications_read'),
     notificationsRemove: (id = null) => call('notifications_remove', { id }),
-    /** Lien de la notification du système qui a ouvert la fenêtre (une fois). */
+    /** Link of the system notification that opened the window (once). */
     notifLinkTake: () => call('notif_link_take'),
     follows: () => call('follows_list'),
     followAdd: (work, title) => call('follow_add', { work, title }),
@@ -284,12 +284,12 @@ export const api = {
     wishesSearch: (query) => call('wishes_search', { query }),
     wishAdd: (kind, tmdb, pseudo) => call('wish_add', { kind, tmdb, pseudo }),
     wishWithdraw: (work) => call('wish_withdraw', { work }),
-    ficheReviews: (id) => call('fiche_reviews', { id }),
-    ficheReviewWrite: (id, rating, text, pseudo) => call('fiche_review_write', { id, rating, text, pseudo }),
-    ficheReviewWithdraw: (id) => call('fiche_review_withdraw', { id }),
+    listingReviews: (id) => call('listing_reviews', { id }),
+    listingReviewWrite: (id, rating, text, pseudo) => call('listing_review_write', { id, rating, text, pseudo }),
+    listingReviewWithdraw: (id) => call('listing_review_withdraw', { id }),
 };
 
-/** Écoute un évènement envoyé par l'application (rien dans l'aperçu). */
+/** Listens to an event sent by the app (nothing in the preview). */
 export function onAppEvent(name, handler) {
     window.__TAURI__?.event?.listen(name, (event) => handler(event.payload));
 }

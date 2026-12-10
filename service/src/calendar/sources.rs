@@ -1,5 +1,5 @@
-//! Sorties d'un mois, demandées à chaque source : TMDB (films en salle),
-//! TVmaze (nouvelles séries et nouvelles saisons), IGDB (jeux attendus) et
+//! Releases of a month, requested from each source: TMDB (theatrical movies),
+//! TVmaze (new series and new seasons), IGDB (anticipated games) and
 //! MusicBrainz (albums).
 
 use std::collections::HashSet;
@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::dates::date_of;
 use super::{ReleaseItem, Want};
 
-/// Films TMDB examinés au plus par mois (une requête par film pour la date du pays).
+/// TMDB movies examined at most per month (one request per movie for the country's date).
 const TMDB_MOVIES: usize = 40;
 const TVMAZE_PAUSE: Duration = Duration::from_millis(400);
 
@@ -52,7 +52,7 @@ fn text(v: &Value) -> String {
     v.as_str().unwrap_or_default().trim().to_owned()
 }
 
-/// Films qui sortent en salle ce mois-ci dans le pays, les plus attendus d'abord.
+/// Movies released in theatres this month in the country, most anticipated first.
 async fn tmdb(want: &Want) -> anyhow::Result<Vec<ReleaseItem>> {
     let tmdb = tokio::task::spawn_blocking(crate::tmdb::Tmdb::from_keychain)
         .await?
@@ -89,8 +89,8 @@ async fn tmdb(want: &Want) -> anyhow::Result<Vec<ReleaseItem>> {
         if title.is_empty() {
             continue;
         }
-        // La date renvoyée est celle de la première sortie mondiale : on
-        // cherche celle du pays.
+        // The date returned is that of the first worldwide release: we
+        // look for the country's one.
         let dates = tmdb
             .get(&format!("/movie/{id}/release_dates"), "")
             .await
@@ -111,7 +111,7 @@ async fn tmdb(want: &Want) -> anyhow::Result<Vec<ReleaseItem>> {
     Ok(items)
 }
 
-/// Première sortie en salle (type 2 ou 3) dans le pays, « AAAA-MM-JJ ».
+/// First theatrical release (type 2 or 3) in the country, "YYYY-MM-DD".
 fn local_release(json: &Value, country: &str) -> Option<String> {
     json["results"]
         .as_array()?
@@ -124,8 +124,8 @@ fn local_release(json: &Value, country: &str) -> Option<String> {
         .min()
 }
 
-/// Premiers épisodes (nouvelle série ou nouvelle saison), à la télé du pays
-/// et sur les plateformes, jour par jour.
+/// First episodes (new series or new season), on the country's TV
+/// and on the platforms, day by day.
 async fn tvmaze(want: &Want) -> anyhow::Result<Vec<ReleaseItem>> {
     let client = http()?;
     let m = want.month;
@@ -181,7 +181,7 @@ fn tvmaze_item(ep: &Value, day: &str) -> Option<ReleaseItem> {
     })
 }
 
-/// Jeux attendus (« hype » IGDB) qui sortent ce mois-ci, plateformes réunies.
+/// Anticipated games (IGDB "hype") that release this month, platforms combined.
 async fn igdb(want: &Want) -> anyhow::Result<Vec<ReleaseItem>> {
     let client = crate::meta::Client::new()?;
     let igdb = crate::meta::games::Igdb::from_keychain(&client)
@@ -222,7 +222,7 @@ async fn igdb(want: &Want) -> anyhow::Result<Vec<ReleaseItem>> {
     Ok(items)
 }
 
-/// Albums officiels sortis dans le pays ce mois-ci.
+/// Official albums released in the country this month.
 async fn musicbrainz(want: &Want) -> anyhow::Result<Vec<ReleaseItem>> {
     let client = http()?;
     let m = want.month;
@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn premiers_episodes_seulement() {
+    fn first_episodes_only() {
         let premiere = json!({ "season": 3, "number": 1, "show": { "name": "Lupin" } });
         let suite = json!({ "season": 3, "number": 2, "show": { "name": "Lupin" } });
         let web =

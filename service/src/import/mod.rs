@@ -1,19 +1,19 @@
-//! Import de vrais contenus dans le catalogue, d'après Réglages > Sources :
-//! les œuvres libres d'Archive.org (source par défaut) et les sources que
-//! l'utilisateur ajoute lui-même (collection Archive.org ou flux RSS de
-//! torrents). Toutes les sources sont lues en parallèle.
+//! Import of real content into the catalogue, following Settings > Sources:
+//! the free works of Archive.org (default source) and the sources that
+//! the user adds themselves (Archive.org collection or RSS feed of
+//! torrents). All sources are read in parallel.
 //!
-//! Les fiches sont signées par la clé d'import de ce PC (`import-key`) et
-//! rangées avec leur origine : « archive » pour Archive.org, l'identifiant de
-//! la source (« src1 »…) pour une source personnelle. Couper une source
-//! retire ses fiches. Une même œuvre n'est jamais importée deux fois.
+//! Listings are signed by this PC's import key (`import-key`) and
+//! stored with their origin: "archive" for Archive.org, the identifier of
+//! the source ("src1"...) for a personal source. Turning off a source
+//! removes its listings. The same work is never imported twice.
 
 mod archive;
 pub mod classify;
 pub mod folder;
 
-/// Un torrent de dossier vu vivant il y a moins d'une heure n'est pas
-/// relevé de nouveau à la relecture du dossier (voir `crate::sante`).
+/// A folder torrent seen alive less than an hour ago is not
+/// probed again when the folder is re-read (see `crate::health`).
 const FRESH_ALIVE: u64 = 3600;
 mod rss;
 pub use rss::total_length;
@@ -26,15 +26,15 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tokio::sync::Semaphore;
-use veldra_core::fiche::{Category, FicheBody};
+use veldra_core::listing::{Category, ListingBody};
 use veldra_core::sources::CatalogueSources;
 use veldra_core::Identity;
 
 use crate::catalogue::{source_key, Catalogue};
 
-/// Origine des fiches d'Archive.org (source par défaut).
+/// Origin of the Archive.org listings (default source).
 pub const ARCHIVE: &str = "archive";
-/// Requêtes simultanées vers un même site : rester poli.
+/// Simultaneous requests to the same site: stay polite.
 const PARALLEL: usize = 4;
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -43,15 +43,15 @@ pub struct ImportStatus {
     pub imported: u32,
     pub last_error: Option<String>,
     pub finished_at: Option<u64>,
-    /// Erreur de la dernière lecture, par source (origine).
+    /// Error of the last read, per source (origin).
     pub source_errors: std::collections::BTreeMap<String, String>,
-    /// Dossiers de .torrent : torrents encore partagés à la dernière
-    /// lecture complète, par source (les fiches de dossier ne disent pas de
-    /// quel dossier elles viennent).
+    /// .torrent folders: torrents still shared at the last
+    /// full read, per source (folder listings do not say which
+    /// folder they come from).
     pub folder_counts: std::collections::BTreeMap<String, u32>,
 }
 
-/// Une source à lire pendant un import.
+/// A source to read during an import.
 enum Job {
     Archive {
         origin: String,
@@ -67,13 +67,13 @@ enum Job {
         category: Category,
         adult: bool,
     },
-    /// Dossier de .torrent de l'utilisateur (voir `folder`).
+    /// .torrent folder of the user (see `folder`).
     Folder {
         origin: String,
         pseudo: String,
         dir: std::path::PathBuf,
         name: String,
-        /// `None` : catégorie « Automatique ».
+        /// `None`: "Automatic" category.
         category: Option<Category>,
         adult: bool,
     },
@@ -94,20 +94,20 @@ pub struct Importer {
     status: Arc<Mutex<ImportStatus>>,
     catalogue: Arc<Mutex<Catalogue>>,
     key: Arc<Identity>,
-    /// Clé qui signe les fiches des torrents publics d'un dossier : ces
-    /// fiches sont bien des publications de l'utilisateur.
+    /// Key that signs the listings of a folder's public torrents: these
+    /// listings are indeed publications of the user.
     share_key: Arc<Identity>,
     rt: tokio::runtime::Handle,
-    /// Réveille la recherche d'infos (TMDB) après un import.
+    /// Wakes the info search (TMDB) after an import.
     wake: Arc<tokio::sync::Notify>,
-    /// Nœud DHT, pour savoir si les torrents d'un dossier ont encore des pairs.
+    /// DHT node, to know whether the torrents of a folder still have peers.
     dht: folder::SharedDht,
-    /// Augmente à chaque changement de sources ; un import lancé avant un
-    /// changement s'arrête et n'ajoute plus rien (voir `cancelled`).
+    /// Increases on each change of sources; an import started before a
+    /// change stops and adds nothing more (see `cancelled`).
     generation: Arc<AtomicU64>,
-    /// Génération de l'import en cours.
+    /// Generation of the current import.
     running_generation: Arc<AtomicU64>,
-    /// Sources à relire dès la fin de l'import en cours.
+    /// Sources to re-read as soon as the current import ends.
     queued: Arc<Mutex<Option<CatalogueSources>>>,
 }
 
@@ -138,32 +138,32 @@ impl Importer {
         }
     }
 
-    /// Clé publique qui signe les publications de l'utilisateur.
+    /// Public key that signs the user's publications.
     pub fn share_publisher(&self) -> String {
         self.share_key.public_key_hex()
     }
 
-    /// Signe avec la clé de partage et range au catalogue une publication de
-    /// l'utilisateur (origine « moi », transmise aux pairs), puis réveille la
-    /// recherche d'infos. Renvoie l'identifiant de la fiche.
-    pub fn publish_own(&self, body: FicheBody) -> Result<String, String> {
-        let fiche = body.sign(&self.share_key).map_err(|e| e.to_string())?;
-        let id = fiche.id();
+    /// Signs with the share key and stores in the catalogue a publication of
+    /// the user (origin "moi", passed on to peers), then wakes the
+    /// info search. Returns the listing's identifier.
+    pub fn publish_own(&self, body: ListingBody) -> Result<String, String> {
+        let listing = body.sign(&self.share_key).map_err(|e| e.to_string())?;
+        let id = listing.id();
         self.catalogue
             .lock()
             .map_err(|_| "Catalogue indisponible.".to_owned())?
-            .insert(&fiche, crate::shares::ORIGIN)?;
-        crate::arrivals::new_fiche();
+            .insert(&listing, crate::shares::ORIGIN)?;
+        crate::arrivals::new_listing();
         self.wake.notify_one();
         Ok(id)
     }
 
-    /// Donne le nœud DHT, une fois démarré.
+    /// Provides the DHT node, once started.
     pub fn set_dht(&self, dht: mainline::Dht) {
         let _ = self.dht.set(dht);
     }
 
-    /// Nœud DHT partagé (vide tant qu'il n'a pas démarré).
+    /// Shared DHT node (empty until it has started).
     pub fn dht(&self) -> folder::SharedDht {
         self.dht.clone()
     }
@@ -172,15 +172,15 @@ impl Importer {
         self.status.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
-    /// Relit les sources seulement si la dernière lecture date de plus que la
-    /// fréquence choisie, ou si une source active n'a encore aucune fiche.
-    /// Au démarrage, le catalogue enregistré suffit.
+    /// Re-reads the sources only if the last read is older than the
+    /// chosen frequency, or if an active source still has no listing.
+    /// At startup, the saved catalogue is enough.
     pub fn start_if_due(&self, sources: &CatalogueSources) {
         let status = self.status();
         let stale = due(status.finished_at, sources.refresh_secs());
-        // Les fiches d'un dossier de .torrent sont publiées (origine « moi ») :
-        // son compte de fiches dit s'il a déjà été lu. Sans lui, l'import
-        // repartait à chaque démarrage et, long, ne finissait jamais.
+        // The listings of a .torrent folder are published (origin "moi"):
+        // its listing count says whether it has already been read. Without it, the import
+        // restarted at each startup and, being long, never finished.
         let empty = self.catalogue.lock().is_ok_and(|c| {
             let counts = c.origin_counts().unwrap_or_default();
             active_origins(sources).iter().any(|o| {
@@ -193,9 +193,9 @@ impl Importer {
         }
     }
 
-    /// Compte, en arrière-plan, les fiches de chaque dossier de .torrent qui
-    /// n'a pas encore de chiffre (avant sa première lecture complète) :
-    /// empreintes du dossier présentes au catalogue.
+    /// Counts, in the background, the listings of each .torrent folder that
+    /// does not have a figure yet (before its first full read):
+    /// folder fingerprints present in the catalogue.
     pub fn count_folders(&self, sources: &CatalogueSources) {
         let known = self
             .status
@@ -228,7 +228,7 @@ impl Importer {
                         .count()
                 });
                 if let Ok(mut s) = this.status.lock() {
-                    // Une lecture complète a pu finir entre-temps : elle prime.
+                    // A full read may have finished in the meantime: it takes precedence.
                     s.folder_counts
                         .entry(id)
                         .or_insert(u32::try_from(n).unwrap_or(u32::MAX));
@@ -238,11 +238,11 @@ impl Importer {
         });
     }
 
-    /// Lance un import de toutes les sources actives, sauf s'il en tourne déjà un.
-    /// Une fois, au démarrage : les fiches d'import encore signées par la
-    /// clé d'import (avant leur publication) sont re-signées par la clé de
-    /// partage, avec le pseudo et un lien magnet nettoyé. Leur contenu (dont
-    /// ce que TMDB y a ajouté) est gardé, et il n'en reste aucun doublon.
+    /// Starts an import of all active sources, unless one is already running.
+    /// Once, at startup: import listings still signed by the
+    /// import key (before their publication) are re-signed by the
+    /// share key, with the nickname and a cleaned magnet link. Their content (including
+    /// what TMDB added to them) is kept, and no duplicate remains.
     pub fn republish(&self, sources: &CatalogueSources) -> usize {
         let pseudo = pseudo_of(sources);
         let old_key = self.key.public_key_hex();
@@ -254,17 +254,17 @@ impl Importer {
             return 0;
         };
         let mut moved = 0;
-        for (fiche, origin) in old {
-            let id = fiche.id();
-            let mut body = publication(fiche.body, &pseudo);
+        for (listing, origin) in old {
+            let id = listing.id();
+            let mut body = publication(listing.body, &pseudo);
             body.publisher = share.clone();
             if let Ok(signed) = body.sign(&self.share_key) {
                 if cat.insert(&signed, &origin).is_ok() {
                     moved += 1;
                 }
             }
-            // L'ancienne copie part dans tous les cas : une fiche qui ne
-            // passe plus la validation sera relue à l'import suivant.
+            // The old copy goes away in every case: a listing that no longer
+            // passes validation will be re-read at the next import.
             let _ = cat.remove_id(&id);
         }
         moved
@@ -280,7 +280,7 @@ impl Importer {
                 return;
             };
             if s.running {
-                // Relu juste après, avec ces sources-ci.
+                // Re-read right after, with these sources.
                 if let Ok(mut q) = self.queued.lock() {
                     *q = Some(sources.clone());
                 }
@@ -300,7 +300,7 @@ impl Importer {
             let result = this.run(jobs).await;
             if let Ok(mut s) = this.status.lock() {
                 s.running = false;
-                // Échec complet (pas d'Internet) : on réessaiera plus tôt.
+                // Complete failure (no Internet): we will retry sooner.
                 if result.is_ok() {
                     s.finished_at = Some(text::now());
                     save_last_run(text::now());
@@ -316,30 +316,30 @@ impl Importer {
         });
     }
 
-    /// Vrai si les sources ont changé depuis le lancement de l'import en
-    /// cours : ce qu'il lit ne correspond plus aux réglages.
+    /// True if the sources changed since the current import was
+    /// started: what it reads no longer matches the settings.
     fn cancelled(&self) -> bool {
         self.generation.load(Ordering::SeqCst) != self.running_generation.load(Ordering::SeqCst)
     }
 
-    /// Applique un changement de sources : retire les fiches des sources
-    /// coupées ou supprimées, puis importe celles qui viennent d'apparaître.
+    /// Applies a change of sources: removes the listings of sources
+    /// turned off or deleted, then imports those that just appeared.
     pub fn sync(&self, old: &CatalogueSources, new: &CatalogueSources) {
         let (before, after) = (active_origins(old), active_origins(new));
         let changed = after.iter().any(|o| !before.contains(o)) || new.custom != old.custom;
         if changed || before != after {
-            // L'import en cours (anciens réglages) s'arrête là.
+            // The current import (old settings) stops there.
             self.generation.fetch_add(1, Ordering::SeqCst);
         }
         if let Ok(cat) = self.catalogue.lock() {
-            // Les fiches d'un dossier de .torrent ont l'origine « moi » (elles
-            // sont publiées) : couper ou modifier un dossier les retire par
-            // leur clé de source, sans toucher aux vrais partages.
+            // The listings of a .torrent folder have the origin "moi" (they
+            // are published): turning off or modifying a folder removes them by
+            // their source key, without touching the real shares.
             let folder_changed = old.custom.iter().any(|o| {
                 o.kind == "dossier"
                     && o.enabled
                     && !new.custom.iter().any(|n| {
-                        // Autre catégorie (« Automatique » comprise) : fiches refaites.
+                        // Other category ("Automatic" included): listings redone.
                         n.id == o.id
                             && n.kind == o.kind
                             && n.value == o.value
@@ -349,12 +349,12 @@ impl Importer {
                     })
             });
             if folder_changed {
-                let _ = cat.remove_folder_fiches(&self.share_key.public_key_hex());
+                let _ = cat.remove_folder_listings(&self.share_key.public_key_hex());
             }
             for gone in before.iter().filter(|o| !after.contains(o)) {
                 let _ = cat.remove_origin(gone);
             }
-            // Une source modifiée (autre adresse) repart de zéro.
+            // A modified source (other address) starts from zero.
             for c in &new.custom {
                 if old.custom.iter().any(|o| {
                     o.id == c.id && (o.value != c.value || o.kind != c.kind || o.adult != c.adult)
@@ -369,7 +369,7 @@ impl Importer {
     }
 
     async fn run(&self, jobs: Vec<Job>) -> anyhow::Result<()> {
-        // Archive.org met parfois plus de 30 s à répondre à une recherche.
+        // Archive.org sometimes takes more than 30 s to answer a search.
         let client = crate::vpn::client()
             .timeout(Duration::from_secs(90))
             .user_agent(concat!("VeldraMesh/", env!("CARGO_PKG_VERSION")))
@@ -396,13 +396,13 @@ impl Importer {
             0 => Ok(()),
             n if n == total => anyhow::bail!("Aucune source n'a répondu : {}", errors.join(" ; ")),
             _ => {
-                eprintln!("import : {}", errors.join(" ; "));
+                eprintln!("import: {}", errors.join(" ; "));
                 Ok(())
             }
         }
     }
 
-    /// `safe` : client réservé aux adresses venues d'autres utilisateurs.
+    /// `safe`: client reserved for addresses coming from other users.
     async fn run_job(
         &self,
         client: &reqwest::Client,
@@ -410,8 +410,8 @@ impl Importer {
         job: Job,
     ) -> anyhow::Result<()> {
         let limit = Arc::new(Semaphore::new(PARALLEL));
-        // Les imports sont publiés comme les partages : signés par la clé de
-        // partage, qui figure donc comme éditeur.
+        // Imports are published like shares: signed by the
+        // share key, which therefore appears as publisher.
         let publisher = self.share_key.public_key_hex();
         let (origin, pseudo, bodies, adult) = match job {
             Job::Archive {
@@ -421,7 +421,7 @@ impl Importer {
                 adult,
             } => {
                 let docs = archive::search(client, &collection).await?;
-                let bodies: Vec<FicheBody> = docs
+                let bodies: Vec<ListingBody> = docs
                     .iter()
                     .filter_map(|d| archive::body_from(d, &collection, &publisher))
                     .collect();
@@ -435,8 +435,8 @@ impl Importer {
                 category,
                 adult,
             } => {
-                // Une adresse qui aurait pu être proposée par un autre
-                // utilisateur ne doit mener qu'à des adresses publiques.
+                // An address that could have been proposed by another
+                // user must only lead to public addresses.
                 let guarded = veldra_core::proposal::check_shareable("rss", &url).is_ok();
                 let feed = rss::Feed {
                     url,
@@ -461,7 +461,7 @@ impl Importer {
                     .await
             }
         };
-        let bodies: Vec<FicheBody> = bodies
+        let bodies: Vec<ListingBody> = bodies
             .into_iter()
             .map(|b| marked(publication(b, &pseudo), adult))
             .collect();
@@ -491,8 +491,8 @@ impl Importer {
         Ok(())
     }
 
-    /// Vérifie chaque torrent public du dossier sur le DHT : les vivants
-    /// entrent (ou restent) au catalogue, les autres en sortent.
+    /// Checks each public torrent of the folder on the DHT: the live ones
+    /// enter (or stay in) the catalogue, the others leave it.
     async fn run_folder(
         &self,
         origin: &str,
@@ -504,7 +504,7 @@ impl Importer {
     ) -> anyhow::Result<()> {
         let found = tokio::task::spawn_blocking(move || folder::scan(&dir)).await??;
         anyhow::ensure!(!found.is_empty(), "aucun torrent public dans ce dossier");
-        // Pour télécharger depuis ces .torrent plutôt que par magnet.
+        // To download from these .torrent files rather than by magnet.
         let paths: Vec<_> = found
             .iter()
             .map(|f| (f.hash.clone(), f.path.clone()))
@@ -512,7 +512,7 @@ impl Importer {
         if let Err(e) =
             tokio::task::spawn_blocking(move || crate::torrent::local::remember(paths)).await?
         {
-            eprintln!("import : index des .torrent locaux impossible ({e:#})");
+            eprintln!("import: local .torrent index impossible ({e:#})");
         }
         let publisher = self.share_key.public_key_hex();
         let limit = Arc::new(Semaphore::new(folder::parallel()));
@@ -531,8 +531,8 @@ impl Importer {
                     return Ok((false, false));
                 }
                 let key = folder::source_key(&publisher, &item.hash);
-                // Vu vivant il y a peu (par ce PC ou un autre Veldra) et
-                // déjà au catalogue : pas besoin d'un nouveau relevé DHT.
+                // Seen alive recently (by this PC or another Veldra) and
+                // already in the catalogue: no need for a new DHT probe.
                 let fresh = this.catalogue.lock().ok().is_some_and(|c| {
                     c.source_category(&key)
                         .ok()
@@ -564,14 +564,14 @@ impl Importer {
                     ),
                     adult,
                 );
-                // Déjà au catalogue et toujours vivant : on garde la fiche (et
-                // ce que TMDB ou le rangement y ont mis). En « Automatique »,
-                // sa catégorie a pu être corrigée depuis (« Autre » rangée en
-                // série) : la refaire changerait son identifiant à chaque
-                // relecture du dossier, et la fiche affichée deviendrait
-                // « introuvable ». Elle n'est refaite que si la catégorie
-                // imposée au dossier a changé, ou si une fiche « Autre » est
-                // désormais reconnue.
+                // Already in the catalogue and still alive: we keep the listing (and
+                // what TMDB or the sorting put in it). In "Automatic", its
+                // category may have been corrected since ("Other" sorted into
+                // series): redoing it would change its identifier at each
+                // re-read of the folder, and the displayed listing would become
+                // "not found". It is only redone if the category
+                // imposed on the folder has changed, or if an "Other" listing is
+                // now recognized.
                 let stored = this
                     .catalogue
                     .lock()
@@ -620,8 +620,8 @@ impl Importer {
         failure.map_or(Ok(()), Err)
     }
 
-    /// Vrai si cette œuvre est déjà au catalogue (même source, même clé).
-    fn known(&self, body: &FicheBody) -> bool {
+    /// True if this work is already in the catalogue (same source, same key).
+    fn known(&self, body: &ListingBody) -> bool {
         let Some((name, id)) = body.external_ids.iter().next() else {
             return false;
         };
@@ -633,31 +633,31 @@ impl Importer {
     }
 
     #[cfg(test)]
-    fn insert(&self, body: FicheBody, origin: &str) -> bool {
+    fn insert(&self, body: ListingBody, origin: &str) -> bool {
         self.insert_with_key(body, origin, &self.key)
     }
 
-    fn insert_with_key(&self, body: FicheBody, origin: &str, key: &Identity) -> bool {
+    fn insert_with_key(&self, body: ListingBody, origin: &str, key: &Identity) -> bool {
         if self.cancelled() {
             return false;
         }
-        let Ok(fiche) = body.sign(key) else {
+        let Ok(listing) = body.sign(key) else {
             return false;
         };
-        debug_assert!(source_key(&fiche).is_some());
+        debug_assert!(source_key(&listing).is_some());
         let added = self
             .catalogue
             .lock()
-            .map(|c| c.insert(&fiche, origin).is_ok())
+            .map(|c| c.insert(&listing, origin).is_ok())
             .unwrap_or(false);
         if added {
-            crate::arrivals::new_fiche();
+            crate::arrivals::new_listing();
         }
         added
     }
 }
 
-/// Origines des fiches des sources actives.
+/// Origins of the listings of the active sources.
 fn active_origins(s: &CatalogueSources) -> Vec<String> {
     let mut v: Vec<String> = s
         .custom
@@ -671,7 +671,7 @@ fn active_origins(s: &CatalogueSources) -> Vec<String> {
     v
 }
 
-/// Vrai si aucune lecture n'a eu lieu ou si la dernière date de `secs`.
+/// True if no read took place or if the last one dates from `secs`.
 fn due(last: Option<u64>, secs: u64) -> bool {
     last.map_or(true, |t| text::now().saturating_sub(t) >= secs)
 }
@@ -689,7 +689,7 @@ fn load_last_run() -> Option<u64> {
 fn save_last_run(at: u64) {
     let json = serde_json::json!({ "finished_at": at }).to_string();
     if let Err(e) = std::fs::write(last_run_file(), json) {
-        eprintln!("import : enregistrement de la date impossible ({e})");
+        eprintln!("import: saving the date impossible ({e})");
     }
 }
 
@@ -724,7 +724,7 @@ fn jobs(sources: &CatalogueSources) -> Vec<Job> {
         }
     }
     for c in sources.custom.iter().filter(|c| c.enabled) {
-        let category = Category::parse(&c.category).unwrap_or(Category::Autre);
+        let category = Category::parse(&c.category).unwrap_or(Category::Other);
         let pseudo = if c.pseudo.trim().is_empty() {
             default_pseudo.clone()
         } else {
@@ -758,8 +758,8 @@ fn jobs(sources: &CatalogueSources) -> Vec<Job> {
     jobs
 }
 
-/// Pseudo de l'utilisateur pour signer ses publications : celui d'une de
-/// ses sources (le client le renseigne à l'ajout), sinon « Anonyme ».
+/// The user's nickname to sign their publications: that of one of
+/// their sources (the client fills it in when adding), otherwise "Anonyme".
 pub fn pseudo_of(sources: &CatalogueSources) -> String {
     sources
         .custom
@@ -770,21 +770,21 @@ pub fn pseudo_of(sources: &CatalogueSources) -> String {
         .to_owned()
 }
 
-/// Étiquette d'une fiche qui reste sur ce PC : torrent privé, ou lien qui
-/// portait une clé personnelle (signe d'un tracker privé).
+/// Tag of a listing that stays on this PC: private torrent, or link that
+/// carried a personal key (sign of a private tracker).
 pub const PRIVATE_TAG: &str = "prive";
 
-/// Prépare une fiche d'import pour la publication : l'éditeur affiché est
-/// le pseudo de l'utilisateur, et le lien magnet ne garde que les trackers
-/// ouverts. Une fiche dont le lien portait une clé personnelle est marquée
-/// privée : elle reste au catalogue mais n'est pas transmise aux pairs.
-/// Étiquette posée sur les fiches d'une source de contenu X : elle voyage
-/// avec la fiche signée, et chaque Veldra qui masque le X la cache.
+/// Prepares an import listing for publication: the displayed publisher is
+/// the user's nickname, and the magnet link only keeps open
+/// trackers. A listing whose link carried a personal key is marked
+/// private: it stays in the catalogue but is not passed on to peers.
+/// Tag put on the listings of a content X source: it travels
+/// with the signed listing, and each Veldra that hides X hides it.
 pub const ADULT_TAG: &str = "adulte";
 
-fn marked(mut body: FicheBody, adult: bool) -> FicheBody {
+fn marked(mut body: ListingBody, adult: bool) -> ListingBody {
     if adult && !body.tags.iter().any(|t| t == ADULT_TAG) {
-        if body.tags.len() >= veldra_core::fiche::MAX_TAGS {
+        if body.tags.len() >= veldra_core::listing::MAX_TAGS {
             if let Some(i) = body.tags.iter().position(|t| t != PRIVATE_TAG) {
                 body.tags.remove(i);
             }
@@ -794,12 +794,12 @@ fn marked(mut body: FicheBody, adult: bool) -> FicheBody {
     body
 }
 
-fn publication(mut body: FicheBody, pseudo: &str) -> FicheBody {
+fn publication(mut body: ListingBody, pseudo: &str) -> ListingBody {
     body.publisher_name = text::clip(pseudo, 60);
     if let Some(m) = body.magnet.take() {
         let (clean, had_secret) = public_magnet(&m);
         if had_secret && !body.tags.iter().any(|t| t == PRIVATE_TAG) {
-            body.tags.truncate(veldra_core::fiche::MAX_TAGS - 1);
+            body.tags.truncate(veldra_core::listing::MAX_TAGS - 1);
             body.tags.push(PRIVATE_TAG.into());
         }
         body.magnet = Some(clean);
@@ -807,9 +807,9 @@ fn publication(mut body: FicheBody, pseudo: &str) -> FicheBody {
     body
 }
 
-/// Lien magnet publiable : empreinte, nom et seulement les adresses dont on
-/// est sûr qu'elles sont publiques (refus par défaut). Indique aussi si une
-/// adresse retirée portait une clé personnelle.
+/// Publishable magnet link: fingerprint, name and only the addresses known
+/// to be public (refusal by default). Also indicates whether a
+/// removed address carried a personal key.
 pub fn public_magnet(magnet: &str) -> (String, bool) {
     let Some((head, query)) = magnet.split_once('?') else {
         return (magnet.to_owned(), false);
@@ -835,8 +835,8 @@ pub fn public_magnet(magnet: &str) -> (String, bool) {
     (format!("{head}?{}", kept.join("&")), had_secret)
 }
 
-/// Tracker ouvert : UDP, ou HTTP(S) sur « /announce » sans paramètre ni
-/// segment de chemin qui ressemble à une passkey.
+/// Open tracker: UDP, or HTTP(S) on "/announce" without parameter or
+/// path segment that looks like a passkey.
 pub(crate) fn is_open_tracker(url: &str) -> bool {
     let Ok(parsed) = reqwest::Url::parse(url) else {
         return false;
@@ -851,7 +851,7 @@ pub(crate) fn is_open_tracker(url: &str) -> bool {
     }
 }
 
-/// Adresse de fichier .torrent publique : Archive.org seulement.
+/// Public .torrent file address: Archive.org only.
 fn is_public_host(url: &str) -> bool {
     reqwest::Url::parse(url).is_ok_and(|u| {
         u.scheme() == "https"
@@ -862,14 +862,14 @@ fn is_public_host(url: &str) -> bool {
     })
 }
 
-/// Identifiant, mot de passe ou fragment dans l'adresse : traités comme
-/// une clé personnelle.
+/// Identifier, password or fragment in the address: treated as
+/// a personal key.
 fn has_userinfo_or_fragment(u: &reqwest::Url) -> bool {
     !u.username().is_empty() || u.password().is_some() || u.fragment().is_some()
 }
 
-/// Adresse qui porte une clé personnelle : paramètre connu, ou segment de
-/// chemin qui ressemble à une passkey (longue suite de lettres et chiffres).
+/// Address that carries a personal key: known parameter, or path
+/// segment that looks like a passkey (long run of letters and digits).
 fn has_secret(url: &str) -> bool {
     const SECRET_PARAMS: [&str; 10] = [
         "passkey", "pk", "token", "key", "apikey", "api_key", "auth", "authkey", "uid", "secure",
@@ -894,8 +894,8 @@ fn has_secret(url: &str) -> bool {
     secret_param || secret_path
 }
 
-/// Lien magnet canonique : empreinte, nom, trackers et, en `xs`, l'adresse
-/// d'un fichier .torrent quand la source en fournit un.
+/// Canonical magnet link: fingerprint, name, trackers and, in `xs`, the address
+/// of a .torrent file when the source provides one.
 pub fn magnet(btih: &str, title: &str, trackers: &[String], torrent_url: Option<&str>) -> String {
     let mut m = format!(
         "magnet:?xt=urn:btih:{}&dn={}",
@@ -911,7 +911,7 @@ pub fn magnet(btih: &str, title: &str, trackers: &[String], torrent_url: Option<
     m
 }
 
-/// Empreinte BitTorrent v1 valable (40 caractères hexadécimaux).
+/// Valid BitTorrent v1 fingerprint (40 hexadecimal characters).
 pub fn is_btih(h: &str) -> bool {
     h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -921,9 +921,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn source_x_marquee_et_coupee_si_masque() {
-        let mut body = FicheBody {
-            version: veldra_core::fiche::FORMAT_VERSION,
+    fn source_x_marked_and_cut_if_hidden() {
+        let mut body = ListingBody {
+            version: veldra_core::listing::FORMAT_VERSION,
             category: Category::Film,
             title: "Film".into(),
             year: None,
@@ -984,7 +984,7 @@ mod tests {
     }
 
     #[test]
-    fn une_tache_par_source_active() {
+    fn one_task_per_active_source() {
         let mut s = CatalogueSources::default();
         let n = jobs(&s).len();
         assert!(n > 3);
@@ -1005,7 +1005,7 @@ mod tests {
     }
 
     #[test]
-    fn couper_une_source_retire_ses_fiches() {
+    fn cutting_a_source_removes_its_listings() {
         let (imp, _rt) = importer();
         let body = archive::tests::sample(&imp.key.public_key_hex());
         assert!(imp.insert(body.clone(), ARCHIVE));
@@ -1023,14 +1023,14 @@ mod tests {
     }
 
     #[test]
-    fn dossier_publie_puis_retire_sans_toucher_aux_partages() {
+    fn folder_published_then_removed_without_touching_shares() {
         let (imp, _rt) = importer();
         let share = imp.share_key.public_key_hex();
         let mut torrent = archive::tests::sample(&share);
         torrent.external_ids = [("dossier".to_owned(), "a".repeat(40))].into();
         assert!(imp.insert_with_key(torrent.clone(), crate::shares::ORIGIN, &imp.share_key));
         assert!(imp.known(&torrent));
-        // Un vrai partage de l'utilisateur, même origine « moi ».
+        // A real share of the user, same origin "moi".
         let mut mine = archive::tests::sample(&share);
         mine.external_ids = [("partage".to_owned(), "b".repeat(40))].into();
         assert!(imp.insert_with_key(mine.clone(), crate::shares::ORIGIN, &imp.share_key));
@@ -1064,16 +1064,16 @@ mod tests {
     }
 
     #[test]
-    fn une_fiche_signee_par_une_autre_cle_est_refusee() {
-        // Éditeur = clé de partage mais signature par la clé d'import :
-        // la fiche serait invalide (erreur corrigée dans `run_job`).
+    fn listing_signed_by_another_key_is_refused() {
+        // Publisher = share key but signature by the import key:
+        // the listing would be invalid (error fixed in `run_job`).
         let (imp, _rt) = importer();
         let body = archive::tests::sample(&imp.share_key.public_key_hex());
         assert!(!imp.insert(body, ARCHIVE));
     }
 
     #[test]
-    fn liens_magnet_sans_cle_personnelle() {
+    fn magnet_links_without_personal_key() {
         let m = format!(
             "magnet:?xt=urn:btih:{h}&dn=Film&tr={a}&tr={b}&tr={c}&xs={d}&xs={e}",
             h = "a".repeat(40),
@@ -1091,7 +1091,7 @@ mod tests {
         assert!(!clean.contains("0123456789abcdef"));
         assert!(!clean.contains("secret"));
         assert!(clean.starts_with("magnet:?xt=urn:btih:"));
-        // Identifiants ou fragment dans l'adresse : retirés et signalés.
+        // Identifier or fragment in the address: removed and flagged.
         for url in [
             "https://moi:secret@tracker.example/announce",
             "https://tracker.example/announce#passkey",
@@ -1105,10 +1105,10 @@ mod tests {
             let (clean, had_secret) = public_magnet(&m);
             assert!(had_secret && !clean.contains("tr="), "{url}");
         }
-        // Adresse illisible : retirée par défaut.
+        // Unreadable address: removed by default.
         let (clean, _) = public_magnet(&format!("magnet:?xt=urn:btih:{}&tr=%%%", "a".repeat(40)));
         assert!(!clean.contains("tr="));
-        // Tracker ouvert sans clé : gardé, rien de privé.
+        // Open tracker without a key: kept, nothing private.
         let open = format!(
             "magnet:?xt=urn:btih:{}&tr={}",
             "a".repeat(40),
@@ -1118,7 +1118,7 @@ mod tests {
     }
 
     #[test]
-    fn torrent_prive_jamais_transmis() {
+    fn private_torrent_never_transmitted() {
         let (imp, _rt) = importer();
         let share = imp.share_key.public_key_hex();
         let mut body = archive::tests::sample(&share);
@@ -1138,7 +1138,7 @@ mod tests {
     }
 
     #[test]
-    fn import_rss_publie_valide_avec_le_pseudo() {
+    fn rss_import_publishes_valid_with_the_pseudo() {
         let (imp, _rt) = importer();
         let share = imp.share_key.public_key_hex();
         let mut body = archive::tests::sample(&share);
@@ -1150,14 +1150,14 @@ mod tests {
         let cat = imp.catalogue.lock().unwrap();
         let sent = cat.since(0, 10).unwrap();
         assert_eq!(sent.len(), 1, "les imports sont transmis aux pairs");
-        let (_, fiche) = &sent[0];
-        assert_eq!(fiche.verify(), Ok(()));
-        assert_eq!(fiche.body.publisher, share);
-        assert_eq!(fiche.body.publisher_name, "damien");
+        let (_, listing) = &sent[0];
+        assert_eq!(listing.verify(), Ok(()));
+        assert_eq!(listing.body.publisher, share);
+        assert_eq!(listing.body.publisher_name, "damien");
     }
 
     #[test]
-    fn republication_sans_doublon() {
+    fn republication_without_duplicate() {
         let (imp, _rt) = importer();
         let old = archive::tests::sample(&imp.key.public_key_hex());
         assert!(imp.insert(old.clone(), "src1"));
@@ -1176,15 +1176,15 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(imp.republish(&sources), 1);
-        // Une seconde fois : plus rien à faire.
+        // A second time: nothing left to do.
         assert_eq!(imp.republish(&sources), 0);
         let cat = imp.catalogue.lock().unwrap();
         let all = cat.since(0, 10).unwrap();
         assert_eq!(all.len(), 1);
-        let fiche = &all[0].1;
-        assert_eq!(fiche.verify(), Ok(()));
-        assert_eq!(fiche.body.publisher, imp.share_key.public_key_hex());
-        assert_eq!(fiche.body.publisher_name, "damien");
-        assert_eq!(fiche.body.title, old.title);
+        let listing = &all[0].1;
+        assert_eq!(listing.verify(), Ok(()));
+        assert_eq!(listing.body.publisher, imp.share_key.public_key_hex());
+        assert_eq!(listing.body.publisher_name, "damien");
+        assert_eq!(listing.body.title, old.title);
     }
 }

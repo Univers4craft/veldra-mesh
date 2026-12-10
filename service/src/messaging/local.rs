@@ -1,6 +1,6 @@
-//! Routes de l'API locale pour l'application : présence, annuaire, chat et
-//! boîte aux lettres. Le service ne voit jamais un message privé en clair :
-//! l'application scelle avant d'envoyer et ouvre après avoir relevé.
+//! Local API routes for the application: presence, directory, chat and
+//! mailbox. The service never sees a private message in clear: the
+//! application seals before sending and opens after fetching.
 
 use serde::Deserialize;
 use serde_json::json;
@@ -10,7 +10,7 @@ use veldra_core::messaging::{is_hex_key, is_room, ChatMessage, Presence};
 use super::{now, Messaging};
 use crate::api::{body, body_up_to, Reply};
 
-/// Un message privé avec pièce jointe : deux exemplaires scellés, en hexadécimal.
+/// A private message with an attachment: two sealed copies, in hexadecimal.
 const MAX_MESSAGE_BODY: u64 = 4 * 1024 * 1024;
 
 #[derive(Deserialize)]
@@ -36,12 +36,12 @@ struct Forget {
     rows: Vec<i64>,
 }
 
-/// Messages effacés d'un coup, au plus (une boîte en garde bien moins).
+/// Messages deleted at once, at most (a mailbox keeps far fewer).
 const MAX_FORGET: usize = 10_000;
 
 #[derive(Deserialize)]
 struct TorrentFile {
-    /// Contenu du .torrent en base 64.
+    /// Contents of the .torrent in base 64.
     data: String,
 }
 
@@ -53,7 +53,7 @@ struct NewDirect {
     for_sender: String,
 }
 
-/// `path` sans « /v1/messagerie/ », `query` sans « ? ».
+/// `path` without "/v1/messagerie/", `query` without "?".
 pub fn route(m: &Messaging, request: &mut Request, path: &[&str], query: &str) -> Reply {
     let refused = |e: &str| (400u16, e.to_owned());
     match (request.method().clone(), path) {
@@ -79,7 +79,7 @@ pub fn route(m: &Messaging, request: &mut Request, path: &[&str], query: &str) -
                 .collect();
             Ok(json!(list))
         }
-        // Personnes bloquées (salons de langue et de fiche, messages privés).
+        // Blocked people (language and listing rooms, private messages).
         (Method::Get, ["masques"]) => Ok(json!(m.hidden())),
         (Method::Post, ["masques"]) => {
             let h: Hide = body(request)?;
@@ -109,8 +109,8 @@ pub fn route(m: &Messaging, request: &mut Request, path: &[&str], query: &str) -
                 .map_err(|_| (500, "Erreur interne.".to_owned()))?;
             Ok(json!(list))
         }
-        // Effacer une conversation de ce PC, ou les messages d'une personne
-        // bloquée : l'application ouvre les enveloppes et donne les lignes.
+        // Delete a conversation from this PC, or the messages of a
+        // blocked person: the application opens the envelopes and gives the rows.
         (Method::Delete, ["boite", owner]) if is_hex_key(owner) => {
             let ask: Forget = body(request)?;
             if ask.rows.len() > MAX_FORGET {

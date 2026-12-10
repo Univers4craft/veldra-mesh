@@ -1,8 +1,8 @@
 /**
- * Gestionnaire de fenêtres du bureau : ouverture, premier plan, déplacement
- * par la barre de titre, redimensionnement par le coin, réduction dans la
- * barre des tâches, plein écran. Position et taille sont rendues à `onChange`
- * pour être gardées entre deux lancements.
+ * Desktop window manager: opening, foreground, moving
+ * by the title bar, resizing by the corner, minimizing to the
+ * taskbar, fullscreen. Position and size are handed to `onChange`
+ * to be kept between two launches.
  */
 import { t } from '../i18n.js';
 import { el, icon } from '../ui.js';
@@ -19,7 +19,7 @@ export function createWindowManager(layer, { onChange, onFocus }) {
         return layer.getBoundingClientRect();
     }
 
-    /** Garde la fenêtre (au moins sa barre de titre) dans le bureau. */
+    /** Keeps the window (at least its title bar) inside the desktop. */
     function clamp(state) {
         const b = bounds();
         state.w = Math.max(MIN_W, Math.min(state.w, b.width));
@@ -82,7 +82,7 @@ export function createWindowManager(layer, { onChange, onFocus }) {
     }
 
     return {
-        /** Ouvre (ou ramène au premier plan) ; `fill` remplit le corps. */
+        /** Opens (or brings to the foreground); `fill` fills the body. */
         open(id, { title, iconName, state, size, fill }) {
             if (open.has(id)) {
                 focus(id);
@@ -139,7 +139,7 @@ export function createWindowManager(layer, { onChange, onFocus }) {
             onChange();
         },
 
-        /** Clic dans la barre des tâches : réduit la fenêtre active, sinon l'affiche. */
+        /** Click in the taskbar: minimizes the active window, otherwise shows it. */
         toggle(id) {
             const win = open.get(id);
             if (!win) return;
@@ -151,7 +151,7 @@ export function createWindowManager(layer, { onChange, onFocus }) {
             [...open.keys()].forEach((id) => { open.get(id).node.remove(); open.delete(id); });
         },
 
-        /** Le bureau a changé de taille : chaque fenêtre y reste. */
+        /** The desktop changed size: each window stays within it. */
         relayout() {
             open.forEach(place);
         },
@@ -170,7 +170,7 @@ export function createWindowManager(layer, { onChange, onFocus }) {
             return [...open.keys()];
         },
 
-        /** État à garder : { id: {x, y, w, h, min, max, z} }, par ordre d'ouverture. */
+        /** State to keep: { id: {x, y, w, h, min, max, z} }, in order of opening. */
         snapshot() {
             return Object.fromEntries([...open].map(([id, w]) => [id, { ...w.state }]));
         },

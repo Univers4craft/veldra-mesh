@@ -1,12 +1,12 @@
-//! Connexions de lecture de l'interface : la recherche, les fiches, les
-//! images et les compteurs passent par elles, jamais derrière l'import ou
-//! les sources d'infos qui tiennent la connexion d'écriture.
+//! Read connections of the interface: search, listings,
+//! images and counters go through them, never behind the import or
+//! the info sources that hold the write connection.
 //!
-//! Deux réserves séparées : les lectures courtes (ouvrir une fiche, une
-//! image) ne font jamais la queue derrière les lectures longues (liste du
-//! catalogue et ses compteurs, tâches de fond). Une lecture longue est en
-//! plus coupée au bout de `HEAVY_LIMIT` : elle ne tient jamais une
-//! connexion indéfiniment.
+//! Two separate pools: short reads (opening a listing, an
+//! image) never queue behind long reads (catalogue list
+//! and its counters, background tasks). A long read is also
+//! cut after `HEAVY_LIMIT`: it never holds a
+//! connection indefinitely.
 
 use std::ops::Deref;
 use std::path::Path;
@@ -16,21 +16,21 @@ use std::time::{Duration, Instant};
 
 use super::Catalogue;
 
-/// Lectures courtes servies en même temps.
+/// Short reads served at the same time.
 const QUICK: usize = 4;
-/// Vignettes servies en même temps : une grille en demande des dizaines
-/// d'un coup, elles ne doivent pas retarder l'ouverture d'une fiche.
+/// Thumbnails served at the same time: a grid asks for dozens
+/// at once, they must not delay the opening of a listing.
 const IMAGES: usize = 4;
-/// Lectures longues servies en même temps.
+/// Long reads served at the same time.
 const HEAVY: usize = 3;
-/// Au-delà, une lecture longue est interrompue (erreur « interrupted »).
+/// Beyond this, a long read is interrupted ("interrupted" error).
 pub const HEAVY_LIMIT: Duration = Duration::from_secs(20);
-/// Nombre d'étapes SQLite entre deux regards sur l'heure.
+/// Number of SQLite steps between two looks at the clock.
 const CHECK_EVERY: i32 = 10_000;
 
 struct Slot {
     db: Mutex<Catalogue>,
-    /// Échéance en millisecondes depuis `epoch` (0 : aucune).
+    /// Deadline in milliseconds since `epoch` (0: none).
     deadline: Arc<AtomicU64>,
 }
 
@@ -65,7 +65,7 @@ impl Pool {
         })
     }
 
-    /// Une connexion libre, ou à défaut la suivante dans l'ordre.
+    /// A free connection, or failing that the next one in order.
     fn take(&self) -> (MutexGuard<'_, Catalogue>, &Slot) {
         for slot in &self.slots {
             if let Ok(guard) = slot.db.try_lock() {
@@ -97,7 +97,7 @@ impl Readers {
         })
     }
 
-    /// Lecture courte (une fiche, une image, quelques lignes).
+    /// Short read (a listing, an image, a few rows).
     pub fn get(&self) -> Reader<'_> {
         let (guard, _) = self.quick.take();
         Reader {
@@ -106,7 +106,7 @@ impl Readers {
         }
     }
 
-    /// Lecture d'une vignette, sur ses propres connexions.
+    /// Read of a thumbnail, on its own connections.
     pub fn images(&self) -> Reader<'_> {
         let (guard, _) = self.images.take();
         Reader {
@@ -115,8 +115,8 @@ impl Readers {
         }
     }
 
-    /// Lecture longue (liste du catalogue, compteurs, tâches de fond) :
-    /// sur ses propres connexions, coupée au bout de `HEAVY_LIMIT`.
+    /// Long read (catalogue list, counters, background tasks):
+    /// on its own connections, cut after `HEAVY_LIMIT`.
     pub fn heavy(&self) -> Reader<'_> {
         let (guard, slot) = self.heavy.take();
         let at = self.epoch.elapsed() + HEAVY_LIMIT;
@@ -129,7 +129,7 @@ impl Readers {
     }
 }
 
-/// Connexion empruntée : rendue (et son échéance effacée) à la fin.
+/// Borrowed connection: returned (and its deadline cleared) at the end.
 pub struct Reader<'a> {
     guard: MutexGuard<'a, Catalogue>,
     deadline: Option<&'a AtomicU64>,
@@ -150,7 +150,7 @@ impl Drop for Reader<'_> {
     }
 }
 
-/// Lecture coupée faute de temps (voir `HEAVY_LIMIT`).
+/// Read cut for lack of time (see `HEAVY_LIMIT`).
 pub fn is_interrupted(e: &rusqlite::Error) -> bool {
     matches!(
         e,
@@ -163,7 +163,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lit_pendant_une_ecriture() {
+    fn reads_during_a_write() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite3");
         let writer = Catalogue::open(&path).unwrap();
@@ -177,14 +177,14 @@ mod tests {
     }
 
     #[test]
-    fn les_lectures_longues_ne_prennent_pas_les_connexions_courtes() {
+    fn long_reads_do_not_take_the_short_connections() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite3");
         drop(Catalogue::open(&path).unwrap());
         let readers = Readers::open(&path).unwrap();
         let held: Vec<_> = (0..HEAVY).map(|_| readers.heavy()).collect();
-        // Toutes les connexions longues sont prises : une lecture courte
-        // passe quand même, sans attendre.
+        // All the long connections are taken: a short read
+        // goes through anyway, without waiting.
         let (tx, rx) = std::sync::mpsc::channel();
         let r = readers.clone();
         std::thread::spawn(move || {
@@ -196,13 +196,13 @@ mod tests {
     }
 
     #[test]
-    fn une_lecture_longue_trop_longue_est_coupee() {
+    fn overlong_long_read_is_cut() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite3");
         drop(Catalogue::open(&path).unwrap());
         let readers = Readers::open(&path).unwrap();
         let cat = readers.heavy();
-        // Échéance déjà passée : la requête suivante est coupée.
+        // Deadline already passed: the next query is cut.
         let slot = readers
             .heavy
             .slots
@@ -221,7 +221,7 @@ mod tests {
             .unwrap_err();
         assert!(is_interrupted(&err), "{err}");
         drop(cat);
-        // Rendue, la connexion repart sans échéance.
+        // Once returned, the connection starts again without a deadline.
         let ok: i64 = readers
             .get()
             .db

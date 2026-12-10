@@ -1,7 +1,7 @@
-//! Client HTTP minimal pour parler aux télés du réseau local (description
-//! UPnP et commandes SOAP). Le client du reste du service refuse exprès les
-//! adresses locales ; celui-ci n'accepte au contraire QUE des adresses
-//! privées du réseau local.
+//! Minimal HTTP client to talk to the TVs of the local network (UPnP
+//! description and SOAP commands). The client for the rest of the service deliberately refuses
+//! local addresses; this one on the contrary accepts ONLY private addresses
+//! of the local network.
 
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream};
@@ -11,15 +11,15 @@ use anyhow::{bail, Context};
 use url::Url;
 
 const TIMEOUT: Duration = Duration::from_secs(4);
-/// Réponse lue au plus (une description d'appareil fait quelques Ko).
+/// Response read at most (a device description is a few KB).
 const MAX: u64 = 512 * 1024;
 
-/// Adresse privée IPv4 (192.168.x.x, 10.x.x.x, 172.16-31.x.x).
+/// Private IPv4 address (192.168.x.x, 10.x.x.x, 172.16-31.x.x).
 pub fn is_lan(ip: IpAddr) -> bool {
     matches!(ip, IpAddr::V4(v4) if v4.is_private())
 }
 
-/// Hôte et port d'une adresse `http://` du réseau local.
+/// Host and port of an `http://` address on the local network.
 pub fn lan_addr(url: &Url) -> anyhow::Result<SocketAddr> {
     anyhow::ensure!(url.scheme() == "http", "Adresse de télé invalide.");
     let ip: IpAddr = url
@@ -69,12 +69,12 @@ fn request(
     stream.write_all(head.as_bytes())?;
     stream.write_all(body.as_bytes())?;
     let mut raw = Vec::new();
-    // Une télé peut garder la connexion ouverte : on prend ce qui est arrivé.
+    // A TV may keep the connection open: we take what has arrived.
     let _ = stream.take(MAX).read_to_end(&mut raw);
     parse(&raw)
 }
 
-/// Statut, corps (déchunké si besoin) ; une erreur pour un statut ≠ 2xx.
+/// Status, body (de-chunked if needed); an error for a status other than 2xx.
 fn parse(raw: &[u8]) -> anyhow::Result<String> {
     let split = raw
         .windows(4)
@@ -124,7 +124,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adresses_locales_seulement() {
+    fn local_addresses_only() {
         assert!(lan_addr(&Url::parse("http://192.168.1.20:9197/desc.xml").unwrap()).is_ok());
         assert!(lan_addr(&Url::parse("http://8.8.8.8/x").unwrap()).is_err());
         assert!(lan_addr(&Url::parse("http://exemple.fr/x").unwrap()).is_err());
@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn reponses() {
+    fn responses() {
         let ok = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\n<a/>\r\n0\r\n\r\n";
         assert_eq!(parse(ok).unwrap(), "<a/>");
         assert!(parse(b"HTTP/1.1 500 Internal\r\n\r\nx").is_err());

@@ -1,11 +1,11 @@
-//! Range dans le service les fichiers de l'interface (app/ui) : la page web
-//! d'un serveur Docker ou NAS est la même interface que l'application.
-//! Sans le dossier (sources partielles), la page web reste vide.
+//! Embeds the interface files (app/ui) into the service: the web page
+//! of a Docker or NAS server is the same interface as the application.
+//! Without the folder (partial sources), the web page stays empty.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-/// Dossiers et fichiers de l'interface à ne pas embarquer.
+/// Interface folders and files not to embed.
 const SKIP: &[&str] = &["vendor", "tests", "dist"];
 
 fn walk(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
@@ -38,9 +38,9 @@ fn main() {
     let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../app/ui");
     println!("cargo:rerun-if-changed=../app/ui");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    // Un seul fichier (tout le contenu à la suite) et une table nom → place :
-    // aucun chemin de cette machine n'entre dans la compilation, pour que le
-    // service reste reproductible d'un dossier à l'autre.
+    // A single file (all the content one after another) and a name → location table:
+    // no path of this machine enters the build, so that the
+    // service stays reproducible from one folder to another.
     let mut blob = Vec::new();
     let mut code = String::from("pub static FILES: &[(&str, usize, usize)] = &[\n");
     if let Ok(root) = ui.canonicalize() {

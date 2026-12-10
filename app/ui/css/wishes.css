@@ -1,4 +1,4 @@
-/* Catalogue › Demandes, et ajouts à la fiche (suivre, déjà possédé). */
+/* Catalogue › Requests, and listing additions (follow, already owned). */
 .wish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-3); }
 .wish { position: relative; display: flex; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 .wish--available { border-color: color-mix(in srgb, var(--color-success) 50%, var(--color-border)); }
@@ -16,8 +16,8 @@
 .wish-found__text { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .wish-found__overview { margin: 0; font-size: 0.8rem; color: var(--color-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-.fiche__owned { display: grid; gap: var(--space-1); font-size: 0.85rem; }
-.fiche__owned-list { margin: 0; padding-inline-start: var(--space-4); overflow-wrap: anywhere; }
+.listing__owned { display: grid; gap: var(--space-1); font-size: 0.85rem; }
+.listing__owned-list { margin: 0; padding-inline-start: var(--space-4); overflow-wrap: anywhere; }
 
 .wish-have__icon { flex: none; width: 28px; height: 28px; color: var(--color-text-muted); }
 .wish-have__path { font-size: 0.75rem; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

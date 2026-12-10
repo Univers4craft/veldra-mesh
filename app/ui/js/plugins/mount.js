@@ -1,7 +1,7 @@
 /**
- * Met en place les plugins installés : leur page dans le menu de gauche,
- * leur appli sur l'accueil, leurs couleurs. Relu au démarrage et quand la
- * Boutique émet `plugins:reload` (installation, désinstallation, essai).
+ * Sets up the installed plugins: their page in the left menu,
+ * their app on Home, their colors. Reread at startup and when the
+ * Shop emits `plugins:reload` (installation, uninstallation, trial).
  */
 import { api } from '../api.js';
 import { t } from '../i18n.js';
@@ -15,7 +15,7 @@ let mounted = [];
 
 export const viewName = (id) => `plugin-${id}`;
 
-/** Plugins installés tels que le menu et l'accueil les montrent. */
+/** Installed plugins as the menu and Home show them. */
 export function installedPlugins() {
     return mounted;
 }
@@ -23,11 +23,11 @@ export function installedPlugins() {
 export async function initPlugins() {
     document.addEventListener('plugins:reload', () => { load().catch(() => {}); });
     document.addEventListener('view:show', (e) => showPage(e.detail));
-    // Thème clair ou sombre changé : les plugins affichés sont prévenus.
+    // Light or dark theme changed: the displayed plugins are notified.
     new MutationObserver(() => {
         broadcast('theme', { theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark' });
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    await load().catch(() => { /* service pas prêt : la Boutique relancera */ });
+    await load().catch(() => { /* service not ready: the Shop will retry */ });
 }
 
 async function load() {
@@ -44,7 +44,7 @@ async function load() {
     dropOthers(plugins.map((p) => p.id));
     registerPluginApps(plugins.filter((p) => p.home));
     document.dispatchEvent(new CustomEvent('plugins:changed', { detail: plugins }));
-    // La page affichée était celle d'un plugin retiré : retour à l'accueil.
+    // The displayed page was that of a removed plugin: back to Home.
     const current = location.hash.slice(1);
     if (current.startsWith('plugin-') && !plugins.some((p) => viewName(p.id) === current)) location.hash = 'accueil';
     else if (current.startsWith('plugin-')) showPage(current);
@@ -59,7 +59,7 @@ function mountMenu(p) {
     const after = document.querySelector(`.sidebar__link[data-view-link="${SECTIONS[p.menu.section] ?? 'telechargements'}"]`);
     const link = el('a', { class: 'sidebar__link', href: `#${name}`, dataset: { viewLink: name, pluginLink: p.id }, title: p.menu.title },
         icon('package'), el('span', { class: 'sidebar__text', text: p.menu.title }));
-    // Après les autres plugins de la même rubrique.
+    // After the other plugins of the same section.
     let anchor = after;
     while (anchor?.nextElementSibling?.dataset.pluginLink) anchor = anchor.nextElementSibling;
     anchor?.after(link);
@@ -72,7 +72,7 @@ function mountMenu(p) {
     document.getElementById('content').append(view);
 }
 
-/** L'iframe d'une page n'est créée qu'à sa première ouverture. */
+/** A page's iframe is only created on its first opening. */
 function showPage(name) {
     if (!name?.startsWith('plugin-')) return;
     const view = document.querySelector(`[data-view="${name}"]`);

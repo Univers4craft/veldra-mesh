@@ -1,28 +1,28 @@
-//! Nouvelles fiches arrivées au catalogue (import, autres Veldra, partages) :
-//! TMDB et les autres sources d'infos se relancent d'eux-mêmes pour les
-//! compléter, au lieu d'attendre leur prochain passage horaire. Les fiches
-//! arrivent par paquets : la source attend `SETTLE` que le paquet se termine
-//! avant de repartir.
+//! New listings that arrived in the catalogue (import, other Veldra nodes, shares):
+//! TMDB and the other info sources rerun on their own to complete them,
+//! instead of waiting for their next hourly pass. Listings arrive in
+//! batches: the source waits `SETTLE` for the batch to finish before
+//! starting again.
 
 use std::sync::LazyLock;
 use std::time::Duration;
 
 use tokio::sync::Notify;
 
-/// Pause avant de traiter des fiches arrivées, pour en prendre un paquet.
+/// Pause before processing arrived listings, to pick up a whole batch.
 pub const SETTLE: Duration = Duration::from_secs(30);
 
 pub static TMDB: LazyLock<Notify> = LazyLock::new(Notify::new);
 pub static META: LazyLock<Notify> = LazyLock::new(Notify::new);
 
-/// À appeler dès qu'une fiche nouvelle est entrée au catalogue.
-pub fn new_fiche() {
+/// To be called as soon as a new listing has entered the catalogue.
+pub fn new_listing() {
     TMDB.notify_one();
     META.notify_one();
 }
 
-/// Attend la prochaine raison de repartir : une demande directe (`wake`,
-/// tout de suite), de nouvelles fiches (après `SETTLE`), ou le délai `next`.
+/// Waits for the next reason to start again: a direct request (`wake`,
+/// immediately), new listings (after `SETTLE`), or the `next` delay.
 pub async fn wait(next: Duration, wake: &Notify, arrivals: &Notify) {
     tokio::select! {
         _ = wake.notified() => {}
@@ -36,15 +36,15 @@ mod tests {
     use super::*;
 
     #[tokio::test(start_paused = true)]
-    async fn arrivee_puis_attente_courte() {
+    async fn arrival_then_short_wait() {
         let wake = Notify::new();
         let arrivals = Notify::new();
-        // Arrivée pendant un passage : gardée pour le prochain tour.
+        // Arrived during a pass: kept for the next round.
         arrivals.notify_one();
         let start = tokio::time::Instant::now();
         wait(Duration::from_secs(3600), &wake, &arrivals).await;
         assert_eq!(start.elapsed(), SETTLE);
-        // Demande directe : tout de suite.
+        // Direct request: immediately.
         wake.notify_one();
         let start = tokio::time::Instant::now();
         wait(Duration::from_secs(3600), &wake, &arrivals).await;

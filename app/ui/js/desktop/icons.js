@@ -1,7 +1,7 @@
 /**
- * Icônes du bureau : placement sur une grille (espacement et sens de
- * rangement réglables), glisser-déposer, sélection, ouverture au clic
- * simple ou double, rangement automatique qui garde l'ordre choisi.
+ * Desktop icons: placement on a grid (adjustable spacing and arrangement
+ * direction), drag and drop, selection, opening on single
+ * or double click, automatic arrangement that keeps the chosen order.
  */
 import { t } from '../i18n.js';
 import { el, icon } from '../ui.js';
@@ -11,7 +11,7 @@ const GAP = { tight: -6, normal: 0, wide: 24 };
 const DRAG_START = 6;
 
 /**
- * `apps()` : applications à montrer, dans l'ordre ; `state` : état du bureau
+ * `apps()`: apps to show, in order; `state`: desktop state
  * (icons, iconSize, grid, arrangeFlow, autoArrange, openWith).
  */
 export function createIcons(layer, { state, apps, save, launch }) {
@@ -23,7 +23,7 @@ export function createIcons(layer, { state, apps, save, launch }) {
     const cols = () => Math.max(1, Math.floor(layer.clientWidth / pitch()));
     const byRows = () => state.arrangeFlow === 'rows';
 
-    /** Case du rang `i` dans le sens de rangement choisi. */
+    /** Cell of rank `i` in the chosen arrangement direction. */
     function slot(i) {
         if (byRows()) return [i % cols(), Math.floor(i / cols())];
         return [Math.floor(i / rows()), i % rows()];
@@ -44,7 +44,7 @@ export function createIcons(layer, { state, apps, save, launch }) {
         }
     }
 
-    /** Resserre les icônes sans changer leur ordre ; `first` passe devant à égalité. */
+    /** Tightens the icons without changing their order; `first` goes first on a tie. */
     function pack(first) {
         const list = apps().map((a, i) => ({ id: a.id, i, r: state.icons[a.id] ? rank(state.icons[a.id]) : Infinity }));
         list.sort((a, b) => a.r - b.r || (a.id === first ? -1 : 0) || (b.id === first ? 1 : 0) || a.i - b.i);
@@ -126,7 +126,7 @@ export function createIcons(layer, { state, apps, save, launch }) {
     return {
         render,
         select,
-        /** Range les icônes dans l'ordre des applications. */
+        /** Arranges the icons in the order of the apps. */
         arrange() {
             state.icons = Object.fromEntries(apps().map((a, i) => [a.id, slot(i)]));
             save();

@@ -1,16 +1,16 @@
 /**
- * Reprise de la lecture et « vu » : la position de chaque vidéo ou musique
- * est retenue sur ce PC (jamais envoyée ailleurs). En rouvrant le fichier,
- * la visionneuse propose de reprendre là où on s'était arrêté ; passé 92 %,
- * le fichier compte comme vu. Téléchargements montre « Arrêté à… » ou
- * « Vu », avec un bouton pour marquer (ou démarquer) à la main.
+ * Playback resume and "seen": the position of each video or music
+ * is remembered on this PC (never sent elsewhere). On reopening the file,
+ * the viewer offers to resume where you stopped; past 92%,
+ * the file counts as seen. Downloads shows "Stopped at…" or
+ * "Seen", with a button to mark (or unmark) by hand.
  */
 import { locale, t } from './i18n.js';
 import { el, icon, prefs } from './ui.js';
 
 const KEY = 'veldra.lecture';
 const MAX_ENTRIES = 500;
-/** Au-dessous, rien à reprendre ; au-delà de WATCHED, c'est vu. */
+/** Below, nothing to resume; beyond WATCHED, it is seen. */
 const MIN_RESUME = 30;
 const WATCHED = 0.92;
 const SAVE_EVERY_MS = 5000;
@@ -28,7 +28,7 @@ function save(map) {
 
 const id = (torrentId, index) => `${torrentId}:${index}`;
 
-/** `{t, d, at, watched}` ou null. */
+/** `{t, d, at, watched}` or null. */
 export function playback(torrentId, index) {
     return all()[id(torrentId, index)] ?? null;
 }
@@ -40,7 +40,7 @@ export function setWatched(torrentId, index, watched) {
     save(map);
 }
 
-/** Position à proposer, ou null. */
+/** Position to offer, or null. */
 function resumeAt(entry) {
     if (!entry || entry.watched || !entry.d) return null;
     return entry.t >= MIN_RESUME && entry.t < entry.d * WATCHED ? entry.t : null;
@@ -65,8 +65,8 @@ function when(at) {
 }
 
 /**
- * Suit la lecture de `media` et, s'il y a de quoi reprendre, pose la
- * question dans `stage` (la vidéo attend en pause).
+ * Follows the playback of `media` and, if there is something to resume, puts the
+ * question in `stage` (the video waits, paused).
  */
 export function trackPlayback(media, stage, torrentId, index) {
     const key = id(torrentId, index);
@@ -103,13 +103,13 @@ export function trackPlayback(media, stage, torrentId, index) {
                 icon('play', 'icon--sm'), el('span', { text: t('resume.resume', { at: clock(asked) }) })),
             el('button', { class: 'btn btn--ghost', type: 'button', onclick: () => close(false), text: t('resume.restart') })));
     const fill = box.querySelector('.resume__fill');
-    fill.style.width = `${Math.round((asked / entry.d) * 100)}%`; // propriété DOM : permise par la CSP
+    fill.style.width = `${Math.round((asked / entry.d) * 100)}%`; // DOM property: allowed by the CSP
     media.addEventListener('loadedmetadata', () => media.pause(), { once: true });
     stage.append(box);
     box.querySelector('.btn--primary').focus();
 }
 
-/** Ligne « Arrêté à… » / « Vu » d'un téléchargement, avec son bouton. */
+/** "Stopped at…" / "Seen" row of a download, with its button. */
 export function playbackLine(item, onPlay, refresh) {
     const main = item.main_file;
     if (!main || !['video', 'audio'].includes(main.kind)) return null;

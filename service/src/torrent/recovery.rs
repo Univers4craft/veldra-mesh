@@ -1,27 +1,26 @@
-//! Reprise après un arrêt brutal (coupure de courant, plantage, PC éteint
-//! de force).
+//! Recovery after a hard stop (power cut, crash, PC forcibly turned off).
 //!
-//! Le moteur garde la liste des torrents dans `session.json`, un fichier
-//! `<empreinte>.torrent` et l'état des morceaux reçus (`<empreinte>.bitv`)
-//! par téléchargement. Il sait déjà refaire une vérification complète quand
-//! un `.bitv` est faux ou tronqué, mais un `session.json` illisible
-//! l'empêche de démarrer du tout : le service ne se lançait plus.
+//! The engine keeps the list of torrents in `session.json`, plus a file
+//! `<fingerprint>.torrent` and the state of the received pieces (`<fingerprint>.bitv`)
+//! per download. It already knows how to redo a full check when
+//! a `.bitv` is wrong or truncated, but an unreadable `session.json`
+//! prevents it from starting at all: the service would no longer launch.
 //!
-//! Avant le démarrage, on écarte donc un `session.json` illisible et les
-//! restes d'écritures interrompues ; après, on reconstruit la liste à partir
-//! des `.torrent` (le moteur revérifie entièrement les fichiers partiels déjà
-//! sur le disque et ne retélécharge que ce qui manque ou est abîmé), ou l'on
-//! range les restes de téléchargements retirés.
+//! Before startup, we therefore set aside an unreadable `session.json` and the
+//! leftovers of interrupted writes; afterwards, we rebuild the list from
+//! the `.torrent` files (the engine fully rechecks the partial files already
+//! on disk and only redownloads what is missing or damaged), or we
+//! tidy up the leftovers of removed downloads.
 //!
-//! Un téléchargement de `session.json` dont le `.torrent` a disparu (ou est
-//! vide) est relancé par le moteur comme un lien magnet, et l'ouverture de
-//! la session attend ses métadonnées sans fin : veldrad restait figé à
-//! « ouverture de la session ». Ces entrées sont donc retirées de
-//! `session.json` avant le démarrage et rangées dans `sans-fichier-torrent.json`
-//! (les fichiers déjà téléchargés ne sont pas touchés). Une fois le service
-//! lancé, chacune est recherchée en arrière-plan comme un lien magnet, sans
-//! rien bloquer ; elle quitte ce fichier quand elle est retrouvée ou que
-//! l'utilisateur l'annule.
+//! A `session.json` download whose `.torrent` has disappeared (or is
+//! empty) is restarted by the engine as a magnet link, and opening
+//! the session waits for its metadata forever: veldrad used to hang at
+//! "opening the session". These entries are therefore removed from
+//! `session.json` before startup and stored in `sans-fichier-torrent.json`
+//! (the files already downloaded are not touched). Once the service is
+//! running, each one is searched for in the background like a magnet link, without
+//! blocking anything; it leaves that file when it is found again or when
+//! the user cancels it.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -35,21 +34,21 @@ use serde_json::Value;
 use super::{parse_hash, Engine, Pending};
 
 const SESSION: &str = "session.json";
-/// Téléchargements retirés de `session.json` faute de `.torrent`.
+/// Downloads removed from `session.json` for lack of a `.torrent`.
 const ASIDE: &str = "sans-fichier-torrent.json";
 
-/// Sérialise les écritures de `sans-fichier-torrent.json`.
+/// Serializes the writes of `sans-fichier-torrent.json`.
 static ASIDE_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Prepared {
-    /// La liste des torrents est à reconstruire après le démarrage.
+    /// The list of torrents must be rebuilt after startup.
     pub rebuild: bool,
-    /// Téléchargements sans `.torrent`, à rechercher en arrière-plan.
+    /// Downloads without a `.torrent`, to be searched for in the background.
     pub aside: Vec<Aside>,
 }
 
-/// Téléchargement mis de côté, tel que `session.json` le décrivait.
+/// Download set aside, as `session.json` described it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Aside {
     pub hash: String,
@@ -84,7 +83,7 @@ impl Aside {
     }
 }
 
-/// À appeler avant d'ouvrir la session du moteur.
+/// To call before opening the engine session.
 pub fn prepare(dir: &Path) -> Prepared {
     remove_leftovers(dir);
     let session = dir.join(SESSION);
@@ -99,7 +98,7 @@ pub fn prepare(dir: &Path) -> Prepared {
         }
         Ok(_) => {
             let aside = dir.join("session.json.illisible");
-            eprintln!("liste des torrents illisible : reconstruite à partir des .torrent");
+            eprintln!("torrent list unreadable: rebuilt from the .torrent files");
             if std::fs::rename(&session, &aside).is_err() {
                 let _ = std::fs::remove_file(&session);
             }
@@ -115,14 +114,14 @@ pub fn prepare(dir: &Path) -> Prepared {
     }
 }
 
-/// `.torrent` présent et non vide pour cette empreinte.
+/// `.torrent` present and non-empty for this fingerprint.
 fn has_torrent_file(dir: &Path, hash: &str) -> bool {
     std::fs::metadata(dir.join(format!("{hash}.torrent"))).is_ok_and(|m| m.len() > 0)
 }
 
-/// Retire de `session.json` les téléchargements sans `.torrent` et les range
-/// dans `sans-fichier-torrent.json`. Renvoie tous les téléchargements mis de
-/// côté, y compris ceux des démarrages précédents.
+/// Removes from `session.json` the downloads without a `.torrent` and stores them
+/// in `sans-fichier-torrent.json`. Returns all the downloads set
+/// aside, including those from previous startups.
 fn set_aside(dir: &Path, mut db: Value) -> Vec<Aside> {
     let _guard = ASIDE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut stored = read_aside(dir);
@@ -141,7 +140,7 @@ fn set_aside(dir: &Path, mut db: Value) -> Vec<Aside> {
         });
     }
     if !removed.is_empty() {
-        // Copie de la liste d'origine, au cas où.
+        // Copy of the original list, just in case.
         let _ = std::fs::copy(
             dir.join(SESSION),
             dir.join("session.json.avant-mise-de-cote"),
@@ -155,14 +154,14 @@ fn set_aside(dir: &Path, mut db: Value) -> Vec<Aside> {
             Ok(()) => {
                 for (id, hash) in &removed {
                     eprintln!(
-                        "téléchargement {hash} (n° {id}) sans fichier .torrent : mis de côté \
-                         pour ne pas bloquer le démarrage, recherché en arrière-plan \
-                         (les fichiers déjà reçus sont gardés)"
+                        "download {hash} (no. {id}) has no .torrent file: set aside \
+                         so as not to block startup, searched for in the background \
+                         (the files already received are kept)"
                     );
                 }
             }
             Err(e) => {
-                eprintln!("mise de côté des téléchargements sans .torrent impossible : {e:#}")
+                eprintln!("could not set aside the downloads without a .torrent: {e:#}")
             }
         }
     }
@@ -172,23 +171,23 @@ fn set_aside(dir: &Path, mut db: Value) -> Vec<Aside> {
         .collect()
 }
 
-/// Retire de `session.json` les torrents de partages dont un fichier ne
-/// s'ouvre plus (supprimé, renommé, déplacé ou verrouillé par un autre
-/// programme). À appeler avant d'ouvrir la session du moteur.
+/// Removes from `session.json` the share torrents whose file no longer
+/// opens (deleted, renamed, moved or locked by another
+/// program). To call before opening the engine session.
 ///
-/// Sans cela, le moteur échoue à recharger ce torrent (le stockage en
-/// lecture seule ne trouve pas le fichier) : le torrent reste dans
-/// `session.json` sans être chargé, et son retrait, quand le partage est
-/// refait, ne le trouve pas. Au démarrage suivant, son empreinte n'est plus
-/// celle d'un partage : le moteur le rechargeait avec le stockage normal,
-/// qui recrée les fichiers manquants (remplis de zéros) dans le dossier
-/// partagé, et pouvait même les retélécharger depuis les pairs. Un
-/// `createNFO.bat` supprimé réapparaissait ainsi dans le partage.
+/// Without this, the engine fails to reload that torrent (the read-only
+/// storage does not find the file): the torrent stays in
+/// `session.json` without being loaded, and its removal, when the share is
+/// redone, does not find it. At the next startup, its fingerprint is no longer
+/// that of a share: the engine reloaded it with the normal storage,
+/// which recreates the missing files (filled with zeros) in the shared
+/// folder, and could even redownload them from peers. A deleted
+/// `createNFO.bat` thus reappeared in the share.
 ///
-/// Le partage est ensuite refait normalement, avec sa nouvelle empreinte.
-/// Les orphelins déjà laissés par une version précédente dans le dossier
-/// d'un partage sont retirés aussi (voir `share_orphans`). Renvoie les
-/// empreintes retirées.
+/// The share is then redone normally, with its new fingerprint.
+/// The orphans already left by a previous version in the folder
+/// of a share are removed as well (see `share_orphans`). Returns the
+/// removed fingerprints.
 pub fn forget_unreadable_shares(dir: &Path, shares: &[(String, PathBuf)]) -> Vec<String> {
     let mut dropped: HashSet<String> = shares
         .iter()
@@ -199,11 +198,11 @@ pub fn forget_unreadable_shares(dir: &Path, shares: &[(String, PathBuf)]) -> Vec
     drop_from_session(dir, dropped)
 }
 
-/// Torrents déjà orphelins (laissés par une version précédente) : absents
-/// des partages, mais dont le dossier est celui d'un partage à plusieurs
-/// fichiers ou se trouve dedans. Ce sont d'anciennes versions de ce
-/// partage ; le moteur les rechargeait en lecture-écriture dans le dossier
-/// partagé.
+/// Torrents that are already orphans (left by a previous version): absent
+/// from the shares, but whose folder is that of a multi-file share
+/// or is inside it. These are old versions of that
+/// share; the engine reloaded them read-write in the shared
+/// folder.
 fn share_orphans(dir: &Path, shares: &[(String, PathBuf)]) -> Vec<String> {
     let known: HashSet<String> = shares.iter().map(|(h, _)| h.to_ascii_lowercase()).collect();
     let folders: Vec<PathBuf> = shares
@@ -233,14 +232,14 @@ fn share_orphans(dir: &Path, shares: &[(String, PathBuf)]) -> Vec<String> {
         .collect()
 }
 
-/// Chemin sans le préfixe `\\?\` de Windows, pour comparer les dossiers.
+/// Path without the Windows `\\?\` prefix, to compare folders.
 fn plain(path: &Path) -> PathBuf {
     let text = path.to_string_lossy();
     PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
 }
 
-/// Le torrent `hash` contient plusieurs fichiers (son dossier de sortie est
-/// alors le dossier partagé lui-même).
+/// The torrent `hash` contains several files (its output folder is
+/// then the shared folder itself).
 fn is_multi_file(dir: &Path, hash: &str) -> bool {
     std::fs::read(dir.join(format!("{}.torrent", hash.to_ascii_lowercase())))
         .ok()
@@ -252,8 +251,8 @@ fn is_multi_file(dir: &Path, hash: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Retire `dropped` de `session.json` et efface leurs `.torrent` et `.bitv`
-/// (jamais les fichiers téléchargés ou partagés).
+/// Removes `dropped` from `session.json` and deletes their `.torrent` and `.bitv`
+/// (never the downloaded or shared files).
 fn drop_from_session(dir: &Path, dropped: HashSet<String>) -> Vec<String> {
     if dropped.is_empty() {
         return Vec::new();
@@ -275,7 +274,7 @@ fn drop_from_session(dir: &Path, dropped: HashSet<String>) -> Vec<String> {
         }
         if changed {
             if let Err(e) = write_atomic(&session, &db) {
-                eprintln!("partages illisibles non retirés de la liste des torrents : {e:#}");
+                eprintln!("unreadable shares not removed from the torrent list: {e:#}");
                 return Vec::new();
             }
         }
@@ -287,15 +286,15 @@ fn drop_from_session(dir: &Path, dropped: HashSet<String>) -> Vec<String> {
             let _ = std::fs::remove_file(dir.join(format!("{hash}.{ext}")));
         }
         eprintln!(
-            "partage {hash} : un fichier ne s'ouvre plus, torrent retiré avant d'être refait"
+            "share {hash}: a file no longer opens, torrent removed before being redone"
         );
     }
     out
 }
 
-/// Un fichier du torrent `hash` ne s'ouvre pas dans `folder` (comme le
-/// stockage en lecture seule l'ouvrirait). `false` si le `.torrent` manque
-/// ou est illisible : rien à vérifier.
+/// A file of the torrent `hash` does not open in `folder` (as the
+/// read-only storage would open it). `false` if the `.torrent` is missing
+/// or unreadable: nothing to check.
 fn share_unreadable(dir: &Path, hash: &str, folder: &Path) -> bool {
     let file = dir.join(format!("{}.torrent", hash.to_ascii_lowercase()));
     let Ok(bytes) = std::fs::read(file) else {
@@ -329,7 +328,7 @@ fn read_aside(dir: &Path) -> BTreeMap<String, Value> {
         .unwrap_or_default()
 }
 
-/// Le téléchargement n'a plus à être recherché (retrouvé ou annulé).
+/// The download no longer needs to be searched for (found again or cancelled).
 pub(super) fn forget_aside(dir: &Path, hash: &str) {
     let _guard = ASIDE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut stored = read_aside(dir);
@@ -343,7 +342,7 @@ pub(super) fn forget_aside(dir: &Path, hash: &str) {
         write_atomic(&file, &serde_json::to_value(&stored).unwrap_or_default())
     };
     if let Err(e) = result {
-        eprintln!("liste des téléchargements mis de côté non mise à jour : {e:#}");
+        eprintln!("downloads-set-aside list not updated: {e:#}");
     }
 }
 
@@ -354,9 +353,9 @@ fn write_atomic(file: &Path, value: &Value) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Recherche en arrière-plan, comme un lien magnet, des téléchargements mis
-/// de côté. Ils apparaissent dans la liste en « Récupération des
-/// informations… » et peuvent être annulés comme un magnet ordinaire.
+/// Background search, like a magnet link, of the downloads set
+/// aside. They appear in the list as "Récupération des
+/// informations…" and can be cancelled like an ordinary magnet.
 pub(super) fn search_aside(engine: &Engine, aside: Vec<Aside>) {
     for item in aside {
         let Ok(id) = parse_hash(&item.hash) else {
@@ -376,14 +375,14 @@ pub(super) fn search_aside(engine: &Engine, aside: Vec<Aside>) {
                     name: "Récupération des informations…".into(),
                     error: None,
                     since: Instant::now(),
-                    relaunch: (!item.paused).then(|| super::entraide::Relaunch {
+                    relaunch: (!item.paused).then(|| super::mutual_aid::Relaunch {
                         output_folder: item.output_folder.clone(),
                         only_files: item.only_files.clone(),
                     }),
                 },
             );
-        // Le .torrent est peut-être revenu, ou dans un dossier de
-        // l'utilisateur : les métadonnées sont alors tout de suite là.
+        // The .torrent may have come back, or be in a folder of
+        // the user: the metadata is then right there.
         let own = std::fs::read(engine.torrents_dir.join(format!("{}.torrent", item.hash)))
             .ok()
             .filter(|b| !b.is_empty());
@@ -397,7 +396,7 @@ pub(super) fn search_aside(engine: &Engine, aside: Vec<Aside>) {
             paused: item.paused,
             output_folder: item.output_folder.clone(),
             only_files: item.only_files.clone(),
-            // Les fichiers déjà reçus sont vérifiés et repris.
+            // The files already received are checked and resumed.
             overwrite: true,
             ..Default::default()
         };
@@ -421,21 +420,21 @@ pub(super) fn search_aside(engine: &Engine, aside: Vec<Aside>) {
             if result.is_err() {
                 return;
             }
-            // Annulé pendant la recherche (la liste est déjà à jour, voir
-            // `Engine::remove`) : on retire ce qui vient d'arriver.
+            // Cancelled during the search (the list is already up to date, see
+            // `Engine::remove`): we remove what has just arrived.
             if cancelled {
                 let _ = session.delete(TorrentIdOrHash::Hash(id), false).await;
             } else {
                 forget_aside(&dir, &item.hash);
-                eprintln!("téléchargement {} retrouvé", item.hash);
+                eprintln!("download {} found again", item.hash);
             }
         });
     }
 }
 
-/// À appeler une fois la session ouverte. `keep` : empreintes à ne jamais
-/// toucher (Mes partages, recréés à part). Renvoie le nombre de
-/// téléchargements récupérés.
+/// To call once the session is open. `keep`: fingerprints never to
+/// touch (My shares, recreated separately). Returns the number of
+/// downloads recovered.
 pub async fn finish(
     session: &Arc<Session>,
     dir: &Path,
@@ -449,7 +448,7 @@ pub async fn finish(
             continue;
         }
         if !prepared.rebuild {
-            // Reste d'un téléchargement retiré pendant un arrêt brutal.
+            // Leftover of a download removed during a hard stop.
             let _ = std::fs::remove_file(&file);
             let _ = std::fs::remove_file(dir.join(format!("{hash}.bitv")));
             continue;
@@ -457,12 +456,12 @@ pub async fn finish(
         let Ok(bytes) = std::fs::read(&file) else {
             continue;
         };
-        // L'état des morceaux date peut-être d'avant la coupure, et le
-        // moteur ne le contrôle que par sondage : vérification complète.
+        // The piece state may predate the cut, and the
+        // engine only checks it by sampling: full verification.
         let _ = std::fs::remove_file(dir.join(format!("{hash}.bitv")));
         let opts = AddTorrentOptions {
             output_folder: Some(download_dir.to_string_lossy().into_owned()),
-            // Les fichiers partiels existent déjà : on les reprend.
+            // The partial files already exist: we resume them.
             overwrite: true,
             ..Default::default()
         };
@@ -471,7 +470,7 @@ pub async fn finish(
             .await
         {
             Ok(_) => recovered += 1,
-            Err(e) => eprintln!("téléchargement {hash} non récupéré : {e:#}"),
+            Err(e) => eprintln!("download {hash} not recovered: {e:#}"),
         }
     }
     for (hash, file) in bitv_files(dir) {
@@ -487,7 +486,7 @@ fn known(session: &Session, hash: &str) -> bool {
         .is_ok_and(|h| session.get(TorrentIdOrHash::Hash(h)).is_some())
 }
 
-/// Fichiers temporaires laissés par une écriture interrompue.
+/// Temporary files left by an interrupted write.
 fn remove_leftovers(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -509,7 +508,7 @@ fn bitv_files(dir: &Path) -> Vec<(String, PathBuf)> {
     by_extension(dir, "bitv")
 }
 
-/// Fichiers `<empreinte de 40 caractères hexadécimaux>.<ext>` du dossier.
+/// Files `<40 hexadecimal characters fingerprint>.<ext>` of the folder.
 fn by_extension(dir: &Path, ext: &str) -> Vec<(String, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -538,12 +537,12 @@ mod tests {
 
     const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
 
-    /// Le cas de `createNFO.bat` : un fichier du partage supprimé pendant
-    /// que Veldra était fermé. Son torrent quitte la session avant le
-    /// démarrage du moteur, au lieu d'y rester orphelin et de recréer le
-    /// fichier au démarrage d'après.
+    /// The `createNFO.bat` case: a share file deleted while
+    /// Veldra was closed. Its torrent leaves the session before the
+    /// engine starts, instead of staying there as an orphan and recreating the
+    /// file at the next startup.
     #[test]
-    fn partage_dont_un_fichier_a_disparu_quitte_la_session() {
+    fn share_with_missing_file_leaves_the_session() {
         let dir = scratch("partage-illisible");
         let share = dir.join("Film X (2001)");
         std::fs::create_dir_all(&share).unwrap();
@@ -558,8 +557,8 @@ mod tests {
         std::fs::write(torrents.join(format!("{hash}.bitv")), b"\xff").unwrap();
         let entry =
             |h: &str| serde_json::json!({ "info_hash": h, "trackers": [], "output_folder": "x" });
-        // Ancienne version du partage laissée orpheline par une version
-        // précédente de Veldra, dans le dossier même du partage.
+        // Old version of the share left orphaned by a previous
+        // Veldra version, in the share's own folder.
         let orphan = "fedcba9876543210fedcba9876543210fedcba98";
         let in_share = format!(r"\\?\{}", share.display());
         let orphan_entry =
@@ -570,7 +569,7 @@ mod tests {
         std::fs::write(torrents.join(SESSION), db.to_string()).unwrap();
         let shares = vec![(hash.clone(), share.clone())];
 
-        // Tous les fichiers sont là : seul l'orphelin part.
+        // All the files are there: only the orphan goes.
         assert_eq!(
             forget_unreadable_shares(&torrents, &shares),
             vec![orphan.to_string()]
@@ -591,17 +590,17 @@ mod tests {
             .values()
             .filter_map(|e| e["info_hash"].as_str())
             .collect();
-        // Le téléchargement voisin reste.
+        // The neighbouring download stays.
         assert_eq!(left, vec![HASH]);
         assert!(!torrents.join(format!("{hash}.torrent")).exists());
         assert!(!torrents.join(format!("{hash}.bitv")).exists());
-        // Et rien n'a été recréé dans le partage.
+        // And nothing was recreated in the share.
         assert!(!share.join("createNFO.bat").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn session_illisible_mise_de_cote() {
+    fn unreadable_session_set_aside() {
         let dir = scratch("illisible");
         std::fs::write(dir.join(SESSION), b"{\"torrents\": {\"0\": ").unwrap();
         std::fs::write(dir.join("session.json.tmp"), b"x").unwrap();
@@ -613,7 +612,7 @@ mod tests {
     }
 
     #[test]
-    fn session_saine_gardee() {
+    fn healthy_session_kept() {
         let dir = scratch("saine");
         std::fs::write(dir.join(SESSION), b"{\"torrents\":{}}").unwrap();
         assert!(!prepare(&dir).rebuild);
@@ -622,7 +621,7 @@ mod tests {
     }
 
     #[test]
-    fn session_absente_avec_torrents() {
+    fn missing_session_with_torrents() {
         let dir = scratch("absente");
         assert!(!prepare(&dir).rebuild);
         std::fs::write(dir.join(format!("{HASH}.torrent")), b"d").unwrap();
@@ -645,10 +644,10 @@ mod tests {
     }
 
     #[test]
-    fn entree_sans_torrent_mise_de_cote() {
+    fn entry_without_torrent_set_aside() {
         let dir = scratch("sans-torrent");
         std::fs::write(dir.join(format!("{HASH}.torrent")), b"d4:infod").unwrap();
-        // .torrent vide : le moteur le prendrait aussi pour un lien magnet.
+        // Empty .torrent: the engine would also take it for a magnet link.
         std::fs::write(dir.join(format!("{OTHER}.torrent")), b"").unwrap();
         let db = serde_json::json!({"torrents": {"0": entry(HASH), "3": entry(OTHER)}});
         std::fs::write(dir.join(SESSION), serde_json::to_vec(&db).unwrap()).unwrap();
@@ -671,7 +670,7 @@ mod tests {
         assert!(dir.join("session.json.avant-mise-de-cote").exists());
         assert!(read_aside(&dir).contains_key(OTHER));
 
-        // Démarrage suivant : rien à retirer, mais toujours à rechercher.
+        // Next startup: nothing to remove, but still to search for.
         assert_eq!(prepare(&dir).aside.len(), 1);
         forget_aside(&dir, OTHER);
         assert!(!dir.join(ASIDE).exists());
@@ -680,7 +679,7 @@ mod tests {
     }
 
     #[test]
-    fn session_complete_intacte() {
+    fn complete_session_intact() {
         let dir = scratch("complete");
         std::fs::write(dir.join(format!("{HASH}.torrent")), b"d4:infod").unwrap();
         let raw = serde_json::to_vec(&serde_json::json!({"torrents": {"0": entry(HASH)}})).unwrap();

@@ -1,5 +1,5 @@
-//! Commandes de lecture envoyées à la télé (SOAP UPnP AVTransport) :
-//! donner l'adresse de la vidéo, lire, mettre en pause, arrêter.
+//! Playback commands sent to the TV (SOAP UPnP AVTransport):
+//! set the video address, play, pause, stop.
 
 use super::http;
 
@@ -31,8 +31,8 @@ fn call(control: &str, action: &str, args: &str) -> anyhow::Result<()> {
     .map(|_| ())
 }
 
-/// Fiche DIDL-Lite décrivant la vidéo (titre et type), exigée par
-/// beaucoup de télés.
+/// DIDL-Lite metadata describing the video (title and type), required by
+/// many TVs.
 fn didl(url: &str, title: &str, mime: &str) -> String {
     let class = if mime.starts_with("audio/") {
         "object.item.audioItem.musicTrack"
@@ -49,9 +49,9 @@ fn didl(url: &str, title: &str, mime: &str) -> String {
     )
 }
 
-/// Envoie la vidéo à la télé et lance la lecture.
+/// Sends the video to the TV and starts playback.
 pub fn play_url(control: &str, url: &str, title: &str, mime: &str) -> anyhow::Result<()> {
-    // Certaines télés refusent une nouvelle adresse pendant une lecture.
+    // Some TVs refuse a new address during playback.
     let _ = call(control, "Stop", "");
     let args = format!(
         "<CurrentURI>{}</CurrentURI><CurrentURIMetaData>{}</CurrentURIMetaData>",
@@ -79,7 +79,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn titre_echappe() {
+    fn escaped_title() {
         let d = didl(
             "http://192.168.1.2:47816/ab/v.mkv",
             "Tom & Jerry <1>",

@@ -1,30 +1,30 @@
-//! Réservation des pseudos sur le réseau.
+//! Username reservation on the network.
 //!
-//! Sans serveur central, l'unicité d'un pseudo repose sur une réservation
-//! signée (`Claim`) déposée dans le DHT par le service d'arrière-plan, qui la
-//! redépose régulièrement. `NetworkRegistry` (l'appli) passe par le service ;
-//! `OfflineRegistry` ne vérifie rien (tests, service absent).
+//! Without a central server, the uniqueness of a username rests on a signed
+//! reservation (`Claim`) placed in the DHT by the background service, which
+//! re-places it regularly. `NetworkRegistry` (the app) goes through the service;
+//! `OfflineRegistry` checks nothing (tests, service absent).
 //!
-//! Limite connue : sans serveur ni consensus, c'est une protection « au mieux ».
-//! Deux personnes qui créent le même pseudo au même instant, ou quelqu'un qui
-//! écraserait volontairement une réservation, ne sont pas exclus ; la
-//! réservation la plus récente et valide l'emporte, et son propriétaire la
-//! redépose toutes les heures.
+//! Known limitation: with no server or consensus, this is a "best effort" protection.
+//! Two people creating the same username at the same instant, or someone who
+//! deliberately overwrote a reservation, are not ruled out; the
+//! most recent valid reservation wins, and its owner
+//! re-places it every hour.
 
 use serde::{Deserialize, Serialize};
 
 use crate::identity::{verify_hex, Identity};
 
-/// Réservation d'un pseudo (forme normalisée), signée par son propriétaire.
+/// Reservation of a username (normalized form), signed by its owner.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Claim {
-    /// Pseudo normalisé (voir `pseudo::normalize`).
+    /// Normalized username (see `pseudo::normalize`).
     pub n: String,
-    /// Clé publique du propriétaire (hex).
+    /// Public key of the owner (hex).
     pub k: String,
-    /// Date de la réservation (secondes).
+    /// Date of the reservation (seconds).
     pub t: u64,
-    /// Signature Ed25519 (hex).
+    /// Ed25519 signature (hex).
     pub s: String,
 }
 
@@ -57,16 +57,16 @@ pub enum RegistryError {
 }
 
 pub trait PseudoRegistry: Send + Sync {
-    /// Vrai si un autre compte a déjà réservé cette forme normalisée.
+    /// True if another account has already reserved this normalized form.
     fn is_taken(&self, normalized: &str) -> Result<bool, RegistryError>;
 
-    /// Dépose la réservation signée de ce pseudo pour cette identité.
+    /// Places the signed reservation of this username for this identity.
     fn reserve(&self, normalized: &str, owner: &Identity) -> Result<(), RegistryError>;
 }
 
-/// Registre de l'appli : demande au service local, qui interroge le DHT.
-/// Si le service ou le réseau ne répondent pas, la création n'est pas
-/// bloquée (seuls les profils de ce PC sont alors comparés).
+/// App registry: asks the local service, which queries the DHT.
+/// If the service or the network does not answer, creation is not
+/// blocked (only the profiles of this PC are then compared).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct NetworkRegistry;
 
@@ -91,20 +91,20 @@ impl PseudoRegistry for NetworkRegistry {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        // Service absent : la réservation est redonnée à chaque ouverture de
-        // session ; la création n'échoue pas pour ça.
+        // Service absent: the reservation is given again at each session
+        // opening; creation does not fail because of that.
         let _ = send_claim(&Claim::new(normalized, owner, now));
         Ok(())
     }
 }
 
-/// Confie une réservation au service, qui la dépose et la garde à jour.
+/// Hands a reservation to the service, which places it and keeps it up to date.
 pub fn send_claim(claim: &Claim) -> Result<(), crate::local_api::ClientError> {
     let body = serde_json::to_vec(claim).unwrap_or_default();
     crate::local_api::request("POST", "/v1/pseudo", Some(&body)).map(|_| ())
 }
 
-/// Registre hors ligne, utilisé tant que le nœud DHT n'existe pas.
+/// Offline registry, used as long as the DHT node does not exist.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct OfflineRegistry;
 
@@ -123,15 +123,15 @@ mod claim_tests {
     use super::*;
 
     #[test]
-    fn une_reservation_signee_se_verifie() {
+    fn signed_reservation_is_verified() {
         let id = Identity::generate();
         let c = Claim::new("dams", &id, 1000);
         assert!(c.verify());
-        let mut volee = c.clone();
-        volee.n = "autre".into();
-        assert!(!volee.verify());
-        let mut autre_cle = c;
-        autre_cle.k = Identity::generate().public_key_hex();
-        assert!(!autre_cle.verify());
+        let mut stolen = c.clone();
+        stolen.n = "autre".into();
+        assert!(!stolen.verify());
+        let mut other_key = c;
+        other_key.k = Identity::generate().public_key_hex();
+        assert!(!other_key.verify());
     }
 }

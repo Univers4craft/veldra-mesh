@@ -1,6 +1,6 @@
 /**
- * Applique les réglages d'apparence sur <html> : les jetons CSS font le reste
- * (tokens.css). « Système » suit le thème clair ou sombre du système.
+ * Applies the appearance settings on <html>: the CSS tokens do the rest
+ * (tokens.css). "System" follows the system's light or dark theme.
  */
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
 let current = null;

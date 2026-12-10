@@ -1,8 +1,8 @@
-//! Échanges entre services : envoi du courrier, relève des présences, du
-//! courrier en attente et des derniers messages des salons.
+//! Exchanges between services: sending mail, surveying presence, pending
+//! mail and the latest room messages.
 //!
-//! Un service derrière une box fermée ne peut pas être joint : il envoie donc
-//! lui-même ses présences aux autres et vient relever ce qui l'attend.
+//! A service behind a closed router cannot be reached: it therefore sends
+//! its own presence to the others and comes to collect what is waiting for it.
 
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddrV4;
@@ -12,7 +12,7 @@ use std::time::Duration;
 use veldra_core::messaging::ChatMessage;
 
 use super::directory::Route;
-use super::fiches::{FicheChat, BACKLOG};
+use super::listings::{ListingChat, BACKLOG};
 use super::public::{Envelope, Presences};
 use super::{now, Letter, Messaging};
 use crate::peers::PeerList;
@@ -22,12 +22,12 @@ const FIRST_EXCHANGE_AFTER: Duration = Duration::from_secs(15);
 const DELIVER_EVERY: Duration = Duration::from_secs(15);
 const MAX_PEERS: usize = 50;
 const MAX_REPLY: usize = 16 * 1024 * 1024;
-/// L'historique d'un salon de fiche suivi est relevé chez un même service
-/// au plus une fois par ce délai.
-const FICHE_REFETCH: u64 = 10 * 60;
-/// Couples (service, salon) déjà relevés retenus au plus : les services
-/// vont et viennent pendant des semaines sans redémarrage. Au-delà, on
-/// oublie tout (un historique relevé deux fois est dédoublonné).
+/// The history of a followed listing room is surveyed from a given service
+/// at most once per this delay.
+const LISTING_REFETCH: u64 = 10 * 60;
+/// (service, room) pairs already surveyed that are kept at most: services
+/// come and go for weeks without a restart. Beyond that, we
+/// forget everything (a history surveyed twice is deduplicated).
 const MAX_FETCHED: usize = 20_000;
 
 pub fn start(rt: &tokio::runtime::Handle, m: Arc<Messaging>, peers: PeerList, port: u16) {
@@ -46,8 +46,8 @@ async fn deliver_loop(m: Arc<Messaging>, client: reqwest::Client) {
     }
 }
 
-/// Tente d'envoyer tout ce qui est dû, après avoir fait la preuve de travail
-/// des messages privés qui n'en ont pas encore.
+/// Tries to send everything that is due, after doing the proof of work
+/// of the private messages that do not have one yet.
 async fn deliver_due(m: &Arc<Messaging>, client: &reqwest::Client) {
     let stamper = m.clone();
     let _ = tokio::task::spawn_blocking(move || stamper.stamp_pending()).await;
@@ -107,18 +107,18 @@ async fn push(
 }
 
 async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerList, port: u16) {
-    // Salons déjà relevés chez chaque service, pour ne pas tout redemander.
+    // Rooms already surveyed at each service, to avoid requesting everything again.
     let mut fetched: HashSet<(SocketAddrV4, String)> = HashSet::new();
-    // Salons de fiche suivis : dernière relève chez chaque service.
-    let mut fiche_fetched: HashMap<(SocketAddrV4, String), u64> = HashMap::new();
+    // Followed listing rooms: last survey at each service.
+    let mut listing_fetched: HashMap<(SocketAddrV4, String), u64> = HashMap::new();
     tokio::time::sleep(FIRST_EXCHANGE_AFTER).await;
     loop {
-        // Veille des disques : le courrier relayé attend la séance.
-        crate::veille::wait_session().await;
+        // Disk sleep: relayed mail waits for the session.
+        crate::disk_sleep::wait_session().await;
         let now = now();
-        let watched = m.watched_fiches(now);
-        fiche_fetched.retain(|(_, room), at| {
-            watched.contains(room) && now.saturating_sub(*at) < FICHE_REFETCH
+        let watched = m.watched_listings(now);
+        listing_fetched.retain(|(_, room), at| {
+            watched.contains(room) && now.saturating_sub(*at) < LISTING_REFETCH
         });
         if fetched.len() > MAX_FETCHED {
             fetched.clear();
@@ -153,40 +153,40 @@ async fn exchange_loop(m: Arc<Messaging>, client: reqwest::Client, peers: PeerLi
                     .filter(|r| !fetched.contains(&(peer, (*r).clone())))
                     .cloned()
                     .collect();
-                let fiches: Vec<String> = watched
+                let listings: Vec<String> = watched
                     .iter()
-                    .filter(|r| !fiche_fetched.contains_key(&(peer, (*r).clone())))
+                    .filter(|r| !listing_fetched.contains_key(&(peer, (*r).clone())))
                     .cloned()
                     .collect();
                 tasks.spawn(async move {
-                    let ok = exchange(&m, &client, peer, &mine, &rooms, &fiches).await;
+                    let ok = exchange(&m, &client, peer, &mine, &rooms, &listings).await;
                     let done = if ok {
-                        (rooms, fiches)
+                        (rooms, listings)
                     } else {
                         Default::default()
                     };
                     (peer, done)
                 });
             }
-            while let Some(Ok((peer, (rooms, fiches)))) = tasks.join_next().await {
+            while let Some(Ok((peer, (rooms, listings)))) = tasks.join_next().await {
                 fetched.extend(rooms.into_iter().map(|r| (peer, r)));
-                fiche_fetched.extend(fiches.into_iter().map(|r| ((peer, r), now)));
+                listing_fetched.extend(listings.into_iter().map(|r| ((peer, r), now)));
             }
         }
-        // Un salon de fiche ouvert dans l'application n'attend pas le tour
-        // suivant.
+        // A listing room open in the application does not wait for the next
+        // round.
         let _ = tokio::time::timeout(EXCHANGE_EVERY, m.exchange_now.notified()).await;
     }
 }
 
-/// Un échange complet avec un service. Faux s'il ne répond pas.
+/// A complete exchange with a service. False if it does not answer.
 async fn exchange(
     m: &Messaging,
     client: &reqwest::Client,
     peer: SocketAddrV4,
     mine: &serde_json::Value,
     rooms: &[String],
-    fiches: &[String],
+    listings: &[String],
 ) -> bool {
     let Ok(theirs) = get::<Presences>(client, &format!("http://{peer}/v1/presence")).await else {
         return false;
@@ -200,8 +200,8 @@ async fn exchange(
         .await;
 
     let me = m.node_hex.clone();
-    // Preuve que ce service détient bien la clé de `me` : sans elle, l'autre
-    // service nous donne le courrier mais le garde jusqu'à son expiration.
+    // Proof that this service holds the key of `me`: without it, the other
+    // service gives us the mail but keeps it until it expires.
     let at = now().to_string();
     let proof = veldra_core::seal::decode_public(&their_node)
         .and_then(|key| {
@@ -231,17 +231,17 @@ async fn exchange(
             }
         }
     }
-    for room in fiches {
+    for room in listings {
         let url = format!("http://{peer}/v1/salon-fiche?noeud={me}&salon={room}");
         if let Ok(env) = get::<Envelope>(client, &url).await {
             for chat in m
-                .open_from::<Vec<FicheChat>>(&env.sealed)
+                .open_from::<Vec<ListingChat>>(&env.sealed)
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|c| &c.message.room == room)
                 .take(BACKLOG)
             {
-                m.receive_fiche(chat, None);
+                m.receive_listing(chat, None);
             }
         }
     }
@@ -267,7 +267,7 @@ mod tests {
     use veldra_core::messaging::{DirectMessage, Presence};
     use veldra_core::Identity;
 
-    /// Un service de test : sa messagerie et son serveur public.
+    /// A test service: its messaging and its public server.
     fn service() -> (Arc<Messaging>, SocketAddrV4) {
         let m = Messaging::in_memory();
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
@@ -292,7 +292,7 @@ mod tests {
     }
 
     #[test]
-    fn chat_et_message_prive_entre_deux_pc() {
+    fn chat_and_private_message_between_two_pcs() {
         let (a, addr_a) = service();
         let (b, addr_b) = service();
         let (alice, bob) = (Identity::generate(), Identity::generate());
@@ -305,19 +305,19 @@ mod tests {
         let client = reqwest::Client::new();
         let rooms = vec!["fr".to_owned()];
 
-        // Un message de Bob écrit avant que les deux PC se trouvent.
+        // A message from Bob written before the two PCs find each other.
         let early = ChatMessage::new(&bob, "bob", "fr", "déjà là", None, now()).unwrap();
         b.post_chat(early).unwrap();
 
-        // A trouve B au rendez-vous : chacun connaît alors l'autre.
+        // A finds B at the rendezvous: each then knows the other.
         let mine = serde_json::to_value(a.presences(addr_a.port())).unwrap();
         assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &rooms, &[])));
         assert_eq!(a.directory.lock().unwrap().remote_nodes_in("fr").len(), 1);
         assert_eq!(b.directory.lock().unwrap().remote_nodes_in("fr").len(), 1);
-        // L'historique du salon a été relevé.
+        // The room history has been surveyed.
         assert_eq!(a.rooms.lock().unwrap().recent("fr", now()).len(), 1);
 
-        // Chat : Alice écrit, le message arrive chez Bob.
+        // Chat: Alice writes, the message arrives at Bob's.
         let hello = ChatMessage::new(&alice, "alice", "fr", "bonjour", None, now()).unwrap();
         a.post_chat(hello).unwrap();
         rt.block_on(deliver_due(&a, &client));
@@ -331,7 +331,7 @@ mod tests {
             .collect();
         assert_eq!(texts[..2], ["déjà là", "bonjour"]);
 
-        // Pièce jointe : un .torrent passe avec le message, intact.
+        // Attachment: a .torrent goes through with the message, intact.
         let torrent = b"d4:infod4:name1:xee";
         let file = veldra_core::attachment::Attachment::new(
             "x.torrent",
@@ -356,7 +356,7 @@ mod tests {
             torrent
         );
 
-        // Message privé : seul Bob peut l'ouvrir.
+        // Private message: only Bob can open it.
         let dm = DirectMessage::new(
             &alice,
             "alice",
@@ -386,7 +386,7 @@ mod tests {
         assert_eq!(DirectMessage::open(&bob, &raw).unwrap().text, "secret");
         assert!(DirectMessage::open(&alice, &raw).is_none());
 
-        // Courrier relevé : B ne peut pas joindre A, A vient le chercher.
+        // Mail surveyed: B cannot reach A, A comes to fetch it.
         let reply =
             DirectMessage::new(&bob, "bob", &alice.public_key_hex(), "reçu", None, now()).unwrap();
         let sealed = reply.seal().unwrap();
@@ -397,7 +397,7 @@ mod tests {
             &sealed.for_sender,
         )
         .unwrap();
-        // Sans sa preuve de travail, la lettre n'est pas encore donnée.
+        // Without its proof of work, the letter is not given yet.
         assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &[])));
         assert_eq!(
             a.store
@@ -425,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn salon_de_fiche_entre_deux_pc() {
+    fn listing_room_between_two_pcs() {
         let (a, addr_a) = service();
         let (b, addr_b) = service();
         let (alice, bob) = (Identity::generate(), Identity::generate());
@@ -441,37 +441,38 @@ mod tests {
             ChatMessage::new(id, who, &room, text, None, now()).unwrap()
         };
 
-        // Écrit chez B avant que les deux PC se connaissent.
-        b.post_fiche(say(&bob, "bob", "sous-titres FR ok")).unwrap();
-        // Alice ouvre la fiche : le salon est suivi, son historique relevé.
-        assert!(a.fiche_messages(&room).is_empty());
+        // Written at B before the two PCs know each other.
+        b.post_listing(say(&bob, "bob", "sous-titres FR ok"))
+            .unwrap();
+        // Alice opens the listing: the room is followed, its history surveyed.
+        assert!(a.listing_messages(&room).is_empty());
         let mine = serde_json::to_value(a.presences(addr_a.port())).unwrap();
-        let fiches = a.watched_fiches(now());
-        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &fiches)));
-        assert_eq!(a.fiche_messages(&room)[0].text, "sous-titres FR ok");
+        let listings = a.watched_listings(now());
+        assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &listings)));
+        assert_eq!(a.listing_messages(&room)[0].text, "sous-titres FR ok");
 
-        // Alice écrit : B l'a annoncé, le message part chez lui.
-        a.post_fiche(say(&alice, "alice", "merci !")).unwrap();
+        // Alice writes: B announced it, the message goes to it.
+        a.post_listing(say(&alice, "alice", "merci !")).unwrap();
         rt.block_on(deliver_due(&a, &client));
         let texts: Vec<String> = b
-            .fiche_messages(&room)
+            .listing_messages(&room)
             .into_iter()
             .map(|m| m.text)
             .collect();
         assert_eq!(texts, ["sous-titres FR ok", "merci !"]);
 
-        // Un message de fiche glissé dans le chat ordinaire (sans preuve)
-        // est refusé.
+        // A listing message slipped into the ordinary chat (without proof)
+        // is refused.
         let sneaky = Letter::Chat {
             message: Box::new(say(&alice, "alice", "pub")),
         };
         assert!(rt.block_on(push(&a, &client, addr_b, b.node_hex(), &sneaky)));
-        assert_eq!(b.fiche_messages(&room).len(), 2);
+        assert_eq!(b.listing_messages(&room).len(), 2);
         assert!(b.post_chat(say(&bob, "bob", "x")).is_err());
     }
 
     #[test]
-    fn la_releve_par_un_autre_service_n_ecourte_pas_le_courrier() {
+    fn pickup_by_another_service_does_not_shorten_the_mail() {
         let (a, addr_a) = service();
         let (b, addr_b) = service();
         let (alice, bob) = (Identity::generate(), Identity::generate());
@@ -485,7 +486,7 @@ mod tests {
         let mine = serde_json::to_value(a.presences(addr_a.port())).unwrap();
         assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &[])));
 
-        // Bob écrit à Alice : B garde la lettre jusqu'à ce qu'A la relève.
+        // Bob writes to Alice: B keeps the letter until A collects it.
         let dm =
             DirectMessage::new(&bob, "bob", &alice.public_key_hex(), "x", None, now()).unwrap();
         let sealed = dm.seal().unwrap();
@@ -503,22 +504,22 @@ mod tests {
         let node = a.node_hex().to_owned();
         let url = |q: &str| format!("http://{addr_b}/v1/attente?noeud={node}{q}");
 
-        // Sans preuve (ancienne version, ou un tiers) : servi, pas écourté.
+        // Without proof (old version, or a third party): served, not shortened.
         let r = rt.block_on(client.get(url("")).send()).unwrap();
         assert!(r.status().is_success());
         assert_eq!(pending(), 1);
-        // Preuve fausse : refusée.
+        // False proof: refused.
         let fake = format!("&t={}&preuve={}", now(), "00".repeat(32));
         let r = rt.block_on(client.get(url(&fake)).send()).unwrap();
         assert_eq!(r.status(), 400);
         assert_eq!(pending(), 1);
-        // Le vrai service prouve qui il est : la relève écourte le courrier.
+        // The real service proves who it is: the survey shortens the mail.
         assert!(rt.block_on(exchange(&a, &client, addr_b, &mine, &[], &[])));
         assert_eq!(pending(), 0);
     }
 
     #[test]
-    fn un_message_prive_refuse_n_est_pas_acquitte() {
+    fn refused_private_message_is_not_acknowledged() {
         let (a, _) = service();
         let (b, addr_b) = service();
         let bob = Identity::generate();
@@ -531,8 +532,8 @@ mod tests {
             .unwrap();
         let client = reqwest::Client::new();
 
-        // Envoyé par une version sans preuve de travail (0.3.1 et avant) :
-        // refusé, et l'expéditeur ne le croit pas livré.
+        // Sent by a version without proof of work (0.3.1 and earlier):
+        // refused, and the sender does not believe it delivered.
         let old = Letter::Direct {
             to: to.clone(),
             sealed: sealed.clone(),
@@ -540,7 +541,7 @@ mod tests {
         };
         assert!(!rt.block_on(push(&a, &client, addr_b, b.node_hex(), &old)));
 
-        // Avec sa preuve : acquitté, et encore acquitté s'il est renvoyé.
+        // With its proof: acknowledged, and acknowledged again if resent.
         let worked = Letter::Direct {
             work: Some(super::super::Work::make(&to, &sealed, now())),
             to,

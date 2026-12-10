@@ -1,4 +1,4 @@
-/** Textes français : Communauté › Wiki (le contenu des articles est dans js/wiki/fr.js). */
+/** French texts: Community › Wiki (article content is in js/wiki/fr.js). */
 export const frWiki = {
     'nav.wiki': "Wiki",
     'wiki.sub': "Des guides pas à pas pour tirer le meilleur de Veldra Mesh.",

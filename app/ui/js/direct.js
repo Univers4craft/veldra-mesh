@@ -1,7 +1,7 @@
 /**
- * Messages privés, chiffrés de bout en bout. L'application relève la boîte
- * aux lettres toutes les trois secondes : le service ne lui donne que des
- * enveloppes scellées, ouvertes côté Rust avec la clé de la session.
+ * End-to-end encrypted private messages. The app polls the mailbox
+ * every three seconds: the service only gives it sealed
+ * envelopes, opened on the Rust side with the session key.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
@@ -24,11 +24,11 @@ export function initDirect() {
     let timer = null;
     let visible = false;
     let open = null; // { user, pseudo }
-    /** Messages par correspondant (clé publique). */
+    /** Messages per correspondent (public key). */
     const threads = new Map();
     let people = [];
     let read = {};
-    /** Clés bloquées (la même liste que « Bloquer » dans les salons). */
+    /** Blocked keys (the same list as "Block" in the rooms). */
     let blocked = new Set();
 
     const composer = bindComposer(form, async (text, replyTo, attachment) => {
@@ -52,7 +52,7 @@ export function initDirect() {
         }
     });
 
-    // En-tête d'une conversation : le menu « ⋯ » (dont Bloquer / Débloquer).
+    // Conversation header: the "⋯" menu (including Block / Unblock).
     view.querySelector('[data-dm-unblock]').addEventListener('click', () => toggleBlock());
     view.querySelector('[data-dm-more]').addEventListener('click', (event) => {
         const person = personOf(open.user);
@@ -68,7 +68,7 @@ export function initDirect() {
         ], { align: 'end' });
     });
 
-    // Effacer la conversation de ce PC, après confirmation.
+    // Erase the conversation from this PC, after confirmation.
     const clearDialog = document.getElementById('dm-clear-dialog');
     function confirmClear(person) {
         clearDialog.querySelector('[data-dm-clear-title]').textContent = t('block.clearTitle', { pseudo: person.pseudo });
@@ -90,7 +90,7 @@ export function initDirect() {
         }, { once: true });
     }
 
-    /** Plus aucune conversation ouverte : on revient au message d'accueil. */
+    /** No conversation open anymore: back to the welcome message. */
     function closeThread() {
         open = null;
         list.replaceChildren();
@@ -104,7 +104,7 @@ export function initDirect() {
         try {
             blocked = new Set((await api.chatHidden()).map((h) => h.user));
         } catch {
-            /* service momentanément injoignable */
+            /* service momentarily unreachable */
         }
     }
 
@@ -149,7 +149,7 @@ export function initDirect() {
         try {
             people = await api.messagingPeople();
         } catch {
-            /* service momentanément injoignable */
+            /* service momentarily unreachable */
         }
     }
 
@@ -173,11 +173,11 @@ export function initDirect() {
                 showUnread();
             }
         } catch {
-            /* idem */
+            /* same */
         }
     }
 
-    // Lu jusqu'où, par correspondant (numéro de ligne dans la boîte).
+    // Read up to where, per correspondent (line number in the mailbox).
     const readKey = () => `veldra.dm.lu.${me}`;
     function loadRead() {
         try { read = JSON.parse(prefs.get(readKey()) ?? '{}'); } catch { read = {}; }
@@ -198,7 +198,7 @@ export function initDirect() {
         badge.textContent = total > 99 ? '99+' : String(total);
     }
 
-    /** Pseudo le plus récent connu d'un correspondant. */
+    /** Most recent known username of a correspondent. */
     function personOf(user) {
         const known = people.find((p) => p.user === user);
         const lastFromThem = [...(threads.get(user) ?? [])].reverse().find((m) => m.from === user);
@@ -240,7 +240,7 @@ export function initDirect() {
         markRead(open.user);
     }
 
-    /** Ouvre (ou commence) la conversation avec quelqu'un. */
+    /** Opens (or starts) the conversation with someone. */
     function writeTo(person) {
         open = { user: person.user, pseudo: person.pseudo };
         if (location.hash !== '#messages') location.hash = '#messages';

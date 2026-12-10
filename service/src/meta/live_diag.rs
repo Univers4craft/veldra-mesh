@@ -1,12 +1,12 @@
-//! Mesure en direct, sur de vrais noms, de ce que trouvent les sources
-//! d'infos. Fichier `VELDRA_DIAG_META` : lignes « catégorie <tab> a_image
-//! <tab> a_desc <tab> nom » (format du relevé fait sur un catalogue) ;
-//! les lignes « # » sont ignorées.
+//! Live measurement, on real names, of what the info sources
+//! find. File `VELDRA_DIAG_META`: lines "category <tab> has_image
+//! <tab> has_desc <tab> name" (format of the export made from a catalogue);
+//! lines starting with "#" are ignored.
 //! `VELDRA_DIAG_META=noms.tsv cargo test -p veldrad meta::live_diag -- --ignored --nocapture`
 
 use std::collections::BTreeMap;
 
-use veldra_core::fiche::Category;
+use veldra_core::listing::Category;
 
 use super::sources::Sources;
 use super::{games::Igdb, Client};
@@ -25,9 +25,9 @@ struct Count {
 
 #[test]
 #[ignore]
-fn diagnostic_en_ligne() {
+fn online_diagnostic() {
     let Ok(path) = std::env::var("VELDRA_DIAG_META") else {
-        eprintln!("VELDRA_DIAG_META manquant");
+        eprintln!("VELDRA_DIAG_META missing");
         return;
     };
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -61,7 +61,7 @@ fn diagnostic_en_ligne() {
             Ok(found) => found,
             Err(e) => {
                 c.errors += 1;
-                eprintln!("ERREUR  {cat}  {raw}  ({e:#})");
+                eprintln!("ERROR  {cat}  {raw}  ({e:#})");
                 continue;
             }
         };
@@ -91,18 +91,18 @@ fn diagnostic_en_ligne() {
             if found.infos.is_empty() {
                 "RIEN  "
             } else {
-                "TROUVÉ"
+                "FOUND "
             },
             names.join(" | "),
             found
                 .move_to
-                .map(|c| format!("  [rangé en {}]", c.as_str()))
+                .map(|c| format!("  [sorted into {}]", c.as_str()))
                 .unwrap_or_default()
         );
     }
-    eprintln!("\n## Bilan ({} s)", started.elapsed().as_secs());
+    eprintln!("\n## Summary ({} s)", started.elapsed().as_secs());
     eprintln!(
-        "catégorie\tnoms\ttrouvés\timage avant→après\trésumé avant→après\trangés ailleurs\terreurs"
+        "category\tnames\tfound\timage before→after\tsummary before→after\tsorted elsewhere\terrors"
     );
     for (cat, c) in counts {
         eprintln!(

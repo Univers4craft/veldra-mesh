@@ -1,24 +1,24 @@
 /**
- * Cartes du catalogue : affiche (générée ou image de la fiche), titre,
- * marques de version et infos, chargement différé des images, et
- * répartition des doublons dans la grille.
+ * Catalogue cards: poster (generated or listing image), title,
+ * version and info marks, deferred image loading, and
+ * spreading of duplicates in the grid.
  */
 import { api } from './api.js';
 import { t } from './i18n.js';
 import { el, formatBytes, icon } from './ui.js';
-import { ratingBadge } from './fiche-reviews.js';
+import { ratingBadge } from './listing-reviews.js';
 
 export const CATEGORIES = ['film', 'serie', 'musique', 'livre', 'document', 'logiciel', 'jeu', 'image', 'autre'];
-/** Deux versions d'une même œuvre sont séparées par au moins ce nombre de cartes. */
+/** Two versions of the same work are separated by at least this many cards. */
 const SPACING = 30;
-/** Cartes gardées au plus pour la page suivante (voir `spread`). */
+/** Cards kept at most for the next page (see `spread`). */
 const WAITING_MAX = 8;
 
 /**
- * Répartit les cartes : une œuvre déjà montrée parmi les `SPACING`
- * dernières attend son tour. `memo` garde, d'une page à l'autre, les
- * dernières œuvres montrées et celles qui attendent ; `last` vide l'attente
- * (dernière page : tout est montré, même trop près).
+ * Spreads the cards: a work already shown among the last `SPACING`
+ * waits its turn. `memo` keeps, from one page to the next, the
+ * last works shown and those that are waiting; `last` empties the wait
+ * (last page: everything is shown, even too close).
  */
 export function spread(items, memo, last) {
     const out = [];
@@ -39,10 +39,10 @@ export function spread(items, memo, last) {
             break;
         }
     }
-    // Au plus WAITING_MAX cartes attendent la page suivante ; les autres
-    // sont montrées tout de suite, même trop près : une page faite surtout
-    // de versions d'une même œuvre (XXX, classiques) n'affichait sinon
-    // qu'une dizaine de cartes, et « Charger plus » n'en ajoutait aucune.
+    // At most WAITING_MAX cards wait for the next page; the others
+    // are shown right away, even too close: a page made mostly
+    // of versions of the same work (XXX, classics) otherwise showed only
+    // about ten cards, and "Load more" added none.
     if (last) queue.forEach(place);
     else {
         queue.splice(WAITING_MAX).forEach(place);
@@ -51,14 +51,14 @@ export function spread(items, memo, last) {
     return out;
 }
 
-/** Une même œuvre : même titre (sans accents ni ponctuation), même année, même épisode. */
+/** The same work: same title (without accents or punctuation), same year, same episode. */
 function workKey(item) {
     const title = item.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const ep = item.episode ? `${item.episode.season ?? ''}x${item.episode.episode ?? ''}` : '';
     return `${item.category}|${title}|${item.year ?? ''}|${ep}`;
 }
 
-/** Affiche générée (couleur et icône de la catégorie) ou image de la fiche. */
+/** Generated poster (category color and icon) or listing image. */
 export function poster(category, title, imageHex) {
     const node = el('div', { class: 'poster', dataset: { category } },
         icon(`cat-${CATEGORIES.includes(category) ? category : 'autre'}`, 'poster__icon'),
@@ -67,7 +67,7 @@ export function poster(category, title, imageHex) {
     return node;
 }
 
-/** Ajoute l'image une fois décodée : pas d'affiche vide ni de flash à l'écran. */
+/** Adds the image once decoded: no empty poster or flash on screen. */
 export function setImage(posterNode, imageHex) {
     const src = imageDataUrl(imageHex);
     if (!src) return;
@@ -75,13 +75,13 @@ export function setImage(posterNode, imageHex) {
     img.src = src;
     img.decode()
         .then(() => posterNode.append(img))
-        .catch(() => { /* image illisible : affiche générée gardée */ });
+        .catch(() => { /* unreadable image: generated poster kept */ });
 }
 
 /**
- * Charge l'image d'une affiche quand elle approche de l'écran, quatre à la
- * fois au plus : un défilement rapide ne lance pas des centaines d'appels.
- * Une affiche sortie de l'écran avant son tour attend le prochain passage.
+ * Loads a poster's image when it nears the screen, four at a
+ * time at most: a fast scroll does not fire hundreds of calls.
+ * A poster that left the screen before its turn waits for the next pass.
  */
 export function lazyImages(root) {
     const queue = new Set();
@@ -92,9 +92,9 @@ export function lazyImages(root) {
             queue.delete(node);
             observer.unobserve(node);
             running += 1;
-            api.catalogueImage(node.dataset.ficheId)
+            api.catalogueImage(node.dataset.listingId)
                 .then((r) => { if (r.image_hex) setImage(node, r.image_hex); })
-                .catch(() => { /* affiche générée gardée */ })
+                .catch(() => { /* generated poster kept */ })
                 .finally(() => { running -= 1; pump(); });
         }
     };
@@ -112,10 +112,10 @@ export function card(item, onOpen, images) {
     const meta = [item.subtitle, item.year].filter(Boolean).join(' · ') || t(`category.${item.category}`);
     const art = poster(item.category, item.title, null);
     if (item.has_image) {
-        art.dataset.ficheId = item.id;
+        art.dataset.listingId = item.id;
         images.observe(art);
     }
-    return el('button', { class: 'poster-card', type: 'button', onclick: onOpen, dataset: { ficheId: item.id } },
+    return el('button', { class: 'poster-card', type: 'button', onclick: onOpen, dataset: { listingId: item.id } },
         art,
         el('span', { class: 'poster-card__info' },
             el('span', { class: 'poster-card__title', text: item.title }),
@@ -132,7 +132,7 @@ export function card(item, onOpen, images) {
                 originLabel(item.origin) && el('span', { text: originLabel(item.origin) }))));
 }
 
-/** Partageur mal noté (réputation, #29) : « Partageur douteux », « Pièges signalés ». */
+/** Poorly rated sharer (reputation, #29): "Dubious sharer", "Traps reported". */
 export function rankBadge(rank) {
     if (rank !== 'douteux' && rank !== 'pieges') return null;
     return el('span', {
@@ -142,7 +142,7 @@ export function rankBadge(rank) {
     });
 }
 
-/** Séries : « S03E05 · Épisode », « S03 · Complète » (saison entière) ou « Intégrale ». */
+/** Series: "S03E05 · Episode", "S03 · Complete" (whole season) or "Complete series". */
 export function episodeBadge(ep) {
     if (!ep) return null;
     const pad = (n) => String(n).padStart(2, '0');
@@ -154,14 +154,14 @@ export function episodeBadge(ep) {
     return el('span', { class: `episode-badge episode-badge--${ep.complete ? 'complete' : 'single'}`, text });
 }
 
-/** D'où vient la fiche sur ce PC (jamais transmis aux pairs). */
+/** Where the listing comes from on this PC (never sent to peers). */
 export function originLabel(origin) {
     if (['archive', 'pair', 'moi'].includes(origin)) return t(`origin.${origin}`);
     return origin ? t('origin.custom') : null;
 }
 
-/** Seuls JPEG, PNG et WebP sont affichés, reconnus à leurs premiers octets. */
-/** Valeur de chaque chiffre hexadécimal, indexée par code de caractère. */
+/** Only JPEG, PNG and WebP are displayed, recognized by their first bytes. */
+/** Value of each hexadecimal digit, indexed by character code. */
 const HEX = (() => {
     const table = new Uint8Array(128);
     for (let i = 0; i < 16; i += 1) {
@@ -172,7 +172,7 @@ const HEX = (() => {
 })();
 const CHUNK = 0x8000;
 
-/** Adresse data: d'une image en hexadécimal (JPEG, PNG ou WebP), sinon null. */
+/** data: address of an image in hexadecimal (JPEG, PNG or WebP), otherwise null. */
 export function imageDataUrl(hex) {
     if (!/^[0-9a-f]+$/i.test(hex) || hex.length % 2) return null;
     const head = hex.slice(0, 8).toLowerCase();
@@ -181,8 +181,8 @@ export function imageDataUrl(hex) {
         : head === '52494646' ? 'image/webp'
         : null;
     if (!type) return null;
-    // Conversion rapide (une affiche fait souvent 100 Ko) : table des
-    // chiffres, puis texte assemblé par blocs plutôt qu'octet par octet.
+    // Fast conversion (a poster is often 100 KB): digit table,
+    // then text assembled in blocks rather than byte by byte.
     const bytes = new Uint8Array(hex.length / 2);
     for (let i = 0, j = 0; i < bytes.length; i += 1, j += 2) {
         bytes[i] = (HEX[hex.charCodeAt(j)] << 4) | HEX[hex.charCodeAt(j + 1)];

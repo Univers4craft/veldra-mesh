@@ -1,12 +1,12 @@
-//! Requêtes pour compléter le catalogue : fiches qui manquent
-//! d'informations (affiche, résumé…), déjà cherchées, catégories peu fournies.
+//! Queries to complete the catalogue: listings that lack
+//! information (poster, summary...), already searched, thinly stocked categories.
 
 use rusqlite::params;
-use veldra_core::fiche::Fiche;
+use veldra_core::listing::Listing;
 
 use super::Catalogue;
 
-/// Provenance des fiches à compléter (voir `Catalogue::missing_info`).
+/// Origin of the listings to complete (see `Catalogue::missing_info`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Todo {
     Imports,
@@ -19,7 +19,7 @@ impl Catalogue {
         self.db.execute_batch(
             "CREATE TABLE IF NOT EXISTS enrich_tried (source TEXT PRIMARY KEY, at INTEGER NOT NULL);",
         )?;
-        // Version de l'algorithme qui a cherché (absente : première version).
+        // Version of the algorithm that searched (absent: first version).
         let _ = self.db.execute(
             "ALTER TABLE enrich_tried ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
             [],
@@ -27,23 +27,23 @@ impl Catalogue {
         Ok(())
     }
 
-    /// Films et séries à chercher sur TMDB, selon leur provenance :
-    /// - `Todo::Imports` : imports signés par ce PC (Archive.org, flux RSS) ;
-    /// - `Todo::Folders` : torrents publics des dossiers de .torrent et
-    ///   torrents publiés depuis la seedbox ;
-    /// - `Todo::Peers` : fiches d'autres éditeurs sans complément connu.
+    /// Movies and series to search on TMDB, depending on their origin:
+    /// - `Todo::Imports`: imports signed by this PC (Archive.org, RSS feeds);
+    /// - `Todo::Folders`: public torrents of the .torrent folders and
+    ///   torrents published from the seedbox;
+    /// - `Todo::Peers`: listings from other publishers without a known complement.
     ///
-    /// Une fiche est reprise si elle n'a jamais été cherchée, si elle l'a été
-    /// par une version plus ancienne de l'algorithme, ou avant `retry_before`.
-    /// Les fiches sans rien passent en premier ; celles d'un rescan complet
-    /// (voir `rescan`) passent après toutes les autres.
+    /// A listing is taken up again if it was never searched, if it was searched
+    /// by an older version of the algorithm, or before `retry_before`.
+    /// Listings with nothing come first; those of a full rescan
+    /// (see `rescan`) come after all the others.
     pub fn missing_info(
         &self,
         todo: Todo,
         limit: u32,
         version: u32,
         retry_before: u64,
-    ) -> rusqlite::Result<Vec<(Fiche, String)>> {
+    ) -> rusqlite::Result<Vec<(Listing, String)>> {
         self.init_enrich()?;
         let which = match todo {
             Todo::Imports => "origin NOT IN ('pair', 'moi')",
@@ -74,15 +74,15 @@ impl Catalogue {
             .collect())
     }
 
-    /// Fiches de dossier de .torrent publiées par `publisher` et déjà
-    /// complétées par TMDB avec une version plus ancienne de la recherche :
-    /// leur correspondance mérite d'être vérifiée.
-    pub fn enriched_folder_fiches(
+    /// .torrent folder listings published by `publisher` and already
+    /// completed by TMDB with an older version of the search:
+    /// their match deserves to be checked.
+    pub fn enriched_folder_listings(
         &self,
         publisher: &str,
         limit: u32,
         version: u32,
-    ) -> rusqlite::Result<Vec<(Fiche, String)>> {
+    ) -> rusqlite::Result<Vec<(Listing, String)>> {
         self.init_enrich()?;
         let mut stmt = self.db.prepare(
             "SELECT json, origin FROM fiches
@@ -100,7 +100,7 @@ impl Catalogue {
             .collect())
     }
 
-    /// Films et séries sans affiche ou sans résumé (complément compris).
+    /// Movies and series without a poster or without a summary (complement included).
     pub fn count_missing_info(&self) -> rusqlite::Result<u32> {
         self.db.query_row(
             "SELECT COUNT(*) FROM fiches f
@@ -112,7 +112,7 @@ impl Catalogue {
         )
     }
 
-    /// Nombre de fiches par catégorie (suggestions de sources).
+    /// Number of listings per category (source suggestions).
     pub fn category_counts(&self) -> rusqlite::Result<std::collections::HashMap<String, u32>> {
         let mut stmt = self
             .db
@@ -121,8 +121,8 @@ impl Catalogue {
         rows.collect()
     }
 
-    /// Note qu'une fiche a été cherchée (trouvée ou non) par cette version
-    /// de l'algorithme.
+    /// Records that a listing was searched (found or not) by this version
+    /// of the algorithm.
     pub fn mark_tried(&self, source: &str, at: u64, version: u32) -> rusqlite::Result<()> {
         self.init_enrich()?;
         self.db.execute(
@@ -137,14 +137,14 @@ impl Catalogue {
 mod tests {
     use std::collections::BTreeMap;
 
-    use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+    use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
     use veldra_core::Identity;
 
     use super::*;
     use crate::catalogue::source_key;
 
-    fn fiche(id: &Identity, title: &str, description: &str) -> Fiche {
-        FicheBody {
+    fn listing(id: &Identity, title: &str, description: &str) -> Listing {
+        ListingBody {
             version: FORMAT_VERSION,
             category: Category::Film,
             title: title.into(),
@@ -166,25 +166,25 @@ mod tests {
     }
 
     #[test]
-    fn fiches_a_completer() {
+    fn listings_to_complete() {
         let c = Catalogue::in_memory().unwrap();
         let id = Identity::generate();
-        let vide = fiche(&id, "Vide", "");
-        c.insert(&vide, "archive").unwrap();
-        c.insert(&fiche(&id, "Résumé", "Un film."), "archive")
+        let empty = listing(&id, "Vide", "");
+        c.insert(&empty, "archive").unwrap();
+        c.insert(&listing(&id, "Résumé", "Un film."), "archive")
             .unwrap();
-        c.insert(&fiche(&id, "Pair", ""), "pair").unwrap();
+        c.insert(&listing(&id, "Pair", ""), "pair").unwrap();
         let todo = c.missing_info(Todo::Imports, 10, 2, 100).unwrap();
         let titles: Vec<_> = todo.iter().map(|(f, _)| f.body.title.as_str()).collect();
         assert_eq!(titles, ["Vide", "Résumé"]);
         let peers = c.missing_info(Todo::Peers, 10, 2, 100).unwrap();
         assert_eq!(peers.len(), 1);
-        // Cherchée par cette version, récemment : plus reprise.
-        c.mark_tried(&source_key(&vide).unwrap(), 150, 2).unwrap();
+        // Searched by this version, recently: no longer taken up.
+        c.mark_tried(&source_key(&empty).unwrap(), 150, 2).unwrap();
         assert_eq!(c.missing_info(Todo::Imports, 10, 2, 100).unwrap().len(), 1);
-        // Nouvelle version de l'algorithme : reprise.
+        // New version of the algorithm: taken up again.
         assert_eq!(c.missing_info(Todo::Imports, 10, 3, 100).unwrap().len(), 2);
-        // Échec trop ancien (avant la date de nouvel essai) : reprise.
+        // Failure too old (before the retry date): taken up again.
         assert_eq!(c.missing_info(Todo::Imports, 10, 2, 200).unwrap().len(), 2);
     }
 }

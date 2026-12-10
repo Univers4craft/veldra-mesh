@@ -1,23 +1,23 @@
-//! Emplacements des fichiers de Veldra, communs au service et au client.
+//! Locations of Veldra files, shared by the service and the client.
 //!
-//! Même dossier que celui que Tauri attribue à l'application :
-//! `~/.local/share/org.veldra.app` sous Linux, `%APPDATA%\org.veldra.app`
-//! sous Windows.
+//! Same folder as the one Tauri assigns to the application:
+//! `~/.local/share/org.veldra.app` on Linux, `%APPDATA%\org.veldra.app`
+//! on Windows.
 //!
-//! Version portable : quand un fichier `portable` se trouve à côté de
-//! l'exécutable, toutes les données vont dans le dossier `donnees` à côté de
-//! lui (clé USB, dossier copié tel quel), et rien dans le profil Windows.
+//! Portable version: when a `portable` file sits next to
+//! the executable, all data goes into the `donnees` folder next to
+//! it (USB stick, folder copied as is), and nothing in the Windows profile.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
 pub const APP_ID: &str = "org.veldra.app";
-/// Fichier qui active le mode portable, à côté de `veldra` et `veldrad`.
+/// File that enables portable mode, next to `veldra` and `veldrad`.
 pub const PORTABLE_MARKER: &str = "portable";
-/// Dossier des données en mode portable, à côté de l'exécutable.
+/// Data folder in portable mode, next to the executable.
 pub const PORTABLE_DATA: &str = "donnees";
 
-/// Dossier des données de la version portable, ou `None` si ce n'en est pas une.
+/// Data folder of the portable version, or `None` if this is not one.
 pub fn portable_dir() -> Option<PathBuf> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -38,8 +38,8 @@ pub fn data_dir() -> PathBuf {
     if let Some(dir) = portable_dir() {
         return dir;
     }
-    // Jamais le dossier temporaire commun : un autre compte du PC pourrait
-    // y créer le dossier d'avance et y glisser un jeton connu.
+    // Never the shared temporary folder: another account on the PC could
+    // create the folder in advance there and slip in a known token.
     dirs::data_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join(".local").join("share")))
         .unwrap_or_else(|| PathBuf::from("."))
