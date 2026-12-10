@@ -5,10 +5,10 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use veldra_core::boutique::zip;
-use veldra_core::fiche::{Category, FicheBody, FORMAT_VERSION};
+use veldra_core::shop::zip;
+use veldra_core::listing::{Category, ListingBody, FORMAT_VERSION};
 use veldra_core::messaging::{ChatMessage, DirectMessage, Presence};
-use veldra_core::{cle_serveur, Identity};
+use veldra_core::{server_key, Identity};
 
 const NOW: u64 = 1_800_000_000;
 
@@ -22,7 +22,7 @@ fn main() {
     let alice = Identity::from_secret(&[1u8; 32]);
     let moi = Identity::from_secret(&[7u8; 32]);
 
-    let fiche = FicheBody {
+    let fiche = ListingBody {
         version: FORMAT_VERSION,
         category: Category::Film,
         title: "Nosferatu".into(),
@@ -63,7 +63,7 @@ fn main() {
 
     let cles = serde_json::json!({ "created_at": NOW, "host": "nas", "fingerprint": "", "files": {} });
     graine("relais", "cles", cles.to_string().as_bytes());
-    let transport = cle_serveur::seal_bytes_for_transport(b"{}", "jeton-de-fuzzing").unwrap();
+    let transport = server_key::seal_bytes_for_transport(b"{}", "jeton-de-fuzzing").unwrap();
     graine("relais", "transport", transport.to_string().as_bytes());
 
     let manifeste = br#"{"id":"theme-sombre","name":"Sombre","version":"1.0.0","kind":"theme"}"#;
