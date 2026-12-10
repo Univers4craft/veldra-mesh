@@ -1,0 +1,47 @@
+# Contrôles lourds de la nuit sur la machine de test Windows (2 h 30 UTC) :
+# CodeQL complet (Rust + JavaScript, suite security-and-quality), image
+# Docker de base (trivy). Lu depuis la branche par défaut (dev).
+# À la main : Actions › Sécurité (nuit). Détail : docs/SECURITE.md.
+name: Sécurité (nuit)
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+env:
+  RUSTC_WRAPPER: C:\ci\outils\sccache\sccache.exe
+  SCCACHE_DIR: C:\ci\cache\sccache
+  CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "4"
+
+jobs:
+  windows:
+    runs-on: windows
+    timeout-minutes: 150
+    steps:
+      - name: Récupérer le code
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'C:\ci\veldra-mesh-securite'
+          if (-not (Test-Path "$dir\.git")) { git init -q $dir }
+          Set-Location $dir
+          git -c "http.extraHeader=Authorization: token $env:JETON" fetch -q --force "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout -q --force FETCH_HEAD
+          git clean -fdq -e target -e fuzz/target
+          "Commit contrôlé : $(git rev-parse HEAD)"
+      - name: CodeQL (Rust, JavaScript)
+        if: ${{ !cancelled() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & 'C:\ci\veldra-mesh-securite\outils\securite\controles.ps1' -Controle codeql -Depot 'C:\ci\veldra-mesh-securite' -Nuit
+          exit $LASTEXITCODE
+      - name: Docker (image de base)
+        if: ${{ !cancelled() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & 'C:\ci\veldra-mesh-securite\outils\securite\controles.ps1' -Controle docker -Depot 'C:\ci\veldra-mesh-securite' -Nuit
+          exit $LASTEXITCODE

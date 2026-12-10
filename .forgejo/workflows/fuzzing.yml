@@ -1,0 +1,38 @@
+# Fuzzing des entrées réseau (fuzz/fuzz_targets), sous Linux, chaque nuit à
+# 3 h 30 UTC : 20 min par cible, avec un corpus gardé d'une nuit à l'autre.
+# À la main (Actions › Fuzzing) : 1 min par cible, ou la durée demandée.
+# Détail : docs/SECURITE.md.
+name: Fuzzing
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      duree:
+        description: "Secondes par cible (vide = 60)"
+        required: false
+        default: ""
+
+jobs:
+  linux:
+    runs-on: linux
+    timeout-minutes: 200
+    steps:
+      - name: Récupérer le code
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          set -eu
+          git config --global --add safe.directory '*'
+          git init -q .
+          git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
+            "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
+          git checkout -q --force FETCH_HEAD
+          echo "Commit fuzzé : $(git rev-parse HEAD)"
+      - name: Fuzzing
+        env:
+          NUIT: ${{ forgejo.event_name == 'schedule' }}
+          DUREE: ${{ inputs.duree }}
+        run: |
+          [ -n "${DUREE:-}" ] || unset DUREE
+          sh outils/securite/fuzzing.sh

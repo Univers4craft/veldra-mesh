@@ -12,6 +12,8 @@ On release, that block becomes the version heading.
 - 🇬🇧 Shares: a file deleted from a shared folder (e.g. `createNFO.bat`) is no longer recreated, filled with zeros, on the next start; the Windows installer also stops the service before updating (#184).
 
 ### Projet · Project
+- 🇫🇷 Sécurité : contrôles automatiques à chaque push (cargo audit, cargo deny, clippy strict, CodeQL, hadolint, trivy) et fuzzing des entrées réseau ; serde_json mis à jour (3 failles RustSec) ([docs/SECURITE.md](docs/SECURITE.md)).
+- 🇬🇧 Security: automatic checks on every push (cargo audit, cargo deny, strict clippy, CodeQL, hadolint, trivy) and fuzzing of network inputs; serde_json updated (3 RustSec advisories) ([docs/SECURITE.en.md](docs/SECURITE.en.md)).
 - 🇫🇷 Copie de secours publique hors de GitHub : https://git.veldra.cc (code, dernières versions, issues ; mise à jour toutes les heures) (#185).
 - 🇬🇧 Public backup copy outside GitHub: https://git.veldra.cc (code, latest builds, issues; updated every hour) (#185).
 - 🇫🇷 Nouveau circuit de travail : tout est testé sur le Forgejo de travail et le PC Windows de tests avant GitHub, une seule PR par lot, environ une version par semaine ([docs/HOW-WE-WORK.md](docs/HOW-WE-WORK.md)).

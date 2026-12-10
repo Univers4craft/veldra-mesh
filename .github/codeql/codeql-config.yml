@@ -1,0 +1,9 @@
+# CodeQL (GitHub et machine de test) : ce qui n'est pas notre code est exclu.
+name: Veldra Mesh
+paths-ignore:
+  - vendor
+  - target
+  - fuzz/target
+  - app/ui/node_modules
+  - app/ui/dist
+  - app/ui/vendor
