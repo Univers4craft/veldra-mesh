@@ -218,7 +218,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod moteur {
+mod engine_tests {
     use super::*;
     use crate::bencode::{decode, encode, Value};
 

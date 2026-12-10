@@ -933,7 +933,7 @@ fn route(request: &mut Request, s: &Services) -> Reply {
                 .set_choice(source, chosen.auto)
                 .map_err(internal)?;
             // New source: we query it right away.
-            if source.is_some_and(|x| x != crate::update::source::Source::Aucune) {
+            if source.is_some_and(|x| x != crate::update::source::Source::Off) {
                 crate::update::check_now(&s.rt, s.updater.clone(), s.peers.clone());
             }
             to_json(s.updater.status())

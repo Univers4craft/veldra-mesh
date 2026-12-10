@@ -62,7 +62,8 @@ pub enum Export {
     Ready { name: String, torrent: String },
     /// `code` is translated by the UI: "aucun_pair", "prive",
     /// "lien" or "moteur" (then `detail` gives the engine's message).
-    Erreur { code: &'static str, detail: String },
+    #[serde(rename = "erreur")]
+    Error { code: &'static str, detail: String },
 }
 
 impl Engine {
@@ -224,7 +225,7 @@ fn ready(name: &str, bytes: &[u8]) -> Export {
 }
 
 fn failed(code: &'static str, detail: &str) -> Export {
-    Export::Erreur {
+    Export::Error {
         code,
         detail: detail.to_owned(),
     }

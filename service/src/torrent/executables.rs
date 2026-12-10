@@ -345,7 +345,8 @@ pub enum Contents {
         #[serde(flatten)]
         found: Found,
     },
-    Erreur {
+    #[serde(rename = "erreur")]
+    Error {
         code: &'static str,
         detail: String,
     },
@@ -358,7 +359,7 @@ impl Engine {
     pub fn torrent_contents(&self, magnet: &str) -> Contents {
         match self.export_torrent(magnet) {
             Export::Search => Contents::Search,
-            Export::Erreur { code, detail } => Contents::Erreur { code, detail },
+            Export::Error { code, detail } => Contents::Error { code, detail },
             Export::Ready { name, torrent } => {
                 let listed = base64::engine::general_purpose::STANDARD
                     .decode(torrent)
@@ -370,7 +371,7 @@ impl Engine {
                         files: paths.len() as u32,
                         found: Found::of(paths),
                     },
-                    Err(e) => Contents::Erreur {
+                    Err(e) => Contents::Error {
                         code: "moteur",
                         detail: format!("{e:#}"),
                     },

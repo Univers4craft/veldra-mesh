@@ -18,25 +18,27 @@ use serde::{Deserialize, Serialize};
 pub enum Source {
     #[default]
     Github,
-    Pair,
-    Aucune,
+    #[serde(rename = "pair")]
+    Peer,
+    #[serde(rename = "aucune")]
+    Off,
 }
 
 impl Source {
     pub fn parse(text: &str) -> Option<Self> {
         match text {
-            "pair" => Some(Self::Pair),
+            "pair" => Some(Self::Peer),
             "github" => Some(Self::Github),
-            "aucune" => Some(Self::Aucune),
+            "aucune" => Some(Self::Off),
             _ => None,
         }
     }
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Pair => "pair",
+            Self::Peer => "pair",
             Self::Github => "github",
-            Self::Aucune => "aucune",
+            Self::Off => "aucune",
         }
     }
 }
@@ -87,7 +89,7 @@ mod tests {
         save(
             &f,
             Choice {
-                source: Source::Pair,
+                source: Source::Peer,
                 auto: true,
             },
         )
@@ -95,7 +97,7 @@ mod tests {
         assert_eq!(
             load(&f),
             Choice {
-                source: Source::Pair,
+                source: Source::Peer,
                 auto: true
             }
         );
@@ -104,13 +106,13 @@ mod tests {
         assert_eq!(
             load(&f),
             Choice {
-                source: Source::Pair,
+                source: Source::Peer,
                 auto: false
             }
         );
         std::fs::write(&f, "{\"source\":\"autre\"}").unwrap();
         assert_eq!(load(&f).source, Source::Github);
-        assert_eq!(Source::parse("aucune"), Some(Source::Aucune));
+        assert_eq!(Source::parse("aucune"), Some(Source::Off));
         assert_eq!(Source::parse("x"), None);
     }
 }

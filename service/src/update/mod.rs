@@ -104,7 +104,8 @@ pub struct Status {
     pub precedent: bool,
     /// Server: discarded version (rollback requested, or version that
     /// did not start); it will not be reinstalled.
-    pub bloquee: u64,
+    #[serde(rename = "bloquee")]
+    pub blocked: u64,
 }
 
 /// Latest server version.
@@ -215,7 +216,7 @@ impl Updater {
             enabled: !release::release_keys().is_empty(),
             self_update: apply::install_dir().is_some(),
             latest: store.release().as_ref().map(Latest::of),
-            state: if chosen.source == Source::Aucune {
+            state: if chosen.source == Source::Off {
                 "desactivees"
             } else {
                 "a_jour"
@@ -225,7 +226,7 @@ impl Updater {
             github_pause_until: pause,
             relay: crate::relay::active(),
             server_version: release::SERVER_VERSION,
-            bloquee: blocked,
+            blocked,
             ..Status::default()
         };
         Arc::new(Self {
@@ -251,7 +252,7 @@ impl Updater {
             eprintln!("update: discarded version not saved: {e}");
         }
         if let Ok(mut s) = self.status.lock() {
-            s.bloquee = build;
+            s.blocked = build;
         }
     }
 
@@ -339,7 +340,7 @@ impl Updater {
             if chosen.source != Source::Github {
                 s.github = None;
             }
-            if chosen.source == Source::Aucune {
+            if chosen.source == Source::Off {
                 s.state = "desactivees";
                 s.message.clear();
             } else if s.state == "desactivees" || s.state == "erreur" {
@@ -356,7 +357,7 @@ impl Updater {
         if self.source() != Source::Github {
             return;
         }
-        if let Err(e) = self.set_choice(Some(Source::Pair), None) {
+        if let Err(e) = self.set_choice(Some(Source::Peer), None) {
             eprintln!("update: return to peer to peer impossible: {e}");
         }
         eprintln!("update: GitHub disabled ({reason}), return to peer to peer");
@@ -516,9 +517,9 @@ impl Updater {
                     ""
                 }
             }
-            Source::Pair if self.peers_due(manual) => self.check_peers(peers).await,
-            Source::Pair => "",
-            Source::Aucune => {
+            Source::Peer if self.peers_due(manual) => self.check_peers(peers).await,
+            Source::Peer => "",
+            Source::Off => {
                 self.set("desactivees", "");
                 self.checked();
                 ""
@@ -971,7 +972,7 @@ pub fn start(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList
 /// source chosen): GitHub is tried even during its pause. The window
 /// then follows `checking` and `checks` in the state.
 pub fn check_now(rt: &tokio::runtime::Handle, updater: Arc<Updater>, peers: PeerList) {
-    if updater.status().enabled && updater.source() != Source::Aucune {
+    if updater.status().enabled && updater.source() != Source::Off {
         updater.mark_checking();
     }
     rt.spawn(async move { updater.check(&peers, true).await });
@@ -1049,12 +1050,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap().keep();
         let u = Updater::in_dir(dir.clone());
         u.set_choice(None, Some(true)).unwrap();
-        u.set_choice(Some(Source::Pair), None).unwrap();
+        u.set_choice(Some(Source::Peer), None).unwrap();
         let again = Updater::in_dir(dir);
         assert_eq!(
             again.choice(),
             Choice {
-                source: Source::Pair,
+                source: Source::Peer,
                 auto: true
             }
         );
