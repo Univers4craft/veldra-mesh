@@ -94,10 +94,20 @@ git log --format='  - %s' "$REMOTE_GITHUB/main..$SHA"
 
 # 3. A dated branch on the fork, a PR on GitHub, a tag on Forgejo.
 JOUR=$(date +%Y-%m-%d)
-BRANCHE="semaine/$JOUR"
+# One branch per PR: if today's branch already had a PR that is no longer
+# open (merged or closed), take the next suffix (semaine/YYYY-MM-DD-2, -3…)
+# instead of editing that old PR.
+LOT=$JOUR
+n=1
+while :; do
+  ETAT=$(gh pr view "$GITHUB_FOURCHE:semaine/$LOT" --repo "$GITHUB_DEPOT" --json state -q .state 2>/dev/null || true)
+  [ -z "$ETAT" ] || [ "$ETAT" = "OPEN" ] && break
+  n=$((n + 1)); LOT="$JOUR-$n"
+done
+BRANCHE="semaine/$LOT"
 git push -q "$REMOTE_FOURCHE" "$SHA:refs/heads/$BRANCHE" --force-with-lease="$BRANCHE"
-git tag -f "publie/$JOUR" "$SHA" >/dev/null
-git push -q -f "$REMOTE_FORGEJO" "refs/tags/publie/$JOUR"
+git tag -f "publie/$LOT" "$SHA" >/dev/null
+git push -q -f "$REMOTE_FORGEJO" "refs/tags/publie/$LOT"
 
 CORPS=$(mktemp)
 {
@@ -118,7 +128,7 @@ CORPS=$(mktemp)
   echo "Aucune version n'est publiée sans l'accord de damien."
 } > "$CORPS"
 
-if gh pr view "$GITHUB_FOURCHE:$BRANCHE" --repo "$GITHUB_DEPOT" >/dev/null 2>&1; then
+if [ "$(gh pr view "$GITHUB_FOURCHE:$BRANCHE" --repo "$GITHUB_DEPOT" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
   echo "PR déjà ouverte pour $BRANCHE : mise à jour poussée."
   gh pr edit "$GITHUB_FOURCHE:$BRANCHE" --repo "$GITHUB_DEPOT" --body-file "$CORPS" >/dev/null
   gh pr view "$GITHUB_FOURCHE:$BRANCHE" --repo "$GITHUB_DEPOT" --json url -q .url
