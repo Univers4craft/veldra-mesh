@@ -1,0 +1,80 @@
+# Fuzzing (cargo-fuzz, libFuzzer) des entrées qui arrivent du réseau : fiches
+# signées, objets signés du maillage, messages, courrier aux créateurs, clés
+# du relais, archives de la boutique et .torrent. Hors de l'espace de travail
+# principal : il demande la chaîne nightly.
+#
+#   cargo +nightly fuzz run fiche -- -max_total_time=60
+#
+# Lancé par .forgejo/workflows/securite.yml (court à chaque push, long la nuit).
+[package]
+name = "veldra-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+veldra-core = { path = "../crates/veldra-core" }
+serde = "1"
+serde_json = "1"
+hex = "0.4"
+anyhow = "1"
+
+# Espace de travail à part : le fuzzing ne touche pas Cargo.lock du projet.
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "fiche"
+path = "fuzz_targets/fiche.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "signes"
+path = "fuzz_targets/signes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "messages"
+path = "fuzz_targets/messages.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "courrier"
+path = "fuzz_targets/courrier.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relais"
+path = "fuzz_targets/relais.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "boutique_zip"
+path = "fuzz_targets/boutique_zip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bencode"
+path = "fuzz_targets/bencode.rs"
+test = false
+doc = false
+bench = false
