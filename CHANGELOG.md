@@ -14,20 +14,30 @@ On release, that block becomes the version heading.
 - 🇬🇧 Catalogue: searching by years sorted by title is instant on a big catalogue (2.3 s → a few ms on 100,000 listings) (#200).
 - 🇫🇷 Interface : le chat, la carte « Sources du catalogue » et les choix UPnP / source des mises à jour ne sont plus écrasés à côté du panneau de droite ; sur la page web d'un serveur, Torznab s'affiche après la connexion au lieu de « Session expirée » (#205, #206).
 - 🇬🇧 Interface: the chat, the "Catalogue sources" card and the UPnP / update source choices are no longer squeezed next to the right panel; on a server's web page, Torznab shows after signing in instead of "Session expired" (#205, #206).
-- 🇫🇷 Interface : le panneau de droite (réseau, contacts en ligne, téléchargements) réapparaît, ainsi que les animations et l'affichage adapté aux petites fenêtres, cassés par le passage du code en anglais (#203).
-- 🇬🇧 Interface: the right panel (network, online contacts, downloads) is back, along with animations and the small-window layout, broken by the move to English code (#203).
-- 🇫🇷 Partages : un fichier supprimé du dossier partagé (ex. `createNFO.bat`) n'est plus recréé, rempli de zéros, au démarrage suivant ; l'installateur Windows arrête aussi le service avant la mise à jour (#184).
-- 🇬🇧 Shares: a file deleted from a shared folder (e.g. `createNFO.bat`) is no longer recreated, filled with zeros, on the next start; the Windows installer also stops the service before updating (#184).
-- 🇫🇷 Sécurité : SQLite embarqué mis à jour (rusqlite 0.41, SQLite 3.54) contre une lecture de mémoire non initialisée avec un fichier -wal piégé (RUSTSEC-2026-0459) ; p521 mis à jour (fuite possible de clé privée, utilisé par le SSH du serveur) (#192).
-- 🇬🇧 Security: bundled SQLite updated (rusqlite 0.41, SQLite 3.54) against an uninitialised memory read with a crafted -wal file (RUSTSEC-2026-0459); p521 updated (possible private key leak, used by the server's SSH) (#192).
 
 ### Projet · Project
 - 🇫🇷 Test visuel obligatoire avant toute fusion et toute version : toutes les pages et sections des réglages, en sombre et en clair, fenêtre large et étroite, comparées à des captures de référence relues, avec contrôle de la mise en page (panneau de droite, blocs CSS perdus) (#204).
 - 🇬🇧 Required visual test before any merge and any release: every page and settings section, dark and light, wide and narrow window, compared with reviewed reference screenshots, with layout checks (right panel, lost CSS blocks) (#204).
 - 🇫🇷 Chaîne de tests sur le PC de tests, une étape à la fois, chacune seulement si la précédente est verte : code et sécurité, installation et mise à jour, maillage de bout en bout (3 nœuds isolés d'Internet qui s'échangent fiche, messages et torrent), interface (Playwright, captures comparées), charge (100 000 fiches), Torznab contre un vrai Prowlarr, Linux réel (Debian, Ubuntu) ([tools/chain](tools/chain/README.md), #199).
 - 🇬🇧 Test chain on the test PC, one stage at a time, each only when the previous one is green: code and security, install and update, mesh end to end (3 nodes cut off from the Internet exchanging a listing, messages and a torrent), interface (Playwright, compared screenshots), load (100,000 listings), Torznab against a real Prowlarr, real Linux (Debian, Ubuntu) ([tools/chain](tools/chain/README.md), #199).
+
+## v0.3.15 · 2026-12-10
+
+### Corrections · Fixes
+- 🇫🇷 Interface : le panneau de droite (réseau, contacts en ligne, téléchargements) réapparaît, ainsi que les animations et l'affichage adapté aux petites fenêtres, cassés par le passage du code en anglais (#203).
+- 🇬🇧 Interface: the right panel (network, online contacts, downloads) is back, along with animations and the small-window layout, broken by the move to English code (#203).
+- 🇫🇷 Partages : un fichier supprimé du dossier partagé (ex. `createNFO.bat`) n'est plus recréé, rempli de zéros, au démarrage suivant ; l'installateur Windows arrête aussi le service avant la mise à jour (#184).
+- 🇬🇧 Shares: a file deleted from a shared folder (e.g. `createNFO.bat`) is no longer recreated, filled with zeros, on the next start; the Windows installer also stops the service before updating (#184).
+- 🇫🇷 Sécurité : SQLite embarqué mis à jour (rusqlite 0.41, SQLite 3.54) contre une lecture de mémoire non initialisée avec un fichier -wal piégé (RUSTSEC-2026-0459) ; p521 mis à jour (fuite possible de clé privée, utilisé par le SSH du serveur) (#192).
+- 🇬🇧 Security: bundled SQLite updated (rusqlite 0.41, SQLite 3.54) against an uninitialised memory read with a crafted -wal file (RUSTSEC-2026-0459); p521 updated (possible private key leak, used by the server's SSH) (#192).
+- 🇫🇷 Sécurité : un plugin ne peut plus atteindre le prototype de son espace de stockage (clé `__proto__` ou `constructor`) ; le guide Docker échappe les barres obliques inverses des chemins dans le `compose.yaml` généré (alertes CodeQL).
+- 🇬🇧 Security: a plugin can no longer reach the prototype of its storage (`__proto__` or `constructor` key); the Docker guide escapes backslashes of paths in the generated `compose.yaml` (CodeQL alerts).
+
+### Projet · Project
 - 🇫🇷 Sécurité : contrôles automatiques à chaque push (cargo audit, cargo deny, clippy strict, CodeQL, hadolint, trivy) et fuzzing des entrées réseau ; serde_json mis à jour (3 failles RustSec) ([docs/SECURITE.md](docs/SECURITE.md)).
 - 🇬🇧 Security: automatic checks on every push (cargo audit, cargo deny, strict clippy, CodeQL, hadolint, trivy) and fuzzing of network inputs; serde_json updated (3 RustSec advisories) ([docs/SECURITE.en.md](docs/SECURITE.en.md)).
+- 🇫🇷 Machine de test : un seul gros travail à la fois, de jour comme de nuit (verrou commun aux runners Windows et WSL).
+- 🇬🇧 Test machine: one heavy job at a time, day and night (lock shared by the Windows and WSL runners).
 - 🇫🇷 Copie de secours publique hors de GitHub : https://git.veldra.cc (code, dernières versions, issues ; mise à jour toutes les heures) (#185).
 - 🇬🇧 Public backup copy outside GitHub: https://git.veldra.cc (code, latest builds, issues; updated every hour) (#185).
 - 🇫🇷 Nouveau circuit de travail : tout est testé sur le Forgejo de travail et le PC Windows de tests avant GitHub, une seule PR par lot, environ une version par semaine ([docs/HOW-WE-WORK.md](docs/HOW-WE-WORK.md)).

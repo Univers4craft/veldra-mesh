@@ -137,12 +137,12 @@ async function run(ctx, method, p) {
         need(ctx, 'notify');
         toast(`${plugin.name} : ${str(p.text, 200)}`);
         return null;
-    case 'storage.get': need(ctx, 'storage'); return store(plugin.id)[str(p.key, 100)] ?? null;
-    case 'storage.keys': need(ctx, 'storage'); return Object.keys(store(plugin.id));
+    case 'storage.get': need(ctx, 'storage'); return store(plugin.id).get(str(p.key, 100)) ?? null;
+    case 'storage.keys': need(ctx, 'storage'); return [...store(plugin.id).keys()];
     case 'storage.set': {
         need(ctx, 'storage');
-        const data = { ...store(plugin.id), [str(p.key, 100)]: p.value };
-        const raw = JSON.stringify(data);
+        const data = store(plugin.id).set(str(p.key, 100), p.value);
+        const raw = JSON.stringify(Object.fromEntries(data));
         if (raw.length > MAX_STORAGE) throw new Error('storage_full');
         localStorage.setItem(storageKey(plugin.id), raw);
         return null;
@@ -150,8 +150,8 @@ async function run(ctx, method, p) {
     case 'storage.remove': {
         need(ctx, 'storage');
         const data = store(plugin.id);
-        delete data[str(p.key, 100)];
-        localStorage.setItem(storageKey(plugin.id), JSON.stringify(data));
+        data.delete(str(p.key, 100));
+        localStorage.setItem(storageKey(plugin.id), JSON.stringify(Object.fromEntries(data)));
         return null;
     }
     case 'catalogue.search': {
@@ -218,8 +218,13 @@ async function run(ctx, method, p) {
 
 const storageKey = (id) => `plugin.${id}.data`;
 
+// A Map, not an object: a key chosen by the plugin (`__proto__`,
+// `constructor`) never reaches the prototype.
 function store(id) {
-    try { return JSON.parse(localStorage.getItem(storageKey(id))) ?? {}; } catch { return {}; }
+    try {
+        const raw = JSON.parse(localStorage.getItem(storageKey(id)));
+        return new Map(raw && typeof raw === 'object' ? Object.entries(raw) : []);
+    } catch { return new Map(); }
 }
 
 /** Erases the data of an uninstalled plugin. */

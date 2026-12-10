@@ -135,6 +135,11 @@ jobs:
           git checkout -q --force FETCH_HEAD
           git clean -fdq -e target
           "Commit testé : $(git rev-parse HEAD)"
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & 'C:\ci\veldra-mesh\outils\circuit\machine-lock.ps1' take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Do we need to test?
         id: tri
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
@@ -157,3 +162,9 @@ jobs:
           $code = $LASTEXITCODE
           & $env:RUSTC_WRAPPER --show-stats 2>&1 | Select-String 'Cache (hits|misses)' | ForEach-Object { "sccache : $_" }
           exit $code
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & 'C:\ci\veldra-mesh\outils\circuit\machine-lock.ps1' give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0

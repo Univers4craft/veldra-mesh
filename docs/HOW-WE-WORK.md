@@ -67,13 +67,9 @@ approval.
 **A release ships every Saturday**, when something is ready and checked. It
 arrives on its own through the app's automatic update.
 
-### Next release: v0.3.15, Saturday 12 December 2026
+### Next release: v0.3.16, Saturday 19 December 2026
 
-- Shares: a file deleted from a shared folder is no longer recreated on the
-  next start ([#184](https://github.com/Veldra-opensource/veldra-mesh/issues/184)).
-- Windows installer: the service is stopped before updating.
-- New workflow: tests on our machines before GitHub, "User feedback" issue
-  template.
+Content to come from the `dev` batch.
 
 Work in progress: [roadmap](https://github.com/users/Veldra-opensource/projects/1)
 and [`important` issues](https://github.com/Veldra-opensource/veldra-mesh/issues?q=is%3Aopen+label%3Aimportant).
@@ -82,6 +78,7 @@ and [`important` issues](https://github.com/Veldra-opensource/veldra-mesh/issues
 
 | Version | Date | Summary |
 |---|---|---|
+| [v0.3.15](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.15) | 10 December 2026 | Urgent fix: the right panel (network, online contacts) is back; shares, security updates |
 | [v0.3.14](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.14) | 9 December 2026 | Torznab: a film is found whatever its title |
 | [v0.3.13](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.13) | 9 December 2026 | Settings › Server as tabs, firewall |
 | [v0.3.12](https://github.com/Veldra-opensource/veldra-mesh/releases/tag/v0.3.12) | 9 December 2026 | Server web page switched on from the app; Torznab reachable from Docker or a NAS |
@@ -126,6 +123,7 @@ interface, and before the week's PR.
 | [`.forgejo/workflows/verification.yml`](../.forgejo/workflows/verification.yml) | Pre-release checks |
 | [`.forgejo/workflows/visual.yml`](../.forgejo/workflows/visual.yml) | Visual test of the interface, required before merging and publishing |
 | [`.forgejo/workflows/chain.yml`](../.forgejo/workflows/chain.yml) | Test chain, one stage at a time: code and security, install, mesh, interface, load, Prowlarr, real Linux ([tools/chain](../tools/chain/README.md)) |
+| [`outils/circuit/machine-lock.ps1`](../outils/circuit/machine-lock.ps1) | One heavy job at a time on the Windows test machine (lock taken by every job, WSL included) |
 | [`outils/circuit/publier-dev.sh`](../outils/circuit/publier-dev.sh) | Checks that everything is green, then opens the week's PR |
 | [`outils/circuit/synchro-main.sh`](../outils/circuit/synchro-main.sh) | After the merge: `main` goes back to Forgejo, `dev` restarts from it |
 | [`CHANGELOG.md`](../CHANGELOG.md) | Bilingual changelog |
