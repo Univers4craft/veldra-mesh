@@ -28,6 +28,10 @@
 .setting__label { font-weight: 600; font-size: 0.92rem; }
 .setting__help { grid-column: 1; font-size: 0.82rem; color: var(--color-text-muted); }
 .setting__control { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+/* A segmented choice goes under its label: next to it, three options do not
+   fit beside the right panel (#205). */
+.setting:has(> .segmented) { grid-template-columns: minmax(0, 1fr); }
+.setting > .segmented.setting__control { grid-column: 1; grid-row: auto; justify-self: start; }
 
 .form--inline { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
 .form--inline .btn { justify-self: start; }
