@@ -22,6 +22,8 @@ On release, that block becomes the version heading.
 - 🇬🇧 Faster CI on our machines: an already-green commit or a push without Rust changes skips the tests, shared build cache, Linux tests (Debian, Ubuntu) and long analyses at night, at most two heavy jobs on the test PC (#189).
 - 🇫🇷 Le Forgejo de travail recopie les issues GitHub et tient une feuille de route Idées / Prévu / En cours / Fait, toutes les 30 minutes.
 - 🇬🇧 The work Forgejo mirrors GitHub issues and keeps an Ideas / Planned / In progress / Done roadmap, every 30 minutes.
+- 🇫🇷 Code en anglais : noms, fichiers, styles, clés de traduction et commentaires. L'interface reste traduite (fr, en…). Le README principal est en anglais, la version française est dans [README.fr.md](README.fr.md). La documentation technique est en anglais ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md)). Les commits suivent Conventional Commits, et la couverture des tests est mesurée avec un seuil, les deux vérifiés par la CI. Rien ne change pour les versions installées : réseau, données et réglages restent compatibles (#186).
+- 🇬🇧 Code in English: names, files, styles, translation keys and comments. The interface is still translated (fr, en…). The main README is in English, with the French version in [README.fr.md](README.fr.md). Technical docs are in English ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md)). Commits follow Conventional Commits and test coverage is measured against a threshold, both checked in CI. Installed versions are unaffected: network, data and settings stay compatible (#186).
 
 ## v0.3.14 · 2026-12-09
 
