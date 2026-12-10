@@ -6,8 +6,9 @@
 #   2. install and update (latest published release -> candidate)
 #   3. mesh end to end · 4. interface · 5. load · 6. Torznab against Prowlarr
 #   7. real Linux (Debian, Ubuntu)
-# Every job runs on the "windows" runner (capacity 1): the chain never runs
-# next to another job of that runner. Stages 3 to 7 run in WSL (Ubuntu) from
+# Every job runs on the "windows" runner (capacity 1) and takes the machine
+# lock (outils/circuit/machine-lock.ps1): the chain never runs next to another
+# heavy job of the test machine, WSL runners included. Stages 3 to 7 run in WSL (Ubuntu) from
 # it, so WSL and Windows are never busy at the same time for the chain.
 # Every morning at 06:30 UTC on dev (after the night's heavy checks), or by hand.
 name: Chaîne de tests
@@ -46,6 +47,11 @@ jobs:
           git checkout -q --force FETCH_HEAD
           git clean -fdq -e target
           "Commit tested: $(git rev-parse HEAD)"
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Tests and coverage (veldra-core + veldrad)
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
@@ -73,6 +79,12 @@ jobs:
               if ($LASTEXITCODE -ne 0) { $fails++ }
           }
           exit $fails
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0
 
   install:
     name: 2. Install and update
@@ -80,12 +92,23 @@ jobs:
     runs-on: windows
     timeout-minutes: 180
     steps:
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Install the latest release, update to the candidate
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
           $s = [scriptblock]::Create((Get-Content -Raw -Encoding UTF8 "$env:DIR\outils\circuit\verifier-avant-publication.ps1"))
           & $s -Depot $env:DIR -Travail 'C:\ci\chaine-verification' 2>&1 | ForEach-Object { "$_" }
           exit $LASTEXITCODE
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0
 
   linux-build:
     name: 3a. Linux build (WSL)
@@ -93,6 +116,11 @@ jobs:
     runs-on: windows
     timeout-minutes: 180
     steps:
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Tools, code and build in WSL
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         env:
@@ -108,6 +136,12 @@ jobs:
               wsl -d Ubuntu-24.04 -u root -- bash $path $step 2>&1 | ForEach-Object { "$_" }
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0
 
   mesh:
     name: 3. Mesh end to end
@@ -115,11 +149,22 @@ jobs:
     runs-on: windows
     timeout-minutes: 60
     steps:
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Three nodes on a private network
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
           wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh mesh 2>&1 | ForEach-Object { "$_" }
           exit $LASTEXITCODE
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0
 
   ui:
     name: 4. Interface
@@ -127,11 +172,22 @@ jobs:
     runs-on: windows
     timeout-minutes: 60
     steps:
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Playwright on the server web page
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
           wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh ui 2>&1 | ForEach-Object { "$_" }
           exit $LASTEXITCODE
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0
 
   load:
     name: 5. Load
@@ -139,11 +195,22 @@ jobs:
     runs-on: windows
     timeout-minutes: 60
     steps:
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: 100,000 listings
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
           wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh load 2>&1 | ForEach-Object { "$_" }
           exit $LASTEXITCODE
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0
 
   prowlarr:
     name: 6. Torznab against Prowlarr
@@ -151,11 +218,22 @@ jobs:
     runs-on: windows
     timeout-minutes: 60
     steps:
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Real Prowlarr
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
           wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh prowlarr 2>&1 | ForEach-Object { "$_" }
           exit $LASTEXITCODE
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0
 
   linux:
     name: 7. Real Linux
@@ -163,8 +241,19 @@ jobs:
     runs-on: windows
     timeout-minutes: 60
     steps:
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Debian 13 and Ubuntu 24.04
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         run: |
           wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh linux 2>&1 | ForEach-Object { "$_" }
           exit $LASTEXITCODE
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & "$env:DIR\outils\circuit\machine-lock.ps1" give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0

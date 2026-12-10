@@ -4,8 +4,10 @@
 # any release: every main page and settings section, dark and light, wide and
 # narrow, compared with the reviewed screenshots of tools/chain/ui/baselines/.
 # Runs on its own on every push that touches the interface, or by hand.
-# One job on the "windows" runner (capacity 1): it never runs next to another
-# job of the test machine. Its WSL folder (/home/ci/visual) is not the chain's.
+# One job on the "windows" runner (capacity 1) that takes the machine lock
+# (outils/circuit/machine-lock.ps1): it never runs next to another heavy job
+# of the test machine, WSL runners included. Its WSL folder (/home/ci/visual)
+# is not the chain's.
 name: Test visuel
 on:
   push:
@@ -22,6 +24,19 @@ jobs:
     runs-on: windows
     timeout-minutes: 120
     steps:
+      - name: Wait for the machine (one heavy job at a time)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          # The lock script of the commit under test, read through the API
+          # (this job has no Windows copy of the code).
+          $raw = "${{ forgejo.server_url }}/api/v1/repos/${{ forgejo.repository }}/raw/outils/circuit/machine-lock.ps1?ref=${{ forgejo.sha }}"
+          $lock = Join-Path $env:TEMP 'veldra-visual-machine-lock.ps1'
+          $script = (Invoke-WebRequest -UseBasicParsing -Headers @{ Authorization = "token $env:JETON" } $raw).Content.TrimStart([char]0xFEFF)
+          [IO.File]::WriteAllText($lock, $script, [Text.UTF8Encoding]::new($true))
+          & $lock take -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit $LASTEXITCODE
       - name: Build in WSL, then compare every page
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
         env:
@@ -48,3 +63,9 @@ jobs:
                   exit $LASTEXITCODE
               }
           }
+      - name: Free the machine
+        if: ${{ always() }}
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          & (Join-Path $env:TEMP 'veldra-visual-machine-lock.ps1') give -Who '${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}'
+          exit 0
