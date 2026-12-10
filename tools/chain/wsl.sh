@@ -52,9 +52,13 @@ setup)
     fi
     ;;
 fetch)
+    # The stages run as root and leave root-owned files in the code folder
+    # (node_modules, screenshots): cleared here as root, not as ci.
+    rm -rf "$CODE"
     install -d -o ci -g ci "$ROOT"
+    chown -R ci:ci "$ROOT"
     as_ci "set -eu
-        rm -rf '$CODE' && git init -q '$CODE' && cd '$CODE'
+        git init -q '$CODE' && cd '$CODE'
         git -c http.extraHeader='Authorization: token $JETON' fetch -q --depth=1 '$CHAIN_URL' '$CHAIN_REF'
         git checkout -q --force FETCH_HEAD
         echo \"Commit tested: \$(git rev-parse HEAD)\""
