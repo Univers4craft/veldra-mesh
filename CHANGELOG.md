@@ -18,6 +18,10 @@ On release, that block becomes the version heading.
 - 🇬🇧 New workflow: everything is tested on the work Forgejo and the Windows test PC before GitHub, one PR per batch, about one release a week ([docs/ORGANISATION.md](docs/ORGANISATION.md)).
 - 🇫🇷 Modèle d'issue « Retour utilisateur » (version, système, journal) et étiquettes de priorité (urgent, important, plus tard).
 - 🇬🇧 "User feedback" issue template (version, system, log) and priority labels (urgent, important, later).
+- 🇫🇷 Tests plus rapides sur nos machines : un commit déjà vert ou un push sans Rust ne relance pas les tests, cache de compilation partagé, tests Linux (Debian, Ubuntu) et analyses longues la nuit, deux travaux lourds au plus sur le PC de tests (#189).
+- 🇬🇧 Faster CI on our machines: an already-green commit or a push without Rust changes skips the tests, shared build cache, Linux tests (Debian, Ubuntu) and long analyses at night, at most two heavy jobs on the test PC (#189).
+- 🇫🇷 Le Forgejo de travail recopie les issues GitHub et tient une feuille de route Idées / Prévu / En cours / Fait, toutes les 30 minutes.
+- 🇬🇧 The work Forgejo mirrors GitHub issues and keeps an Ideas / Planned / In progress / Done roadmap, every 30 minutes.
 
 ## v0.3.14 · 2026-12-09
 
