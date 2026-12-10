@@ -19,7 +19,7 @@ de la semaine comme un test rouge ([circuit](ORGANISATION.md)).
 | Failles connues des dépendances (base RustSec) | `cargo audit`, `cargo deny` | machine de test Windows + GitHub | chaque push, chaque PR, chaque lundi |
 | Licences compatibles GPL-3.0, dépendances seulement depuis crates.io, pas de version retirée | `cargo deny` | machine de test Windows + GitHub | chaque push, chaque PR |
 | Code Rust (lints stricts, avertissements = erreurs) | `clippy` | machine de test Windows | chaque push |
-| Analyse statique (injections, chemins, crypto, secrets…) du Rust et du JavaScript de l'interface | CodeQL | machine de test Windows (chaque nuit) + GitHub (chaque PR, onglet Security) | nuit ; chaque PR |
+| Analyse statique (injections, chemins, crypto, secrets…) du Rust et du JavaScript de l'interface | CodeQL | JavaScript la nuit sur la machine de test ; Rust et JavaScript sur GitHub à chaque PR (onglet Security) | nuit ; chaque PR |
 | Image Docker : Dockerfile, configuration, failles, secrets dans le dépôt | `hadolint`, `trivy` | machine de test Windows | chaque push ; image Debian de base la nuit |
 | Fuzzing des entrées réseau | `cargo-fuzz` (libFuzzer) | Linux | chaque nuit, 20 min par cible |
 

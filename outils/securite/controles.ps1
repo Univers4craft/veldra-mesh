@@ -80,7 +80,7 @@ function CodeQL {
     $bases = Join-Path $env:TEMP 'veldra-codeql'
     New-Item -ItemType Directory -Force $bases | Out-Null
     $suite = if ($Nuit) { 'security-and-quality' } else { 'security-extended' }
-    foreach ($langue in 'rust', 'javascript') {
+    foreach ($langue in $(if ($env:VELDRA_CODEQL_RUST) { 'rust', 'javascript' } else { 'javascript' })) {
         Etape "CodeQL $langue ($suite)"
         $base = Join-Path $bases $langue
         Lancer "codeql $langue (base)" {
