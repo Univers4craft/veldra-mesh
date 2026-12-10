@@ -7,6 +7,8 @@ On release, that block becomes the version heading.
 
 ## Non publié · Unreleased
 
+## v0.3.15 · 2026-12-10
+
 ### Corrections · Fixes
 - 🇫🇷 Interface : le panneau de droite (réseau, contacts en ligne, téléchargements) réapparaît, ainsi que les animations et l'affichage adapté aux petites fenêtres, cassés par le passage du code en anglais (#203).
 - 🇬🇧 Interface: the right panel (network, online contacts, downloads) is back, along with animations and the small-window layout, broken by the move to English code (#203).
