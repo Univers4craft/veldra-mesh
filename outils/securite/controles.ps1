@@ -18,7 +18,13 @@ param(
     [string]$Depot = (Get-Location).Path,
     [string]$Resultats = '',
     # Contrôles longs de la nuit (image Docker de base, CodeQL complet).
-    [switch]$Nuit
+    [switch]$Nuit,
+    # Langages analysés par CodeQL (le Rust demande beaucoup de mémoire : la
+    # nuit seulement, seul sur la machine).
+    [ValidateSet('javascript', 'rust')]
+    [string[]]$Langues = @('javascript'),
+    # Mémoire laissée à CodeQL, en Mo.
+    [int]$RamCodeQL = 2048
 )
 
 $ErrorActionPreference = 'Stop'
@@ -77,21 +83,22 @@ function Clippy {
 
 function CodeQL {
     $codeql = Join-Path $Outils 'codeql\codeql.exe'
-    $bases = Join-Path $env:TEMP 'veldra-codeql'
+    # Dossier fixe : le chemin court (8.3) de %TEMP% fait échouer l'extracteur.
+    $bases = if ($env:VELDRA_CODEQL_BASES) { $env:VELDRA_CODEQL_BASES } else { 'C:\ci\cache\codeql' }
     New-Item -ItemType Directory -Force $bases | Out-Null
     $suite = if ($Nuit) { 'security-and-quality' } else { 'security-extended' }
-    foreach ($langue in $(if ($env:VELDRA_CODEQL_RUST) { 'rust', 'javascript' } else { 'javascript' })) {
+    foreach ($langue in $Langues) {
         Etape "CodeQL $langue ($suite)"
         $base = Join-Path $bases $langue
         Lancer "codeql $langue (base)" {
             & $codeql database create $base --language=$langue --build-mode=none `
-                --source-root=. --overwrite --threads=2 --ram=2048 `
+                --source-root=. --overwrite --threads=2 --ram=$RamCodeQL `
                 --codescanning-config=.github/codeql/codeql-config.yml
         }
         $sarif = Join-Path $Resultats "codeql-$langue.sarif"
         Lancer "codeql $langue (analyse)" {
             & $codeql database analyze $base "codeql/$langue-queries:codeql-suites/$langue-$suite.qls" `
-                --format=sarif-latest --output=$sarif --threads=2 --ram=2048
+                --format=sarif-latest --output=$sarif --threads=2 --ram=$RamCodeQL
         }
         if (Test-Path $sarif) {
             $res = (Get-Content -Raw -Encoding UTF8 $sarif | ConvertFrom-Json).runs[0].results
