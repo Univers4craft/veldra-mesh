@@ -83,7 +83,16 @@ jobs:
           git -c http.extraHeader="Authorization: token $JETON" fetch -q --depth=1 \
             "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.ref }}"
           git checkout -q --force FETCH_HEAD
+      - name: Faut-il tester ?
+        id: tri
+        env:
+          JETON: ${{ forgejo.token }}
+          DEPOT_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+          AVANT: ${{ forgejo.event.before }}
+          CONTEXTE: Tests / coverage
+        run: echo "tester=$(sh outils/circuit/a-tester.sh)" >> "$GITHUB_OUTPUT"
       - name: cargo llvm-cov (veldra-core + veldrad)
+        if: steps.tri.outputs.tester != 'non'
         run: |
           set -eu
           rustup component add llvm-tools-preview
