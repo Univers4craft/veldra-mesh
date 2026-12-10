@@ -122,14 +122,14 @@
 .toast[data-kind="error"] .toast__icon { color: var(--color-danger); }
 .toast[data-kind="success"] .toast__icon { color: var(--color-success); }
 .toast.is-leaving { opacity: 0; translate: -6px 0; transition: opacity 180ms var(--easing), translate 180ms var(--easing); }
-@keyframes toast-in  from { opacity: 0; translate: -8px 0; } 
-@media (prefers-reduced-motion: reduce)  .toast { animation: none; } .toast.is-leaving { transition: none; } 
+@keyframes toast-in { from { opacity: 0; translate: -8px 0; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast.is-leaving { transition: none; } }
 
 .avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-full); font-weight: 700; color: var(--color-on-solid); background-image: linear-gradient(135deg, var(--color-primary), var(--color-violet)); }
 
-@keyframes spin  to { transform: rotate(360deg); } 
-@keyframes rise  from { opacity: 0; transform: translateY(8px); } 
-@keyframes fade  from { opacity: 0; } 
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade { from { opacity: 0; } }
 .meter__bar[data-level="1"] { width: 25%; }
 .meter__bar[data-level="2"] { width: 50%; }
 .meter__bar[data-level="3"] { width: 75%; }

@@ -8,6 +8,8 @@ On release, that block becomes the version heading.
 ## Non publié · Unreleased
 
 ### Corrections · Fixes
+- 🇫🇷 Interface : le panneau de droite (réseau, contacts en ligne, téléchargements) réapparaît, ainsi que les animations et l'affichage adapté aux petites fenêtres, cassés par le passage du code en anglais (#203).
+- 🇬🇧 Interface: the right panel (network, online contacts, downloads) is back, along with animations and the small-window layout, broken by the move to English code (#203).
 - 🇫🇷 Partages : un fichier supprimé du dossier partagé (ex. `createNFO.bat`) n'est plus recréé, rempli de zéros, au démarrage suivant ; l'installateur Windows arrête aussi le service avant la mise à jour (#184).
 - 🇬🇧 Shares: a file deleted from a shared folder (e.g. `createNFO.bat`) is no longer recreated, filled with zeros, on the next start; the Windows installer also stops the service before updating (#184).
 - 🇫🇷 Sécurité : SQLite embarqué mis à jour (rusqlite 0.41, SQLite 3.54) contre une lecture de mémoire non initialisée avec un fichier -wal piégé (RUSTSEC-2026-0459) ; p521 mis à jour (fuite possible de clé privée, utilisé par le SSH du serveur) (#192).

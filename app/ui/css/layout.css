@@ -118,16 +118,16 @@
 .stat dt { display: flex; align-items: center; gap: var(--space-1); font-size: 0.75rem; color: var(--color-text-muted); }
 .stat dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-@keyframes pulse  50% { box-shadow: 0 0 0 7px transparent; } 
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px transparent; } }
 
 /* Narrow window: the panel opens over the page, on demand. */
-@media (max-width: 1100px) 
+@media (max-width: 1100px) {
     .shell, .shell[data-activity] { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0; }
     .shell[data-sidebar="collapsed"] { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr) 0; }
     .shell .activity { display: none; }
     .shell .activity-open { display: inline-flex; }
     .shell[data-peek="open"] .activity { display: flex; position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 40; width: var(--activity-width); box-shadow: var(--shadow-md); }
-
+}
 
 /* Banner: the service has been updated, the window must restart. */
 .update-banner { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-6); border-bottom: 1px solid var(--color-border); color: var(--color-text); background: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface)); }
