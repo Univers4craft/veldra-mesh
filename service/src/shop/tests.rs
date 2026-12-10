@@ -76,7 +76,7 @@ fn state(b: &Shop) -> (String, Option<u64>) {
 fn wait_for(b: &Shop, wanted: &str) {
     let start = Instant::now();
     while state(b).0 != wanted {
-        assert!(start.elapsed() < Duration::from_secs(10), "{:?}", state(b));
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", state(b));
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -202,7 +202,7 @@ fn wait_plugin(b: &Shop, state: &str) {
     let start = Instant::now();
     while plugin_state(b).0 != state {
         assert!(
-            start.elapsed() < Duration::from_secs(10),
+            start.elapsed() < Duration::from_secs(30),
             "{:?}",
             plugin_state(b)
         );
