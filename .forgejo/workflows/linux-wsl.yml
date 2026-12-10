@@ -32,8 +32,13 @@ jobs:
             "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.event_name == 'schedule' && 'refs/heads/dev' || forgejo.ref }}"
           git checkout -q --force FETCH_HEAD
           echo "Commit testé : $(git rev-parse HEAD) ($(. /etc/os-release; echo "$PRETTY_NAME"))"
+      - name: Wait for the machine (one heavy job at a time)
+        run: sh code/outils/circuit/machine-lock.sh take "${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}"
       - name: cargo test (veldra-core + veldrad)
         run: cd code && cargo test --locked -p veldra-core -p veldrad --no-fail-fast
+      - name: Free the machine
+        if: ${{ always() }}
+        run: sh code/outils/circuit/machine-lock.sh give "${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}" || true
 
   ubuntu:
     # After Debian: both distributions share the WSL memory.
@@ -57,5 +62,10 @@ jobs:
             "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "${{ forgejo.event_name == 'schedule' && 'refs/heads/dev' || forgejo.ref }}"
           git checkout -q --force FETCH_HEAD
           echo "Commit testé : $(git rev-parse HEAD) ($(. /etc/os-release; echo "$PRETTY_NAME"))"
+      - name: Wait for the machine (one heavy job at a time)
+        run: sh code/outils/circuit/machine-lock.sh take "${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}"
       - name: Linux desktop app (veldra + veldrad)
         run: cd code && cargo build --locked -p veldra -p veldrad
+      - name: Free the machine
+        if: ${{ always() }}
+        run: sh code/outils/circuit/machine-lock.sh give "${{ forgejo.workflow }} #${{ forgejo.run_number }} ${{ forgejo.job }}" || true

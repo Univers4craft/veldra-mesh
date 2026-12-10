@@ -53,14 +53,15 @@ English: `fix(shares): …`, `feat(torznab): …`, `refactor: …`, `docs: …`,
    GitHub release, server) without damien's written approval**, and only after
    the manual part of the pre-release checklist (docs/HOW-WE-WORK.md).
 
-## Test machine: at most two heavy jobs
+## Test machine: one heavy job at a time
 
-The Windows test machine has 8 GB of memory. **Never more than two heavy jobs
-at the same time** (build, tests, clippy, CodeQL, fuzzing, WSL), runners
-included: the Windows runner and the WSL runners take one job each, WSL is
-limited to 2.5 GB. Before starting a heavy job by hand, check what is already
-running (Forgejo › Actions and the `cargo`, `codeql`, `vmmemWSL` processes)
-and wait if two jobs are in progress.
+The Windows test machine has 8 GB of memory. **One heavy job at a time**,
+day and night (build, tests, clippy, CodeQL, fuzzing, WSL). Every Forgejo job
+on the machine, Windows runner and WSL runners alike, takes the machine lock
+(`outils/circuit/machine-lock.ps1`, `machine-lock.sh` in WSL) and waits while
+another job holds it. By hand, take it too before a heavy command:
+`outils\circuit\machine-lock.ps1 take -Who "by hand"`, then `give` with the
+same name.
 
 ## Issues, labels and changelog
 

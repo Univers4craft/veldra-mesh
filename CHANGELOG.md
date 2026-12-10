@@ -20,6 +20,8 @@ On release, that block becomes the version heading.
 ### Projet · Project
 - 🇫🇷 Sécurité : contrôles automatiques à chaque push (cargo audit, cargo deny, clippy strict, CodeQL, hadolint, trivy) et fuzzing des entrées réseau ; serde_json mis à jour (3 failles RustSec) ([docs/SECURITE.md](docs/SECURITE.md)).
 - 🇬🇧 Security: automatic checks on every push (cargo audit, cargo deny, strict clippy, CodeQL, hadolint, trivy) and fuzzing of network inputs; serde_json updated (3 RustSec advisories) ([docs/SECURITE.en.md](docs/SECURITE.en.md)).
+- 🇫🇷 Machine de test : un seul gros travail à la fois, de jour comme de nuit (verrou commun aux runners Windows et WSL).
+- 🇬🇧 Test machine: one heavy job at a time, day and night (lock shared by the Windows and WSL runners).
 - 🇫🇷 Copie de secours publique hors de GitHub : https://git.veldra.cc (code, dernières versions, issues ; mise à jour toutes les heures) (#185).
 - 🇬🇧 Public backup copy outside GitHub: https://git.veldra.cc (code, latest builds, issues; updated every hour) (#185).
 - 🇫🇷 Nouveau circuit de travail : tout est testé sur le Forgejo de travail et le PC Windows de tests avant GitHub, une seule PR par lot, environ une version par semaine ([docs/HOW-WE-WORK.md](docs/HOW-WE-WORK.md)).
