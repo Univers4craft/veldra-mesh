@@ -155,18 +155,21 @@ def statut(issue, forces):
 def synchro_issues(etiquettes, jalons, forces):
     locales = {}
     for i in fj_tout(f"/repos/{DEPOT}/issues?state=all&type=issues"):
-        corps = i.get("body") or ""
-        if "<!-- github:" in corps:
-            num = int(corps.split("<!-- github:", 1)[1].split(" ", 1)[0])
-            locales[num] = i
+        # Marque posée par ce script, seule et en toute fin du texte.
+        m = re.search(r"<!-- github:(\d+) -->\s*$", i.get("body") or "")
+        if m:
+            locales[int(m.group(1))] = i
     resultat = []
     for i in sorted(gh(f"repos/{GITHUB}/issues?state=all&per_page=100"), key=lambda x: x["number"]):
         if "pull_request" in i:
             continue
         num = i["number"]
         titre = f"[GH#{num}] {i['title']}"
+        # Le texte vient de GitHub (n'importe qui peut ouvrir une issue) : on
+        # neutralise toute fausse marque qu'il contiendrait.
+        texte_github = (i.get("body") or "").replace("<!-- github:", "&lt;!-- github:")
         corps = (f"Issue GitHub : {i['html_url']} (recopiée automatiquement, "
-                 f"à modifier sur GitHub)\n\n---\n\n{i.get('body') or ''}\n\n{MARQUE.format(num)}")
+                 f"à modifier sur GitHub)\n\n---\n\n{texte_github}\n\n{MARQUE.format(num)}")
         ids = sorted(etiquettes[l["name"]] for l in i["labels"] if etiquettes.get(l["name"]))
         jalon = jalons.get(i["milestone"]["title"]) if i.get("milestone") else None
         loc = locales.get(num)
@@ -240,7 +243,6 @@ def main():
     if os.path.exists(chemin):
         with open(chemin, encoding="utf-8") as f:
             forces = set(json.load(f).get("en_cours", []))
-    fj("PATCH", f"/repos/{DEPOT}", {"has_issues": True, "has_wiki": True})
     etiquettes = synchro_etiquettes()
     jalons = synchro_jalons()
     issues = synchro_issues(etiquettes, jalons, forces)
