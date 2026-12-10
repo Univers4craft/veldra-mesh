@@ -257,7 +257,7 @@ def main():
     ecrire_wiki("Feuille de route", contenu)
     ecrire_wiki("Home", "# Veldra Mesh : dépôt de travail\n\n"
                 "- [Feuille de route](Feuille-de-route) : idées, prévu, en cours, fait (recopiée de GitHub)\n"
-                "- Organisation : docs/ORGANISATION.md dans le code\n")
+                "- Organisation : docs/HOW-WE-WORK.md dans le code\n")
     print(f"Synchro terminée : {len(issues)} issues, {len(prs)} PR fusionnées.")
 
 

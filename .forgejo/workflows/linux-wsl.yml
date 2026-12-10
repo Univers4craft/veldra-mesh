@@ -4,7 +4,7 @@
 # Heavy work: nightly only (01:00 UTC, on dev), or by hand. The test machine
 # has 8 GB: WSL is capped at 2.5 GB, 2 parallel compile jobs, one job at a
 # time, sccache cache and target directory kept between runs.
-# See docs/ORGANISATION.md.
+# See docs/HOW-WE-WORK.md.
 name: Linux (WSL)
 on:
   schedule:
