@@ -36,7 +36,7 @@ export function diskSleepBlock() {
         facts,
         el('p', { class: 'field__help' }, icon('info', 'icon--sm'), el('span', { text: t('srv.diskSleep.nasTip') })),
         el('div', { class: 'srv-disk-sleep__now' }, status, now));
-    const root = el('div', { class: 'srv-veille' },
+    const root = el('div', { class: 'srv-disk-sleep' },
         el('h4', { class: 'srv-subtitle', text: t('srv.diskSleep.title') }),
         switchRow(t('srv.diskSleep.active'), active, t('srv.diskSleep.activeHelp')),
         details);

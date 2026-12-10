@@ -1,15 +1,15 @@
 /* Veldra Mesh banner placed on the service's website (TMDB, AcoustID, Twitch). The colors reuse
    those of app/ui/css/tokens.css (this file cannot load them). */
-#veldra-bandeau {
-    --vb-fond: #161b22;
-    --vb-bord: #2a313c;
-    --vb-texte: #eef3f9;
-    --vb-discret: #aeb9c4;
-    --vb-primaire: #4f7cff;
+#veldra-banner {
+    --vb-bg: #161b22;
+    --vb-border: #2a313c;
+    --vb-text: #eef3f9;
+    --vb-muted: #aeb9c4;
+    --vb-primary: #4f7cff;
     --vb-accent: #00d2b8;
     --vb-danger: #f04452;
-    --vb-sur-plein: #ffffff;
-    --vb-ombre: rgb(0 0 0 / 45%);
+    --vb-on-solid: #ffffff;
+    --vb-shadow: rgb(0 0 0 / 45%);
     position: fixed;
     left: 50%;
     bottom: 18px;
@@ -20,41 +20,41 @@
     gap: 14px;
     max-width: min(760px, calc(100vw - 32px));
     padding: 12px 16px;
-    border: 1px solid var(--vb-bord);
+    border: 1px solid var(--vb-border);
     border-radius: 14px;
-    background: var(--vb-fond);
-    color: var(--vb-texte);
-    box-shadow: 0 12px 32px var(--vb-ombre);
+    background: var(--vb-bg);
+    color: var(--vb-text);
+    box-shadow: 0 12px 32px var(--vb-shadow);
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-#veldra-bandeau[data-etat="trouvee"] { border-color: var(--vb-accent); }
-#veldra-bandeau[data-etat="refusee"] { border-color: var(--vb-danger); }
-#veldra-bandeau .vb-marque { font-weight: 700; color: var(--vb-accent); white-space: nowrap; }
-#veldra-bandeau .vb-texte { flex: 1; color: var(--vb-discret); }
-#veldra-bandeau .vb-bouton {
+#veldra-banner[data-etat="trouvee"] { border-color: var(--vb-accent); }
+#veldra-banner[data-etat="refusee"] { border-color: var(--vb-danger); }
+#veldra-banner .vb-brand { font-weight: 700; color: var(--vb-accent); white-space: nowrap; }
+#veldra-banner .vb-text { flex: 1; color: var(--vb-muted); }
+#veldra-banner .vb-button {
     border: 0;
     border-radius: 10px;
     padding: 8px 14px;
-    background: var(--vb-primaire);
-    color: var(--vb-sur-plein);
+    background: var(--vb-primary);
+    color: var(--vb-on-solid);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
 }
-#veldra-bandeau .vb-bouton:hover { filter: brightness(1.1); }
-#veldra-bandeau .vb-bouton[hidden] { display: none; }
-#veldra-bandeau { flex-wrap: wrap; }
-#veldra-bandeau .vb-champs { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
-#veldra-bandeau .vb-champ {
+#veldra-banner .vb-button:hover { filter: brightness(1.1); }
+#veldra-banner .vb-button[hidden] { display: none; }
+#veldra-banner { flex-wrap: wrap; }
+#veldra-banner .vb-fields { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+#veldra-banner .vb-field {
     flex: 1;
     min-width: 200px;
     padding: 7px 10px;
-    border: 1px solid var(--vb-bord);
+    border: 1px solid var(--vb-border);
     border-radius: 8px;
-    background: var(--vb-fond);
-    color: var(--vb-texte);
+    background: var(--vb-bg);
+    color: var(--vb-text);
     font: 14px ui-monospace, monospace;
 }
-#veldra-bandeau .vb-champ:focus { outline: none; border-color: var(--vb-primaire); }
-#veldra-bandeau .vb-bouton:disabled { opacity: 0.5; cursor: default; filter: none; }
+#veldra-banner .vb-field:focus { outline: none; border-color: var(--vb-primary); }
+#veldra-banner .vb-button:disabled { opacity: 0.5; cursor: default; filter: none; }

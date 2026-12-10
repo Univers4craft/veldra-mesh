@@ -73,23 +73,23 @@
         const style = document.createElement('style');
         style.textContent = cfg.style;
         const bar = document.createElement('div');
-        bar.id = 'veldra-bandeau';
+        bar.id = 'veldra-banner';
         const brand = document.createElement('span');
-        brand.className = 'vb-marque';
+        brand.className = 'vb-brand';
         brand.textContent = cfg.texts.brand;
         const text = document.createElement('span');
-        text.className = 'vb-texte';
+        text.className = 'vb-text';
         const goto = document.createElement('button');
-        goto.className = 'vb-bouton';
+        goto.className = 'vb-button';
         goto.type = 'button';
         goto.textContent = cfg.texts.goto;
         goto.onclick = () => { location.href = cfg.keyPage; };
         const fields = document.createElement('div');
-        fields.className = 'vb-champs';
+        fields.className = 'vb-fields';
         const inputs = {};
         cfg.keys.forEach((key, i) => {
             const input = document.createElement('input');
-            input.className = 'vb-champ';
+            input.className = 'vb-field';
             input.spellcheck = false;
             input.autocomplete = 'off';
             input.placeholder = i === 0 ? cfg.texts.paste : cfg.texts.secret;
@@ -98,7 +98,7 @@
             fields.append(input);
         });
         const add = document.createElement('button');
-        add.className = 'vb-bouton';
+        add.className = 'vb-button';
         add.type = 'button';
         add.textContent = cfg.texts.add;
         add.onclick = () => {

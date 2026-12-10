@@ -44,7 +44,7 @@
 .srv-dk__ports { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
 .srv-dk__ports > .icon { flex: none; margin-top: 3px; }
 /* Disk sleep (js/server/disk-sleep.js). */
-.srv-veille { display: grid; gap: var(--space-3); }
+.srv-disk-sleep { display: grid; gap: var(--space-3); }
 .srv-disk-sleep__body { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-background); }
 .srv-disk-sleep__body[hidden] { display: none; }
 .srv-disk-sleep__timeline { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }
@@ -60,8 +60,8 @@
 .srv-disk-sleep__facts .icon { flex: none; margin-top: 2px; }
 .srv-disk-sleep__ok .icon { color: var(--color-success, #2e9e5b); }
 .srv-disk-sleep__awake .icon { color: var(--color-warning, #d08a17); }
-.srv-veille .field__help { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
-.srv-veille .field__help .icon { flex: none; margin-top: 2px; }
+.srv-disk-sleep .field__help { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
+.srv-disk-sleep .field__help .icon { flex: none; margin-top: 2px; }
 .srv-disk-sleep__now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .srv-disk-sleep__status { margin: 0; font-size: 0.86rem; color: var(--color-text-muted); }
 
@@ -177,7 +177,7 @@
 .srv-card--block > .section__group[hidden] { display: none; }
 .srv-card--block:has(> .section__group[hidden]) { display: none; }
 .srv-card .section__group-title { font-size: 1rem; }
-.srv-card .srv-veille > .srv-subtitle { margin: 0; font-size: 1rem; color: var(--color-text); text-transform: none; letter-spacing: 0; }
+.srv-card .srv-disk-sleep > .srv-subtitle { margin: 0; font-size: 1rem; color: var(--color-text); text-transform: none; letter-spacing: 0; }
 .srv-card--danger { border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-border)); }
 .srv-card--danger .srv-card__title .icon { color: var(--color-danger); }
 .srv-part { display: grid; gap: var(--space-3); }
