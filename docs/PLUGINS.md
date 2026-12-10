@@ -125,7 +125,7 @@ installed again.
   theme. Re-read on `plugins:reload`, emits `plugins:changed`.
 - `js/plugins/theme.js`: 12 CSS variables, values checked as in
   the core. Everything goes away on uninstall.
-- `js/desktop/boutique-plugins.js`: Plugins tab, mandatory agreement
+- `js/desktop/shop-plugins.js`: Plugins tab, mandatory agreement
   (checkbox, explained permissions, Damien's warning) before
   installation and before each update, with "What changes"
   (`changes()`).

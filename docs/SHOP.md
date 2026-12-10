@@ -109,7 +109,7 @@ polled by the interface):
 
 ## Interface
 
-- `js/desktop/boutique*.js`: the Shop app (filters All, Images,
+- `js/desktop/shop*.js`: the Shop app (filters All, Images,
   Animated; search; My creations tab), a wallpaper's page (large preview,
   author, size, Install / Apply / Uninstall, Hide), and
   publishing (import an image, a GIF or a video, or compose an
