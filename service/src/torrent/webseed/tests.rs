@@ -325,7 +325,9 @@ fn supervisor_finishes_a_torrent_without_peers() {
         .into_handle()
         .unwrap();
     let hash = added.info_hash().as_string();
-    let state = |h: &str| engine.list().into_iter().find(|t| t.id == h).unwrap();
+    // The engine can list the torrent a moment after the add returns.
+    let find = |h: &str| engine.list().into_iter().find(|t| t.id == h);
+    let state = |h: &str| find(h).unwrap();
     let wait = |f: &dyn Fn() -> bool, secs: u64| {
         let end = Instant::now() + Duration::from_secs(secs);
         while Instant::now() < end {
@@ -336,7 +338,7 @@ fn supervisor_finishes_a_torrent_without_peers() {
         }
         false
     };
-    assert!(wait(&|| state(&hash).state == "actif", 30));
+    assert!(wait(&|| find(&hash).is_some_and(|t| t.state == "actif"), 30));
 
     let limits = Limits {
         max_active: 4,
@@ -347,7 +349,7 @@ fn supervisor_finishes_a_torrent_without_peers() {
     };
     let start = Instant::now();
     tick(&engine, &limits, start);
-    assert_eq!(state(&hash).web_host, None, "pas encore de source web");
+    assert_eq!(state(&hash).web_host, None, "no web source yet");
     // A minute later, still nothing: the web sources take over.
     tick(&engine, &limits, start + WEB_AFTER + Duration::from_secs(1));
     assert!(
@@ -358,7 +360,7 @@ fn supervisor_finishes_a_torrent_without_peers() {
     let out = root.join("dl").join("item");
     assert_eq!(std::fs::read(out.join("film.mp4")).unwrap(), a);
     assert_eq!(std::fs::read(out.join("affiche.jpg")).unwrap(), c);
-    assert!(engine.watch().holds.is_empty(), "mise de côté levée");
+    assert!(engine.watch().holds.is_empty(), "hold lifted");
     assert!(engine.watch().web.is_empty());
 
     drop(engine);
