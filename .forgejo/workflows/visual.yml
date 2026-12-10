@@ -1,0 +1,50 @@
+# Visual test of the interface on the Windows test machine (stage 4 of the
+# test chain on its own, tools/chain/README.md). Required before a branch
+# joins dev, before the week's PR (outils/circuit/publier-dev.sh) and before
+# any release: every main page and settings section, dark and light, wide and
+# narrow, compared with the reviewed screenshots of tools/chain/ui/baselines/.
+# Runs on its own on every push that touches the interface, or by hand.
+# One job on the "windows" runner (capacity 1): it never runs next to another
+# job of the test machine. Its WSL folder (/home/ci/visual) is not the chain's.
+name: Test visuel
+on:
+  push:
+    paths:
+      - "app/ui/**"
+      - "tools/chain/**"
+      - "service/build.rs"
+      - "service/src/web_page.rs"
+  workflow_dispatch:
+
+jobs:
+  visual:
+    name: Interface screenshots
+    runs-on: windows
+    timeout-minutes: 120
+    steps:
+      - name: Build in WSL, then compare every page
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+          CHAIN_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+          CHAIN_REF: ${{ forgejo.ref }}
+          CHAIN_ROOT: /home/ci/visual
+          CHAIN_LIGHT: "1"
+        run: |
+          $env:WSLENV = 'JETON/u:CHAIN_URL/u:CHAIN_REF/u:CHAIN_ROOT/u:CHAIN_LIGHT/u'
+          # setup and fetch run the script of the commit under test, read
+          # through the API; the next steps run the fetched copy.
+          $raw = "${{ forgejo.server_url }}/api/v1/repos/${{ forgejo.repository }}/raw/tools/chain/wsl.sh?ref=${{ forgejo.sha }}"
+          $tmp = Join-Path $env:TEMP 'veldra-visual-wsl.sh'
+          $script = (Invoke-WebRequest -UseBasicParsing -Headers @{ Authorization = "token $env:JETON" } $raw).Content
+          [IO.File]::WriteAllText($tmp, ($script -replace "`r`n", "`n"))
+          $first = (wsl -d Ubuntu-24.04 -u root -- wslpath -a ($tmp -replace '\\', '/')).Trim()
+          foreach ($step in 'setup', 'fetch', 'build', 'ui') {
+              "=== $step"
+              $path = if ($step -in 'setup', 'fetch') { $first } else { '/home/ci/visual/code/tools/chain/wsl.sh' }
+              wsl -d Ubuntu-24.04 -u root -- bash $path $step 2>&1 | ForEach-Object { "$_" }
+              if ($LASTEXITCODE -ne 0) {
+                  if ($step -eq 'ui') { 'Screenshots of the failure: /home/ci/visual/ui-results (WSL Ubuntu-24.04)' }
+                  exit $LASTEXITCODE
+              }
+          }

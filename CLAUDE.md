@@ -42,9 +42,10 @@ English: `fix(shares): …`, `feat(torznab): …`, `refactor: …`, `docs: …`,
 2. One task = **one GitHub issue** + **one branch on Forgejo** from `dev`
    (`claude/<topic>`). Every push runs the Linux and Windows tests and the
    coverage check (`.forgejo/workflows/tests.yml`).
-3. A green task joins **`dev`**. Before publishing, the checks on the test
-   machine (`.forgejo/workflows/verification.yml`) must be green
-   (`publier-dev.sh` starts them if missing).
+3. A green task joins **`dev`** (with a green visual test if it touches the
+   interface, see below). Before publishing, the checks and the visual test
+   on the test machine (`.forgejo/workflows/verification.yml`, `visual.yml`)
+   must be green (`publier-dev.sh` starts them if missing).
 4. **No trial branch on GitHub.** Nothing goes there before it is green on
    Forgejo. The only way to GitHub is `outils/circuit/publier-dev.sh`: a
    single "Week of …" PR with the `dev` batch.
@@ -52,6 +53,26 @@ English: `fix(shares): …`, `feat(torznab): …`, `refactor: …`, `docs: …`,
 6. **One release a week, on Saturday.** **Never publish a release (tag `v*`,
    GitHub release, server) without damien's written approval**, and only after
    the manual part of the pre-release checklist (docs/HOW-WE-WORK.md).
+
+## Visual test: required before any merge and any release
+
+A screenshot test of the interface (`.forgejo/workflows/visual.yml`, stage 4
+of `tools/chain`) must be **green on the test machine**:
+
+- before a branch joins `dev`, when it touches the interface or the CSS
+  (it runs on its own on such a push; otherwise start it by hand);
+- before the week's PR (`publier-dev.sh` checks it and starts it if missing);
+- before any release (pre-release checklist).
+
+It opens every main page and settings section, dark and light, wide and
+narrow window, checks the layout (right panel shown on a wide window, no
+stylesheet block lost, no page wider than the window) and compares each page
+with `tools/chain/ui/baselines/`. Those references are made on the test
+machine (`UI_UPDATE=1`) and **looked at, page by page, before they are
+committed**: never accept new references just to make the test pass. A
+wanted change of the interface updates its references in the same branch.
+Why: #191 broke 21 stylesheets and hid the right panel with every other test
+green (#203).
 
 ## Test machine: at most two heavy jobs
 

@@ -100,15 +100,20 @@ Details of every release: [CHANGELOG](../CHANGELOG.md).
 | 4 | **Share scan**: a folder is analysed and a .torrent is created |
 | 5 | **Torznab** (Prowlarr, Radarr): capabilities, search, wrong key refused |
 | 6 | **Mesh**: mesh relays are reached, peers are seen |
+| 7 | **Visual test**: every main page and settings section, dark and light, wide and narrow, compared with the reviewed reference screenshots; right panel shown, no stylesheet block lost |
 
-These checks publish nothing on the mesh. Script:
-[`outils/circuit/verifier-avant-publication.ps1`](../outils/circuit/verifier-avant-publication.ps1).
+These checks publish nothing on the mesh. Scripts:
+[`outils/circuit/verifier-avant-publication.ps1`](../outils/circuit/verifier-avant-publication.ps1)
+(1 to 6) and [`.forgejo/workflows/visual.yml`](../.forgejo/workflows/visual.yml) (7).
+The visual test is also required before any merge that touches the
+interface, and before the week's PR.
 
 ### By hand, before accepting a release
 
 - [ ] **Install** with the Windows installer, then a clean **uninstall**.
 - [ ] Real **automatic update** from the previous release.
-- [ ] The **window** in light and dark mode, with no display glitch.
+- [ ] The **window** in light and dark mode, with no display glitch: open
+      the visual test's screenshots of the candidate and look at each page.
 - [ ] **Prowlarr / Radarr**: indexer test and a real search.
 - [ ] **Real mesh**: a share, a download and a private message between two
       PCs.
@@ -119,6 +124,7 @@ These checks publish nothing on the mesh. Script:
 |---|---|
 | [`.forgejo/workflows/tests.yml`](../.forgejo/workflows/tests.yml) | Linux and Windows tests on every push (on Forgejo; GitHub ignores this folder) |
 | [`.forgejo/workflows/verification.yml`](../.forgejo/workflows/verification.yml) | Pre-release checks |
+| [`.forgejo/workflows/visual.yml`](../.forgejo/workflows/visual.yml) | Visual test of the interface, required before merging and publishing |
 | [`.forgejo/workflows/chain.yml`](../.forgejo/workflows/chain.yml) | Test chain, one stage at a time: code and security, install, mesh, interface, load, Prowlarr, real Linux ([tools/chain](../tools/chain/README.md)) |
 | [`outils/circuit/publier-dev.sh`](../outils/circuit/publier-dev.sh) | Checks that everything is green, then opens the week's PR |
 | [`outils/circuit/synchro-main.sh`](../outils/circuit/synchro-main.sh) | After the merge: `main` goes back to Forgejo, `dev` restarts from it |

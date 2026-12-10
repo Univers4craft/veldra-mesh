@@ -15,7 +15,9 @@ set -euo pipefail
 
 STEP="${1:?step}"
 HOME_CI=/home/ci
-ROOT="$HOME_CI/chain"
+# CHAIN_ROOT: another folder for the visual test (.forgejo/workflows/visual.yml),
+# so it never mixes its code and binaries with a chain run in progress.
+ROOT="${CHAIN_ROOT:-$HOME_CI/chain}"
 CODE="$ROOT/code"
 BIN="$ROOT/bin"
 NODE_VERSION=v22.22.0
@@ -63,10 +65,16 @@ build)
         export CARGO_TARGET_DIR=$HOME_CI/target-veldra CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0
         [ -x /usr/local/bin/sccache ] && export RUSTC_WRAPPER=/usr/local/bin/sccache SCCACHE_CACHE_SIZE=8G
         cargo build --release --locked -p veldrad -p veldra-e2e
-        cargo build --locked -p veldra
         rm -rf '$BIN' && mkdir -p '$BIN'
-        cp \$CARGO_TARGET_DIR/release/veldrad \$CARGO_TARGET_DIR/release/veldra-e2e \$CARGO_TARGET_DIR/debug/veldra '$BIN/'
-        for n in 3000 100000; do
+        cp \$CARGO_TARGET_DIR/release/veldrad \$CARGO_TARGET_DIR/release/veldra-e2e '$BIN/'
+        # CHAIN_LIGHT=1 (visual test): no app, no 100,000-listing catalogue.
+        sizes='3000'
+        if [ '${CHAIN_LIGHT:-0}' != 1 ]; then
+            cargo build --locked -p veldra
+            cp \$CARGO_TARGET_DIR/debug/veldra '$BIN/'
+            sizes='3000 100000'
+        fi
+        for n in \$sizes; do
             rm -rf '$ROOT'/catalogue-\$n
             VELDRA_LOAD_DB='$ROOT'/catalogue-\$n/catalogue.sqlite3 VELDRA_LOAD_COUNT=\$n \
                 cargo test --release --locked -p veldrad fill_catalogue_for_load_check -- --ignored --nocapture \

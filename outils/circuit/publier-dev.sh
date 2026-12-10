@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publishes the work Forgejo's dev branch to GitHub as ONE single PR, only
-# when everything is green on Forgejo (Linux + Windows tests and the checks on
-# the Windows test machine) for dev's latest commit.
+# when everything is green on Forgejo (Linux + Windows tests, the checks and
+# the visual test on the Windows test machine) for dev's latest commit.
 #
 #   outils/circuit/publier-dev.sh            # check, then push and open the PR
 #   outils/circuit/publier-dev.sh --controle # check only
@@ -61,26 +61,36 @@ etats = {}
 # Forgejo context: "<workflow> / <job> (<event>)", the latest per context.
 for s in statut.get("statuses") or []:
     etats.setdefault(s["context"].rsplit(" (", 1)[0], s["status"])
-verif = [r["status"] for r in runs.get("workflow_runs") or []
-         if r.get("workflow_id") == "verification.yml" and r.get("commit_sha") == sha]
-etats["Vérification"] = ("success" if "success" in verif else
-                         "running" if any(v in ("running", "waiting", "blocked") for v in verif) else
-                         verif[0] if verif else "absent")
+def run_state(workflow):
+    found = [r["status"] for r in runs.get("workflow_runs") or []
+             if r.get("workflow_id") == workflow and r.get("commit_sha") == sha]
+    return ("success" if "success" in found else
+            "running" if any(v in ("running", "waiting", "blocked") for v in found) else
+            found[0] if found else "absent")
+etats["Vérification"] = run_state("verification.yml")
+# Visual test of the interface: required before the PR (docs/HOW-WE-WORK.md).
+etats["Test visuel"] = run_state("visual.yml")
 ok = True
 for cle, nom in [("Tests / linux", "tests Linux"), ("Tests / windows", "tests Windows"),
-                 ("Vérification", "vérification Windows")]:
+                 ("Vérification", "vérification Windows"), ("Test visuel", "test visuel")]:
     etat = etats.get(cle, "absent")
     print(f"  {nom:32} {etat}")
     ok = ok and etat == "success"
 sys.exit(0 if ok else 1)
 ' > /tmp/veldra-circuit-etat.$$ || {
   cat /tmp/veldra-circuit-etat.$$
-  if grep -qE "vérification Windows +(absent|failure|cancelled)" /tmp/veldra-circuit-etat.$$; then
-    # The check never starts on its own (it stops the test machine's permanent
-    # Veldra Mesh for a few minutes): start it here.
+  # Neither check starts on its own for dev (the verification stops the test
+  # machine's permanent Veldra Mesh for a few minutes; the visual test only
+  # runs on its own when the interface changes): start the missing one here.
+  # One at a time: the test machine runs one heavy job at once.
+  lancer() {
     curl -fsS -X POST -H "Authorization: token $FORGEJO_JETON" -H 'Content-Type: application/json' \
-      -d '{"ref":"dev"}' "$FORGEJO_URL/api/v1/repos/$FORGEJO_DEPOT/actions/workflows/verification.yml/dispatches" >/dev/null \
-      && echo "Vérification lancée pour $COURT : relancer ce script quand elle est finie (~20 min)."
+      -d '{"ref":"dev"}' "$FORGEJO_URL/api/v1/repos/$FORGEJO_DEPOT/actions/workflows/$1/dispatches" >/dev/null
+  }
+  if grep -qE "vérification Windows +(absent|failure|cancelled)" /tmp/veldra-circuit-etat.$$; then
+    lancer verification.yml && echo "Vérification lancée pour $COURT : relancer ce script quand elle est finie (~20 min)."
+  elif grep -qE "test visuel +(absent|cancelled)" /tmp/veldra-circuit-etat.$$; then
+    lancer visual.yml && echo "Test visuel lancé pour $COURT : relancer ce script quand il est fini (~30 min)."
   fi
   rm -f /tmp/veldra-circuit-etat.$$
   echo "Pas encore publiable : tout n'est pas vert sur Forgejo pour $COURT ($FORGEJO_URL/$FORGEJO_DEPOT/actions)." >&2
@@ -112,7 +122,7 @@ git push -q -f "$REMOTE_FORGEJO" "refs/tags/publie/$LOT"
 CORPS=$(mktemp)
 {
   echo "Lot de la semaine, testé sur le Forgejo de travail avant GitHub (docs/HOW-WE-WORK.md) :"
-  echo "tests Linux et Windows verts, vérifications sur la machine de test Windows vertes pour \`$COURT\`."
+  echo "tests Linux et Windows verts, vérifications et test visuel sur la machine de test Windows verts pour \`$COURT\`."
   echo
   echo "## Contenu"
   git log --reverse --format='- %s' "$REMOTE_GITHUB/main..$SHA"

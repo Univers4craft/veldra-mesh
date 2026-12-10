@@ -10,7 +10,7 @@ Workflow: [`.forgejo/workflows/chain.yml`](../../.forgejo/workflows/chain.yml).
 | 1 | **Code**: tests, clippy, coverage, security checks | Windows, WSL | `cargo test`, `cargo clippy`, `cargo llvm-cov`, security checks |
 | 2 | **Install and update**: latest release, then the candidate on the same data | Windows | [`outils/circuit/verifier-avant-publication.ps1`](../../outils/circuit/verifier-avant-publication.ps1) |
 | 3 | **Mesh end to end**: 3 nodes find each other, exchange a listing, a private message, a room message and a torrent | WSL, Docker | [`mesh.sh`](mesh.sh) |
-| 4 | **Interface**: sign in, search, open a listing, switch to English, screenshots compared | WSL, Docker, Playwright | [`ui.sh`](ui.sh), [`ui/ui.spec.cjs`](ui/ui.spec.cjs) |
+| 4 | **Interface**: visual test (every main page and settings section, dark and light, wide and narrow, layout checks, screenshots compared), then sign in, search, open a listing, switch to English. Also runs alone as the required visual test ([`visual.yml`](../../.forgejo/workflows/visual.yml)) | WSL, Docker, Playwright | [`ui.sh`](ui.sh), [`ui/ui.spec.cjs`](ui/ui.spec.cjs) |
 | 5 | **Load**: 100,000 listings, search times and memory | WSL, Docker | [`load.sh`](load.sh) |
 | 6 | **Torznab** against a real Prowlarr | WSL, Docker | [`prowlarr.sh`](prowlarr.sh) |
 | 7 | **Real Linux**: the published .deb installed with apt on Debian 13 and Ubuntu 24.04, then updated to the candidate | WSL, Docker | [`linux.sh`](linux.sh) |
@@ -52,8 +52,10 @@ tools/chain/linux.sh /tmp/bin
 
 `KEEP=1` leaves the containers running to look inside
 (`docker exec -it node1 sh`). The interface's reference screenshots
-(`ui/baselines/`) are made on the test machine on the first run; `UI_UPDATE=1`
-remakes them after a wanted change of the interface.
+(`ui/baselines/`) are made on the test machine with `UI_UPDATE=1`, then
+looked at page by page before they are committed; a missing reference fails
+the run. Remake them only after a wanted change of the interface, in the
+same branch as that change.
 
 ## Limits
 

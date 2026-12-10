@@ -1,10 +1,5 @@
 // Interface stage of the test chain: see tools/chain/ui.sh.
-const fs = require('fs');
-const path = require('path');
 const { defineConfig } = require('@playwright/test');
-
-// No reference yet (first run on a machine): this run makes them.
-const first = !fs.existsSync(path.join(__dirname, 'baselines', '1-accueil.png'));
 
 module.exports = defineConfig({
     testDir: '.',
@@ -14,9 +9,11 @@ module.exports = defineConfig({
     retries: 0,
     reporter: [['list']],
     // Reference screenshots: kept in the repository, made on the test
-    // machine (fonts differ elsewhere). UI_UPDATE=1 remakes them.
+    // machine (fonts differ elsewhere) and looked at by a person before they
+    // are committed. A missing reference fails the run: it is never made
+    // silently from a possibly broken interface. UI_UPDATE=1 remakes them.
     snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
-    updateSnapshots: process.env.UI_UPDATE === '1' || first ? 'all' : 'none',
+    updateSnapshots: process.env.UI_UPDATE === '1' ? 'all' : 'none',
     expect: {
         toHaveScreenshot: { maxDiffPixelRatio: 0.02, animations: 'disabled', caret: 'hide' },
     },
