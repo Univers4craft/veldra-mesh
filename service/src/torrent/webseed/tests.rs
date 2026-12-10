@@ -352,10 +352,12 @@ fn supervisor_finishes_a_torrent_without_peers() {
     assert_eq!(state(&hash).web_host, None, "no web source yet");
     // A minute later, still nothing: the web sources take over.
     tick(&engine, &limits, start + WEB_AFTER + Duration::from_secs(1));
+    // When the web sources finish, the engine checks the files again and
+    // can drop the torrent from its list for a moment: no unwrap here.
     assert!(
-        wait(&|| state(&hash).state == "termine", 60),
+        wait(&|| find(&hash).is_some_and(|t| t.state == "termine"), 60),
         "not finished: {:?}",
-        state(&hash).state
+        find(&hash).map(|t| t.state)
     );
     let out = root.join("dl").join("item");
     assert_eq!(std::fs::read(out.join("film.mp4")).unwrap(), a);
