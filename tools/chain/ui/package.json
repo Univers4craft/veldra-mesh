@@ -1,0 +1,8 @@
+{
+  "name": "veldra-chain-ui",
+  "private": true,
+  "description": "Interface stage of the test chain (tools/chain/ui.sh)",
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

@@ -1,0 +1,170 @@
+# Test chain on the Windows test machine (#199, tools/chain/README.md):
+# strictly one stage at a time, each starting only when the previous one is
+# entirely green.
+#   1. code: tests + coverage, then the security checks (dependencies,
+#      strict clippy, Docker)
+#   2. install and update (latest published release -> candidate)
+#   3. mesh end to end · 4. interface · 5. load · 6. Torznab against Prowlarr
+#   7. real Linux (Debian, Ubuntu)
+# Every job runs on the "windows" runner (capacity 1): the chain never runs
+# next to another job of that runner. Stages 3 to 7 run in WSL (Ubuntu) from
+# it, so WSL and Windows are never busy at the same time for the chain.
+# Every morning at 06:30 UTC on dev (after the night's heavy checks), or by hand.
+name: Chaîne de tests
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+
+env:
+  RUSTC_WRAPPER: C:\ci\outils\sccache\sccache.exe
+  SCCACHE_DIR: C:\ci\cache\sccache
+  SCCACHE_CACHE_SIZE: 20G
+  CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "4"
+  # Minimum line coverage of veldra-core + veldrad (as in tests.yml).
+  COVERAGE_MIN: 60
+  DIR: C:\ci\veldra-mesh-chaine
+  REF: ${{ forgejo.event_name == 'schedule' && 'refs/heads/dev' || forgejo.ref }}
+
+jobs:
+  code:
+    name: 1. Code and security
+    runs-on: windows
+    timeout-minutes: 180
+    steps:
+      - name: Fetch the code
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path "$env:DIR\.git")) { git init -q $env:DIR }
+          Set-Location $env:DIR
+          git -c "http.extraHeader=Authorization: token $env:JETON" fetch -q --force "${{ forgejo.server_url }}/${{ forgejo.repository }}.git" "$env:REF"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout -q --force FETCH_HEAD
+          git clean -fdq -e target
+          "Commit tested: $(git rev-parse HEAD)"
+      - name: Tests and coverage (veldra-core + veldrad)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          Set-Location $env:DIR
+          $bin = 'C:\ci\outils\cargo-llvm-cov'
+          if (-not (Test-Path "$bin\cargo-llvm-cov.exe")) {
+              New-Item -ItemType Directory -Force $bin | Out-Null
+              Invoke-WebRequest 'https://github.com/taiki-e/cargo-llvm-cov/releases/latest/download/cargo-llvm-cov-x86_64-pc-windows-msvc.zip' -OutFile "$bin\c.zip" -UseBasicParsing
+              Expand-Archive "$bin\c.zip" $bin -Force
+          }
+          rustup component add llvm-tools-preview 2>&1 | ForEach-Object { "$_" }
+          $env:PATH = "$bin;$env:PATH"
+          # Instrumented build: no compilation cache (sccache cannot serve it).
+          $env:RUSTC_WRAPPER = ''
+          $env:CARGO_TARGET_DIR = 'C:\ci\target-couverture'
+          cargo llvm-cov --locked -p veldra-core -p veldrad --no-fail-fast --summary-only --fail-under-lines $env:COVERAGE_MIN 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE
+      - name: Security (dependencies, strict clippy, Docker)
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          $s = Join-Path $env:DIR 'outils\securite\controles.ps1'
+          $fails = 0
+          foreach ($c in 'dependances', 'clippy', 'docker') {
+              & $s -Controle $c -Depot $env:DIR 2>&1 | ForEach-Object { "$_" }
+              if ($LASTEXITCODE -ne 0) { $fails++ }
+          }
+          exit $fails
+
+  install:
+    name: 2. Install and update
+    needs: code
+    runs-on: windows
+    timeout-minutes: 180
+    steps:
+      - name: Install the latest release, update to the candidate
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          $s = [scriptblock]::Create((Get-Content -Raw -Encoding UTF8 "$env:DIR\outils\circuit\verifier-avant-publication.ps1"))
+          & $s -Depot $env:DIR -Travail 'C:\ci\chaine-verification' 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE
+
+  linux-build:
+    name: 3a. Linux build (WSL)
+    needs: install
+    runs-on: windows
+    timeout-minutes: 180
+    steps:
+      - name: Tools, code and build in WSL
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        env:
+          JETON: ${{ forgejo.token }}
+          CHAIN_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+        run: |
+          $env:CHAIN_REF = $env:REF
+          $env:WSLENV = 'JETON/u:CHAIN_URL/u:CHAIN_REF/u'
+          $wsl = Join-Path $env:DIR 'tools\chain\wsl.sh'
+          $path = (wsl -d Ubuntu-24.04 -u root -- wslpath -a ($wsl -replace '\\', '/')).Trim()
+          foreach ($step in 'setup', 'fetch', 'build') {
+              "=== $step"
+              wsl -d Ubuntu-24.04 -u root -- bash $path $step 2>&1 | ForEach-Object { "$_" }
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+  mesh:
+    name: 3. Mesh end to end
+    needs: linux-build
+    runs-on: windows
+    timeout-minutes: 60
+    steps:
+      - name: Three nodes on a private network
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh mesh 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE
+
+  ui:
+    name: 4. Interface
+    needs: mesh
+    runs-on: windows
+    timeout-minutes: 60
+    steps:
+      - name: Playwright on the server web page
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh ui 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE
+
+  load:
+    name: 5. Load
+    needs: ui
+    runs-on: windows
+    timeout-minutes: 60
+    steps:
+      - name: 100,000 listings
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh load 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE
+
+  prowlarr:
+    name: 6. Torznab against Prowlarr
+    needs: load
+    runs-on: windows
+    timeout-minutes: 60
+    steps:
+      - name: Real Prowlarr
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh prowlarr 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE
+
+  linux:
+    name: 7. Real Linux
+    needs: prowlarr
+    runs-on: windows
+    timeout-minutes: 60
+    steps:
+      - name: Debian 13 and Ubuntu 24.04
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw -Encoding UTF8 '{0}'))); exit $LASTEXITCODE"
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash /home/ci/chain/code/tools/chain/wsl.sh linux 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE

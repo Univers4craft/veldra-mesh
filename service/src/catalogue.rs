@@ -22,6 +22,8 @@ mod filters;
 mod fts;
 pub mod hashes;
 pub mod health;
+#[cfg(test)]
+mod load;
 pub mod masked;
 pub mod reputation;
 pub mod reviews;

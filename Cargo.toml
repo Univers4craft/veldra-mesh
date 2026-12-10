@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/veldra-core", "app/src-tauri", "service"]
+members = ["crates/veldra-core", "app/src-tauri", "service", "tools/e2e"]
 
 [workspace.package]
 version = "0.1.0"

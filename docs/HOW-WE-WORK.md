@@ -119,6 +119,7 @@ These checks publish nothing on the mesh. Script:
 |---|---|
 | [`.forgejo/workflows/tests.yml`](../.forgejo/workflows/tests.yml) | Linux and Windows tests on every push (on Forgejo; GitHub ignores this folder) |
 | [`.forgejo/workflows/verification.yml`](../.forgejo/workflows/verification.yml) | Pre-release checks |
+| [`.forgejo/workflows/chain.yml`](../.forgejo/workflows/chain.yml) | Test chain, one stage at a time: code and security, install, mesh, interface, load, Prowlarr, real Linux ([tools/chain](../tools/chain/README.md)) |
 | [`outils/circuit/publier-dev.sh`](../outils/circuit/publier-dev.sh) | Checks that everything is green, then opens the week's PR |
 | [`outils/circuit/synchro-main.sh`](../outils/circuit/synchro-main.sh) | After the merge: `main` goes back to Forgejo, `dev` restarts from it |
 | [`CHANGELOG.md`](../CHANGELOG.md) | Bilingual changelog |

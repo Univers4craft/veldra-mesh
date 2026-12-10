@@ -8608,6 +8608,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "veldra-e2e"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde_json",
+ "veldra-core",
+]
+
+[[package]]
 name = "veldrad"
 version = "0.1.0"
 dependencies = [

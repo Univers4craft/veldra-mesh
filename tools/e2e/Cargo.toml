@@ -1,0 +1,16 @@
+[package]
+name = "veldra-e2e"
+description = "Test client for the end-to-end chain (tools/chain): talks to a veldrad local API like the app does"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "veldra-e2e"
+path = "src/main.rs"
+
+[dependencies]
+veldra-core.workspace = true
+serde_json.workspace = true
+hex = "0.4"

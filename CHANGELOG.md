@@ -16,6 +16,8 @@ On release, that block becomes the version heading.
 - 🇬🇧 Security: bundled SQLite updated (rusqlite 0.41, SQLite 3.54) against an uninitialised memory read with a crafted -wal file (RUSTSEC-2026-0459); p521 updated (possible private key leak, used by the server's SSH) (#192).
 
 ### Projet · Project
+- 🇫🇷 Chaîne de tests sur le PC de tests, une étape à la fois, chacune seulement si la précédente est verte : code et sécurité, installation et mise à jour, maillage de bout en bout (3 nœuds isolés d'Internet qui s'échangent fiche, messages et torrent), interface (Playwright, captures comparées), charge (100 000 fiches), Torznab contre un vrai Prowlarr, Linux réel (Debian, Ubuntu) ([tools/chain](tools/chain/README.md), #199).
+- 🇬🇧 Test chain on the test PC, one stage at a time, each only when the previous one is green: code and security, install and update, mesh end to end (3 nodes cut off from the Internet exchanging a listing, messages and a torrent), interface (Playwright, compared screenshots), load (100,000 listings), Torznab against a real Prowlarr, real Linux (Debian, Ubuntu) ([tools/chain](tools/chain/README.md), #199).
 - 🇫🇷 Sécurité : contrôles automatiques à chaque push (cargo audit, cargo deny, clippy strict, CodeQL, hadolint, trivy) et fuzzing des entrées réseau ; serde_json mis à jour (3 failles RustSec) ([docs/SECURITE.md](docs/SECURITE.md)).
 - 🇬🇧 Security: automatic checks on every push (cargo audit, cargo deny, strict clippy, CodeQL, hadolint, trivy) and fuzzing of network inputs; serde_json updated (3 RustSec advisories) ([docs/SECURITE.en.md](docs/SECURITE.en.md)).
 - 🇫🇷 Copie de secours publique hors de GitHub : https://git.veldra.cc (code, dernières versions, issues ; mise à jour toutes les heures) (#185).
