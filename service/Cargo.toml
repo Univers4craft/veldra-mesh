@@ -4,6 +4,8 @@ description = "Service d'arrière-plan de Veldra : nœud DHT et API locale."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+publish = false
 
 [dependencies]
 tempfile = "3"
