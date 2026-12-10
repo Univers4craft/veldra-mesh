@@ -4,8 +4,9 @@
 #
 # Usage: tools/ci/check-commits.sh [BASE]
 #   BASE: commits after this ref are checked (default: origin/dev, then dev).
-# Merge commits are skipped. Only the commits the branch adds are checked, so
-# the older (French) history is left as it is.
+# Merge commits are skipped. Only the commits the branch adds are checked, and
+# never those older than this script: the earlier (French) history stays as it
+# is.
 set -eu
 
 base=${1:-}
@@ -19,8 +20,13 @@ fi
 types='feat|fix|perf|refactor|test|docs|build|ci|chore|style|revert'
 pattern="^($types)(\([a-z0-9._/-]+\))?!?: [^ ].{0,99}\$"
 
+# Commits that came before this script are not checked.
+older=
+intro=$(git log --diff-filter=A --format=%H -- tools/ci/check-commits.sh | tail -n 1)
+if [ -n "$intro" ] && git rev-parse -q --verify "$intro^" >/dev/null; then older="^$intro^"; fi
+
 bad=0
-for sha in $(git rev-list --no-merges "$base..HEAD"); do
+for sha in $(git rev-list --no-merges "$base..HEAD" $older); do
   subject=$(git log -1 --format=%s "$sha")
   if ! printf '%s\n' "$subject" | grep -Eq "$pattern"; then
     echo "✗ $(git rev-parse --short "$sha") $subject"
